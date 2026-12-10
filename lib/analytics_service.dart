@@ -123,6 +123,13 @@ class AnalyticsService {
     ),
   );
 
+  /// 홈 화면 위젯을 눌러 앱에 들어왔다. [action] 은 `photo`(사진 기록 버튼)
+  /// 또는 `today`(남은 칼로리 위젯). 위젯이 재방문을 얼마나 만드는지 본다.
+  static Future<void> logWidgetTap({required String action}) => _run(
+    'widget_tap',
+    (a) => a.logEvent(name: 'widget_tap', parameters: {'action': action}),
+  );
+
   /// 경로별 추가 수([countAddedByMethod] 결과)를 경로마다 `meal_logged` 로 보낸다.
   static Future<void> logMealsLoggedByMethod(Map<String, int> counts) async {
     for (final entry in counts.entries) {

@@ -87,7 +87,24 @@
 				<string>kakao17063e7f664a6383c35a1430254f91e2</string>
 			</array>
 		</dict>
+		<!-- 홈 화면 위젯 탭 → 앱 열기 (calcal://photo?homeWidget 등).
+		     home_widget 플러그인이 homeWidget 쿼리가 붙은 링크만 가로챈다. -->
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.kyom.calCalApp.widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>calcal</string>
+			</array>
+		</dict>
 	</array>
+	<!-- 앱은 Navigator 라우트로 딥링크를 받지 않는다. 켜져 있으면(Flutter 기본값)
+	     위젯 링크가 /photo 같은 이름 없는 라우트로도 전달될 수 있어 끈다.
+	     로그인 리다이렉트는 각 플러그인이 직접 처리한다. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<!-- 영양성분표 인식(카메라 촬영 / 앨범 선택)에 필요 -->
 	<key>NSCameraUsageDescription</key>
 	<string>영양성분표를 촬영해 탄수화물·단백질·지방을 인식하기 위해 카메라를 사용합니다.</string>
