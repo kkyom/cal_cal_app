@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
@@ -7,6 +9,7 @@ import 'nutrition_calculator.dart';
 import 'responsive_content.dart';
 import 'app_date_picker.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 enum OnboardingPurpose { diet, maintain, leanMass, bulk, ketogenic }
 
@@ -194,6 +197,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool get _isChoiceStep => _currentStep < _choiceStepCount;
 
+  /// 하단 "다음/완료" 버튼 아래 여백. 키보드가 있으면 "완료" 바 위로 이만큼 띄운다.
+  /// 토스트도 같은 값으로 버튼 위치를 계산하므로 버튼과 토스트가 이 상수를 함께 쓴다.
+  static const double _buttonBottomGap = AppSpacing.sm;
+  static const double _buttonKeyboardGap = AppSpacing.xs;
+
+  /// 토스트가 방금 누른 하단 버튼을 가리지 않도록 버튼 위로 띄운다.
+  /// 이 Scaffold 는 키보드만큼 줄어들어 버튼이 키보드 위로 올라오므로, 키보드가
+  /// 있을 때도 버튼 높이만큼 더한다.
+  void _showToast(String message, {AppToastKind kind = AppToastKind.info}) {
+    final hasButton = !_isChoiceStep;
+    // 키보드가 떠 있으면 iOS 는 padding.bottom 을 0 으로 내리지만, 키보드가 내려간
+    // 뒤 버튼 위치는 원래 안전 영역 기준이므로 변하지 않는 viewPadding 으로 잰다.
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    showAppToast(
+      context,
+      message,
+      kind: kind,
+      // SafeArea(minimum) 이라 버튼 아래 여백은 안전 영역과 _buttonBottomGap 중
+      // 큰 값이고, 토스트는 이미 안전 영역 위에서 시작하므로 그 차이만 더한다.
+      extraBottomInset: hasButton
+          ? math.max(safeBottom, _buttonBottomGap) -
+              safeBottom +
+              AppSizes.primaryButtonHeight
+          : 0,
+      extraBottomInsetWithKeyboard: hasButton
+          ? _buttonKeyboardGap + AppSizes.primaryButtonHeight
+          : 0,
+    );
+  }
+
   /// 선택형 화면에서 항목을 고른 직후: 선택 표시가 보일 만큼만 기다렸다가
   /// 다음 화면으로 넘어간다("다음" 버튼을 따로 누르지 않는다).
   void _advanceAfterPick() {
@@ -295,9 +328,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           goalW == null ||
           !_startWeightValid ||
           !_goalWeightValid) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text(_weightErrorText)));
+        _showToast(_weightErrorText, kind: AppToastKind.error);
         return;
       }
       setState(() {
@@ -342,9 +373,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         !_heightValid ||
         !_startWeightValid ||
         !_goalWeightValid) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text(_genericErrorText)));
+      _showToast(_genericErrorText, kind: AppToastKind.error);
       return;
     }
 
@@ -374,10 +403,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       debugPrint('온보딩 저장 실패: $e');
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.'),
-        ),
+      _showToast(
+        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.',
+        kind: AppToastKind.error,
       );
     }
   }
@@ -621,31 +649,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  InputDecoration _fieldDecoration({
-    required String label,
-    required String suffix,
-    String? hint,
-    String? errorText,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(
-        fontWeight: AppFontWeight.bold,
-        color: AppColors.brandPrimary,
-      ),
-      hintText: hint,
-      suffixText: suffix,
-      suffixStyle: const TextStyle(
-        color: Colors.black54,
-        fontWeight: AppFontWeight.bold,
-      ),
-      errorText: errorText,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-      filled: true,
-      fillColor: Colors.white,
-    );
-  }
-
   // 3단계: 신체 정보 화면 — 성별·나이·키·체중을 한 화면에서 받는다.
   // 키보드가 한 번만 올라오고, 필드 사이는 키보드의 "다음"으로 이동한다.
   Widget _buildBodyStep() {
@@ -692,92 +695,71 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          AppTextFieldRow(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _ageCtrl,
-                  focusNode: _ageFocus,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(
-                    label: '나이',
-                    hint: '만 나이',
-                    suffix: '세',
-                    errorText: showAgeError ? _ageErrorText : null,
-                  ),
-                  onChanged: _updateAge,
-                  onSubmitted: (_) => _heightFocus.requestFocus(),
-                ),
+              AppTextField(
+                label: '나이',
+                hint: '만 나이',
+                suffix: '세',
+                errorText: showAgeError ? _ageErrorText : null,
+                controller: _ageCtrl,
+                focusNode: _ageFocus,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                onChanged: _updateAge,
+                onSubmitted: (_) => _heightFocus.requestFocus(),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _heightCtrl,
-                  focusNode: _heightFocus,
-                  keyboardType: decimalKeyboard,
-                  inputFormatters: decimalFormatters,
-                  textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(
-                    label: '키',
-                    suffix: 'cm',
-                    errorText: showHeightError ? _heightErrorText : null,
-                  ),
-                  onChanged: _updateHeight,
-                  onSubmitted: (_) => _startWeightFocus.requestFocus(),
-                ),
+              AppTextField(
+                label: '키',
+                suffix: 'cm',
+                errorText: showHeightError ? _heightErrorText : null,
+                controller: _heightCtrl,
+                focusNode: _heightFocus,
+                keyboardType: decimalKeyboard,
+                inputFormatters: decimalFormatters,
+                textInputAction: TextInputAction.next,
+                onChanged: _updateHeight,
+                onSubmitted: (_) => _startWeightFocus.requestFocus(),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          AppTextFieldRow(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _startWeightCtrl,
-                  focusNode: _startWeightFocus,
+              AppTextField(
+                label: '현재 체중',
+                suffix: 'kg',
+                errorText: showStartError ? _weightErrorText : null,
+                controller: _startWeightCtrl,
+                focusNode: _startWeightFocus,
+                keyboardType: decimalKeyboard,
+                inputFormatters: decimalFormatters,
+                textInputAction: isMaintain
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                onChanged: _updateStartWeight,
+                onSubmitted: (_) {
+                  if (!isMaintain) {
+                    _goalWeightFocus.requestFocus();
+                  } else if (_canProceed) {
+                    _goNext();
+                  }
+                },
+              ),
+              if (!isMaintain)
+                AppTextField(
+                  label: '목표 체중',
+                  suffix: 'kg',
+                  errorText: showGoalError ? _weightErrorText : null,
+                  controller: _goalWeightCtrl,
+                  focusNode: _goalWeightFocus,
                   keyboardType: decimalKeyboard,
                   inputFormatters: decimalFormatters,
-                  textInputAction: isMaintain
-                      ? TextInputAction.done
-                      : TextInputAction.next,
-                  decoration: _fieldDecoration(
-                    label: '현재 체중',
-                    suffix: 'kg',
-                    errorText: showStartError ? _weightErrorText : null,
-                  ),
-                  onChanged: _updateStartWeight,
-                  onSubmitted: (_) {
-                    if (!isMaintain) {
-                      _goalWeightFocus.requestFocus();
-                    } else if (_canProceed) {
-                      _goNext();
-                    }
-                  },
+                  textInputAction: TextInputAction.done,
+                  onChanged: _updateGoalWeight,
+                  onSubmitted: (_) => _canProceed ? _goNext() : null,
                 ),
-              ),
-              if (!isMaintain) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _goalWeightCtrl,
-                    focusNode: _goalWeightFocus,
-                    keyboardType: decimalKeyboard,
-                    inputFormatters: decimalFormatters,
-                    textInputAction: TextInputAction.done,
-                    decoration: _fieldDecoration(
-                      label: '목표 체중',
-                      suffix: 'kg',
-                      errorText: showGoalError ? _weightErrorText : null,
-                    ),
-                    onChanged: _updateGoalWeight,
-                    onSubmitted: (_) => _canProceed ? _goNext() : null,
-                  ),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 22),
@@ -985,16 +967,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     20,
                     0,
                     20,
-                    keyboardOpen ? kKeyboardActionsBarHeight + 8 : 12,
+                    keyboardOpen
+                        ? kKeyboardActionsBarHeight + _buttonKeyboardGap
+                        : _buttonBottomGap,
                   ),
+                  // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
                   child: SizedBox(
                     width: double.infinity,
+                    height: AppSizes.primaryButtonHeight,
                     child: ElevatedButton(
                       onPressed: (_canProceed && !_submitting) ? _goNext : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.brandPrimary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppRadius.lg),
                         ),

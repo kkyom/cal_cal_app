@@ -14,6 +14,7 @@ import 'notification_settings_screen.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 대시보드에서 진입하는 설정 화면. 로그아웃 / 회원 탈퇴를 제공한다.
 class SettingsScreen extends StatefulWidget {
@@ -79,14 +80,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() {});
     } on NicknameTakenException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이미 사용 중인 닉네임이에요.')),
-      );
+      showAppToast(context, '이미 사용 중인 닉네임이에요.', kind: AppToastKind.error);
     } catch (e) {
       debugPrint('닉네임 수정 실패: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요.')),
+      showAppToast(
+        context,
+        '닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요.',
+        kind: AppToastKind.error,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -96,24 +97,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 로그아웃 확인 다이얼로그: 확인 시 세션을 종료하고 루트 화면으로 돌아간다.
   Future<void> _confirmSignOut() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('로그아웃'),
-        content: const Text('로그아웃 하시겠어요?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('로그아웃'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '로그아웃',
+      message: '로그아웃 하시겠어요?',
+      confirmLabel: '로그아웃',
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await AuthService.signOut();
     if (mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -191,29 +181,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 회원 탈퇴 확인 다이얼로그: 확인 시 계정·데이터를 삭제한다.
   Future<void> _confirmDeleteAccount() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_isGuest ? '기록 삭제' : '회원 탈퇴'),
-        content: Text(
-          _isGuest
-              ? '지금까지의 식단·목표 기록이 모두 삭제되며 되돌릴 수 없어요.\n정말 삭제하시겠어요?'
-              : '탈퇴하면 계정과 식단·목표 데이터가 모두 삭제되며 되돌릴 수 없어요.\n정말 탈퇴하시겠어요?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: Text(_isGuest ? '삭제' : '탈퇴'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: _isGuest ? '기록 삭제' : '회원 탈퇴',
+      message: _isGuest
+          ? '지금까지의 식단·목표 기록이 모두 삭제되며 되돌릴 수 없어요.\n정말 삭제하시겠어요?'
+          : '탈퇴하면 계정과 식단·목표 데이터가 모두 삭제되며 되돌릴 수 없어요.\n정말 탈퇴하시겠어요?',
+      confirmLabel: _isGuest ? '삭제' : '탈퇴',
+      destructive: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     if (!mounted) return;
 
     setState(() => _busy = true);
@@ -224,8 +201,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       debugPrint('회원 탈퇴 실패: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요.')),
+      showAppToast(
+        context,
+        '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요.',
+        kind: AppToastKind.error,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -473,48 +452,22 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      title: const Text(
-        '닉네임 수정',
-        style: TextStyle(color: AppColors.brandPrimary, fontWeight: AppFontWeight.bold),
-      ),
+    return AppDialog(
+      title: '닉네임 수정',
       content: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.bgField,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                const Icon(Icons.person_outline, color: Colors.black45),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    autofocus: true,
-                    maxLength: 20,
-                    textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
-                      hintText: '닉네임을 입력하세요',
-                      counterText: '',
-                      border: InputBorder.none,
-                    ),
-                    onChanged: _onChanged,
-                    onSubmitted: (_) => _submit(),
-                  ),
-                ),
-              ],
-            ),
+          AppTextField(
+            controller: _controller,
+            hint: '닉네임을 입력하세요',
+            autofocus: true,
+            maxLength: 20,
+            textInputAction: TextInputAction.done,
+            onChanged: _onChanged,
+            onSubmitted: (_) => _submit(),
           ),
+          // 중복 확인 상태 줄. 높이를 고정해 상태가 바뀌어도 버튼이 움직이지 않는다.
           SizedBox(
             height: 28,
             child: Align(
@@ -525,34 +478,14 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '취소',
+          variant: AppDialogActionVariant.neutral,
           onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.textNeutralAction80,
-            textStyle: const TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: AppFontWeight.bold,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
-          child: const Text('취소'),
         ),
-        TextButton(
+        AppDialogAction(
+          label: '저장',
           onPressed: _canSubmit ? _submit : null,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.brandPrimary80,
-            disabledForegroundColor: Colors.black26,
-            textStyle: const TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: AppFontWeight.bold,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
-          child: const Text('저장'),
         ),
       ],
     );

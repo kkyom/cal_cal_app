@@ -4,32 +4,34 @@ import 'package:flutter/services.dart';
 import 'responsive_content.dart';
 import 'support_service.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 메일 앱을 열지 못했을 때 이메일 주소를 안내하는 공통 다이얼로그.
 Future<void> showSupportFallbackDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('메일 앱을 열 수 없어요'),
-      content: const Text(
-        '아래 주소로 문의해 주세요.\n\n${SupportService.supportEmail}',
-      ),
+    builder: (ctx) => AppDialog(
+      title: '메일 앱을 열 수 없어요',
+      message: '아래 주소로 문의해 주세요.\n\n${SupportService.supportEmail}',
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '닫기',
+          variant: AppDialogActionVariant.neutral,
+          onPressed: () => Navigator.pop(ctx),
+        ),
+        AppDialogAction(
+          label: '주소 복사',
           onPressed: () {
             Clipboard.setData(
               const ClipboardData(text: SupportService.supportEmail),
             );
             Navigator.pop(ctx);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('이메일 주소를 복사했어요.')),
+            showAppToast(
+              context,
+              '이메일 주소를 복사했어요.',
+              kind: AppToastKind.success,
             );
           },
-          child: const Text('주소 복사'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('확인'),
         ),
       ],
     ),

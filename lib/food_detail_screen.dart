@@ -4,6 +4,7 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'food_item.dart';
 import 'keyboard_actions_config.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   final FoodItem food;
@@ -29,6 +30,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   /// +/- 버튼이 다루는 최소·최대 "개수"(1개 용량 배수).
   static const double _minServings = 0.5;
   static const double _maxServings = 99;
+
+  /// 하단 "기록에 추가하기" 버튼 아래 여백(안전 영역 위). 토스트가 이 버튼을
+  /// 비킬 때도 같은 값을 쓴다.
+  static const double _buttonBottomGap = AppSpacing.md;
 
   FoodItem get _food => widget.food;
 
@@ -117,9 +122,15 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
 
   void _addRecord() {
     if (_inputAmount <= 0) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('1 이상의 섭취량을 입력해주세요.')));
+      showAppToast(
+        context,
+        '1 이상의 섭취량을 입력해주세요.',
+        kind: AppToastKind.error,
+        // 방금 누른 하단 버튼을 가리지 않게 그 위로 띄운다. 키보드가 올라오면
+        // 이 화면은 줄어들지 않아 버튼이 키보드 밑에 가려지므로 더하지 않는다.
+        extraBottomInset: _buttonBottomGap + AppSizes.primaryButtonHeight,
+        extraBottomInsetWithKeyboard: 0,
+      );
       return;
     }
     final record = _food.toRecord(_inputAmount);
@@ -364,9 +375,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, _buttonBottomGap),
+                // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
                 child: SizedBox(
                   width: double.infinity,
+                  height: AppSizes.primaryButtonHeight,
                   child: ElevatedButton(
                     onPressed: _addRecord,
                     style: ElevatedButton.styleFrom(
@@ -376,7 +389,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      padding: EdgeInsets.zero,
                     ),
                     child: const Text(
                       '기록에 추가하기',

@@ -8,6 +8,7 @@ import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'firestore_service.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 // --- 목표 데이터 모델 ---
 class GoalData {
@@ -222,58 +223,14 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
 
               OutlinedButton(
                 onPressed: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
+                  final confirmed = await showConfirmDialog(
+                    context,
+                    title: '목표 재설정',
+                    message: '목표 설정을 처음부터 다시 해볼까요?',
+                    confirmLabel: '다시 설정',
                     barrierDismissible: false,
-                    builder: (ctx) => AlertDialog(
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                      ),
-                      title: const Text(
-                        '목표 재설정',
-                        style: TextStyle(
-                          color: AppColors.brandPrimary,
-                          fontWeight: AppFontWeight.bold,
-                        ),
-                      ),
-                      content: const Text(
-                        '목표 설정을 처음부터 다시 해볼까요?',
-                        style: TextStyle(fontWeight: AppFontWeight.bold),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.textNeutralAction80,
-                            textStyle: const TextStyle(
-                              fontSize: AppFontSize.body,
-                              fontWeight: AppFontWeight.bold,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                          ),
-                          child: const Text('아니오'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.brandPrimary80,
-                            textStyle: const TextStyle(
-                              fontSize: AppFontSize.body,
-                              fontWeight: AppFontWeight.bold,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                          ),
-                          child: const Text('예'),
-                        ),
-                      ],
-                    ),
                   );
-                  if (confirmed != true) return;
+                  if (!confirmed) return;
                   if (!context.mounted) return;
 
                   // GoalEdit만 온보딩으로 교체한다. AuthGate(루트)는 유지해야

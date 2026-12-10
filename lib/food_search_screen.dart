@@ -9,7 +9,7 @@ import 'firestore_service.dart';
 import 'food_item.dart';
 import 'food_detail_screen.dart';
 import 'keyboard_actions_config.dart';
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
@@ -277,6 +277,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   bool _hasQuery = false;
   bool _isSearchFocused = false;
 
+  /// 하단 "기록 완료" 버튼 아래 여백(안전 영역 위). 토스트가 이 버튼을 비킬 때도
+  /// 같은 값을 쓴다.
+  static const double _buttonBottomGap = AppSpacing.lg;
+
   late final List<FoodRecord> _recordedFoods;
 
   /// 이 화면에서 새로 추가한 음식 → 추가 경로(`AnalyticsService.logMethod*`).
@@ -514,7 +518,18 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         _searchFocus.unfocus();
       }
     });
-    showCenterToast(context, '음식 추가 완료!');
+    showAppToast(
+      context,
+      '음식 추가 완료!',
+      kind: AppToastKind.success,
+      // 검색어를 지우면 하단 "기록 완료" 버튼이 다시 나타나므로 그 위로 띄운다.
+      // 위 setState 안의 clear() 가 리스너로 _hasQuery 를 바로 갱신해 지금 값이
+      // 맞다. 키보드가 있으면 이 화면은 줄어들지 않아 버튼이 키보드 밑에
+      // 가려지므로 더하지 않는다(키보드가 내려가면 토스트가 버튼 위로 내려온다).
+      extraBottomInset:
+          _hasQuery ? 0 : _buttonBottomGap + AppSizes.primaryButtonHeight,
+      extraBottomInsetWithKeyboard: 0,
+    );
   }
 
   void _removeFood(int index) {
@@ -546,56 +561,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       if (mounted) Navigator.pop(context);
       return;
     }
-    final discard = await showDialog<bool>(
-      context: context,
+    final discard = await showConfirmDialog(
+      context,
+      title: '저장하지 않고 나갈까요?',
+      message: '변경한 내용이 저장되지 않습니다.',
+      confirmLabel: '나가기',
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
-        title: const Text(
-          '저장하지 않고 나갈까요?',
-          style: TextStyle(
-            color: AppColors.brandPrimary,
-            fontWeight: AppFontWeight.bold,
-          ),
-        ),
-        content: const Text(
-          '변경한 내용이 저장되지 않습니다.',
-          style: TextStyle(fontWeight: AppFontWeight.bold),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.textNeutralAction80,
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.body,
-                fontWeight: AppFontWeight.bold,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-            ),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.brandPrimary80,
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.body,
-                fontWeight: AppFontWeight.bold,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-            ),
-            child: const Text('나가기'),
-          ),
-        ],
-      ),
     );
-    if (discard == true && mounted) Navigator.pop(context);
+    if (discard && mounted) Navigator.pop(context);
   }
 
   void _completeAndLeave() {
@@ -808,9 +781,12 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                     SafeArea(
                       top: false,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                        padding: const EdgeInsets.fromLTRB(
+                            20, 12, 20, _buttonBottomGap),
+                        // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
                         child: SizedBox(
                           width: double.infinity,
+                          height: AppSizes.primaryButtonHeight,
                           child: ElevatedButton(
                             onPressed: _completeAndLeave,
                             style: ElevatedButton.styleFrom(
@@ -820,8 +796,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(AppRadius.pill),
                               ),
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 18),
+                              padding: EdgeInsets.zero,
                             ),
                             child: const Text(
                               '기록 완료',
@@ -954,9 +929,10 @@ class _FavoriteStarButtonState extends State<_FavoriteStarButton> {
         _saved = true;
       }
     });
-    showCenterToast(
+    showAppToast(
       context,
       _saved ? '마이 식단에 저장했어요' : '마이 식단에서 삭제했어요',
+      kind: _saved ? AppToastKind.success : AppToastKind.info,
     );
   }
 

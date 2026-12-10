@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'models.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 const List<String> _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -101,25 +102,14 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('알림 삭제'),
-        content: const Text('이 알림을 삭제할까요?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('삭제'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '알림 삭제',
+      message: '이 알림을 삭제할까요?',
+      confirmLabel: '삭제',
+      destructive: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       Navigator.of(context).pop(const HabitReminderDeleted());
     }
   }
@@ -156,68 +146,76 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 72, 20, 20),
                   children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.bgField,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
+                    AppTextField(
+                      label: '알림 이름',
+                      hint: '최대 15자',
+                      controller: _nameController,
+                      maxLength: 15,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    // 바로 위 이름 칸(AppTextField)과 한 묶음으로 보이도록 레이블·바탕·
+                    // 테두리·모서리·높이를 그 칸과 같게 둔다. 누르면 시간 선택 창이 뜬다.
+                    MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(
-                            Icons.edit_note_outlined,
-                            color: Colors.black45,
+                          Text(
+                            '시간',
+                            style: AppTextStyles.small.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: AppFontWeight.bold,
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _nameController,
-                              maxLength: 15,
-                              onChanged: (_) => setState(() {}),
-                              decoration: const InputDecoration(
-                                hintText: '알림 이름 (최대 15자)',
-                                counterText: '',
-                                border: InputBorder.none,
+                          const SizedBox(height: AppSpacing.xs),
+                          Material(
+                            color: AppColors.bgSurface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.md),
+                              side: const BorderSide(
+                                color: AppColors.borderDefault,
+                              ),
+                            ),
+                            child: InkWell(
+                              customBorder: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                              ),
+                              onTap: _pickTime,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: AppSizes.inputHeight,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.access_time_outlined,
+                                        size: AppSizes.iconMd,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          _timeLabel,
+                                          style: AppTextStyles.title.copyWith(
+                                            color: _time == null
+                                                ? AppColors.textMuted
+                                                : AppColors.textStrong,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Material(
-                      color: AppColors.bgField,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        onTap: _pickTime,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 18,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.access_time_outlined,
-                                color: Colors.black45,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _timeLabel,
-                                style: TextStyle(
-                                  fontSize: AppFontSize.body,
-                                  color: _time == null
-                                      ? Colors.black45
-                                      : Colors.black87,
-                                  fontWeight: _time == null
-                                      ? AppFontWeight.regular
-                                      : AppFontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 28),

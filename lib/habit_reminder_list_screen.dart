@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'habit_reminder_edit_screen.dart';
 import 'models.dart';
@@ -45,7 +45,7 @@ class _HabitReminderListScreenState extends State<HabitReminderListScreen> {
       setState(() {
         _reminders = [for (final r in _reminders) r.copyWith(enabled: false)];
       });
-      showCenterToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.');
+      showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.', kind: AppToastKind.error);
     }
     FirestoreService.saveHabitReminders(_reminders);
     setState(() => _busy = false);

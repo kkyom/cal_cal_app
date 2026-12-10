@@ -10,7 +10,6 @@ import 'guest_upgrade.dart';
 import 'food_search_screen.dart';
 import 'nutrition_calculator.dart';
 import 'firestore_service.dart';
-import 'center_toast.dart';
 import 'app_date_picker.dart';
 import 'settings_screen.dart';
 import 'notification_settings_screen.dart';
@@ -23,6 +22,7 @@ import 'home_widget_service.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 // --- 색상 상수 ---
 
@@ -130,9 +130,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       // 게스트에서 다른 계정으로 넘어온 직후라면 기록이 어떻게 됐는지 알려준다.
       switch (FirestoreService.takeImportOutcome()) {
         case GuestImportOutcome.imported:
-          _showCenterToast('지금까지의 기록을 계정으로 옮겼어요');
+          _showToast('지금까지의 기록을 계정으로 옮겼어요', kind: AppToastKind.success);
         case GuestImportOutcome.keptExisting:
-          _showCenterToast('기존 계정의 기록을 불러왔어요');
+          _showToast('기존 계정의 기록을 불러왔어요', kind: AppToastKind.success);
         case null:
           break;
       }
@@ -407,7 +407,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
 
   void _addMeal() {
     if (_countAddedMeals(_meals) >= _maxAddedMeals) {
-      _showCenterToast('간식 추가는 $_maxAddedMeals개까지 가능해요');
+      _showToast('간식 추가는 $_maxAddedMeals개까지 가능해요', kind: AppToastKind.error);
       return;
     }
     setState(() {
@@ -420,7 +420,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         goalKcal: _goalKcalSnapshot,
       );
     });
-    _showCenterToast('추가 완료!');
+    _showToast('추가 완료!', kind: AppToastKind.success);
   }
 
   /// 홈의 배너·플로팅 버튼에서 여는 음식 사진 AI 기록.
@@ -455,7 +455,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
 
     final index = _meals.indexWhere((m) => m.id == result.mealId);
     if (index < 0) {
-      _showCenterToast('기록할 식사를 찾지 못했어요');
+      _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
       return;
     }
     final meal = _meals[index];
@@ -475,7 +475,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       goalKcal: _goalKcalSnapshot,
     );
     FirestoreService.markPhotoAiIntroDone();
-    _showCenterToast('${meal.name}에 기록했어요');
+    _showToast('${meal.name}에 기록했어요', kind: AppToastKind.success);
     unawaited(_afterMealLogged());
   }
 
@@ -558,8 +558,22 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     FirestoreService.markPhotoAiIntroDone();
   }
 
-  void _showCenterToast(String message) {
-    showCenterToast(context, message);
+  /// "사진으로 기록" 플로팅 버튼 높이(확장형 FAB 기본값).
+  static const double _photoFabHeight = 56;
+
+  bool get _showPhotoFab => _photoAiIntroDone && !_reorderMode;
+
+  void _showToast(String message, {AppToastKind kind = AppToastKind.info}) {
+    // 플로팅 버튼이 보이면 그 위 12 에 뜨게 버튼(여백 16 + 높이)만큼 더 띄운다.
+    // setState 직후에 불러도 맞도록 build 결과가 아니라 상태에서 바로 계산한다.
+    showAppToast(
+      context,
+      message,
+      kind: kind,
+      extraBottomInset: _showPhotoFab
+          ? kFloatingActionButtonMargin + _photoFabHeight
+          : 0,
+    );
   }
 
   Future<void> _openGoalEdit() async {
@@ -639,7 +653,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     final isMaintain =
         FirestoreService.loadPurpose() == OnboardingPurpose.maintain;
 
-    final showPhotoFab = _photoAiIntroDone && !_reorderMode;
+    final showPhotoFab = _showPhotoFab;
 
     // 목표도 기록도 없는 첫 진입: 대시보드 카드 자리에 "첫 기록" 카드를 둔다.
     final showFirstRecord = !_hasGoal && !FirestoreService.hasAnyRecord();
@@ -1043,7 +1057,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                   _meals,
                                   goalKcal: _goalKcalSnapshot,
                                 );
-                                _showCenterToast('$deletedName 삭제 완료!');
+                                _showToast('$deletedName 삭제 완료!');
                               },
                       ),
                     ),
@@ -1605,56 +1619,15 @@ class _MealItem extends StatelessWidget {
   });
 
   Future<void> _confirmDelete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '식사 삭제',
+      message: '삭제하시겠습니까?',
+      confirmLabel: '삭제',
+      destructive: true,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
-        title: const Text(
-          '식사 삭제',
-          style: TextStyle(
-            color: AppColors.brandPrimary,
-            fontWeight: AppFontWeight.bold,
-          ),
-        ),
-        content: const Text(
-          '삭제하시겠습니까?',
-          style: TextStyle(fontWeight: AppFontWeight.bold),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.textNeutralAction80,
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.body,
-                fontWeight: AppFontWeight.bold,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-            ),
-            child: const Text('아니오'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.brandPrimary80,
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.body,
-                fontWeight: AppFontWeight.bold,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-            ),
-            child: const Text('예'),
-          ),
-        ],
-      ),
     );
-    if (context.mounted && (confirmed ?? false)) onDelete?.call();
+    if (context.mounted && confirmed) onDelete?.call();
   }
 
   Future<void> _editName(BuildContext context) async {
@@ -1814,53 +1787,22 @@ class _MealNameEditDialogState extends State<_MealNameEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
-      title: const Text(
-        '이름 변경',
-        style: TextStyle(
-          color: AppColors.brandPrimary,
-          fontWeight: AppFontWeight.bold,
-        ),
-      ),
-      content: TextField(
+    return AppDialog(
+      title: '이름 변경',
+      content: AppTextField(
         controller: _controller,
         autofocus: true,
         maxLength: _maxNameLength,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _submit(),
-        decoration: const InputDecoration(counterText: ''),
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '취소',
+          variant: AppDialogActionVariant.neutral,
           onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.textNeutralAction80,
-            textStyle: const TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: AppFontWeight.bold,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
-          child: const Text('취소'),
         ),
-        TextButton(
-          onPressed: _submit,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.brandPrimary80,
-            textStyle: const TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: AppFontWeight.bold,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
-          child: const Text('저장'),
-        ),
+        AppDialogAction(label: '저장', onPressed: _submit),
       ],
     );
   }

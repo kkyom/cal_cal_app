@@ -6,6 +6,7 @@ import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 게스트 → 로그인 전환 시도의 결과.
 enum GuestUpgradeResult {
@@ -37,7 +38,8 @@ Future<GuestUpgradeResult> runGuestUpgrade(
   if (!AuthService.isGuest) return GuestUpgradeResult.canceled;
 
   final navigator = Navigator.of(context, rootNavigator: true);
-  final messenger = ScaffoldMessenger.of(context);
+  // 로그인 과정의 await 뒤에는 context 가 사라질 수 있어 미리 잡아 둔다.
+  final toaster = AppToaster.of(context);
 
   unawaited(AnalyticsService.logLoginPromptShown(source: source));
   final choice = await showModalBottomSheet<String>(
@@ -92,16 +94,15 @@ Future<GuestUpgradeResult> runGuestUpgrade(
     );
     switch (result) {
       case GuestUpgradeResult.linked:
-        messenger.showSnackBar(
-          const SnackBar(content: Text('로그인되었어요. 이제 기록이 백업됩니다.')),
-        );
+        toaster.show('로그인되었어요. 이제 기록이 백업됩니다.', kind: AppToastKind.success);
       case GuestUpgradeResult.switched:
         // uid 가 바뀌어 AuthGate 가 새 계정으로 다시 분기한다. 위에 쌓인 화면을
         // 걷어내야 새 대시보드가 보인다.
         navigator.popUntil((route) => route.isFirst);
       case GuestUpgradeResult.failed:
-        messenger.showSnackBar(
-          const SnackBar(content: Text('로그인에 실패했어요. 잠시 후 다시 시도해 주세요.')),
+        toaster.show(
+          '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
+          kind: AppToastKind.error,
         );
       case GuestUpgradeResult.canceled:
         break;
@@ -126,32 +127,21 @@ Future<GuestUpgradeResult> runGuestUpgrade(
     return finish(GuestUpgradeResult.linked);
   } on GuestUpgradeConflictException catch (conflict) {
     hideProgress();
-    final proceed = await navigator.push<bool>(
-      RawDialogRoute<bool>(
-        barrierDismissible: false,
-        pageBuilder: (ctx, _, _) => AlertDialog(
-          title: const Text('이미 가입된 계정이에요'),
-          content: const Text(
-            '이 계정으로 예전에 가입한 이력이 있어요.\n\n'
-            '그 계정에 기록이 있으면 기존 기록을 불러오고, '
-            '지금 게스트로 쌓은 기록은 옮겨지지 않아요. '
-            '비어 있는 계정이면 지금 기록을 그대로 옮겨요.\n\n'
-            '기존 계정으로 로그인할까요?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('취소'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('기존 계정으로 로그인'),
-            ),
-          ],
-        ),
-      ),
+    // 호출한 화면이 이미 사라졌을 수 있어 미리 잡아 둔 루트 Navigator 로 띄운다.
+    final rootContext = navigator.context;
+    if (!rootContext.mounted) return finish(GuestUpgradeResult.canceled);
+    final proceed = await showConfirmDialog(
+      rootContext,
+      title: '이미 가입된 계정이에요',
+      message: '이 계정으로 예전에 가입한 이력이 있어요.\n\n'
+          '그 계정에 기록이 있으면 기존 기록을 불러오고, '
+          '지금 게스트로 쌓은 기록은 옮겨지지 않아요. '
+          '비어 있는 계정이면 지금 기록을 그대로 옮겨요.\n\n'
+          '기존 계정으로 로그인할까요?',
+      confirmLabel: '기존 계정으로 로그인',
+      barrierDismissible: false,
     );
-    if (proceed != true) return finish(GuestUpgradeResult.canceled);
+    if (!proceed) return finish(GuestUpgradeResult.canceled);
     showProgress();
     try {
       await AuthService.signInWithExistingCredential(conflict.credential);

@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'legal_links.dart';
 import 'responsive_content.dart';
@@ -72,7 +72,7 @@ Future<void> _openLegal(
 ) async {
   final ok = await open();
   if (!ok && context.mounted) {
-    showCenterToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.');
+    showAppToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
   }
 }
 
@@ -124,7 +124,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       await SubscriptionService.buyProMonthly(product);
     } catch (e) {
       if (mounted) {
-        showCenterToast(context, '결제를 시작할 수 없어요. 잠시 후 다시 시도해 주세요.');
+        showAppToast(context, '결제를 시작할 수 없어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
       }
     } finally {
       if (mounted) setState(() => _purchasing = false);
@@ -136,9 +136,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     setState(() => _restoring = true);
     try {
       await SubscriptionService.restorePurchases();
-      if (mounted) showCenterToast(context, '구매 내역을 확인하고 있어요');
+      if (mounted) showAppToast(context, '구매 내역을 확인하고 있어요');
     } catch (e) {
-      if (mounted) showCenterToast(context, '구매 복원에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      if (mounted) showAppToast(context, '구매 복원에 실패했어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
     } finally {
       if (mounted) setState(() => _restoring = false);
     }

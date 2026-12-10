@@ -17,6 +17,7 @@ import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// `parseNutritionLabel` Cloud Function 리전.
 const String _kFirebaseFunctionsRegion = 'asia-northeast3';
@@ -380,9 +381,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppToast(context, message, kind: AppToastKind.error);
   }
 
   Future<void> _submit() async {
@@ -556,29 +555,22 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
             ],
             const SizedBox(height: 14),
 
-            TextField(
+            AppTextField(
+              label: '제품명',
               controller: _nameCtrl,
               focusNode: _nameFocus,
               textInputAction: TextInputAction.next,
-              decoration: _fieldDecoration(
-                label: '제품명',
-                hint: '',
-              ),
             ),
             const SizedBox(height: 12),
 
-            TextField(
+            AppTextField(
+              label: '기준량',
+              suffix: _unit,
               controller: _amountCtrl,
               focusNode: _amountFocus,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: _decimalKeyboard,
               inputFormatters: _numberFormatters,
               textInputAction: TextInputAction.next,
-              decoration: _fieldDecoration(
-                label: '기준량',
-                hint: '',
-              ),
             ),
             if (_reading.nutrientBasis != null ||
                 _reading.totalContent != null) ...[
@@ -587,67 +579,51 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
             ],
             const SizedBox(height: 16),
 
-            Row(
+            AppTextFieldRow(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _carbCtrl,
-                    focusNode: _carbFocus,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: _numberFormatters,
-                    textInputAction: TextInputAction.next,
-                    decoration: _fieldDecoration(label: '탄수화물'),
-                  ),
+                AppTextField(
+                  label: '탄수화물',
+                  suffix: 'g',
+                  controller: _carbCtrl,
+                  focusNode: _carbFocus,
+                  keyboardType: _decimalKeyboard,
+                  inputFormatters: _numberFormatters,
+                  textInputAction: TextInputAction.next,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _proteinCtrl,
-                    focusNode: _proteinFocus,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: _numberFormatters,
-                    textInputAction: TextInputAction.next,
-                    decoration: _fieldDecoration(label: '단백질'),
-                  ),
+                AppTextField(
+                  label: '단백질',
+                  suffix: 'g',
+                  controller: _proteinCtrl,
+                  focusNode: _proteinFocus,
+                  keyboardType: _decimalKeyboard,
+                  inputFormatters: _numberFormatters,
+                  textInputAction: TextInputAction.next,
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
-            Row(
+            AppTextFieldRow(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _fatCtrl,
-                    focusNode: _fatFocus,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: _numberFormatters,
-                    textInputAction: TextInputAction.next,
-                    decoration: _fieldDecoration(label: '지방'),
-                  ),
+                AppTextField(
+                  label: '지방',
+                  suffix: 'g',
+                  controller: _fatCtrl,
+                  focusNode: _fatFocus,
+                  keyboardType: _decimalKeyboard,
+                  inputFormatters: _numberFormatters,
+                  textInputAction: TextInputAction.next,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _kcalCtrl,
-                    focusNode: _kcalFocus,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: _numberFormatters,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _submit(),
-                    decoration: _fieldDecoration(
-                      label: '열량',
-                      hint: '비우면 자동 계산',
-                    ),
-                  ),
+                AppTextField(
+                  label: '열량',
+                  suffix: 'kcal',
+                  helperText: '비우면 자동 계산',
+                  controller: _kcalCtrl,
+                  focusNode: _kcalFocus,
+                  keyboardType: _decimalKeyboard,
+                  inputFormatters: _numberFormatters,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
                 ),
               ],
             ),
@@ -871,6 +847,10 @@ class _FullScreenImagePreview extends StatelessWidget {
   }
 }
 
+const TextInputType _decimalKeyboard = TextInputType.numberWithOptions(
+  decimal: true,
+);
+
 final List<TextInputFormatter> _numberFormatters = [
   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
 ];
@@ -882,11 +862,3 @@ final ButtonStyle _outlinedStyle = OutlinedButton.styleFrom(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
   textStyle: const TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.bold),
 );
-
-InputDecoration _fieldDecoration({required String label, String? hint}) {
-  return InputDecoration(
-    labelText: label,
-    hintText: hint,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-  );
-}

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'push_notification_service.dart';
 import 'theme/theme.dart';
@@ -26,7 +26,7 @@ Future<void> maybeShowReminderPrompt(BuildContext context) async {
             await PushNotificationService.requestPermissionAndRegister();
         FirestoreService.saveDailyReminderEnabled(granted);
         if (!granted && context.mounted) {
-          showCenterToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요.');
+          showAppToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요.');
         }
       },
     ),

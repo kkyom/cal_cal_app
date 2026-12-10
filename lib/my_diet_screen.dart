@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
@@ -45,7 +45,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
       FirestoreService.removeFromMyDietById(item.id);
       _items = FirestoreService.loadMyDiet();
     });
-    showCenterToast(context, '마이 식단에서 삭제했어요');
+    showAppToast(context, '마이 식단에서 삭제했어요');
   }
 
   @override
