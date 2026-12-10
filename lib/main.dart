@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -6,6 +8,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // import 'package:google_mobile_ads/google_mobile_ads.dart'; // 광고 비활성화
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
+import 'analytics_service.dart';
+import 'auth_service.dart';
 import 'calorie_dashboard.dart';
 import 'connectivity_gate.dart';
 import 'firebase_options.dart';
@@ -107,6 +111,16 @@ class _SignedInGateState extends State<_SignedInGate> {
   bool _reminderPromptSeen = false;
 
   Future<void> _bootstrap(String uid) async {
+    // 이후 이벤트(자동 수집 포함)를 이 사용자에 연결한다. 실패해도 진입은 막지 않는다.
+    unawaited(
+      AnalyticsService.setUser(
+        uid,
+        accountType: AuthService.isGuest
+            ? 'guest'
+            : FirestoreService.resolveAuthProvider(),
+      ),
+    );
+
     // init() 이 실패한 채로 넘어가면 _onboardingCompleted 가 false 로 남아
     // 이미 온보딩을 마친 사용자가 온보딩 화면으로 되돌아간다. 콜드 스타트
     // 직후 App Check 토큰이 준비되기 전이면 첫 시도가 실패할 수 있으므로
@@ -233,6 +247,7 @@ class _SignedInGateState extends State<_SignedInGate> {
               fatGoal: goal.fat,
               goalDate: result.goalDate,
             );
+            unawaited(AnalyticsService.logOnboardingComplete());
             if (!mounted) return;
             setState(() => _onboardingCompleted = true);
           },

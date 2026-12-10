@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 // import 'ad_banner_widget.dart'; // 광고 비활성화
+import 'analytics_service.dart';
 import 'models.dart';
 import 'goal_edit_screen.dart';
 import 'food_search_screen.dart';
@@ -426,6 +427,12 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       _meals[index] = meal.copyWith(foods: [...meal.foods, ...result.foods]);
       _photoAiIntroDone = true;
     });
+    unawaited(
+      AnalyticsService.logMealLogged(
+        method: AnalyticsService.logMethodPhotoAi,
+        foodCount: result.foods.length,
+      ),
+    );
     FirestoreService.saveMealsForDate(
       _selectedDate,
       _meals,
@@ -482,6 +489,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         ),
       ),
     );
+    // 검색 화면 안의 기록(검색·직접 입력·마이 식단·영양성분표)은 경로별로
+    // 그 화면이 저장 시점에 Analytics 에 남긴다.
     if (!mounted || result == null) return;
     setState(() {
       _meals[index] = _meals[index].copyWith(foods: result);

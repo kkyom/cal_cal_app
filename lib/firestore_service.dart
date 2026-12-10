@@ -458,19 +458,24 @@ class FirestoreService {
 
   // --- 사진 AI 기록 안내 배너 ---
 
+  /// 사진 AI 안내 완료 여부를 저장하는 사용자 문서 필드.
+  /// 영양성분표 인식 이력과 무관하게 모든 사용자가 사진 AI를 처음 쓰는 것으로
+  /// 보도록, 이전 테스트 중 기록된 `photoAiIntroDone` 대신 새 키를 쓴다.
+  static const String _photoAiIntroKey = 'photoAiIntroDoneV2';
+
   /// 홈의 "사진으로 AI 기록" 배너를 닫았거나 사진으로 한 번 기록했는지.
   /// true면 배너 대신 우하단 플로팅 버튼만 보여준다.
   static bool loadPhotoAiIntroDone() =>
-      _userDoc['photoAiIntroDone'] as bool? ?? false;
+      _userDoc[_photoAiIntroKey] as bool? ?? false;
 
   static Future<void> markPhotoAiIntroDone() async {
     if (loadPhotoAiIntroDone()) return;
-    _userDoc = {..._userDoc, 'photoAiIntroDone': true};
+    _userDoc = {..._userDoc, _photoAiIntroKey: true};
     final uid = _uid;
     if (uid == null) return;
     try {
       await _userRef(uid).set(
-        {'photoAiIntroDone': true},
+        {_photoAiIntroKey: true},
         SetOptions(merge: true),
       );
     } catch (e) {

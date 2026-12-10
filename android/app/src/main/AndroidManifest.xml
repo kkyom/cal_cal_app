@@ -41,6 +41,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Firebase Analytics 는 이용약관·개인정보 처리방침 동의 전에는 수집하지 않는다.
+             동의 후(로그인 화면) 또는 로그인 상태에서 AnalyticsService.enableCollection 으로 켠다. -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
         <!-- AdMob 앱 ID. 아래 값은 Google 공식 테스트용 ID이며,
              실제 배포 전 AdMob 콘솔에서 발급받은 값으로 교체해야 함. -->
         <meta-data
