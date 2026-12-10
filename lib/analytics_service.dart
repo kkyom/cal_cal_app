@@ -104,6 +104,43 @@ class AnalyticsService {
         await a.setAnalyticsCollectionEnabled(false);
       });
 
+  /// 웰컴 화면에서 약관에 동의하고 "시작하기"로 들어왔다(게스트 시작).
+  static Future<void> logWelcomeStart() =>
+      _run('welcome_start', (a) => a.logEvent(name: 'welcome_start'));
+
+  /// 목표가 없는 대시보드의 목표 카드를 눌러 온보딩(목표 설정)을 시작했다.
+  static Future<void> logGoalSetupStart() =>
+      _run('goal_setup_start', (a) => a.logEvent(name: 'goal_setup_start'));
+
+  /// 게스트에게 로그인 유도 시트를 띄웠다. [source] 는 `onboarding`(목표 저장
+  /// 시트), `backup_banner`(대시보드 배너), `settings` 중 하나.
+  static Future<void> logLoginPromptShown({required String source}) => _run(
+    'login_prompt_shown',
+    (a) => a.logEvent(
+      name: 'login_prompt_shown',
+      parameters: {'source': source},
+    ),
+  );
+
+  /// 로그인 유도 시트의 결과. [result] 는 `later`(닫음) 또는
+  /// `<수단>_<linked|switched|canceled|failed>`.
+  static Future<void> logLoginPromptResult({
+    required String source,
+    required String result,
+  }) => _run(
+    'login_prompt_result',
+    (a) => a.logEvent(
+      name: 'login_prompt_result',
+      parameters: {'source': source, 'result': result},
+    ),
+  );
+
+  /// 대시보드의 게스트 백업 안내 배너를 닫았다.
+  static Future<void> logBackupBannerDismissed() => _run(
+    'backup_banner_dismissed',
+    (a) => a.logEvent(name: 'backup_banner_dismissed'),
+  );
+
   /// 최초 온보딩(목표 설정) 완료.
   static Future<void> logOnboardingComplete() => _run(
     'onboarding_complete',

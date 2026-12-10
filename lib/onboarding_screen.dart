@@ -76,7 +76,14 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const int _stepCount = 5;
+  /// 목적 → 활동량 → 신체 정보 → 목표 점검.
+  /// 앞의 두 화면은 고르면 바로 넘어가고, 타이핑은 신체 정보 한 화면에 모았다.
+  static const int _stepCount = 4;
+
+  /// 고르면 바로 다음으로 넘어가는 선택형 화면(목적, 활동량)의 수.
+  static const int _choiceStepCount = 2;
+
+  static const int _bodyStep = 2;
 
   /// 입력 허용 상한(이 값 미만만 유효).
   static const int _maxAgeYears = 150;
@@ -113,7 +120,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   double? _startWeightKg;
   double? _goalWeightKg;
 
-  /// 5단계 점검 화면용 목표 날짜(4단계에서 '다음' 시 권장일로 초기화).
+  /// 점검 화면용 목표 날짜(신체 정보 화면에서 '다음' 시 권장일로 초기화).
   DateTime? _reviewGoalDate;
 
   @override
@@ -170,16 +177,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       case 0:
         return _purpose != null;
       case 1:
-        return _gender != null && _ageValid && _heightValid;
-      case 2:
         return _activity != null;
+      case _bodyStep:
+        return _gender != null &&
+            _ageValid &&
+            _heightValid &&
+            _startWeightValid &&
+            _goalWeightValid;
       case 3:
-        return _startWeightValid && _goalWeightValid;
-      case 4:
         return _reviewGoalDate != null && _computeReviewTargets() != null;
       default:
         return false;
     }
+  }
+
+  bool get _isChoiceStep => _currentStep < _choiceStepCount;
+
+  /// 선택형 화면에서 항목을 고른 직후: 선택 표시가 보일 만큼만 기다렸다가
+  /// 다음 화면으로 넘어간다("다음" 버튼을 따로 누르지 않는다).
+  void _advanceAfterPick() {
+    final step = _currentStep;
+    Future<void>.delayed(const Duration(milliseconds: 180), () {
+      if (!mounted || _currentStep != step || !_canProceed) return;
+      _goNext();
+    });
   }
 
   void _goBack() {
@@ -264,7 +285,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    if (_currentStep == 3) {
+    if (_currentStep == _bodyStep) {
       final startW = _parseStartWeight();
       final goalW = _parseGoalWeight();
       final purpose = _purpose;
@@ -346,8 +367,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _submitting = true);
     try {
       await onFinished(result);
-      // 성공하면 상위(_SignedInGate)가 화면을 대시보드로 교체하므로
-      // 여기서 _submitting 을 되돌릴 필요가 없다(위젯이 곧 dispose).
+      // 성공하면 호출부가 이 화면을 닫으므로 여기서 _submitting 을 되돌릴
+      // 필요가 없다(위젯이 곧 dispose).
     } catch (e) {
       debugPrint('온보딩 저장 실패: $e');
       if (!mounted) return;
@@ -404,6 +425,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         tooltip: '이전',
                       )
+                    // 첫 화면에서는 온보딩을 그만두고 돌아갈 수 있게 한다.
+                    : Navigator.of(context).canPop()
+                    ? IconButton(
+                        padding: EdgeInsets.zero,
+                        iconSize: 22,
+                        splashRadius: 20,
+                        onPressed: _submitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF3F5F8B),
+                        ),
+                        tooltip: '닫기',
+                      )
                     : const SizedBox.shrink(),
               ),
               const SizedBox(width: 4),
@@ -451,8 +487,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  // 1단계: 목표 설정 화면
-  Widget _buildStep1() {
+  // 1단계: 목표 설정 화면 (고르면 바로 다음으로)
+  Widget _buildPurposeStep() {
     return _OnboardingStep(
       title: '목표 설정',
       description: '칼캘을 사용하는 목표를 선택해 주세요',
@@ -464,7 +500,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _purpose == OnboardingPurpose.diet,
             label: OnboardingPurpose.diet.label,
             subtitle: '체중 감량이 목표에요',
-            onTap: (v) => setState(() => _purpose = v),
+            onTap: (v) {
+              setState(() => _purpose = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingPurpose>(
@@ -472,7 +511,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _purpose == OnboardingPurpose.maintain,
             label: OnboardingPurpose.maintain.label,
             subtitle: '현재 체중과 컨디션 유지가 목표에요',
-            onTap: (v) => setState(() => _purpose = v),
+            onTap: (v) {
+              setState(() => _purpose = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingPurpose>(
@@ -480,7 +522,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _purpose == OnboardingPurpose.leanMass,
             label: OnboardingPurpose.leanMass.label,
             subtitle: '체지방은 최소로, 근육도 천천히 증가시키고 싶어요',
-            onTap: (v) => setState(() => _purpose = v),
+            onTap: (v) {
+              setState(() => _purpose = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingPurpose>(
@@ -488,7 +533,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _purpose == OnboardingPurpose.bulk,
             label: OnboardingPurpose.bulk.label,
             subtitle: '근육 증가가 목표에요',
-            onTap: (v) => setState(() => _purpose = v),
+            onTap: (v) {
+              setState(() => _purpose = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingPurpose>(
@@ -496,115 +544,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _purpose == OnboardingPurpose.ketogenic,
             label: OnboardingPurpose.ketogenic.label,
             subtitle: '저탄수, 고지방 위주로 먹을 예정이에요',
-            onTap: (v) => setState(() => _purpose = v),
+            onTap: (v) {
+              setState(() => _purpose = v);
+              _advanceAfterPick();
+            },
           ),
         ],
       ),
     );
   }
 
-// 2단계: 기초 정보 설정 화면
-  Widget _buildStep2() {
-    final bool showAgeError =
-        _ageCtrl.text.trim().isNotEmpty && !_ageValid;
-    final bool showHeightError =
-        _heightCtrl.text.trim().isNotEmpty && !_heightValid;
-
-    return _OnboardingStep(
-      title: '기초 정보 설정',
-      description: '성별, 나이, 키를 입력해 주세요',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _BigOption<OnboardingGender>(
-            value: OnboardingGender.female,
-            selected: _gender == OnboardingGender.female,
-            label: OnboardingGender.female.label,
-            onTap: (v) => setState(() => _gender = v),
-          ),
-          const SizedBox(height: 14),
-          _BigOption<OnboardingGender>(
-            value: OnboardingGender.male,
-            selected: _gender == OnboardingGender.male,
-            label: OnboardingGender.male.label,
-            onTap: (v) => setState(() => _gender = v),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _ageCtrl,
-                  focusNode: _ageFocus,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: '나이',
-                    labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF3F5F8B),
-                    ),
-                    hintText: '만 나이',
-                    suffixText: '세',
-                    suffixStyle: const TextStyle(
-                      color: Colors.black54,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    errorText: showAgeError ? _ageErrorText : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  onChanged: _updateAge,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _heightCtrl,
-                  focusNode: _heightFocus,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  ],
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: '키',
-                    labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF3F5F8B),
-                    ),
-                    hintText: '',
-                    suffixText: 'cm',
-                    suffixStyle: const TextStyle(
-                      color: Colors.black54,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    errorText: showHeightError ? _heightErrorText : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  onChanged: _updateHeight,
-                  onSubmitted: (_) => _canProceed ? _goNext() : null,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 3단계: 평소 활동량 설정 화면
-  Widget _buildStep3() {
+  // 2단계: 평소 활동량 설정 화면 (고르면 바로 다음으로)
+  Widget _buildActivityStep() {
     return _OnboardingStep(
       title: '평소 활동량',
       description: '일상에서의 활동량을 선택해 주세요',
@@ -616,7 +567,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _activity == OnboardingActivity.veryLow,
             label: OnboardingActivity.veryLow.label,
             subtitle: '집이 좋아! 활동이 거의 없어요',
-            onTap: (v) => setState(() => _activity = v),
+            onTap: (v) {
+              setState(() => _activity = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingActivity>(
@@ -624,7 +578,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _activity == OnboardingActivity.low,
             label: OnboardingActivity.low.label,
             subtitle: '주로 앉아있는 학생, 직장인이고 주 1회 운동해요',
-            onTap: (v) => setState(() => _activity = v),
+            onTap: (v) {
+              setState(() => _activity = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingActivity>(
@@ -632,7 +589,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _activity == OnboardingActivity.normal,
             label: OnboardingActivity.normal.label,
             subtitle: '출퇴근, 주 2~3회 운동해요',
-            onTap: (v) => setState(() => _activity = v),
+            onTap: (v) {
+              setState(() => _activity = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingActivity>(
@@ -640,7 +600,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _activity == OnboardingActivity.high,
             label: OnboardingActivity.high.label,
             subtitle: '거의 매일 뛰거나 주 4~5회 운동해요',
-            onTap: (v) => setState(() => _activity = v),
+            onTap: (v) {
+              setState(() => _activity = v);
+              _advanceAfterPick();
+            },
           ),
           const SizedBox(height: 14),
           _BigOption<OnboardingActivity>(
@@ -648,93 +611,175 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _activity == OnboardingActivity.veryHigh,
             label: OnboardingActivity.veryHigh.label,
             subtitle: '운동 관련 직업, 매일 강도높게 운동해요',
-            onTap: (v) => setState(() => _activity = v),
+            onTap: (v) {
+              setState(() => _activity = v);
+              _advanceAfterPick();
+            },
           ),
         ],
       ),
     );
   }
 
-  // 4단계: 체중 입력 화면
-  Widget _buildStep4() {
+  InputDecoration _fieldDecoration({
+    required String label,
+    required String suffix,
+    String? hint,
+    String? errorText,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(
+        fontWeight: FontWeight.w700,
+        color: Color(0xFF3F5F8B),
+      ),
+      hintText: hint,
+      suffixText: suffix,
+      suffixStyle: const TextStyle(
+        color: Colors.black54,
+        fontWeight: FontWeight.w700,
+      ),
+      errorText: errorText,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      filled: true,
+      fillColor: Colors.white,
+    );
+  }
+
+  // 3단계: 신체 정보 화면 — 성별·나이·키·체중을 한 화면에서 받는다.
+  // 키보드가 한 번만 올라오고, 필드 사이는 키보드의 "다음"으로 이동한다.
+  Widget _buildBodyStep() {
     final bool isMaintain = _isMaintain;
+    final bool showAgeError = _ageCtrl.text.trim().isNotEmpty && !_ageValid;
+    final bool showHeightError =
+        _heightCtrl.text.trim().isNotEmpty && !_heightValid;
     final bool showStartError =
         _startWeightCtrl.text.trim().isNotEmpty && !_startWeightValid;
     final bool showGoalError =
         _goalWeightCtrl.text.trim().isNotEmpty && !_goalWeightValid;
+    final decimalFormatters = [
+      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+    ];
+    const decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
 
     return _OnboardingStep(
-      title: '체중 입력',
-      description: isMaintain ? '현재 체중을 입력해 주세요' : '현재 체중과 목표 체중을 입력해 주세요',
+      title: '신체 정보',
+      description: isMaintain
+          ? '성별, 나이, 키와 현재 체중을 입력해 주세요'
+          : '성별, 나이, 키와 현재·목표 체중을 입력해 주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _startWeightCtrl,
-            focusNode: _startWeightFocus,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+          Row(
+            children: [
+              Expanded(
+                child: _BigOption<OnboardingGender>(
+                  value: OnboardingGender.female,
+                  selected: _gender == OnboardingGender.female,
+                  label: OnboardingGender.female.label,
+                  onTap: (v) => setState(() => _gender = v),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BigOption<OnboardingGender>(
+                  value: OnboardingGender.male,
+                  selected: _gender == OnboardingGender.male,
+                  label: OnboardingGender.male.label,
+                  onTap: (v) => setState(() => _gender = v),
+                ),
+              ),
             ],
-            textInputAction:
-                isMaintain ? TextInputAction.done : TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: isMaintain ? '현재 체중' : '시작 체중',
-              labelStyle: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF3F5F8B),
-              ),
-              hintText: '현재 체중을 입력해주세요',
-              suffixText: 'kg',
-              suffixStyle: const TextStyle(
-                color: Colors.black54,
-                fontWeight: FontWeight.w700,
-              ),
-              errorText: showStartError ? _weightErrorText : null,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              filled: true,
-              fillColor: Colors.white,
-            ),
-            onChanged: _updateStartWeight,
-            onSubmitted: isMaintain
-                ? (_) => _canProceed ? _goNext() : null
-                : null,
           ),
-          if (!isMaintain) ...[
-            const SizedBox(height: 14),
-            TextField(
-              controller: _goalWeightCtrl,
-              focusNode: _goalWeightFocus,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: '목표 체중',
-                labelStyle: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF3F5F8B),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ageCtrl,
+                  focusNode: _ageFocus,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textInputAction: TextInputAction.next,
+                  decoration: _fieldDecoration(
+                    label: '나이',
+                    hint: '만 나이',
+                    suffix: '세',
+                    errorText: showAgeError ? _ageErrorText : null,
+                  ),
+                  onChanged: _updateAge,
+                  onSubmitted: (_) => _heightFocus.requestFocus(),
                 ),
-                hintText: '목표 체중을 입력해주세요',
-                suffixText: 'kg',
-                suffixStyle: const TextStyle(
-                  color: Colors.black54,
-                  fontWeight: FontWeight.w700,
-                ),
-                errorText: showGoalError ? _weightErrorText : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                filled: true,
-                fillColor: Colors.white,
               ),
-              onChanged: _updateGoalWeight,
-              onSubmitted: (_) => _canProceed ? _goNext() : null,
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _heightCtrl,
+                  focusNode: _heightFocus,
+                  keyboardType: decimalKeyboard,
+                  inputFormatters: decimalFormatters,
+                  textInputAction: TextInputAction.next,
+                  decoration: _fieldDecoration(
+                    label: '키',
+                    suffix: 'cm',
+                    errorText: showHeightError ? _heightErrorText : null,
+                  ),
+                  onChanged: _updateHeight,
+                  onSubmitted: (_) => _startWeightFocus.requestFocus(),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _startWeightCtrl,
+                  focusNode: _startWeightFocus,
+                  keyboardType: decimalKeyboard,
+                  inputFormatters: decimalFormatters,
+                  textInputAction: isMaintain
+                      ? TextInputAction.done
+                      : TextInputAction.next,
+                  decoration: _fieldDecoration(
+                    label: '현재 체중',
+                    suffix: 'kg',
+                    errorText: showStartError ? _weightErrorText : null,
+                  ),
+                  onChanged: _updateStartWeight,
+                  onSubmitted: (_) {
+                    if (!isMaintain) {
+                      _goalWeightFocus.requestFocus();
+                    } else if (_canProceed) {
+                      _goNext();
+                    }
+                  },
+                ),
+              ),
+              if (!isMaintain) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _goalWeightCtrl,
+                    focusNode: _goalWeightFocus,
+                    keyboardType: decimalKeyboard,
+                    inputFormatters: decimalFormatters,
+                    textInputAction: TextInputAction.done,
+                    decoration: _fieldDecoration(
+                      label: '목표 체중',
+                      suffix: 'kg',
+                      errorText: showGoalError ? _weightErrorText : null,
+                    ),
+                    onChanged: _updateGoalWeight,
+                    onSubmitted: (_) => _canProceed ? _goNext() : null,
+                  ),
+                ),
+              ],
+            ],
+          ),
           const SizedBox(height: 22),
           _HintText('다음에서 목표를 확인하고 완료할 수 있어요'),
         ],
@@ -742,8 +787,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  // 5단계: 목표 점검 화면
-  Widget _buildStep5() {
+  // 4단계: 목표 점검 화면
+  Widget _buildReviewStep() {
     final targets = _computeReviewTargets();
     final gd = _reviewGoalDate;
     final purpose = _purpose;
@@ -900,6 +945,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final String buttonText = _isLastStep ? '완료' : '다음';
+    final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return KeyboardActions(
       disableScroll: true,
@@ -924,17 +970,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     physics: const NeverScrollableScrollPhysics(),
                     onPageChanged: (i) => setState(() => _currentStep = i),
                     children: [
-                      _buildStep1(),
-                      _buildStep2(),
-                      _buildStep3(),
-                      _buildStep4(),
-                      _buildStep5(),
+                      _buildPurposeStep(),
+                      _buildActivityStep(),
+                      _buildBodyStep(),
+                      _buildReviewStep(),
                     ],
                   ),
                 ),
+                // 선택형 화면은 고르면 바로 넘어가므로 "다음" 버튼을 두지 않는다.
+                if (!_isChoiceStep)
                 SafeArea(
                   top: false,
-                  minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  // 키보드가 올라오면 "완료" 툴바가 버튼을 덮으므로 그만큼 띄운다.
+                  minimum: EdgeInsets.fromLTRB(
+                    20,
+                    0,
+                    20,
+                    keyboardOpen ? kKeyboardActionsBarHeight + 8 : 12,
+                  ),
                   child: SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(

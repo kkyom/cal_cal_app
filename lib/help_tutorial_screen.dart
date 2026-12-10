@@ -65,7 +65,7 @@ const List<_Slide> _slides = [
   ),
 ];
 
-/// 첫 실행(온보딩 직후) 및 설정 > "사용법 다시 보기"에서 띄우는 도움말 슬라이드.
+/// 설정 > "사용법 다시 보기"에서 띄우는 도움말 슬라이드.
 ///
 /// 화면 전체를 덮지 않고, 떠 있는 카드(창) 형태로 표시한다. 호출부가
 /// 어두운 배경(barrier) 위에 [Center] 등으로 띄워서 사용한다.
@@ -283,28 +283,6 @@ class _Dots extends StatelessWidget {
           ),
         );
       }),
-    );
-  }
-}
-
-/// [HelpTutorialScreen]을 화면 전체를 덮는 어두운 배경(barrier) 위에 띄운다.
-/// 라우트를 새로 push하지 않는(예: 앱 시작 게이트) 자리에서 사용한다.
-class HelpTutorialOverlay extends StatelessWidget {
-  const HelpTutorialOverlay({super.key, required this.onFinish});
-
-  final VoidCallback onFinish;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {}, // 뒤 화면 탭 차단(바깥 탭으로 닫히지 않음)
-        child: ColoredBox(
-          color: Colors.black54,
-          child: Center(child: HelpTutorialScreen(onFinish: onFinish)),
-        ),
-      ),
     );
   }
 }

@@ -24,6 +24,60 @@ enum GoalsSource { auto, manual }
 /// 없는(이 기능 출시 이전 기록) 경우로, 점을 표시하지 않는다.
 enum GoalAchievement { none, good, warn, bad }
 
+/// 게스트 기록을 다른 계정으로 옮길 때 들고 가는 스냅샷.
+///
+/// 카카오 로그인(커스텀 토큰)이나 이미 가입된 소셜 계정으로의 로그인은 uid 가
+/// 바뀌어 `linkWithCredential` 로 기록을 이어갈 수 없다. 그래서 로그인 전에
+/// 게스트 기록을 메모리로 떠 두었다가, 새 계정이 비어 있으면 [FirestoreService.init]
+/// 이 그 계정에 써 넣는다.
+class GuestDataSnapshot {
+  const GuestDataSnapshot({
+    required this.sourceUid,
+    required this.userFields,
+    required this.mealDocs,
+  });
+
+  final String sourceUid;
+
+  /// 사용자 문서에서 옮길 필드(프로필·목표·마이 식단 등).
+  final Map<String, dynamic> userFields;
+
+  /// 날짜 키 → `meals/{날짜}` 문서 내용.
+  final Map<String, Map<String, dynamic>> mealDocs;
+
+  bool get isEmpty => userFields.isEmpty && mealDocs.isEmpty;
+}
+
+/// [GuestDataSnapshot] 을 새 계정에 적용한 결과.
+enum GuestImportOutcome {
+  /// 새 계정이 비어 있어 게스트 기록을 옮겼다.
+  imported,
+
+  /// 새 계정에 이미 기록이 있어 그 기록을 쓰고, 게스트 기록은 옮기지 않았다.
+  keptExisting,
+}
+
+/// 게스트에게 "로그인하고 백업하기" 배너를 보여줄지 판단한다.
+///
+/// 잃을 기록이 생긴 뒤([minRecordedDays]일 이상 기록)에만 보여주고, 닫으면
+/// [snooze] 동안 숨기며, [maxDismissals]번 닫으면 더는 보여주지 않는다.
+bool shouldShowBackupNudge({
+  required bool isGuest,
+  required int recordedDays,
+  required int dismissCount,
+  required DateTime? lastDismissedAt,
+  required DateTime now,
+  int minRecordedDays = 3,
+  int maxDismissals = 3,
+  Duration snooze = const Duration(days: 7),
+}) {
+  if (!isGuest) return false;
+  if (recordedDays < minRecordedDays) return false;
+  if (dismissCount >= maxDismissals) return false;
+  if (lastDismissedAt == null) return true;
+  return now.difference(lastDismissedAt) >= snooze;
+}
+
 /// Firestore 기반 데이터 레이어. [StorageService](구 Hive 버전)대체
 ///
 /// 화면 코드는 대부분 동기 함수(`loadXxx`/`saveXxx`)를 그대로 호출할 수 있도록,
@@ -166,6 +220,8 @@ class FirestoreService {
     final subSnap = await _subscriptionRef(uid).get();
     _subscriptionDoc = subSnap.data() ?? {};
 
+    await _applyPendingImport(uid, ref);
+
     _userSub = ref.snapshots().listen(
       (doc) {
         _userDoc = doc.data() ?? {};
@@ -226,6 +282,129 @@ class FirestoreService {
     _goalKcalCache.clear();
   }
 
+  // --- 게스트 기록 이전 ---
+
+  /// 사용자 문서에서 새 계정으로 옮기는 필드. 닉네임·FCM 토큰·로그인 수단처럼
+  /// 계정에 묶인 값은 옮기지 않는다.
+  static const List<String> _migratableUserFields = [
+    'profile',
+    'goals',
+    'goalDateIso',
+    'onboardingCompleted',
+    'myDiet',
+    _photoAiIntroKey,
+    'reminderPromptSeen',
+    'dailyReminderEnabled',
+    'habitReminders',
+  ];
+
+  static GuestDataSnapshot? _pendingImport;
+  static GuestImportOutcome? _lastImportOutcome;
+
+  /// 지금 로그인된(게스트) 사용자의 기록을 메모리 스냅샷으로 떠 둔다.
+  /// 세션이 없으면 null.
+  static GuestDataSnapshot? exportForMigration() {
+    final uid = _uid;
+    if (uid == null) return null;
+    final userFields = <String, dynamic>{
+      for (final key in _migratableUserFields)
+        if (_userDoc[key] != null) key: _userDoc[key],
+    };
+    final mealDocs = <String, Map<String, dynamic>>{};
+    _mealsCache.forEach((key, meals) {
+      if (meals.isEmpty) return;
+      final goalKcal = _goalKcalCache[key];
+      mealDocs[key] = {
+        'entries': meals.map((m) => m.toMap()).toList(),
+        'goalKcal': ?goalKcal,
+      };
+    });
+    return GuestDataSnapshot(
+      sourceUid: uid,
+      userFields: userFields,
+      mealDocs: mealDocs,
+    );
+  }
+
+  /// 다음 [init] 에서 새 계정에 적용할 스냅샷을 걸어 둔다. uid 가 바뀌는
+  /// 로그인 직전에 부르고, 로그인이 실패하면 null 로 되돌린다.
+  static void setPendingImport(GuestDataSnapshot? snapshot) {
+    _pendingImport = snapshot;
+  }
+
+  /// 직전 계정 전환에서 게스트 기록이 어떻게 처리됐는지 한 번만 꺼내 본다.
+  static GuestImportOutcome? takeImportOutcome() {
+    final outcome = _lastImportOutcome;
+    _lastImportOutcome = null;
+    return outcome;
+  }
+
+  /// 걸어 둔 스냅샷을 방금 읽어 온 계정에 적용한다. 그 계정에 이미 기록이
+  /// 있으면(온보딩 완료 또는 식단 기록 존재) 덮어쓰지 않는다.
+  ///
+  /// 쓰기가 실패하면 예외를 던지고 스냅샷은 그대로 둔다 — 부트스트랩이 [init]
+  /// 을 재시도할 때 다시 적용된다.
+  static Future<void> _applyPendingImport(
+    String uid,
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    final pending = _pendingImport;
+    if (pending == null) return;
+    if (pending.sourceUid == uid || pending.isEmpty) {
+      _pendingImport = null;
+      return;
+    }
+    if (loadOnboardingCompleted() || hasAnyRecord()) {
+      _pendingImport = null;
+      _lastImportOutcome = GuestImportOutcome.keptExisting;
+      return;
+    }
+
+    var batch = _db.batch();
+    var ops = 0;
+    if (pending.userFields.isNotEmpty) {
+      batch.set(ref, pending.userFields, SetOptions(merge: true));
+      ops++;
+    }
+    for (final entry in pending.mealDocs.entries) {
+      batch.set(ref.collection('meals').doc(entry.key), entry.value);
+      ops++;
+      if (ops >= 400) {
+        await batch.commit();
+        batch = _db.batch();
+        ops = 0;
+      }
+    }
+    if (ops > 0) await batch.commit();
+
+    _userDoc = {..._userDoc, ...pending.userFields};
+    pending.mealDocs.forEach((key, data) {
+      _mealsCache[key] = _decodeMeals(data);
+      final goalKcal = _decodeGoalKcal(data);
+      if (goalKcal != null) _goalKcalCache[key] = goalKcal;
+    });
+    _pendingImport = null;
+    _lastImportOutcome = GuestImportOutcome.imported;
+    debugPrint('FirestoreService: 게스트 기록 ${pending.mealDocs.length}일치 이전 완료');
+  }
+
+  /// 다른 계정으로 넘어가기 직전, 남겨질 게스트 문서에서 이 기기의 리마인더
+  /// 수신을 끊는다(안 그러면 버려진 게스트 문서로도 푸시가 온다). best-effort.
+  static Future<void> detachDeviceForMigration() async {
+    final uid = _uid;
+    if (uid == null) return;
+    try {
+      await _userRef(uid)
+          .set({
+            'dailyReminderEnabled': false,
+            'fcmTokens': FieldValue.delete(),
+          }, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('FirestoreService: 게스트 기기 분리 실패(무시): $e');
+    }
+  }
+
   static void _writeUser(Map<String, dynamic> patch) {
     final uid = _uid;
     if (uid == null) return;
@@ -264,15 +443,20 @@ class FirestoreService {
 
   /// [goalKcal]은 저장 시점에 적용 중이던 목표 총 kcal 스냅샷.
   /// 월별 캘린더에서 그날의 달성 여부를 판단할 때, "지금" 목표가 아니라
-  /// 기록 당시 목표와 비교하기 위해 함께 저장한다.
+  /// 기록 당시 목표와 비교하기 위해 함께 저장한다. 아직 목표를 정하지 않은
+  /// 사용자는 null 을 넘긴다(그날은 캘린더에 달성 여부 점을 찍지 않는다).
   static void saveMealsForDate(
     DateTime date,
     List<MealEntry> meals, {
-    required double goalKcal,
+    required double? goalKcal,
   }) {
     final key = dateStorageKey(date);
     _mealsCache[key] = meals;
-    _goalKcalCache[key] = goalKcal;
+    if (goalKcal != null) {
+      _goalKcalCache[key] = goalKcal;
+    } else {
+      _goalKcalCache.remove(key);
+    }
     HomeWidgetService.requestUpdate();
     final uid = _uid;
     if (uid == null) return;
@@ -281,7 +465,7 @@ class FirestoreService {
         .doc(key)
         .set({
           'entries': meals.map((m) => m.toMap()).toList(),
-          'goalKcal': goalKcal,
+          'goalKcal': ?goalKcal,
         })
         .catchError((Object e) {
           debugPrint('FirestoreService: 식사 기록 저장 실패: $e');
@@ -304,6 +488,15 @@ class FirestoreService {
     if (meals == null) return false;
     return meals.any((m) => m.foods.isNotEmpty);
   }
+
+  /// 음식이 하나라도 기록된 날의 수.
+  static int recordedDayCount() => _mealsCache.values
+      .where((meals) => meals.any((m) => m.foods.isNotEmpty))
+      .length;
+
+  /// 지금까지 음식을 한 번이라도 기록했는지.
+  static bool hasAnyRecord() =>
+      _mealsCache.values.any((meals) => meals.any((m) => m.foods.isNotEmpty));
 
   /// 그날 기록이 없거나 목표 스냅샷이 없으면 [GoalAchievement.none].
   /// 실제 섭취 kcal과 저장 당시 목표 kcal의 차이가 ±100 이내면 [good],
@@ -448,21 +641,25 @@ class FirestoreService {
   static bool loadOnboardingCompleted() =>
       _userDoc['onboardingCompleted'] as bool? ?? false;
 
-  // --- 도움말 튜토리얼 ---
+  // --- 게스트 백업 안내 배너 ---
 
-  static bool loadHelpTutorialSeen() =>
-      _userDoc['helpTutorialSeen'] as bool? ?? false;
+  static int loadBackupNudgeDismissCount() =>
+      (_userDoc['backupNudgeDismissCount'] as num?)?.toInt() ?? 0;
 
-  /// 도움말 튜토리얼을 봤다고 표시한다. 다시 안 뜨는 게 중요하므로
-  /// (앱을 곧바로 종료해도) 서버 반영까지 기다린다.
-  static Future<void> markHelpTutorialSeen() async {
-    _userDoc = {..._userDoc, 'helpTutorialSeen': true};
-    final uid = _uid;
-    if (uid == null) return;
-    await _userRef(uid).set(
-      {'helpTutorialSeen': true},
-      SetOptions(merge: true),
-    );
+  static DateTime? loadBackupNudgeDismissedAt() {
+    final iso = _userDoc['backupNudgeDismissedAtIso'] as String?;
+    if (iso == null || iso.isEmpty) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  /// 백업 안내 배너를 닫았다. 닫은 횟수와 시각을 남겨 한동안 다시 띄우지 않는다.
+  static void dismissBackupNudge() {
+    final patch = <String, dynamic>{
+      'backupNudgeDismissCount': loadBackupNudgeDismissCount() + 1,
+      'backupNudgeDismissedAtIso': DateTime.now().toIso8601String(),
+    };
+    _userDoc = {..._userDoc, ...patch};
+    _writeUser(patch);
   }
 
   // --- 사진 AI 기록 안내 배너 ---
