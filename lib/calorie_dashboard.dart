@@ -22,24 +22,13 @@ import 'food_photo_analysis_screen.dart';
 import 'home_widget_service.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
+import 'theme/theme.dart';
 
 // --- 색상 상수 ---
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _remainColor = Color(0xFF5FE0A6);
-const Color _labelColor = Color(0xFFD9E2F2);
-const Color _carbColor = Color(0xFF34C759);
-const Color _proteinColor = Color(0xFF2196F3);
-const Color _fatColor = Color(0xFFF5A623);
-const Color _cardBgColor = Color(0xFF3F5F8B);
-const Color _overGoalColor = Color(0xFFFF6B6B);
 
 // --- 월별 캘린더 달성 여부 점 색상 ---
-const Color _achievementGoodColor = Color.fromARGB(255, 6, 229, 99);
-const Color _achievementWarnColor = Color.fromARGB(255, 255, 162, 0);
-const Color _achievementBadColor = Color.fromARGB(255, 255, 23, 2);
 
 // --- 목표일 캘린더 헤더 색상 ---
-const Color _goalCalendarHeaderColor = Color(0xFF5B8DD6);
 
 /// 날짜 네비 행에서 '캘린더' 슬롯과 동일 너비(왼쪽 여백) — 가운데 날짜가 화면 중앙에 맞도록 함
 const double _monthlyNavSlotWidth = 84;
@@ -244,11 +233,11 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
   static Color? _achievementDotColor(DateTime day) {
     switch (FirestoreService.achievementForDate(day)) {
       case GoalAchievement.good:
-        return _achievementGoodColor;
+        return AppColors.achievementGood;
       case GoalAchievement.warn:
-        return _achievementWarnColor;
+        return AppColors.achievementWarn;
       case GoalAchievement.bad:
-        return _achievementBadColor;
+        return AppColors.achievementBad;
       case GoalAchievement.none:
         return null;
     }
@@ -265,9 +254,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       helpSubtitle: '달성 여부를 한눈에 확인할 수 있어요',
       dayDotColorBuilder: _achievementDotColor,
       dotLegend: const [
-        CalendarDotLegendItem(color: _achievementGoodColor, label: '목표 달성'),
-        CalendarDotLegendItem(color: _achievementWarnColor, label: '목표 근접'),
-        CalendarDotLegendItem(color: _achievementBadColor, label: '목표 벗어남'),
+        CalendarDotLegendItem(color: AppColors.achievementGood, label: '목표 달성'),
+        CalendarDotLegendItem(color: AppColors.achievementWarn, label: '목표 근접'),
+        CalendarDotLegendItem(color: AppColors.achievementBad, label: '목표 벗어남'),
       ],
     );
     if (!mounted || picked == null) return;
@@ -401,7 +390,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       lastDate: now.add(const Duration(days: 365 * 5)),
       helpText: '목표 날짜 변경하기',
       helpSubtitle: '변경한 날짜에 맞게 칼로리가 조정돼요',
-      headerColor: _goalCalendarHeaderColor,
+      headerColor: AppColors.brandGoalCalendar,
     );
 
     if (!mounted || picked == null) return;
@@ -666,19 +655,18 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         );
 
     return Scaffold(
-      backgroundColor: _bgColor,
       floatingActionButton: showPhotoFab
           ? FloatingActionButton.extended(
               onPressed: _openPhotoAi,
-              backgroundColor: _cardBgColor,
+              backgroundColor: AppColors.brandPrimary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               icon: const Icon(Icons.photo_camera_outlined),
               label: const Text(
                 '사진으로 기록',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.semibold),
               ),
             )
           : null,
@@ -739,7 +727,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                           // TextButton(
                           //   onPressed: _openSubscription,
                           //   style: TextButton.styleFrom(
-                          //     foregroundColor: const Color(0xFF3F5F8B),
+                          //     foregroundColor: AppColors.brandPrimary,
                           //     backgroundColor: const Color(
                           //       0xFF3F5F8B,
                           //     ).withValues(alpha: 0.10),
@@ -773,43 +761,50 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                 visualDensity: VisualDensity.compact,
                               ),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${_selectedDate.month}.${_selectedDate.day}',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _isSelectedToday()
-                                        ? Colors.black87
-                                        : Colors.black26,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    _isSelectedToday()
-                                        ? '오늘'
-                                        : _weekdayShortKo[_selectedDate
-                                                  .weekday -
-                                              1],
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                            // 양옆 버튼 슬롯이 고정 폭이라 360폭에서 두 자리 월
+                            // 날짜가 넘칠 수 있다. 탭 대상이 아닌 날짜 묶음만 줄인다.
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '${_selectedDate.month}.${_selectedDate.day}',
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.title,
+                                        fontWeight: AppFontWeight.heavy,
+                                        color: AppColors.textPrimary,
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _isSelectedToday()
+                                            ? AppColors.textPrimary
+                                            : AppColors.textDisabled,
+                                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                                      ),
+                                      child: Text(
+                                        _isSelectedToday()
+                                            ? '오늘'
+                                            : _weekdayShortKo[_selectedDate
+                                                      .weekday -
+                                                  1],
+                                        style: const TextStyle(
+                                          color: AppColors.textOnDark,
+                                          fontSize: AppFontSize.caption,
+                                          fontWeight: AppFontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                             IconButton(
                               onPressed: _goToNextDay,
@@ -835,10 +830,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                             ),
                             label: const Text('캘린더'),
                             style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF3F5F8B),
-                              backgroundColor: const Color(
-                                0xFF3F5F8B,
-                              ).withValues(alpha: 0.10),
+                              foregroundColor: AppColors.brandPrimary,
+                              backgroundColor: AppColors.brandPrimaryTint,
                               shape: const StadiumBorder(),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -847,8 +840,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                               minimumSize: const Size(0, 32),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               textStyle: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                                fontWeight: AppFontWeight.bold,
+                                fontSize: AppFontSize.caption,
                               ),
                             ),
                           ),
@@ -863,9 +856,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                     Text(
                       '체중 유지를 위해 힘내봐요!',
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black.withValues(alpha: 0.55),
+                        fontSize: AppFontSize.small,
+                        fontWeight: AppFontWeight.semibold,
+                        color: AppColors.textSecondary,
                       ),
                     )
                   else
@@ -878,9 +871,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                 ? '목표 날짜를 설정해 주세요'
                                 : '목표 날짜: ${_formatDate(_goalDate!)}',
                             style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black.withValues(alpha: 0.55),
+                              fontSize: AppFontSize.small,
+                              fontWeight: AppFontWeight.semibold,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ),
@@ -889,20 +882,18 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                           icon: const Icon(Icons.flag_outlined, size: 15),
                           label: const Text('목표일'),
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF3F5F8B),
-                            backgroundColor: const Color(
-                              0xFF3F5F8B,
-                            ).withValues(alpha: 0.10),
+                            foregroundColor: AppColors.brandPrimary,
+                            backgroundColor: AppColors.brandPrimaryTint,
                             shape: const StadiumBorder(),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 6,
                             ),
+                            // 보이는 알약(32)은 그대로 두고 탭 영역만 48 로 넓힌다.
                             minimumSize: const Size(0, 32),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             textStyle: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+                              fontWeight: AppFontWeight.bold,
+                              fontSize: AppFontSize.caption,
                             ),
                           ),
                         ),
@@ -963,8 +954,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                       const Text(
                         '식단 기록',
                         style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.bold,
                           color: Colors.black,
                         ),
                       ),
@@ -978,8 +969,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                             style: TextButton.styleFrom(
                               foregroundColor: Colors.red,
                               textStyle: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                                fontWeight: AppFontWeight.semibold,
+                                fontSize: AppFontSize.body,
                               ),
                             ),
                           ),
@@ -989,7 +980,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                             icon: Icon(
                               _reorderMode ? Icons.check : Icons.swap_vert,
                             ),
-                            color: _cardBgColor,
+                            color: AppColors.brandPrimary,
                             tooltip: _reorderMode ? '완료' : '순서 변경',
                           ),
                         ],
@@ -1080,7 +1071,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
   }
 }
 
-
 // --- 대시보드 카드 위젯 ---
 class _DashboardCard extends StatelessWidget {
   final MacroData data;
@@ -1116,7 +1106,7 @@ class _DashboardCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 12, 16, 18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: Colors.black12, width: 1.5),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -1141,8 +1131,8 @@ class _DashboardCard extends StatelessWidget {
               style: TextButton.styleFrom(
                 foregroundColor: Colors.white70,
                 textStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
+                  fontSize: AppFontSize.small,
+                  fontWeight: AppFontWeight.heavy,
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               ),
@@ -1163,21 +1153,21 @@ class _DashboardCard extends StatelessWidget {
             text: TextSpan(
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
+                fontSize: AppFontSize.headline,
+                fontWeight: AppFontWeight.semibold,
               ),
               children: [
                 TextSpan(
                   text: data.intakeKcal.toStringAsFixed(0),
                   style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
+                    fontSize: AppFontSize.hero,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
                 const TextSpan(text: " / "),
                 TextSpan(
                   text: "$totalKcal kcal",
-                  style: const TextStyle(fontSize: 20, color: Colors.white70),
+                  style: const TextStyle(fontSize: AppFontSize.headline, color: AppColors.textOnDarkMuted),
                 ),
               ],
             ),
@@ -1216,9 +1206,9 @@ class _DashboardCard extends StatelessWidget {
                   ? "${data.overKcal.toStringAsFixed(0)}kcal 더 먹었어요"
                   : "${data.remainKcal.toStringAsFixed(0)}kcal 더 먹을 수 있어요",
               style: const TextStyle(
-                color: _remainColor,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+                color: AppColors.statusRemain,
+                fontSize: AppFontSize.body,
+                fontWeight: AppFontWeight.semibold,
               ),
             ),
           ),
@@ -1229,21 +1219,21 @@ class _DashboardCard extends StatelessWidget {
             title: "탄수화물",
             value: carbGram,
             target: carbGoal,
-            color: _carbColor,
+            color: AppColors.macroCarb,
           ),
           const SizedBox(height: 12),
           _MacroRow(
             title: "단백질",
             value: proteinGram,
             target: proteinGoal,
-            color: _proteinColor,
+            color: AppColors.macroProtein,
           ),
           const SizedBox(height: 12),
           _MacroRow(
             title: "지방",
             value: fatGram,
             target: fatGoal,
-            color: _fatColor,
+            color: AppColors.macroFat,
           ),
         ],
       ),
@@ -1269,10 +1259,10 @@ class _FirstRecordCard extends StatelessWidget {
         const Text(
           '오늘 먹은 음식을\n기록해 보세요',
           style: TextStyle(
-            color: Color(0xFF1F2A3A),
-            fontSize: 26,
+            color: AppColors.textInk,
+            fontSize: AppFontSize.display,
             height: 1.25,
-            fontWeight: FontWeight.w800,
+            fontWeight: AppFontWeight.heavy,
           ),
         ),
         const SizedBox(height: 20),
@@ -1322,26 +1312,26 @@ class _FirstRecordTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color fg = filled ? Colors.white : const Color(0xFF1F2A3A);
+    final Color fg = filled ? AppColors.textOnDark : AppColors.textInk;
     return Material(
-      color: filled ? _cardBgColor : Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      color: filled ? AppColors.brandPrimary : AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 26, color: filled ? Colors.white : _cardBgColor),
+              Icon(icon, size: 26, color: filled ? AppColors.textOnDark : AppColors.brandPrimary),
               const SizedBox(height: 22),
               Text(
                 label,
                 style: TextStyle(
                   color: fg,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontSize: AppFontSize.body,
+                  fontWeight: AppFontWeight.heavy,
                 ),
               ),
               const SizedBox(height: 3),
@@ -1349,7 +1339,7 @@ class _FirstRecordTile extends StatelessWidget {
                 caption,
                 style: TextStyle(
                   color: fg.withValues(alpha: 0.6),
-                  fontSize: 12.5,
+                  fontSize: AppFontSize.caption,
                 ),
               ),
             ],
@@ -1383,15 +1373,15 @@ class _NoGoalCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
       decoration: BoxDecoration(
-        color: _cardBgColor,
-        borderRadius: BorderRadius.circular(24),
+        color: AppColors.brandPrimary,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
             '이 날 먹은 칼로리',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.caption),
           ),
           const SizedBox(height: 4),
           RichText(
@@ -1401,13 +1391,13 @@ class _NoGoalCard extends StatelessWidget {
                 TextSpan(
                   text: intakeKcal.toStringAsFixed(0),
                   style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
+                    fontSize: AppFontSize.hero,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
                 const TextSpan(
                   text: ' kcal',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.semibold),
                 ),
               ],
             ),
@@ -1417,7 +1407,7 @@ class _NoGoalCard extends StatelessWidget {
             '탄수화물 ${carbGram.toStringAsFixed(0)}g · '
             '단백질 ${proteinGram.toStringAsFixed(0)}g · '
             '지방 ${fatGram.toStringAsFixed(0)}g',
-            style: const TextStyle(color: _labelColor, fontSize: 13),
+            style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 18),
           Container(height: 1, color: Colors.white24),
@@ -1426,30 +1416,30 @@ class _NoGoalCard extends StatelessWidget {
             '하루에 얼마나 먹어야 할까요?',
             style: TextStyle(
               color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+              fontSize: AppFontSize.body,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
           const SizedBox(height: 4),
           const Text(
             '몇 가지만 알려주시면 내 몸에 맞는 하루 목표를 계산해 드려요',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 14),
           SizedBox(
-            height: 50,
+            height: AppSizes.primaryButtonHeight,
             child: ElevatedButton(
               onPressed: onSetGoal,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _remainColor,
-                foregroundColor: const Color(0xFF1F2D3D),
+                backgroundColor: AppColors.statusRemain,
+                foregroundColor: AppColors.textInk,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
+                  fontSize: AppFontSize.body,
+                  fontWeight: AppFontWeight.heavy,
                 ),
               ),
               child: const Text('내 목표 계산하기 · 1분'),
@@ -1480,17 +1470,17 @@ class _BackupBanner extends StatelessWidget {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE0E0E0), width: 1.2),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: const BorderSide(color: AppColors.borderDefault, width: 1.2),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
           child: Row(
             children: [
-              const Icon(Icons.cloud_upload_outlined, color: _cardBgColor),
+              const Icon(Icons.cloud_upload_outlined, color: AppColors.brandPrimary),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -1500,14 +1490,14 @@ class _BackupBanner extends StatelessWidget {
                       '$recordedDays일치 기록이 이 기기에만 있어요',
                       style: const TextStyle(
                         color: Colors.black87,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                     const SizedBox(height: 2),
                     const Text(
                       '로그인하고 안전하게 백업하세요',
-                      style: TextStyle(color: Colors.black54, fontSize: 13),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.small),
                     ),
                   ],
                 ),
@@ -1538,10 +1528,10 @@ class _PhotoAiBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: _cardBgColor,
-      borderRadius: BorderRadius.circular(16),
+      color: AppColors.brandPrimary,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
@@ -1570,14 +1560,14 @@ class _PhotoAiBanner extends StatelessWidget {
                       '사진으로 AI 기록',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                     SizedBox(height: 2),
                     Text(
                       '음식 사진 한 장이면 칼로리를 계산해요',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
                     ),
                   ],
                 ),
@@ -1620,26 +1610,29 @@ class _MealItem extends StatelessWidget {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
         title: const Text(
           '식사 삭제',
           style: TextStyle(
-            color: Color(0xFF3F5F8B),
-            fontWeight: FontWeight.bold,
+            color: AppColors.brandPrimary,
+            fontWeight: AppFontWeight.bold,
           ),
         ),
         content: const Text(
           '삭제하시겠습니까?',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: AppFontWeight.bold),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF767474).withValues(alpha: 0.8),
-              textStyle: const TextStyle(fontWeight: FontWeight.bold),
+              foregroundColor: AppColors.textNeutralAction80,
+              textStyle: const TextStyle(
+                fontSize: AppFontSize.body,
+                fontWeight: AppFontWeight.bold,
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             child: const Text('아니오'),
@@ -1647,10 +1640,13 @@ class _MealItem extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF3F5F8B).withValues(alpha: 0.8),
-              textStyle: const TextStyle(fontWeight: FontWeight.bold),
+              foregroundColor: AppColors.brandPrimary80,
+              textStyle: const TextStyle(
+                fontSize: AppFontSize.body,
+                fontWeight: AppFontWeight.bold,
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             child: const Text('예'),
@@ -1674,33 +1670,30 @@ class _MealItem extends StatelessWidget {
   Future<void> _showMealActions(BuildContext context) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Color(0xFF3F5F8B)),
+              leading: const Icon(Icons.edit_outlined, color: AppColors.brandPrimary),
               title: const Text(
                 '이름 변경',
                 style: TextStyle(
-                  color: Color(0xFF3F5F8B),
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.brandPrimary,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
               onTap: () => Navigator.pop(ctx, 'rename'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: _overGoalColor),
+              // 흰 시트 위 글자라 대비 4.5:1 이상인 위험 색을 쓴다.
+              leading: const Icon(Icons.delete_outline, color: AppColors.textDanger),
               title: const Text(
                 '삭제',
                 style: TextStyle(
-                  color: _overGoalColor,
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDanger,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
               onTap: () => Navigator.pop(ctx, 'delete'),
@@ -1730,8 +1723,8 @@ class _MealItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E0E0), width: 1.2),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.borderDefault, width: 1.2),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
@@ -1746,8 +1739,8 @@ class _MealItem extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0F4FA),
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.bgIconTile,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: const Icon(
                 Icons.restaurant_menu,
@@ -1760,8 +1753,8 @@ class _MealItem extends StatelessWidget {
               child: Text(
                 meal.name,
                 style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontSize: AppFontSize.body,
+                  fontWeight: AppFontWeight.semibold,
                   color: Colors.black,
                 ),
               ),
@@ -1769,9 +1762,9 @@ class _MealItem extends StatelessWidget {
             Text(
               meal.kcal > 0 ? '${meal.kcal.toStringAsFixed(0)} kcal' : '- kcal',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 color: Colors.black45,
-                fontWeight: FontWeight.w500,
+                fontWeight: AppFontWeight.semibold,
               ),
             ),
             const SizedBox(width: 4),
@@ -1823,12 +1816,12 @@ class _MealNameEditDialogState extends State<_MealNameEditDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
       title: const Text(
         '이름 변경',
         style: TextStyle(
-          color: Color(0xFF3F5F8B),
-          fontWeight: FontWeight.bold,
+          color: AppColors.brandPrimary,
+          fontWeight: AppFontWeight.bold,
         ),
       ),
       content: TextField(
@@ -1843,10 +1836,13 @@ class _MealNameEditDialogState extends State<_MealNameEditDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF767474).withValues(alpha: 0.8),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
+            foregroundColor: AppColors.textNeutralAction80,
+            textStyle: const TextStyle(
+              fontSize: AppFontSize.body,
+              fontWeight: AppFontWeight.bold,
+            ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           child: const Text('취소'),
@@ -1854,10 +1850,13 @@ class _MealNameEditDialogState extends State<_MealNameEditDialog> {
         TextButton(
           onPressed: _submit,
           style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF3F5F8B).withValues(alpha: 0.8),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
+            foregroundColor: AppColors.brandPrimary80,
+            textStyle: const TextStyle(
+              fontSize: AppFontSize.body,
+              fontWeight: AppFontWeight.bold,
+            ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           child: const Text('저장'),
@@ -1886,7 +1885,7 @@ class _MacroBadge extends StatelessWidget {
         color: active
             ? Colors.white.withValues(alpha: 0.18)
             : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         children: [
@@ -1894,14 +1893,14 @@ class _MacroBadge extends StatelessWidget {
             label,
             style: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
+              fontWeight: AppFontWeight.semibold,
+              fontSize: AppFontSize.caption,
             ),
           ),
           const SizedBox(width: 4),
           Text(
             "${percent.toStringAsFixed(0)}%",
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: const TextStyle(color: AppColors.textOnDark, fontSize: AppFontSize.caption),
           ),
         ],
       ),
@@ -1935,19 +1934,19 @@ class _MacroRow extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: const TextStyle(color: AppColors.textOnDark, fontSize: AppFontSize.small),
             ),
             RichText(
               text: TextSpan(
-                style: const TextStyle(color: _labelColor, fontSize: 13),
+                style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
                 children: [
                   TextSpan(
                     text: value.toStringAsFixed(0),
                     style: TextStyle(
-                      color: isOverGoal ? _overGoalColor : _labelColor,
+                      color: isOverGoal ? AppColors.statusOver : AppColors.textMacroLabel,
                       fontWeight: isOverGoal
-                          ? FontWeight.w700
-                          : FontWeight.normal,
+                          ? AppFontWeight.bold
+                          : AppFontWeight.regular,
                     ),
                   ),
                   TextSpan(text: " / ${target.toStringAsFixed(0)}g"),
@@ -1958,7 +1957,7 @@ class _MacroRow extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         ClipRRect(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           child: LinearProgressIndicator(
             value: ratio,
             minHeight: 8,

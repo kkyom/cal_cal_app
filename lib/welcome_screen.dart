@@ -6,8 +6,7 @@ import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'login_screen.dart';
 import 'service_consent.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 /// 앱 최초 진입 화면. 로그인 없이 "시작하기" 한 번으로 바로 기록을 해볼 수 있게
 /// 한다(약관 동의 뒤 조용히 익명 로그인). 이미 계정이 있는 사람은 아래 링크로
@@ -56,7 +55,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -74,15 +72,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         const Icon(
                           Icons.local_fire_department_rounded,
                           size: 64,
-                          color: _primaryColor,
+                          color: AppColors.brandPrimary,
                         ),
                         const SizedBox(height: 16),
                         const Text(
                           '칼캘\n칼로리 캘린더',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
+                            fontSize: AppFontSize.display,
+                            fontWeight: AppFontWeight.heavy,
                             color: Colors.black87,
                           ),
                         ),
@@ -90,7 +88,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         const Text(
                           '사진 한 장으로 오늘 먹은 걸 기록해 보세요',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, color: Colors.black54),
+                          style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
                         ),
                         const SizedBox(height: 40),
                         if (_error != null) ...[
@@ -99,7 +97,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.redAccent,
-                              fontSize: 13,
+                              fontSize: AppFontSize.small,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -109,14 +107,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           child: ElevatedButton(
                             onPressed: _loading ? null : _start,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _primaryColor,
+                              backgroundColor: AppColors.brandPrimary,
                               foregroundColor: Colors.white,
-                              disabledBackgroundColor: _primaryColor.withValues(
+                              disabledBackgroundColor: AppColors.brandPrimary.withValues(
                                 alpha: 0.6,
                               ),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
                               ),
                             ),
                             child: _loading
@@ -131,8 +129,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 : const Text(
                                     '시작하기',
                                     style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
+                                      fontSize: AppFontSize.body,
+                                      fontWeight: AppFontWeight.heavy,
                                     ),
                                   ),
                           ),
@@ -146,8 +144,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           child: const Text(
                             '이미 계정이 있어요',
                             style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontSize: AppFontSize.body,
+                              fontWeight: AppFontWeight.semibold,
                             ),
                           ),
                         ),

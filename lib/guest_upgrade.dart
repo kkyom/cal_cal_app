@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 /// 게스트 → 로그인 전환 시도의 결과.
 enum GuestUpgradeResult {
@@ -43,11 +42,7 @@ Future<GuestUpgradeResult> runGuestUpgrade(
   unawaited(AnalyticsService.logLoginPromptShown(source: source));
   final choice = await showModalBottomSheet<String>(
     context: context,
-    backgroundColor: Colors.white,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (_) => _GuestUpgradeSheet(
       title: title,
       message: message,
@@ -200,20 +195,20 @@ class _GuestUpgradeSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDDDDDD),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppColors.borderStrong,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
             ),
             const SizedBox(height: 20),
             Text(
               title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.heavy),
             ),
             const SizedBox(height: 8),
             Text(
               message,
-              style: const TextStyle(fontSize: 13, color: Colors.black54),
+              style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
             _UpgradeButton(
@@ -221,7 +216,7 @@ class _GuestUpgradeSheet extends StatelessWidget {
               icon: Icons.g_mobiledata_rounded,
               backgroundColor: Colors.white,
               foregroundColor: Colors.black87,
-              borderColor: const Color(0xFFDDDDDD),
+              borderColor: AppColors.borderStrong,
               onPressed: () => Navigator.pop(context, 'google'),
             ),
             const SizedBox(height: 10),
@@ -236,7 +231,7 @@ class _GuestUpgradeSheet extends StatelessWidget {
             _UpgradeButton(
               label: '카카오로 로그인',
               icon: Icons.chat_bubble_rounded,
-              backgroundColor: const Color(0xFFFEE500),
+              backgroundColor: AppColors.kakaoYellow,
               foregroundColor: Colors.black87,
               onPressed: () => Navigator.pop(context, 'kakao'),
             ),
@@ -244,8 +239,8 @@ class _GuestUpgradeSheet extends StatelessWidget {
               const SizedBox(height: 10),
               _UpgradeButton(
                 label: laterLabel,
-                backgroundColor: const Color(0xFFEDEDED),
-                foregroundColor: _primaryColor,
+                backgroundColor: AppColors.bgField,
+                foregroundColor: AppColors.brandPrimary,
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -277,7 +272,7 @@ class _UpgradeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final borderColor = this.borderColor;
     return SizedBox(
-      height: 50,
+      height: AppSizes.primaryButtonHeight,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
@@ -285,7 +280,7 @@ class _UpgradeButton extends StatelessWidget {
           foregroundColor: foregroundColor,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             side: borderColor != null
                 ? BorderSide(color: borderColor)
                 : BorderSide.none,
@@ -298,9 +293,16 @@ class _UpgradeButton extends StatelessWidget {
               Icon(icon, size: 22),
               const SizedBox(width: 8),
             ],
-            Text(
-              label,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: AppFontSize.body,
+                  fontWeight: AppFontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),

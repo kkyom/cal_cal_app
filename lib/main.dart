@@ -19,6 +19,7 @@ import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
 import 'notification_service.dart';
 import 'push_notification_service.dart';
+import 'theme/theme.dart';
 import 'welcome_screen.dart';
 // import 'subscription_service.dart'; // 결제 비활성화
 
@@ -60,10 +61,7 @@ class MyApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F5F8B)),
-      ),
+      theme: AppTheme.light(),
       // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다.
       home: const ConnectivityGate(child: ForceUpdateGate(child: AuthGate())),
     );
@@ -202,8 +200,9 @@ class _LoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: Color(0xFFF2F2F2),
-      body: Center(child: CircularProgressIndicator(color: Color(0xFF3F5F8B))),
+      body: Center(
+        child: CircularProgressIndicator(color: AppColors.brandPrimary),
+      ),
     );
   }
 }
@@ -218,7 +217,6 @@ class _BootstrapErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -228,7 +226,11 @@ class _BootstrapErrorScreen extends StatelessWidget {
               const Text(
                 '내 정보를 불러오지 못했어요.\n네트워크 상태를 확인하고 다시 시도해 주세요.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, height: 1.5, color: Colors.black54),
+                style: TextStyle(
+                  fontSize: AppFontSize.body,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 20),
               FilledButton(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
+import 'theme/theme.dart';
 
 /// [KeyboardActions] 기본 툴바 높이 (`keyboard_actions` 패키지의 `_kBarSize`).
 const double kKeyboardActionsBarHeight = 45.0;
@@ -11,14 +12,14 @@ const double kKeyboardActionsBarHeight = 45.0;
 KeyboardActionsConfig buildKeyboardActionsConfig(List<FocusNode> focusNodes) {
   return KeyboardActionsConfig(
     keyboardActionsPlatform: KeyboardActionsPlatform.ALL,
-    keyboardBarColor: const Color(0xFFE7ECF3),
+    keyboardBarColor: AppColors.bgKeyboardBar,
     nextFocus: true,
     defaultDoneWidget: const Text(
       '완료',
       style: TextStyle(
-        color: Color(0xFF3F5F8B),
-        fontWeight: FontWeight.bold,
-        fontSize: 15,
+        color: AppColors.brandPrimary,
+        fontWeight: AppFontWeight.bold,
+        fontSize: AppFontSize.body,
       ),
     ),
     actions: focusNodes

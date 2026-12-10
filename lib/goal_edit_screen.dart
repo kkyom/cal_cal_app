@@ -7,6 +7,7 @@ import 'keyboard_actions_config.dart';
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'firestore_service.dart';
+import 'theme/theme.dart';
 
 // --- 목표 데이터 모델 ---
 class GoalData {
@@ -88,15 +89,14 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
         _fatFocus,
       ]),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF2F2F2),
         appBar: AppBar(
-          title: const Text(
-            '목표 수정',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          title: const Text('목표 수정'),
+          // 테마 기본 제목색(검정)을 쓰지 않고 네이비 바탕에 맞춘다.
+          titleTextStyle: AppTextStyles.title.copyWith(
+            color: AppColors.textOnDark,
           ),
-          backgroundColor: const Color(0xFF3F5F8B),
+          backgroundColor: AppColors.brandPrimary,
           foregroundColor: Colors.white,
-          elevation: 0,
         ),
         // 광고 비활성화로 배너 바 임시 제거
         // bottomNavigationBar: SafeArea(
@@ -120,8 +120,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                   horizontal: 20,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3F5F8B),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.brandPrimary,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -139,15 +139,18 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                   children: [
                     const Text(
                       '총 목표 칼로리',
-                      style: TextStyle(color: Colors.white, fontSize: 14),
+                      style: TextStyle(
+                        color: AppColors.textOnDark,
+                        fontSize: AppFontSize.small,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       '$_totalKcal kcal',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
+                        fontSize: AppFontSize.hero,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                     // const SizedBox(height: 6),
@@ -167,7 +170,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                 controller: _carbCtrl,
                 focusNode: _carbFocus,
                 onChanged: (_) => _onChanged(),
-                color: const Color(0xFFFFCE54),
+                color: AppColors.goalBarCarb,
               ),
               const SizedBox(height: 12),
               _MacroField(
@@ -176,7 +179,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                 controller: _proteinCtrl,
                 focusNode: _proteinFocus,
                 onChanged: (_) => _onChanged(),
-                color: const Color(0xFFF6D55C),
+                color: AppColors.goalBarProtein,
               ),
               const SizedBox(height: 12),
               _MacroField(
@@ -185,7 +188,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                 controller: _fatCtrl,
                 focusNode: _fatFocus,
                 onChanged: (_) => _onChanged(),
-                color: const Color(0xFF4B89DC),
+                color: AppColors.goalBarFat,
               ),
 
               const SizedBox(height: 32),
@@ -198,17 +201,20 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF3F5F8B),
+                  backgroundColor: AppColors.brandPrimary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
+                  minimumSize: const Size.fromHeight(
+                    AppSizes.primaryButtonHeight,
+                  ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   elevation: 2,
                 ),
                 child: const Text(
                   '저장',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.bold),
                 ),
               ),
 
@@ -222,31 +228,30 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                     builder: (ctx) => AlertDialog(
                       backgroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
                       ),
                       title: const Text(
                         '목표 재설정',
                         style: TextStyle(
-                          color: Color(0xFF3F5F8B),
-                          fontWeight: FontWeight.bold,
+                          color: AppColors.brandPrimary,
+                          fontWeight: AppFontWeight.bold,
                         ),
                       ),
                       content: const Text(
                         '목표 설정을 처음부터 다시 해볼까요?',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: TextStyle(fontWeight: AppFontWeight.bold),
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, false),
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(
-                              0xFF767474,
-                            ).withValues(alpha: 0.8),
+                            foregroundColor: AppColors.textNeutralAction80,
                             textStyle: const TextStyle(
-                              fontWeight: FontWeight.bold,
+                              fontSize: AppFontSize.body,
+                              fontWeight: AppFontWeight.bold,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
                           ),
                           child: const Text('아니오'),
@@ -254,14 +259,13 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, true),
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(
-                              0xFF3F5F8B,
-                            ).withValues(alpha: 0.8),
+                            foregroundColor: AppColors.brandPrimary80,
                             textStyle: const TextStyle(
-                              fontWeight: FontWeight.bold,
+                              fontSize: AppFontSize.body,
+                              fontWeight: AppFontWeight.bold,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
                           ),
                           child: const Text('예'),
@@ -302,19 +306,22 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                   );
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF3F5F8B),
+                  foregroundColor: AppColors.brandPrimary,
                   side: BorderSide(
-                    color: const Color(0xFF3F5F8B).withValues(alpha: 0.45),
+                    color: AppColors.brandPrimary45,
                     width: 1.4,
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 14),
+                  minimumSize: const Size.fromHeight(
+                    AppSizes.primaryButtonHeight,
+                  ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                 ),
                 child: const Text(
                   '처음부터 목표 다시 설정하기',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.heavy),
                 ),
               ),
             ],
@@ -348,7 +355,7 @@ class _MacroField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -364,7 +371,7 @@ class _MacroField extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(AppRadius.xs),
             ),
           ),
           const SizedBox(width: 14),
@@ -375,14 +382,14 @@ class _MacroField extends StatelessWidget {
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                    fontSize: AppFontSize.body,
+                    fontWeight: AppFontWeight.semibold,
                     color: Colors.black87,
                   ),
                 ),
                 Text(
                   '1g당 ${kcalPerGram}kcal',
-                  style: const TextStyle(fontSize: 11, color: Colors.black38),
+                  style: const TextStyle(fontSize: AppFontSize.caption, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -400,20 +407,20 @@ class _MacroField extends StatelessWidget {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
               ],
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.semibold),
               decoration: InputDecoration(
                 suffixText: 'g',
                 suffixStyle: const TextStyle(
                   color: Colors.black54,
-                  fontSize: 14,
+                  fontSize: AppFontSize.small,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   borderSide: const BorderSide(
-                    color: Color(0xFF3F5F8B),
+                    color: AppColors.brandPrimary,
                     width: 2,
                   ),
                 ),

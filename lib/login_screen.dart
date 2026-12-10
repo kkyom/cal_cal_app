@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'service_consent.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 /// 이미 계정이 있는 사람이 웰컴 화면에서 들어오는 로그인 화면.
 /// Google / Apple / Kakao 중 하나로 로그인해 기존 기록을 불러온다.
@@ -63,11 +62,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF2F2F2),
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
       ),
       body: SafeArea(
         child: Center(
@@ -86,15 +82,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Icon(
                           Icons.local_fire_department_rounded,
                           size: 64,
-                          color: _primaryColor,
+                          color: AppColors.brandPrimary,
                         ),
                         const SizedBox(height: 16),
                         const Text(
                           '칼캘\n칼로리 캘린더',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
+                            fontSize: AppFontSize.display,
+                            fontWeight: AppFontWeight.heavy,
                             color: Colors.black87,
                           ),
                         ),
@@ -102,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Text(
                           '로그인하면 이전에 쓰던 기록을\n그대로 불러와요',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, color: Colors.black54),
+                          style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
                         ),
                         const SizedBox(height: 40),
                         if (_error != null) ...[
@@ -111,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.redAccent,
-                              fontSize: 13,
+                              fontSize: AppFontSize.small,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -121,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           icon: Icons.g_mobiledata_rounded,
                           backgroundColor: Colors.white,
                           foregroundColor: Colors.black87,
-                          borderColor: const Color(0xFFDDDDDD),
+                          borderColor: AppColors.borderStrong,
                           loading: _loading,
                           onPressed: () =>
                               _handleWithConsent(AuthService.signInWithGoogle),
@@ -140,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         _LoginButton(
                           label: '카카오로 로그인',
                           icon: Icons.chat_bubble_rounded,
-                          backgroundColor: const Color(0xFFFEE500),
+                          backgroundColor: AppColors.kakaoYellow,
                           foregroundColor: Colors.black87,
                           loading: _loading,
                           onPressed: () =>
@@ -185,7 +181,7 @@ class _LoginButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: AppSizes.primaryButtonHeight,
       child: ElevatedButton(
         onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
@@ -194,7 +190,7 @@ class _LoginButton extends StatelessWidget {
           elevation: 0,
           disabledBackgroundColor: backgroundColor.withValues(alpha: 0.6),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             side: borderColor != null
                 ? BorderSide(color: borderColor!)
                 : BorderSide.none,
@@ -214,11 +210,15 @@ class _LoginButton extends StatelessWidget {
                 children: [
                   Icon(icon, size: 22),
                   const SizedBox(width: 8),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.bold,
+                      ),
                     ),
                   ),
                 ],

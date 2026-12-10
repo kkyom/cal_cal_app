@@ -5,6 +5,7 @@ import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'models.dart';
 import 'responsive_content.dart';
+import 'theme/theme.dart';
 
 String _fmt(double v) {
   if (v.isNaN || v.isInfinite) return '0';
@@ -53,7 +54,6 @@ class _MyDietScreenState extends State<MyDietScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios,
@@ -64,11 +64,6 @@ class _MyDietScreenState extends State<MyDietScreen> {
         ),
         title: const Text(
           '마이 식단',
-          style: TextStyle(
-            color: Colors.black87,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
         ),
         centerTitle: true,
       ),
@@ -94,9 +89,9 @@ class _MyDietScreenState extends State<MyDietScreen> {
                   return Container(
                     padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8F8F8),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFEEEEEE)),
+                      color: AppColors.bgSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.borderSubtle),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -104,7 +99,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
                         Expanded(
                           child: InkWell(
                             onTap: () => _openDetail(item),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 2,
@@ -117,8 +112,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
+                                      fontSize: AppFontSize.body,
+                                      fontWeight: AppFontWeight.semibold,
                                       color: Colors.black87,
                                     ),
                                   ),
@@ -128,17 +123,17 @@ class _MyDietScreenState extends State<MyDietScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppFontSize.small,
                                       color: Colors.black45,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     nutritionLine,
-                                    maxLines: 1,
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: AppFontSize.caption,
                                       color: Colors.black38,
                                     ),
                                   ),
@@ -151,13 +146,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
                           onPressed: () => _remove(item),
                           icon: const Icon(
                             Icons.star,
-                            color: Color(0xFFFFC107),
+                            color: AppColors.accentStar,
                             size: 22,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
                           ),
                           tooltip: '마이 식단에서 삭제',
                         ),
@@ -180,11 +170,18 @@ class _MyDietEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.star_border, size: 56, color: Color(0xFFDDDDDD)),
+          Icon(Icons.star_border, size: 56, color: AppColors.iconEmptyState),
           SizedBox(height: 14),
-          Text(
-            '자주 먹는 음식에 별을 눌러 저장해보세요!',
-            style: TextStyle(color: Color(0xFFBBBBBB), fontSize: 15),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              '자주 먹는 음식에 별을 눌러 저장해보세요!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textPlaceholder,
+                fontSize: AppFontSize.body,
+              ),
+            ),
           ),
         ],
       ),

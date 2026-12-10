@@ -3,10 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'models.dart';
 import 'responsive_content.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
-const Color _fieldBgColor = Color(0xFFEDEDED);
+import 'theme/theme.dart';
 
 const List<String> _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -138,14 +135,9 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
         title: Text(
           _isEditing ? '알림 수정' : '알림 추가',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         actions: [
           if (_isEditing)
@@ -166,8 +158,8 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        color: _fieldBgColor,
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColors.bgField,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
@@ -194,10 +186,10 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                     ),
                     const SizedBox(height: 12),
                     Material(
-                      color: _fieldBgColor,
-                      borderRadius: BorderRadius.circular(14),
+                      color: AppColors.bgField,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                         onTap: _pickTime,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -214,12 +206,13 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                               Text(
                                 _timeLabel,
                                 style: TextStyle(
+                                  fontSize: AppFontSize.body,
                                   color: _time == null
                                       ? Colors.black45
                                       : Colors.black87,
                                   fontWeight: _time == null
-                                      ? FontWeight.w400
-                                      : FontWeight.w700,
+                                      ? AppFontWeight.regular
+                                      : AppFontWeight.bold,
                                 ),
                               ),
                             ],
@@ -232,8 +225,8 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                       '알림 받을 요일',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                        fontWeight: AppFontWeight.bold,
+                        fontSize: AppFontSize.body,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -242,20 +235,29 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                       children: List.generate(7, (i) {
                         final weekday = i + 1;
                         final selected = _weekdays.contains(weekday);
+                        // 7개가 폭 320 에 들어가야 해서 48 대신 44 로 탭 영역을 잡는다.
                         return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => _toggleWeekday(weekday),
-                          child: CircleAvatar(
-                            radius: 20,
-                            backgroundColor:
-                                selected ? _primaryColor : _fieldBgColor,
-                            child: Text(
-                              _weekdayLabels[i],
-                              style: TextStyle(
-                                color:
-                                    selected ? Colors.white : Colors.black54,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
+                          child: SizedBox.square(
+                            dimension: AppSizes.minTouchCompact,
+                            child: Center(
+                              child: CircleAvatar(
+                                radius: 20,
+                                backgroundColor: selected
+                                    ? AppColors.brandPrimary
+                                    : AppColors.bgField,
+                                child: Text(
+                                  _weekdayLabels[i],
+                                  style: TextStyle(
+                                    color: selected
+                                        ? AppColors.textOnDark
+                                        : AppColors.textSecondary,
+                                    fontWeight: selected
+                                        ? AppFontWeight.bold
+                                        : AppFontWeight.regular,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -272,16 +274,16 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                               : Icons.check_circle_outline,
                           size: 18,
                           color: _weekdays.length == 7
-                              ? _primaryColor
+                              ? AppColors.brandPrimary
                               : Colors.black38,
                         ),
                         label: Text(
                           '매일 받을래요',
                           style: TextStyle(
                             color: _weekdays.length == 7
-                                ? _primaryColor
+                                ? AppColors.brandPrimary
                                 : Colors.black45,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: AppFontWeight.semibold,
                           ),
                         ),
                       ),
@@ -296,13 +298,16 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                   child: ElevatedButton(
                     onPressed: _isValid ? _submit : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      disabledBackgroundColor: _fieldBgColor,
+                      backgroundColor: AppColors.brandPrimary,
+                      disabledBackgroundColor: AppColors.bgField,
                       foregroundColor: Colors.white,
                       disabledForegroundColor: Colors.black38,
                       padding: const EdgeInsets.symmetric(vertical: 16),
+                      minimumSize: const Size.fromHeight(
+                        AppSizes.primaryButtonHeight,
+                      ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       elevation: 0,
                     ),
@@ -365,7 +370,7 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
     final valid = _parsed != null;
     return Dialog(
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
         child: Column(
@@ -374,7 +379,7 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
           children: [
             const Text(
               '알림 받을 시간',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              style: TextStyle(fontWeight: AppFontWeight.heavy, fontSize: AppFontSize.title),
             ),
             const SizedBox(height: 20),
             Row(
@@ -397,8 +402,8 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
                   child: Text(
                     ':',
                     style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppFontSize.display,
+                      fontWeight: AppFontWeight.bold,
                       color: Colors.black38,
                     ),
                   ),
@@ -423,7 +428,7 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
                 ),
                 TextButton(
                   onPressed: valid ? _confirm : null,
-                  style: TextButton.styleFrom(foregroundColor: _primaryColor),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.brandPrimary),
                   child: const Text('확인'),
                 ),
               ],
@@ -447,27 +452,31 @@ class _PeriodToggle extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 4),
       decoration: BoxDecoration(
-        color: _fieldBgColor,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.bgField,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         children: [
           for (final pm in const [false, true])
             GestureDetector(
               onTap: () => onChanged(pm),
+              behavior: HitTestBehavior.opaque,
               child: Container(
                 width: 52,
+                constraints: const BoxConstraints(
+                  minHeight: AppSizes.minTouchCompact,
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: isPm == pm ? _primaryColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
+                  color: isPm == pm ? AppColors.brandPrimary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   pm ? '오후' : '오전',
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontSize: AppFontSize.small,
+                    fontWeight: AppFontWeight.bold,
                     color: isPm == pm ? Colors.white : Colors.black45,
                   ),
                 ),
@@ -502,23 +511,23 @@ class _TimeField extends StatelessWidget {
           keyboardType: TextInputType.number,
           maxLength: 2,
           style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
+            fontSize: AppFontSize.display,
+            fontWeight: AppFontWeight.bold,
             color: Colors.black87,
           ),
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
             counterText: '',
             filled: true,
-            fillColor: _fieldBgColor,
+            fillColor: AppColors.bgField,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: _primaryColor, width: 1.6),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.6),
             ),
           ),
         ),
@@ -526,8 +535,8 @@ class _TimeField extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontSize: AppFontSize.caption,
+            fontWeight: AppFontWeight.semibold,
             color: Colors.black45,
           ),
         ),

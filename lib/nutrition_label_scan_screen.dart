@@ -16,6 +16,7 @@ import 'nutrition_label_ocr.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
+import 'theme/theme.dart';
 
 /// `parseNutritionLabel` Cloud Function 리전.
 const String _kFirebaseFunctionsRegion = 'asia-northeast3';
@@ -456,7 +457,6 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios,
@@ -467,11 +467,6 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         ),
         title: const Text(
           '영양정보 인식',
-          style: TextStyle(
-            color: Colors.black87,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
         ),
         centerTitle: true,
       ),
@@ -497,7 +492,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
           SizedBox(height: 16),
           Text(
             '영양성분표를 AI로 인식하는 중…',
-            style: TextStyle(fontSize: 14, color: Colors.black54),
+            style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -667,13 +662,13 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 18),
                 ),
                 child: const Text(
                   '기록에 추가하기',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.bold),
                 ),
               ),
             ),
@@ -687,7 +682,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     return GestureDetector(
       onTap: () => _openImagePreview(path),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -740,9 +735,9 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         return Text(
           text,
           style: const TextStyle(
-            fontSize: 12,
-            color: Color(0xFF8A8F98),
-            fontWeight: FontWeight.w600,
+            fontSize: AppFontSize.caption,
+            color: AppColors.textHintCool,
+            fontWeight: AppFontWeight.semibold,
           ),
         );
       },
@@ -782,10 +777,10 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     return Text(
       text,
       style: const TextStyle(
-        fontSize: 12,
+        fontSize: AppFontSize.small,
         height: 1.35,
-        color: Color(0xFF3F5F8B),
-        fontWeight: FontWeight.w600,
+        color: AppColors.brandPrimary,
+        fontWeight: AppFontWeight.semibold,
       ),
     );
   }
@@ -794,17 +789,17 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     // 인식 중엔 아직 값이 안 채워진 게 당연하므로, 그 사이 뜨는 이전/기본
     // 알림(예: "인식하지 못했어요")보다 로딩 안내를 우선 보여준다.
     final (message, color) = _busy
-        ? ('영양성분표를 인식하고 있어요. 잠시만 기다려 주세요.', const Color(0xFF3F5F8B))
+        ? ('영양성분표를 인식하고 있어요. 잠시만 기다려 주세요.', AppColors.brandPrimary)
         : switch ((_error, _reading.recognizedMacroCount)) {
-            (final String e, _) => (e, const Color(0xFFB3261E)),
-            (_, 3) => ('인식된 값이 표와 같은지 확인해 주세요.', const Color(0xFF3F5F8B)),
+            (final String e, _) => (e, AppColors.textDanger),
+            (_, 3) => ('인식된 값이 표와 같은지 확인해 주세요.', AppColors.brandPrimary),
             (_, 0) => (
                 '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해 주세요.',
-                const Color(0xFFB3261E),
+                AppColors.textDanger,
               ),
             _ => (
                 '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해 주세요.',
-                const Color(0xFF9A6700),
+                AppColors.textWarning,
               ),
           };
 
@@ -812,7 +807,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -823,10 +818,10 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
             child: Text(
               message,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 1.4,
                 color: color,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppFontWeight.semibold,
               ),
             ),
           ),
@@ -881,17 +876,17 @@ final List<TextInputFormatter> _numberFormatters = [
 ];
 
 final ButtonStyle _outlinedStyle = OutlinedButton.styleFrom(
-  foregroundColor: const Color(0xFF3F5F8B),
-  side: const BorderSide(color: Color(0xFFDDE3EB)),
+  foregroundColor: AppColors.brandPrimary,
+  side: const BorderSide(color: AppColors.borderChip),
   padding: const EdgeInsets.symmetric(vertical: 12),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+  textStyle: const TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.bold),
 );
 
 InputDecoration _fieldDecoration({required String label, String? hint}) {
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
   );
 }

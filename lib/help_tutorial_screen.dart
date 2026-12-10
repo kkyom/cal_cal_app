@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-const _bg = Color(0xFFF2F2F2);
-const _primary = Color(0xFF3F5F8B);
-const _ink = Color(0xFF1F2D3D);
+import 'theme/theme.dart';
 
 /// 한 장의 도움말 슬라이드: 강조 이미지 + 창에 표시할 제목/설명.
 class _Slide {
@@ -110,8 +108,8 @@ class _HelpTutorialScreenState extends State<HelpTutorialScreen> {
     final cardHeight = (screen.height * 0.8).clamp(480.0, 720.0);
 
     return Material(
-      color: _bg,
-      borderRadius: BorderRadius.circular(28),
+      color: AppColors.bgApp,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       clipBehavior: Clip.antiAlias,
       elevation: 16,
       child: SizedBox(
@@ -125,7 +123,7 @@ class _HelpTutorialScreenState extends State<HelpTutorialScreen> {
                 onPressed: widget.onFinish,
                 child: const Text(
                   '건너뛰기',
-                  style: TextStyle(color: Colors.black54, fontSize: 15),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.body),
                 ),
               ),
             ),
@@ -147,19 +145,19 @@ class _HelpTutorialScreenState extends State<HelpTutorialScreen> {
                 child: ElevatedButton(
                   onPressed: _next,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
+                    backgroundColor: AppColors.brandPrimary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
                     elevation: 2,
                   ),
                   child: Text(
                     _isLast ? '시작하기' : '다음',
                     style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.title,
+                      fontWeight: AppFontWeight.heavy,
                     ),
                   ),
                 ),
@@ -200,7 +198,7 @@ class _SlideView extends StatelessWidget {
                     height: height,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
                         border: Border.all(
                           color: Colors.black.withValues(alpha: 0.08),
                         ),
@@ -213,7 +211,7 @@ class _SlideView extends StatelessWidget {
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
                         child: Image.asset(
                           slide.asset,
                           fit: BoxFit.cover,
@@ -237,9 +235,9 @@ class _SlideView extends StatelessWidget {
                 slide.title,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: _ink,
+                  fontSize: AppFontSize.headline,
+                  fontWeight: AppFontWeight.heavy,
+                  color: AppColors.textInk,
                 ),
               ),
               const SizedBox(height: 8),
@@ -247,7 +245,7 @@ class _SlideView extends StatelessWidget {
                 slide.body,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: AppFontSize.small,
                   height: 1.5,
                   color: Colors.black54,
                 ),
@@ -278,8 +276,8 @@ class _Dots extends StatelessWidget {
           width: active ? 22 : 8,
           height: 8,
           decoration: BoxDecoration(
-            color: active ? _primary : _primary.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(4),
+            color: active ? AppColors.brandPrimary : AppColors.brandPrimary25,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
         );
       }),

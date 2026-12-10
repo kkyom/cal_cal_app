@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-const Color _accentColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
+
+// 일·토요일 글자 색. 이 달력에서만 쓴다.
 const Color _sundayColor = Color(0xFFE0685C);
 const Color _saturdayColor = Color(0xFF5C86C9);
 
@@ -118,7 +120,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.16),
@@ -132,8 +134,10 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
           children: [
             Container(
               width: double.infinity,
-              color: widget.headerColor ?? _accentColor,
-              padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+              color: widget.headerColor ?? AppColors.brandPrimary,
+              // 닫기 버튼 탭 영역(48)이 커진 만큼 위·오른쪽 여백을 줄여
+              // 제목과 아이콘 위치를 예전과 맞춘다.
+              padding: const EdgeInsets.fromLTRB(20, 6, 6, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -144,8 +148,8 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                           child: Text(
                             widget.helpText!,
                             style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontSize: AppFontSize.title,
+                              fontWeight: AppFontWeight.heavy,
                               letterSpacing: 0.2,
                               color: Colors.white,
                             ),
@@ -153,28 +157,25 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                         )
                       else
                         const Spacer(),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => Navigator.of(context).pop(),
-                        child: const Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 20,
-                            color: Colors.white,
-                          ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: '닫기',
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: AppColors.textOnDark,
                         ),
                       ),
                     ],
                   ),
                   if (widget.helpSubtitle != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(right: 10),
                       child: Text(
                         widget.helpSubtitle!,
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                          fontSize: AppFontSize.small,
+                          fontWeight: AppFontWeight.semibold,
                           color: Colors.white.withValues(alpha: 0.8),
                         ),
                       ),
@@ -192,8 +193,8 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                       Text(
                         '${displayedMonth.year}년 ${displayedMonth.month}월',
                         style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.heavy,
                           color: Colors.black87,
                         ),
                       ),
@@ -202,7 +203,6 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                         icon: Icons.chevron_left,
                         onTap: _page > 0 ? () => _changeMonth(-1) : null,
                       ),
-                      const SizedBox(width: 4),
                       _NavButton(
                         icon: Icons.chevron_right,
                         onTap: _page < _pageCount - 1
@@ -251,8 +251,8 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                               Text(
                                 item.label,
                                 style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: AppFontSize.caption,
+                                  fontWeight: AppFontWeight.semibold,
                                   color: Colors.black45,
                                 ),
                               ),
@@ -280,21 +280,29 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    // 보이는 원은 30 으로 두고 탭 영역만 44 로 넓힌다.
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
+      customBorder: const CircleBorder(),
       onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: enabled ? _accentColor.withValues(alpha: 0.08) : null,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: enabled ? _accentColor : Colors.black26,
+      child: SizedBox.square(
+        dimension: AppSizes.minTouchCompact,
+        child: Center(
+          child: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: enabled
+                  ? AppColors.brandPrimary8
+                  : null,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: enabled ? AppColors.brandPrimary : AppColors.textDisabled,
+            ),
+          ),
         ),
       ),
     );
@@ -363,8 +371,8 @@ class _MonthView extends StatelessWidget {
                   child: Text(
                     _weekdayLabels[i],
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppFontSize.caption,
+                      fontWeight: AppFontWeight.bold,
                       color: _weekdayColor(i),
                     ),
                   ),
@@ -445,10 +453,11 @@ class _DayCell extends StatelessWidget {
       textColor = Colors.black87;
     }
 
-    return Center(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: disabled ? null : () => onSelect(day),
+    // 탭 영역을 원(36)이 아니라 칸 전체로 잡는다. 폭 360 에서 칸은 약 40×53.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: disabled ? null : () => onSelect(day),
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -458,19 +467,19 @@ class _DayCell extends StatelessWidget {
               height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: selected ? _accentColor : Colors.transparent,
+                color: selected ? AppColors.brandPrimary : Colors.transparent,
                 shape: BoxShape.circle,
                 border: (!selected && isToday)
-                    ? Border.all(color: _accentColor, width: 1.4)
+                    ? Border.all(color: AppColors.brandPrimary, width: 1.4)
                     : null,
               ),
               child: Text(
                 '${day.day}',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: AppFontSize.small,
                   fontWeight: (selected || isToday)
-                      ? FontWeight.w800
-                      : FontWeight.w500,
+                      ? AppFontWeight.heavy
+                      : AppFontWeight.semibold,
                   color: textColor,
                 ),
               ),

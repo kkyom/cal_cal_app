@@ -7,8 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'center_toast.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 /// 강제 업데이트에 쓰는 Remote Config 키.
 ///
@@ -191,8 +190,7 @@ class _ForceUpdateGateState extends State<ForceUpdateGate>
   Widget build(BuildContext context) {
     if (_checking) {
       return const Scaffold(
-        backgroundColor: Color(0xFFF2F2F2),
-        body: Center(child: CircularProgressIndicator(color: _primaryColor)),
+        body: Center(child: CircularProgressIndicator(color: AppColors.brandPrimary)),
       );
     }
     final update = _update;
@@ -235,7 +233,6 @@ class ForceUpdateScreen extends StatelessWidget {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF2F2F2),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -248,16 +245,16 @@ class ForceUpdateScreen extends StatelessWidget {
                     Icon(
                       Icons.system_update_rounded,
                       size: 64,
-                      color: _primaryColor.withValues(alpha: 0.85),
+                      color: AppColors.brandPrimary85,
                     ),
                     const SizedBox(height: 20),
                     const Text(
                       '업데이트가 필요해요',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2D3D),
+                        fontSize: AppFontSize.display,
+                        fontWeight: AppFontWeight.heavy,
+                        color: AppColors.textInk,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -265,9 +262,9 @@ class ForceUpdateScreen extends StatelessWidget {
                       message,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppFontSize.small,
                         height: 1.5,
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -275,15 +272,18 @@ class ForceUpdateScreen extends StatelessWidget {
                       width: double.infinity,
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: _primaryColor,
+                          backgroundColor: AppColors.brandPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 14),
+                          minimumSize: const Size.fromHeight(
+                            AppSizes.primaryButtonHeight,
+                          ),
                         ),
                         onPressed: () => _openStore(context),
                         child: const Text(
                           '업데이트하기',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontSize: AppFontSize.body,
+                            fontWeight: AppFontWeight.bold,
                           ),
                         ),
                       ),
