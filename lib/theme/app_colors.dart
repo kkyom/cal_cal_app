@@ -236,4 +236,25 @@ abstract final class AppColors {
 
   /// 로그인 제공자를 모를 때의 회색 배지 바탕. Figma 변수 없음.
   static const Color bgBadgeNeutral = Color(0xFFE8E8E8);
+
+  // --- 공용 컴포넌트(토스트·확인 창) ---
+
+  /// `v2/ink` 토스트 같은 짙은 남색 면. [textInk] 와 값이 같지만 글자가 아니라
+  /// 면으로 쓰므로 따로 둔다.
+  static const Color bgInverse = Color(0xFF1F2D3D);
+
+  /// `v2/neutral-button` 확인 창의 취소처럼 중립 버튼 면.
+  static const Color bgNeutralButton = Color(0xFFEEF1F5);
+
+  /// `v2/danger` 삭제·탈퇴처럼 되돌릴 수 없는 동작 버튼의 면(흰 글자 대비 4.55:1).
+  /// [statusOver] 는 흰 글자 대비가 약 3:1 이라 버튼 면으로 쓰지 않는다.
+  static const Color dangerFill = Color(0xFFD93A3F);
+
+  /// [bgInverse] 위 성공 아이콘(민트). Figma 는 `status/remain` 을 쓰지만
+  /// "남은 칼로리" 뜻과 섞이지 않게 따로 둔다.
+  static const Color onInverseSuccess = Color(0xFF5FE0A6);
+
+  /// [bgInverse] 위 오류 아이콘(코랄). Figma 는 `status/over` 를 쓰지만
+  /// "목표 초과" 뜻과 섞이지 않게 따로 둔다.
+  static const Color onInverseDanger = Color(0xFFFF6B6B);
 }

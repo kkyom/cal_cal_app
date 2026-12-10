@@ -44,7 +44,15 @@ abstract final class AppSizes {
   /// 화면 하단 주요 동작 버튼 높이.
   static const double primaryButtonHeight = 52;
 
+  /// 입력창(`AppTextField`) 칸 높이. Figma Input Field.
+  static const double inputHeight = 56;
+
+  /// 토스트 최소 높이. Figma Toast.
+  static const double toastMinHeight = 52;
+
   /// 아이콘 크기.
+  /// 16 — 13 글자 옆 안내 아이콘(입력창 오류 줄).
+  static const double iconXs = 16;
   static const double iconSm = 18;
   static const double iconMd = 22;
   static const double iconLg = 26;
