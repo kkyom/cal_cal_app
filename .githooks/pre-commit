@@ -18,6 +18,19 @@ fail() {
   exit 1
 }
 
+# git은 훅을 돌릴 때 GIT_DIR, GIT_INDEX_FILE 같은 변수를 넘긴다. flutter는
+# 자기 SDK 폴더에서 git으로 버전을 읽는데, 이 변수들이 남아 있으면 SDK가
+# 아니라 이 저장소를 보게 되어 버전이 0.0.0-unknown으로 나오고 pub 의존성
+# 해석이 실패한다(연결된 워크트리에서 커밋할 때 생긴다). 그래서 flutter만
+# 이 변수들을 지운 하위 셸에서 돌린다. 위의 git diff --cached는
+# GIT_INDEX_FILE이 필요하므로 스크립트 전체에서 지우면 안 된다.
+run_flutter() {
+  (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
+    flutter "$@"
+  )
+}
+
 # --- Flutter: Dart 코드나 의존성·분석 설정이 바뀐 경우 ---
 if echo "$staged" | grep -qE '\.dart$|^pubspec\.(yaml|lock)$|^analysis_options\.yaml$'; then
   command -v flutter >/dev/null 2>&1 || fail "flutter 명령을 찾을 수 없습니다(PATH 확인)."
@@ -26,10 +39,10 @@ if echo "$staged" | grep -qE '\.dart$|^pubspec\.(yaml|lock)$|^analysis_options\.
   fi
 
   echo "▶ flutter analyze lib test"
-  flutter analyze lib test || fail "flutter analyze에서 문제가 발견됐습니다."
+  run_flutter analyze lib test || fail "flutter analyze에서 문제가 발견됐습니다."
 
   echo "▶ flutter test"
-  flutter test || fail "flutter test가 실패했습니다."
+  run_flutter test || fail "flutter test가 실패했습니다."
 fi
 
 # --- Cloud Functions: functions/ 아래 JS가 바뀐 경우 ---
