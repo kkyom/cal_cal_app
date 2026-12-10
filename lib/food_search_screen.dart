@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 // import 'ad_banner_widget.dart'; // 광고 비활성화
+import 'analytics_service.dart';
 import 'models.dart';
 import 'firestore_service.dart';
 import 'food_item.dart';
@@ -277,6 +278,11 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
   late final List<FoodRecord> _recordedFoods;
 
+  /// 이 화면에서 새로 추가한 음식 → 추가 경로(`AnalyticsService.logMethod*`).
+  /// 저장하고 나갈 때 최종 목록에 남은 것만 경로별로 세어 Analytics 에 보낸다.
+  /// 같은 내용의 음식도 따로 세야 하므로 identity 맵을 쓴다.
+  final Map<FoodRecord, String> _addMethods = Map.identity();
+
   double? _tryParseGram(String raw) {
     final t = raw.trim().replaceAll(',', '.');
     if (t.isEmpty) return 0;
@@ -300,7 +306,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     );
 
     if (!mounted) return;
-    if (record != null) _addFood(record);
+    if (record != null) {
+      _addFood(record, method: AnalyticsService.logMethodManual);
+    }
   }
 
   /// 검색 결과가 이상할 때 남기는 문의. 유형+메모를 받아 기존 문의 메일
@@ -335,7 +343,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     );
     if (!mounted) return;
     if (record != null) {
-      _addFood(record);
+      _addFood(record, method: AnalyticsService.logMethodMyDiet);
     } else {
       // 마이 식단 화면에서 별 아이콘으로 삭제만 하고 돌아왔을 수 있으니,
       // 기록 목록의 별 아이콘 상태(저장 여부)를 다시 그려 동기화한다.
@@ -363,7 +371,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     );
 
     if (!mounted) return;
-    if (record != null) _addFood(record);
+    if (record != null) {
+      _addFood(record, method: AnalyticsService.logMethodLabelScan);
+    }
   }
 
   /// "사진 촬영"/"앨범에서 선택"을 고르는 다이얼로그. 남은 무료 횟수도
@@ -478,7 +488,13 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         numEq(aj['fatPerUnit'], bj['fatPerUnit']);
   }
 
-  void _addFood(FoodRecord food, {bool clearSearch = true}) {
+  /// [method] 기본값은 검색 결과에서 추가한 경우(검색 결과 위젯이
+  /// [OnFoodRecordAdd] 로 이 함수를 그대로 받아 쓴다).
+  void _addFood(
+    FoodRecord food, {
+    bool clearSearch = true,
+    String method = AnalyticsService.logMethodSearch,
+  }) {
     setState(() {
       final canMerge = food.sourceFoodItemJson != null &&
           food.sourceFoodItemJson!.isNotEmpty;
@@ -491,9 +507,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         final totalAmount = (existing.sourceLoggedAmount ?? 0) +
             (food.sourceLoggedAmount ?? 0);
         final item = FoodItem.fromJson(existing.sourceFoodItemJson!);
-        _recordedFoods[mergeIndex] = item.toRecord(totalAmount);
+        final merged = item.toRecord(totalAmount);
+        _recordedFoods[mergeIndex] = merged;
+        // 같은 음식을 더 먹은 것도 이번 추가로 센다(마지막 추가 경로 기준).
+        _addMethods.remove(existing);
+        _addMethods[merged] = method;
       } else {
         _recordedFoods.add(food);
+        _addMethods[food] = method;
       }
 
       if (clearSearch) {
@@ -580,6 +601,11 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   void _completeAndLeave() {
+    unawaited(
+      AnalyticsService.logMealsLoggedByMethod(
+        countAddedByMethod(_recordedFoods, _addMethods),
+      ),
+    );
     Navigator.pop(context, _recordedFoods);
   }
 
@@ -597,6 +623,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     );
     if (!mounted) return;
     if (record != null) {
+      // 양만 고친 경우에도 원래 추가 경로를 그대로 이어받는다.
+      final method = _addMethods.remove(old);
+      if (method != null) _addMethods[record] = method;
       setState(() => _recordedFoods[index] = record);
     }
   }

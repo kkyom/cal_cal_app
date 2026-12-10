@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -5,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import 'analytics_service.dart';
 import 'firestore_service.dart';
 // import 'subscription_service.dart'; // 결제 비활성화
 
@@ -46,10 +49,41 @@ class AuthService {
   /// 게스트(익명) 로그인. 로그인 없이 앱을 바로 체험할 수 있게 한다.
   /// 이후 [linkGuestWithGoogle]/[linkGuestWithApple]로 소셜 계정에 연결하면
   /// 그동안 쌓은 기록을 그대로 유지한 채 로그인 상태로 전환된다.
-  static Future<UserCredential> signInAsGuest() {
+  static Future<UserCredential> signInAsGuest() async {
     debugPrint('게스트: 익명 로그인 시작');
-    return _auth.signInAnonymously();
+    final result = await _auth.signInAnonymously();
+    _logLogin(result, 'guest');
+    return result;
   }
+
+  /// 로그인 성공을 Analytics 에 남긴다(전송 결과를 기다리지 않는다).
+  static void _logLogin(UserCredential result, String method) {
+    unawaited(
+      AnalyticsService.logLogin(method: method, isNewUser: _isNewUser(result)),
+    );
+  }
+
+  /// 이번 로그인이 계정 생성인지 판단한다.
+  ///
+  /// Kakao 는 서버(`kakaoSignIn`)가 Auth 사용자를 먼저 만든 뒤 커스텀 토큰으로
+  /// 로그인하므로 `additionalUserInfo.isNewUser` 가 항상 false 다. 그래서 계정
+  /// 생성 시각과 이번 로그인 시각이 거의 같으면 신규로 본다.
+  static bool _isNewUser(UserCredential result) {
+    if (result.additionalUserInfo?.isNewUser ?? false) return true;
+    final meta = result.user?.metadata;
+    final created = meta?.creationTime;
+    final signedIn = meta?.lastSignInTime;
+    if (created == null || signedIn == null) return false;
+    return signedIn.difference(created).abs() < const Duration(minutes: 2);
+  }
+
+  /// Auth credential 의 제공업체 ID를 Analytics 용 로그인 수단 이름으로 바꾼다.
+  static String _methodOf(AuthCredential credential) =>
+      switch (credential.providerId) {
+        'google.com' => 'google',
+        'apple.com' => 'apple',
+        final other => other,
+      };
 
   static Future<void> _ensureGoogleInitialized() async {
     if (_googleInitialized) return;
@@ -93,6 +127,7 @@ class AuthService {
     debugPrint('구글: Firebase credential 로그인');
     final result = await _auth.signInWithCredential(credential);
     debugPrint('구글: 로그인 성공 (uid: ${result.user?.uid})');
+    _logLogin(result, 'google');
     return result;
   }
 
@@ -102,7 +137,9 @@ class AuthService {
   static Future<UserCredential> linkGuestWithGoogle() async {
     final credential = await _obtainGoogleCredential();
     debugPrint('구글: 게스트 계정 연결');
-    return _linkCurrentUser(credential);
+    final result = await _linkCurrentUser(credential);
+    unawaited(AnalyticsService.logGuestLinked(method: 'google'));
+    return result;
   }
 
   /// 현재(게스트) 사용자에 [credential]을 연결한다. 세션이 없으면 그냥 로그인한다.
@@ -129,7 +166,11 @@ class AuthService {
   /// (게스트 기록은 새 계정으로 이어지지 않는다.)
   static Future<UserCredential> signInWithExistingCredential(
     AuthCredential credential,
-  ) => _auth.signInWithCredential(credential);
+  ) async {
+    final result = await _auth.signInWithCredential(credential);
+    _logLogin(result, _methodOf(credential));
+    return result;
+  }
 
   /// Apple 로그인 (iOS 필수 — 다른 소셜 로그인을 제공하면 애플 심사 정책상 필수)
   static Future<UserCredential> signInWithApple() async {
@@ -137,6 +178,7 @@ class AuthService {
     final oauthCredential = _appleOAuthCredential(appleCredential);
     final result = await _auth.signInWithCredential(oauthCredential);
     await _finishAppleAuth(result, appleCredential);
+    _logLogin(result, 'apple');
     return result;
   }
 
@@ -149,6 +191,7 @@ class AuthService {
     debugPrint('애플: 게스트 계정 연결');
     final result = await _linkCurrentUser(oauthCredential);
     await _finishAppleAuth(result, appleCredential);
+    unawaited(AnalyticsService.logGuestLinked(method: 'apple'));
     return result;
   }
 
@@ -232,7 +275,9 @@ class AuthService {
       throw StateError('카카오 로그인 커스텀 토큰 발급에 실패했습니다.');
     }
     debugPrint('카카오: Firebase 커스텀 토큰 로그인');
-    return _auth.signInWithCustomToken(customToken);
+    final credential = await _auth.signInWithCustomToken(customToken);
+    _logLogin(credential, 'kakao');
+    return credential;
   }
 
   // 로그아웃
@@ -247,6 +292,7 @@ class AuthService {
     // SubscriptionService.stop(); // 결제 비활성화
     await FirestoreService.dispose();
     await _auth.signOut();
+    unawaited(AnalyticsService.setUser(null));
     await _clearProviderSessions(providerIds);
     debugPrint('로그아웃 완료');
   }
@@ -272,6 +318,7 @@ class AuthService {
       region: 'asia-northeast3',
     ).httpsCallable('deleteAccount');
     await callable.call();
+    unawaited(AnalyticsService.logAccountDeleted());
 
     // Admin이 Auth 유저를 지운 뒤 로컬 세션·소셜 연결을 정리한다.
     try {
