@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import 'food_item.dart';
+import 'home_widget_service.dart';
 import 'models.dart';
 import 'onboarding_screen.dart';
 
@@ -258,10 +259,16 @@ class FirestoreService {
         debugPrint('FirestoreService: 구독 상태 listen 오류: $e');
       },
     );
+
+    // 홈 화면 위젯을 이 사용자의 오늘 기록으로 맞춘다.
+    HomeWidgetService.requestUpdate();
   }
 
   /// 로그아웃 시 캐시와 리스너를 모두 정리한다.
   static Future<void> dispose() async {
+    // 로그인돼 있던 사용자를 정리할 때만 위젯을 비운다(콜드 스타트의 init 에서
+    // 부르는 dispose 는 비울 대상이 없다).
+    if (_uid != null) unawaited(HomeWidgetService.clear());
     await _userSub?.cancel();
     await _mealsSub?.cancel();
     await _subscriptionSub?.cancel();
@@ -450,6 +457,7 @@ class FirestoreService {
     } else {
       _goalKcalCache.remove(key);
     }
+    HomeWidgetService.requestUpdate();
     final uid = _uid;
     if (uid == null) return;
     _userRef(uid)
@@ -577,6 +585,7 @@ class FirestoreService {
     };
     _userDoc = {..._userDoc, 'goals': goals};
     _writeUser({'goals': goals});
+    HomeWidgetService.requestUpdate();
   }
 
   // --- 알림 설정 ---

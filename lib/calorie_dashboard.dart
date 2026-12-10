@@ -19,6 +19,7 @@ import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'reminder_permission_screen.dart';
 import 'food_photo_analysis_screen.dart';
+import 'home_widget_service.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 
@@ -120,6 +121,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
   late DateTime _selectedDate;
 
   StreamSubscription<void>? _syncSub;
+  StreamSubscription<HomeWidgetAction>? _widgetSub;
 
   @override
   void initState() {
@@ -131,9 +133,12 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     _syncSub = FirestoreService.changes.listen((_) {
       if (mounted) _reloadDashboardFromCache();
     });
-    // 게스트에서 다른 계정으로 넘어온 직후라면 기록이 어떻게 됐는지 알려준다.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // 홈 화면 위젯 탭: 앱이 실행 중이면 스트림으로, 위젯이 앱을 처음 띄웠으면
+    // 첫 프레임 뒤에 한 번 처리한다.
+    _widgetSub = HomeWidgetService.actions.listen(_handleWidgetAction);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // 게스트에서 다른 계정으로 넘어온 직후라면 기록이 어떻게 됐는지 알려준다.
       switch (FirestoreService.takeImportOutcome()) {
         case GuestImportOutcome.imported:
           _showCenterToast('지금까지의 기록을 계정으로 옮겼어요');
@@ -142,13 +147,30 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         case null:
           break;
       }
+      final action = await HomeWidgetService.takeInitialAction();
+      if (action != null && mounted) _handleWidgetAction(action);
     });
   }
 
   @override
   void dispose() {
     _syncSub?.cancel();
+    _widgetSub?.cancel();
     super.dispose();
+  }
+
+  /// 위젯에서 들어오면 오늘 화면으로 맞추고, 사진 버튼이었으면 사진 AI 기록을 연다.
+  /// 다른 화면(검색, 목표 편집, 시트 등)을 쓰는 중이면 입력을 잃지 않도록 건드리지 않는다.
+  void _handleWidgetAction(HomeWidgetAction action) {
+    unawaited(
+      AnalyticsService.logWidgetTap(
+        action: action == HomeWidgetAction.openPhoto ? 'photo' : 'today',
+      ),
+    );
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    if (!_isSelectedToday()) _goToDay(DateTime.now());
+    if (action == HomeWidgetAction.openPhoto) unawaited(_openPhotoAi());
   }
 
   void _openSettings() {

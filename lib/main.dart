@@ -15,6 +15,7 @@ import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
 import 'force_update_gate.dart';
+import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
 import 'notification_service.dart';
 import 'push_notification_service.dart';
@@ -40,6 +41,7 @@ void main() async {
   // await MobileAds.instance.initialize(); // 광고 비활성화
   await NotificationService.init();
   await PushNotificationService.init();
+  await HomeWidgetService.init();
   runApp(const MyApp());
 }
 
