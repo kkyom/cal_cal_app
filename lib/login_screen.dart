@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'legal_links.dart';
 
@@ -117,6 +118,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_loading) return;
     final agreed = await _showConsentDialog();
     if (!agreed || !mounted) return;
+    // 동의 전에는 Analytics 수집이 꺼져 있다. 로그인·가입 이벤트가 버려지지
+    // 않도록 로그인 요청 전에 켠다.
+    await AnalyticsService.enableCollection();
+    if (!mounted) return;
     await _handle(signIn);
   }
 

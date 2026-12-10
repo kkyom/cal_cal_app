@@ -8,6 +8,11 @@ import 'package:flutter/foundation.dart';
 ///   자동으로 수집하므로 여기서 따로 보내지 않는다. 리텐션·활성 사용자 지표는
 ///   이 자동 이벤트만으로 Firebase 콘솔에 나온다.
 /// * 여기서는 앱의 핵심 행동(로그인, 온보딩 완료, 식단 기록)만 보낸다.
+/// * 수집은 이용약관·개인정보 처리방침 동의 전에는 꺼져 있다. iOS Info.plist 의
+///   `FIREBASE_ANALYTICS_COLLECTION_ENABLED`, Android 매니페스트의
+///   `firebase_analytics_collection_enabled` 를 false 로 두고, 동의 직후
+///   [enableCollection] 또는 로그인 상태 진입 시 [setUser] 가 켠다.
+///   로그아웃·탈퇴하면 다시 끈다(다음 로그인 때 동의를 다시 받는다).
 /// * 분석 전송은 부가 기능이라, 실패해도(또는 Firebase 가 초기화되지 않은
 ///   테스트 환경이어도) 앱 흐름을 막지 않도록 모든 예외를 삼킨다.
 class AnalyticsService {
@@ -48,13 +53,24 @@ class AnalyticsService {
     }
   }
 
+  /// 이용약관·개인정보 처리방침에 동의한 직후 수집을 켠다. 로그인 이벤트가
+  /// 버려지지 않도록 로그인 요청 전에 기다려서 부른다.
+  static Future<void> enableCollection() => _run(
+    'enableCollection',
+    (a) => a.setAnalyticsCollectionEnabled(true),
+  );
+
   /// 로그인한 사용자의 Firebase Auth uid 를 Analytics 사용자 ID로 연결한다.
-  /// 로그아웃 시 `null` 을 넘겨 연결을 끊는다.
+  /// 로그인 상태라면 이미 동의를 받은 것이므로 수집도 켠다(동의 이전 버전에서
+  /// 업데이트한 기존 사용자 포함).
+  /// 로그아웃 시 `null` 을 넘기면 연결을 끊고 수집도 끈다.
   /// 게스트 계정을 소셜 계정에 연결해도 uid 가 유지되므로 같은 사용자로 이어진다.
   static Future<void> setUser(String? uid, {String? accountType}) =>
       _run('setUser', (a) async {
+        if (uid != null) await a.setAnalyticsCollectionEnabled(true);
         await a.setUserId(id: uid);
         await a.setUserProperty(name: 'account_type', value: accountType);
+        if (uid == null) await a.setAnalyticsCollectionEnabled(false);
       });
 
   /// 로그인 성공. [isNewUser] 면 GA4 권장 이벤트 `sign_up` 도 함께 보낸다.
@@ -79,12 +95,13 @@ class AnalyticsService {
       });
 
   /// 회원 탈퇴. 이후 이 기기의 이벤트가 탈퇴한 사용자 ID에 붙지 않도록
-  /// 사용자 ID 연결도 함께 끊는다.
+  /// 사용자 ID 연결을 끊고, 동의도 함께 철회된 것으로 보고 수집을 끈다.
   static Future<void> logAccountDeleted() =>
       _run('account_deleted', (a) async {
         await a.logEvent(name: 'account_deleted');
         await a.setUserId(id: null);
         await a.setUserProperty(name: 'account_type', value: null);
+        await a.setAnalyticsCollectionEnabled(false);
       });
 
   /// 최초 온보딩(목표 설정) 완료.
