@@ -55,6 +55,7 @@ dependencies:
   timezone: ^0.10.1
   firebase_remote_config: ^6.7.1
   firebase_analytics: ^12.6.1
+  home_widget: ^0.10.0
   # in_app_purchase: ^3.2.5  # 무료 출시로 인앱결제 비활성화 (추후 복구 시 주석 해제)
 
 dev_dependencies:
