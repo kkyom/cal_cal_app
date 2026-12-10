@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
+import 'auth_service.dart';
 import 'models.dart';
 import 'goal_edit_screen.dart';
+import 'guest_upgrade.dart';
 import 'food_search_screen.dart';
 import 'nutrition_calculator.dart';
 import 'firestore_service.dart';
@@ -13,7 +15,9 @@ import 'app_date_picker.dart';
 import 'settings_screen.dart';
 import 'notification_settings_screen.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
+import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
+import 'reminder_permission_screen.dart';
 import 'food_photo_analysis_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
@@ -92,6 +96,14 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
               _fatGoal * _fatKcal)
           .round();
 
+  /// 온보딩(목표 설정)을 마쳤는지. false면 목표 대비 달성률 대신 섭취량만
+  /// 보여주고, 목표 카드로 온보딩을 권한다.
+  bool _hasGoal = true;
+
+  /// 식단 저장 때 함께 남기는 목표 kcal 스냅샷. 목표가 없으면 남기지 않는다
+  /// (기본값을 실제 목표처럼 캘린더 달성 여부에 쓰지 않기 위함).
+  double? get _goalKcalSnapshot => _hasGoal ? _totalKcal.toDouble() : null;
+
   int _activeMacroIndex = 1;
 
   List<MealEntry> _meals = [];
@@ -118,6 +130,18 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     // 다른 기기에서 데이터가 바뀌면 실시간으로 반영한다.
     _syncSub = FirestoreService.changes.listen((_) {
       if (mounted) _reloadDashboardFromCache();
+    });
+    // 게스트에서 다른 계정으로 넘어온 직후라면 기록이 어떻게 됐는지 알려준다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (FirestoreService.takeImportOutcome()) {
+        case GuestImportOutcome.imported:
+          _showCenterToast('지금까지의 기록을 계정으로 옮겼어요');
+        case GuestImportOutcome.keptExisting:
+          _showCenterToast('기존 계정의 기록을 불러왔어요');
+        case null:
+          break;
+      }
     });
   }
 
@@ -150,6 +174,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
   void _reloadDashboardFromCache() {
     setState(() {
       _meals = FirestoreService.loadMealsForDate(_selectedDate);
+      _hasGoal = FirestoreService.loadOnboardingCompleted();
       _carbGoal = FirestoreService.loadCarbGoal();
       _proteinGoal = FirestoreService.loadProteinGoal();
       _fatGoal = FirestoreService.loadFatGoal();
@@ -381,7 +406,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       FirestoreService.saveMealsForDate(
         _selectedDate,
         _meals,
-        goalKcal: _totalKcal.toDouble(),
+        goalKcal: _goalKcalSnapshot,
       );
     });
     _showCenterToast('추가 완료!');
@@ -436,10 +461,85 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     FirestoreService.saveMealsForDate(
       _selectedDate,
       _meals,
-      goalKcal: _totalKcal.toDouble(),
+      goalKcal: _goalKcalSnapshot,
     );
     FirestoreService.markPhotoAiIntroDone();
     _showCenterToast('${meal.name}에 기록했어요');
+    unawaited(_afterMealLogged());
+  }
+
+  /// 음식을 기록한 직후. 아직 묻지 않았다면 하루 기록 리마인더를 받을지 묻는다.
+  Future<void> _afterMealLogged() async {
+    if (!mounted) return;
+    await maybeShowReminderPrompt(context);
+  }
+
+  /// 첫 기록 카드의 "검색해서 기록": 지금 시간대에 맞는 끼니의 검색 화면을 연다.
+  void _openFirstRecordSearch() {
+    if (_meals.isEmpty) return;
+    final hour = DateTime.now().hour;
+    final byTime = hour < 11 ? 0 : (hour < 16 ? 1 : 2);
+    unawaited(_openFoodSearch(byTime.clamp(0, _meals.length - 1)));
+  }
+
+  /// 목표 카드에서 여는 온보딩(목표 설정). 저장이 끝나면 대시보드로 돌아오고,
+  /// 게스트에게는 방금 만든 목표를 계정에 저장하도록 로그인을 권한다.
+  Future<void> _openGoalSetup() async {
+    unawaited(AnalyticsService.logGoalSetupStart());
+    final done = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (onboardingContext) => OnboardingScreen(
+          onFinished: (result) async {
+            final goal = calculateGoalsFromOnboarding(result);
+            // 프로필·목표·목표일·완료 플래그를 한 번의 쓰기로 저장하고 서버
+            // 반영까지 기다린다. 실패하면 예외가 OnboardingScreen 으로
+            // 전파돼 재시도 안내가 뜨고, 온보딩 화면에 머문다.
+            await FirestoreService.completeOnboarding(
+              profile: result,
+              carbGoal: goal.carb,
+              proteinGoal: goal.protein,
+              fatGoal: goal.fat,
+              goalDate: result.goalDate,
+            );
+            unawaited(AnalyticsService.logOnboardingComplete());
+            if (onboardingContext.mounted) {
+              Navigator.of(onboardingContext).pop(true);
+            }
+          },
+        ),
+      ),
+    );
+    if (!mounted || done != true) return;
+    _reloadDashboardFromCache();
+    // 목표가 생기기 전에 저장한 이 날의 기록에도 목표 스냅샷을 남겨, 캘린더에
+    // 달성 여부가 표시되게 한다.
+    if (FirestoreService.hasRecordForDate(_selectedDate)) {
+      FirestoreService.saveMealsForDate(
+        _selectedDate,
+        _meals,
+        goalKcal: _goalKcalSnapshot,
+      );
+    }
+    if (!AuthService.isGuest) return;
+    await runGuestUpgrade(
+      context,
+      source: 'onboarding',
+      title: '이 목표를 계정에 저장할까요?',
+      message: '로그인하면 방금 만든 목표와 기록이 안전하게 보관되고, '
+          '기기를 바꿔도 이어서 쓸 수 있어요.',
+      laterLabel: '나중에 할게요',
+    );
+  }
+
+  Future<void> _openBackupFromBanner() async {
+    await runGuestUpgrade(context, source: 'backup_banner');
+    if (mounted) setState(() {});
+  }
+
+  void _dismissBackupBanner() {
+    unawaited(AnalyticsService.logBackupBannerDismissed());
+    setState(FirestoreService.dismissBackupNudge);
   }
 
   void _dismissPhotoAiBanner() {
@@ -498,8 +598,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     FirestoreService.saveMealsForDate(
       _selectedDate,
       _meals,
-      goalKcal: _totalKcal.toDouble(),
+      goalKcal: _goalKcalSnapshot,
     );
+    if (result.isNotEmpty) unawaited(_afterMealLogged());
   }
 
   @override
@@ -528,6 +629,19 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         FirestoreService.loadPurpose() == OnboardingPurpose.maintain;
 
     final showPhotoFab = _photoAiIntroDone && !_reorderMode;
+
+    // 목표도 기록도 없는 첫 진입: 대시보드 카드 자리에 "첫 기록" 카드를 둔다.
+    final showFirstRecord = !_hasGoal && !FirestoreService.hasAnyRecord();
+    // 안내 배너는 한 번에 하나만: 사진 AI 배너가 끝난 뒤에 백업 배너를 보여준다.
+    final showBackupBanner =
+        _photoAiIntroDone &&
+        shouldShowBackupNudge(
+          isGuest: AuthService.isGuest,
+          recordedDays: FirestoreService.recordedDayCount(),
+          dismissCount: FirestoreService.loadBackupNudgeDismissCount(),
+          lastDismissedAt: FirestoreService.loadBackupNudgeDismissedAt(),
+          now: DateTime.now(),
+        );
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -721,7 +835,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  if (isMaintain)
+                  if (!_hasGoal)
+                    const SizedBox.shrink()
+                  else if (isMaintain)
                     Text(
                       '체중 유지를 위해 힘내봐요!',
                       style: TextStyle(
@@ -771,6 +887,20 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                       ],
                     ),
                   const SizedBox(height: 10),
+                  if (showFirstRecord)
+                    _FirstRecordCard(
+                      onPhoto: _openPhotoAi,
+                      onSearch: _openFirstRecordSearch,
+                    )
+                  else if (!_hasGoal)
+                    _NoGoalCard(
+                      intakeKcal: data.intakeKcal,
+                      carbGram: totalCarb,
+                      proteinGram: totalProtein,
+                      fatGram: totalFat,
+                      onSetGoal: _openGoalSetup,
+                    )
+                  else
                   _DashboardCard(
                     data: data,
                     totalKcal: _totalKcal,
@@ -786,11 +916,20 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                     onEditGoal: _openGoalEdit,
                   ),
 
-                  if (!_photoAiIntroDone) ...[
+                  if (!_photoAiIntroDone && !showFirstRecord) ...[
                     const SizedBox(height: 16),
                     _PhotoAiBanner(
                       onTap: _openPhotoAi,
                       onDismiss: _dismissPhotoAiBanner,
+                    ),
+                  ],
+
+                  if (showBackupBanner) ...[
+                    const SizedBox(height: 16),
+                    _BackupBanner(
+                      recordedDays: FirestoreService.recordedDayCount(),
+                      onTap: _openBackupFromBanner,
+                      onDismiss: _dismissBackupBanner,
                     ),
                   ],
 
@@ -875,7 +1014,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                 FirestoreService.saveMealsForDate(
                                   _selectedDate,
                                   _meals,
-                                  goalKcal: _totalKcal.toDouble(),
+                                  goalKcal: _goalKcalSnapshot,
                                 );
                               },
                         onDelete: _meals[index].isFixed
@@ -889,7 +1028,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                 FirestoreService.saveMealsForDate(
                                   _selectedDate,
                                   _meals,
-                                  goalKcal: _totalKcal.toDouble(),
+                                  goalKcal: _goalKcalSnapshot,
                                 );
                                 _showCenterToast('$deletedName 삭제 완료!');
                               },
@@ -903,7 +1042,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                       FirestoreService.saveMealsForDate(
                         _selectedDate,
                         _meals,
-                        goalKcal: _totalKcal.toDouble(),
+                        goalKcal: _goalKcalSnapshot,
                       );
                     },
                   ),
@@ -1085,6 +1224,281 @@ class _DashboardCard extends StatelessWidget {
             color: _fatColor,
           ),
         ],
+      ),
+    );
+  }
+}
+
+// --- 첫 기록 안내 ---
+/// 목표도 기록도 없는 첫 진입에서 대시보드 카드 자리에 두는 안내.
+/// 카드 없이 제목만 두고, 사진·검색 두 가지 시작 방법을 나란히 보여준다.
+class _FirstRecordCard extends StatelessWidget {
+  final VoidCallback onPhoto;
+  final VoidCallback onSearch;
+
+  const _FirstRecordCard({required this.onPhoto, required this.onSearch});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        const Text(
+          '오늘 먹은 음식을\n기록해 보세요',
+          style: TextStyle(
+            color: Color(0xFF1F2A3A),
+            fontSize: 26,
+            height: 1.25,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: _FirstRecordTile(
+                icon: Icons.photo_camera_outlined,
+                label: '사진으로 기록',
+                caption: 'AI가 칼로리 계산',
+                filled: true,
+                onTap: onPhoto,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _FirstRecordTile(
+                icon: Icons.search,
+                label: '검색해서 기록',
+                caption: '음식 이름으로 찾기',
+                filled: false,
+                onTap: onSearch,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _FirstRecordTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String caption;
+  final bool filled;
+  final VoidCallback onTap;
+
+  const _FirstRecordTile({
+    required this.icon,
+    required this.label,
+    required this.caption,
+    required this.filled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fg = filled ? Colors.white : const Color(0xFF1F2A3A);
+    return Material(
+      color: filled ? _cardBgColor : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 26, color: filled ? Colors.white : _cardBgColor),
+              const SizedBox(height: 22),
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                caption,
+                style: TextStyle(
+                  color: fg.withValues(alpha: 0.6),
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- 목표 미설정 카드 ---
+/// 기록은 있지만 아직 목표를 정하지 않았을 때의 대시보드 카드.
+/// 목표 대비 달성률 없이 섭취량만 보여주고, 목표 계산(온보딩)을 권한다.
+class _NoGoalCard extends StatelessWidget {
+  final double intakeKcal;
+  final double carbGram;
+  final double proteinGram;
+  final double fatGram;
+  final VoidCallback onSetGoal;
+
+  const _NoGoalCard({
+    required this.intakeKcal,
+    required this.carbGram,
+    required this.proteinGram,
+    required this.fatGram,
+    required this.onSetGoal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+      decoration: BoxDecoration(
+        color: _cardBgColor,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '이 날 먹은 칼로리',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          RichText(
+            text: TextSpan(
+              style: const TextStyle(color: Colors.white),
+              children: [
+                TextSpan(
+                  text: intakeKcal.toStringAsFixed(0),
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const TextSpan(
+                  text: ' kcal',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '탄수화물 ${carbGram.toStringAsFixed(0)}g · '
+            '단백질 ${proteinGram.toStringAsFixed(0)}g · '
+            '지방 ${fatGram.toStringAsFixed(0)}g',
+            style: const TextStyle(color: _labelColor, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          Container(height: 1, color: Colors.white24),
+          const SizedBox(height: 16),
+          const Text(
+            '하루에 얼마나 먹어야 할까요?',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '몇 가지만 알려주시면 내 몸에 맞는 하루 목표를 계산해 드려요',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 50,
+            child: ElevatedButton(
+              onPressed: onSetGoal,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _remainColor,
+                foregroundColor: const Color(0xFF1F2D3D),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: const Text('내 목표 계산하기 · 1분'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// --- 게스트 백업 안내 배너 ---
+/// 기록이 며칠 쌓인 게스트에게, 그 기록이 이 기기에만 있음을 알리고 로그인을
+/// 권하는 배너. 닫으면 한동안 다시 뜨지 않는다.
+class _BackupBanner extends StatelessWidget {
+  final int recordedDays;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  const _BackupBanner({
+    required this.recordedDays,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE0E0E0), width: 1.2),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
+          child: Row(
+            children: [
+              const Icon(Icons.cloud_upload_outlined, color: _cardBgColor),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$recordedDays일치 기록이 이 기기에만 있어요',
+                      style: const TextStyle(
+                        color: Colors.black87,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      '로그인하고 안전하게 백업하세요',
+                      style: TextStyle(color: Colors.black54, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onDismiss,
+                icon: const Icon(Icons.close, size: 18),
+                color: Colors.black38,
+                tooltip: '배너 닫기',
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

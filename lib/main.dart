@@ -15,14 +15,10 @@ import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
 import 'force_update_gate.dart';
-import 'help_tutorial_screen.dart';
 import 'keyboard_dismiss.dart';
-import 'login_screen.dart';
 import 'notification_service.dart';
-import 'onboarding_goal_calculator.dart';
-import 'onboarding_screen.dart';
 import 'push_notification_service.dart';
-import 'reminder_permission_screen.dart';
+import 'welcome_screen.dart';
 // import 'subscription_service.dart'; // 결제 비활성화
 
 /// Kakao Developers 콘솔에서 발급받은 Native App Key
@@ -72,7 +68,10 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// 로그인 상태에 따라 로그인 화면 / 온보딩 / 대시보드로 분기하는 앱 최상위 게이트.
+/// 세션 유무에 따라 웰컴 화면 / 대시보드로 분기하는 앱 최상위 게이트.
+///
+/// 온보딩(목표 설정)은 여기서 강제하지 않는다. 첫 기록을 먼저 해보고, 대시보드의
+/// 목표 카드에서 원할 때 시작한다.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -86,7 +85,7 @@ class AuthGate extends StatelessWidget {
         }
         final user = snapshot.data;
         if (user == null) {
-          return const LoginScreen();
+          return const WelcomeScreen();
         }
         return _SignedInGate(uid: user.uid);
       },
@@ -94,7 +93,7 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-/// 로그인된 사용자의 Firestore 데이터를 초기화한 뒤 온보딩/대시보드로 분기.
+/// 로그인된(게스트 포함) 사용자의 Firestore 데이터를 초기화한 뒤 대시보드를 띄운다.
 class _SignedInGate extends StatefulWidget {
   final String uid;
 
@@ -106,9 +105,6 @@ class _SignedInGate extends StatefulWidget {
 
 class _SignedInGateState extends State<_SignedInGate> {
   late Future<void> _initFuture;
-  bool _onboardingCompleted = false;
-  bool _helpTutorialSeen = false;
-  bool _reminderPromptSeen = false;
 
   Future<void> _bootstrap(String uid) async {
     // 이후 이벤트(자동 수집 포함)를 이 사용자에 연결한다. 실패해도 진입은 막지 않는다.
@@ -121,11 +117,10 @@ class _SignedInGateState extends State<_SignedInGate> {
       ),
     );
 
-    // init() 이 실패한 채로 넘어가면 _onboardingCompleted 가 false 로 남아
-    // 이미 온보딩을 마친 사용자가 온보딩 화면으로 되돌아간다. 콜드 스타트
-    // 직후 App Check 토큰이 준비되기 전이면 첫 시도가 실패할 수 있으므로
-    // 짧게 재시도하고, 끝내 실패하면 예외를 던져(build 에서 재시도 화면) 온보딩으로
-    // 흘러가지 않게 한다.
+    // init() 이 실패한 채로 넘어가면 사용자 문서를 못 읽어, 이미 목표를 정한
+    // 사용자에게 목표가 없는 대시보드가 보인다. 콜드 스타트 직후 App Check
+    // 토큰이 준비되기 전이면 첫 시도가 실패할 수 있으므로 짧게 재시도하고,
+    // 끝내 실패하면 예외를 던져(build 에서 재시도 화면) 빈 상태로 흘러가지 않게 한다.
     Object? lastErr;
     for (var attempt = 1; attempt <= 3; attempt++) {
       try {
@@ -141,9 +136,6 @@ class _SignedInGateState extends State<_SignedInGate> {
     if (lastErr != null) throw lastErr;
 
     // SubscriptionService.start(); // 결제 비활성화
-    _onboardingCompleted = FirestoreService.loadOnboardingCompleted();
-    _helpTutorialSeen = FirestoreService.loadHelpTutorialSeen();
-    _reminderPromptSeen = FirestoreService.loadReminderPromptSeen();
 
     // 알림 재등록은 실패해도 앱 진입을 막지 않는다.
     try {
@@ -173,9 +165,6 @@ class _SignedInGateState extends State<_SignedInGate> {
   void didUpdateWidget(covariant _SignedInGate oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.uid != widget.uid) {
-      _onboardingCompleted = false;
-      _helpTutorialSeen = false;
-      _reminderPromptSeen = false;
       _initFuture = _bootstrap(widget.uid);
     }
   }
@@ -188,7 +177,7 @@ class _SignedInGateState extends State<_SignedInGate> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const _LoadingScreen();
         }
-        // 초기화가 끝내 실패했으면 온보딩으로 흘려보내지 말고 재시도 화면을 띄운다.
+        // 초기화가 끝내 실패했으면 빈 대시보드로 흘려보내지 말고 재시도 화면을 띄운다.
         if (snapshot.hasError) {
           return _BootstrapErrorScreen(
             onRetry: () => setState(() {
@@ -197,61 +186,9 @@ class _SignedInGateState extends State<_SignedInGate> {
           );
         }
         // AuthGate를 Navigator 스택에서 제거하지 않는다.
-        // (제거하면 로그아웃 시 로그인 화면으로 전환되지 않는다.)
-        if (_onboardingCompleted) {
-          // 도움말 튜토리얼은 화면 전체를 덮지 않고, 아래 화면(대시보드/리마인더
-          // 동의 화면) 위에 떠 있는 창(다이얼로그)으로 보여준다.
-          final Widget base = (_helpTutorialSeen && !_reminderPromptSeen)
-              ? ReminderPermissionScreen(
-                  onDone: () {
-                    // 대시보드로 먼저 넘기고, 완료 플래그 저장은 best-effort로 처리한다.
-                    if (mounted) setState(() => _reminderPromptSeen = true);
-                    FirestoreService.markReminderPromptSeen().catchError((
-                      Object e,
-                    ) {
-                      debugPrint('리마인더 동의 화면 완료 저장 실패(무시): $e');
-                    });
-                  },
-                )
-              : const CalorieDashboardPage();
-          return Stack(
-            children: [
-              base,
-              if (!_helpTutorialSeen)
-                HelpTutorialOverlay(
-                  onFinish: () {
-                    // 먼저 다음 화면으로 넘기고, 완료 플래그 저장은 best-effort로
-                    // 처리한다. (저장이 실패해도 튜토리얼에 갇히지 않게 한다.
-                    // 최악의 경우 다음 콜드 스타트에서 한 번 더 보일 뿐이다.)
-                    if (mounted) setState(() => _helpTutorialSeen = true);
-                    FirestoreService.markHelpTutorialSeen().catchError((
-                      Object e,
-                    ) {
-                      debugPrint('도움말 튜토리얼 완료 저장 실패(무시): $e');
-                    });
-                  },
-                ),
-            ],
-          );
-        }
-        return OnboardingScreen(
-          onFinished: (result) async {
-            final goal = calculateGoalsFromOnboarding(result);
-            // 프로필·목표·목표일·완료 플래그를 한 번의 쓰기로 저장하고 서버
-            // 반영까지 기다린다. 실패하면 예외가 OnboardingScreen 으로
-            // 전파돼 재시도 안내가 뜨고, 온보딩 화면에 머문다.
-            await FirestoreService.completeOnboarding(
-              profile: result,
-              carbGoal: goal.carb,
-              proteinGoal: goal.protein,
-              fatGoal: goal.fat,
-              goalDate: result.goalDate,
-            );
-            unawaited(AnalyticsService.logOnboardingComplete());
-            if (!mounted) return;
-            setState(() => _onboardingCompleted = true);
-          },
-        );
+        // (제거하면 로그아웃 시 웰컴 화면으로 전환되지 않는다.)
+        // uid 가 바뀌면(게스트 → 카카오 등) 대시보드 상태도 새로 만든다.
+        return CalorieDashboardPage(key: ValueKey(widget.uid));
       },
     );
   }
@@ -269,7 +206,7 @@ class _LoadingScreen extends StatelessWidget {
   }
 }
 
-/// 로그인은 됐지만 사용자 데이터 초기화에 실패했을 때. 온보딩으로 되돌리지
+/// 로그인은 됐지만 사용자 데이터 초기화에 실패했을 때. 빈 대시보드를 보여주지
 /// 않고 재시도만 제공한다(네트워크·App Check 일시 오류가 대부분).
 class _BootstrapErrorScreen extends StatelessWidget {
   const _BootstrapErrorScreen({required this.onRetry});

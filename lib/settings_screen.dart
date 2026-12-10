@@ -7,6 +7,7 @@ import 'app_info_screen.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'goal_edit_screen.dart';
+import 'guest_upgrade.dart';
 import 'help_tutorial_screen.dart';
 import 'legal_policy_screen.dart';
 import 'notification_settings_screen.dart';
@@ -123,140 +124,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// 게스트 → 소셜 전환 진입점. 어떤 제공자로 로그인할지 고른다.
+  /// 게스트 → 로그인 전환 진입점. 수단 선택부터 연결·기록 이전까지
+  /// [runGuestUpgrade] 가 처리한다.
   Future<void> _startGuestUpgrade() async {
     if (_busy) return;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => const _GuestUpgradeSheet(),
-    );
-    if (choice == null || !mounted) return;
-    switch (choice) {
-      case 'google':
-        await _upgradeGuest(AuthService.linkGuestWithGoogle);
-      case 'apple':
-        await _upgradeGuest(AuthService.linkGuestWithApple);
-      case 'kakao':
-        await _upgradeGuestWithKakao();
-    }
-  }
-
-  /// Google/Apple 연결 실행. 성공 시 uid가 유지되어 기존 기록이 그대로 남는다.
-  Future<void> _upgradeGuest(
-    Future<Object?> Function() link, {
-    String successMessage = '로그인되었어요. 이제 기록이 백업됩니다.',
-  }) async {
     setState(() => _busy = true);
-    try {
-      await link();
-      final uid = AuthService.currentUser?.uid;
-      if (uid != null) await FirestoreService.init(uid);
-      if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(successMessage)),
-      );
-    } on GuestUpgradeConflictException catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      await _resolveUpgradeConflict(e);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      if (AuthService.isCanceled(e)) return;
-      debugPrint('게스트 전환 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그인에 실패했어요. 잠시 후 다시 시도해 주세요.')),
-      );
-    }
-  }
-
-  /// 연결하려는 소셜 계정으로 이미 가입한 이력이 있는 경우.
-  /// 기존 계정으로 로그인할지 물어본다(게스트 기록은 이어지지 않음).
-  Future<void> _resolveUpgradeConflict(
-    GuestUpgradeConflictException e,
-  ) async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('이미 가입된 계정이에요'),
-        content: const Text(
-          '이 계정으로 예전에 가입한 이력이 있어요.\n'
-          '기존 계정으로 로그인하면 지금 게스트로 쌓은 기록은 옮겨지지 않아요.\n\n'
-          '기존 계정으로 로그인할까요?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('기존 계정으로 로그인'),
-          ),
-        ],
-      ),
-    );
-    if (proceed != true || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      await AuthService.signInWithExistingCredential(e.credential);
-      // authStateChanges(uid 변경)로 AuthGate가 다시 분기한다.
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
-    } catch (err) {
-      debugPrint('기존 계정 로그인 실패: $err');
-      if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그인에 실패했어요. 잠시 후 다시 시도해 주세요.')),
-      );
-    }
-  }
-
-  /// 카카오는 커스텀 토큰 방식이라 게스트 계정 연결이 불가능하다.
-  /// 새 계정으로 시작되며 게스트 기록이 이어지지 않음을 알리고 진행 여부를 묻는다.
-  Future<void> _upgradeGuestWithKakao() async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('카카오 로그인 안내'),
-        content: const Text(
-          '카카오 로그인은 게스트 기록 이전을 지원하지 않아요.\n\n'
-          'Google 또는 Apple로 로그인하면 지금까지의 기록이 그대로 유지됩니다.\n'
-          '카카오로 계속하면 새 계정으로 시작되고 게스트 기록은 옮겨지지 않아요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('카카오로 계속'),
-          ),
-        ],
-      ),
-    );
-    if (proceed != true || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      await AuthService.signInWithKakao();
-      // 커스텀 토큰 로그인으로 세션이 교체되며 authStateChanges가 발생한다.
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      if (AuthService.isCanceled(e)) return;
-      debugPrint('카카오 전환 실패: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('로그인에 실패했어요. 잠시 후 다시 시도해 주세요.')),
-      );
-    }
+    final result = await runGuestUpgrade(context, source: 'settings');
+    // 다른 계정으로 넘어간 경우 이 화면은 이미 걷혔다.
+    if (!mounted || result == GuestUpgradeResult.switched) return;
+    setState(() => _busy = false);
   }
 
   void _openLegalPolicy() {
@@ -411,7 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     subtitle: const Text(
-                      'Google · Apple로 로그인하면 지금 기록이 유지돼요',
+                      '로그인하면 지금 기록이 그대로 유지돼요',
                       style: TextStyle(fontSize: 12),
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -919,126 +795,6 @@ class _ProviderBadge extends StatelessWidget {
             : null,
       ),
       child: child,
-    );
-  }
-}
-
-/// 게스트 → 소셜 전환 시 제공자를 고르는 바텀시트.
-/// 선택 결과를 `google` / `apple` / `kakao` 문자열로 pop 한다.
-class _GuestUpgradeSheet extends StatelessWidget {
-  const _GuestUpgradeSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDDDDDD),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              '로그인하고 기록 백업하기',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Google · Apple로 로그인하면 지금까지 쌓은 기록이 그대로 유지돼요. '
-              '카카오는 기록 이전이 지원되지 않아요.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
-            ),
-            const SizedBox(height: 20),
-            _UpgradeButton(
-              label: 'Google로 로그인',
-              icon: Icons.g_mobiledata_rounded,
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black87,
-              borderColor: const Color(0xFFDDDDDD),
-              onPressed: () => Navigator.pop(context, 'google'),
-            ),
-            const SizedBox(height: 10),
-            _UpgradeButton(
-              label: 'Apple로 로그인',
-              icon: Icons.apple,
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
-              onPressed: () => Navigator.pop(context, 'apple'),
-            ),
-            const SizedBox(height: 10),
-            _UpgradeButton(
-              label: '카카오로 로그인',
-              icon: Icons.chat_bubble_rounded,
-              backgroundColor: const Color(0xFFFEE500),
-              foregroundColor: Colors.black87,
-              onPressed: () => Navigator.pop(context, 'kakao'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _UpgradeButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final Color? borderColor;
-  final VoidCallback onPressed;
-
-  const _UpgradeButton({
-    required this.label,
-    required this.icon,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.onPressed,
-    this.borderColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-            side: borderColor != null
-                ? BorderSide(color: borderColor!)
-                : BorderSide.none,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 22),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

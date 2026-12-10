@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'analytics_service.dart';
 import 'auth_service.dart';
-import 'legal_links.dart';
+import 'service_consent.dart';
 
 const Color _primaryColor = Color(0xFF3F5F8B);
 
-/// 앱 최초 진입 화면. Google / Apple / Kakao 로그인 중 하나로 시작한다.
+/// 이미 계정이 있는 사람이 웰컴 화면에서 들어오는 로그인 화면.
+/// Google / Apple / Kakao 중 하나로 로그인해 기존 기록을 불러온다.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -30,7 +31,9 @@ class _LoginScreenState extends State<LoginScreen> {
       // 카카오톡처럼 앱 밖으로 나갔다 돌아오는 흐름을 끊지 않는다.
       // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 스피너를 해제한다.
       await signIn().timeout(const Duration(seconds: 90));
-      // 성공 시 AuthGate가 authStateChanges를 통해 자동으로 다음 화면으로 전환한다.
+      // 성공 시 AuthGate가 authStateChanges를 통해 대시보드로 전환한다. 이 화면은
+      // 웰컴 화면 위에 push 돼 있으므로 걷어내야 대시보드가 보인다.
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } on TimeoutException {
       if (!mounted) return;
       setState(() => _error = '로그인 시간이 초과되었습니다. 다시 시도해 주세요.');
@@ -46,77 +49,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _openLegal(Future<bool> Function() open) async {
-    final ok = await open();
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.')),
-      );
-    }
-  }
-
-  /// 로그인 직전에 이용약관·개인정보 처리방침 동의를 명시적으로 받는다.
-  /// "동의하고 계속하기"를 눌러야만 true를 반환하고, 취소/바깥 탭은 false.
-  Future<bool> _showConsentDialog() async {
-    final agreed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('서비스 이용 동의'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '칼캘을 이용하려면 아래 약관 및 방침에 동의해야 해요.',
-                style: TextStyle(fontSize: 14, color: Colors.black87),
-              ),
-              const SizedBox(height: 16),
-              GestureDetector(
-                onTap: () => _openLegal(LegalLinks.openTermsOfService),
-                child: const Text(
-                  '이용약관 보기',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: _primaryColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: () => _openLegal(LegalLinks.openPrivacyPolicy),
-                child: const Text(
-                  '개인정보 처리방침 보기',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: _primaryColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('취소'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('동의하고 계속하기'),
-            ),
-          ],
-        );
-      },
-    );
-    return agreed ?? false;
-  }
-
   Future<void> _handleWithConsent(Future<void> Function() signIn) async {
     if (_loading) return;
-    final agreed = await _showConsentDialog();
+    final agreed = await showServiceConsentDialog(context);
     if (!agreed || !mounted) return;
     // 동의 전에는 Analytics 수집이 꺼져 있다. 로그인·가입 이벤트가 버려지지
     // 않도록 로그인 요청 전에 켠다.
@@ -129,6 +64,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF2F2F2),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -160,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          '로그인하고 여러 기기에서\n식단 기록을 동기화하세요',
+                          '로그인하면 이전에 쓰던 기록을\n그대로 불러와요',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 14, color: Colors.black54),
                         ),
@@ -177,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 12),
                         ],
                         _LoginButton(
-                          label: 'Google로 시작하기',
+                          label: 'Google로 로그인',
                           icon: Icons.g_mobiledata_rounded,
                           backgroundColor: Colors.white,
                           foregroundColor: Colors.black87,
@@ -188,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 12),
                         _LoginButton(
-                          label: 'Apple로 시작하기',
+                          label: 'Apple로 로그인',
                           icon: Icons.apple,
                           backgroundColor: Colors.black,
                           foregroundColor: Colors.white,
@@ -198,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 12),
                         _LoginButton(
-                          label: '카카오로 시작하기',
+                          label: '카카오로 로그인',
                           icon: Icons.chat_bubble_rounded,
                           backgroundColor: const Color(0xFFFEE500),
                           foregroundColor: Colors.black87,
@@ -206,76 +146,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           onPressed: () =>
                               _handleWithConsent(AuthService.signInWithKakao),
                         ),
-                        const SizedBox(height: 20),
-                        TextButton(
-                          onPressed: _loading
-                              ? null
-                              : () => _handleWithConsent(
-                                  () => AuthService.signInAsGuest(),
-                                ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.black54,
-                          ),
-                          child: const Text(
-                            '로그인 없이 시작하기',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const Text(
-                          '나중에 Google · Apple 로그인으로\n기록을 백업할 수 있어요',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Colors.black38),
-                        ),
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16, top: 12),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        const Text(
-                          '로그인 전 ',
-                          style: TextStyle(fontSize: 12, color: Colors.black45),
-                        ),
-                        GestureDetector(
-                          onTap: () =>
-                              _openLegal(LegalLinks.openTermsOfService),
-                          child: const Text(
-                            '이용약관',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _primaryColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const Text(
-                          ' 및 ',
-                          style: TextStyle(fontSize: 12, color: Colors.black45),
-                        ),
-                        GestureDetector(
-                          onTap: () =>
-                              _openLegal(LegalLinks.openPrivacyPolicy),
-                          child: const Text(
-                            '개인정보 처리방침',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _primaryColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const Text(
-                          '을 미리 확인할 수 있어요.',
-                          style: TextStyle(fontSize: 12, color: Colors.black45),
-                        ),
-                      ],
-                    ),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16, top: 12),
+                    child: LegalLinksFooter(prefix: '로그인 전 '),
                   ),
                 ],
               ),

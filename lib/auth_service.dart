@@ -9,11 +9,13 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'analytics_service.dart';
 import 'firestore_service.dart';
+import 'push_notification_service.dart';
 // import 'subscription_service.dart'; // 결제 비활성화
 
 /// 게스트(익명) 계정을 소셜 계정에 연결하려 했으나, 이미 그 소셜 계정으로
 /// 가입한 이력이 있어 연결할 수 없을 때 던져진다. [credential]로 기존 계정에
-/// 로그인할 수 있지만, 게스트 기록은 새 계정으로 이어지지 않는다.
+/// 로그인할 수 있다([AuthService.signInWithExistingCredential]). 그 계정이 비어
+/// 있을 때만 게스트 기록이 옮겨지고, 기록이 있으면 기존 기록을 쓴다.
 class GuestUpgradeConflictException implements Exception {
   final AuthCredential credential;
 
@@ -162,14 +164,42 @@ class AuthService {
     }
   }
 
-  /// 게스트 연결 충돌 시, 기존 계정으로 로그인한다.
-  /// (게스트 기록은 새 계정으로 이어지지 않는다.)
+  /// 게스트 연결 충돌 시, 기존 계정으로 로그인한다. 그 계정이 비어 있으면
+  /// 게스트 기록을 옮기고, 이미 기록이 있으면 기존 기록을 그대로 쓴다.
   static Future<UserCredential> signInWithExistingCredential(
     AuthCredential credential,
   ) async {
-    final result = await _auth.signInWithCredential(credential);
+    final result = await _switchAccountCarryingGuestData(
+      () => _auth.signInWithCredential(credential),
+    );
     _logLogin(result, _methodOf(credential));
     return result;
+  }
+
+  /// uid 가 바뀌는 로그인([signIn])을 하면서 게스트 기록을 들고 간다.
+  ///
+  /// 로그인 전에 기록을 메모리 스냅샷으로 떠서 걸어 두면, 새 uid 로
+  /// `FirestoreService.init` 이 돌 때 그 계정이 비어 있는 경우에 한해 써 넣는다.
+  /// 로그인이 실패하면 걸어 둔 스냅샷과 리마인더 설정을 되돌린다.
+  static Future<UserCredential> _switchAccountCarryingGuestData(
+    Future<UserCredential> Function() signIn,
+  ) async {
+    if (!isGuest) return signIn();
+
+    final snapshot = FirestoreService.exportForMigration();
+    final reminderWasOn = FirestoreService.loadDailyReminderEnabled();
+    await FirestoreService.detachDeviceForMigration();
+    FirestoreService.setPendingImport(snapshot);
+    try {
+      return await signIn();
+    } catch (_) {
+      FirestoreService.setPendingImport(null);
+      if (reminderWasOn) {
+        FirestoreService.saveDailyReminderEnabled(true);
+        unawaited(PushNotificationService.requestPermissionAndRegister());
+      }
+      rethrow;
+    }
   }
 
   /// Apple 로그인 (iOS 필수 — 다른 소셜 로그인을 제공하면 애플 심사 정책상 필수)
@@ -247,8 +277,13 @@ class AuthService {
     }
   }
 
-  /// Kakao 로그인
+  /// Kakao 로그인.
+  ///
+  /// 카카오는 커스텀 토큰 방식이라 게스트 계정에 `linkWithCredential` 로 연결할
+  /// 수 없고 uid 가 바뀐다. 게스트 상태에서 부르면 기록을 들고 넘어간다
+  /// ([_switchAccountCarryingGuestData]).
   static Future<UserCredential> signInWithKakao() async {
+    final wasGuest = isGuest;
     OAuthToken token;
     try {
       debugPrint('카카오: 카카오톡 로그인 시작');
@@ -275,8 +310,11 @@ class AuthService {
       throw StateError('카카오 로그인 커스텀 토큰 발급에 실패했습니다.');
     }
     debugPrint('카카오: Firebase 커스텀 토큰 로그인');
-    final credential = await _auth.signInWithCustomToken(customToken);
+    final credential = await _switchAccountCarryingGuestData(
+      () => _auth.signInWithCustomToken(customToken),
+    );
     _logLogin(credential, 'kakao');
+    if (wasGuest) unawaited(AnalyticsService.logGuestLinked(method: 'kakao'));
     return credential;
   }
 

@@ -1,66 +1,43 @@
 import 'package:flutter/material.dart';
 
-import 'calorie_dashboard.dart';
 import 'center_toast.dart';
 import 'firestore_service.dart';
 import 'push_notification_service.dart';
 
 const _primary = Color(0xFF3F5F8B);
 
-/// 온보딩·도움말 튜토리얼 직후 1회 노출. 대시보드를 배경으로 두고 그 위에
-/// 하루 기록 리마인더 푸시를 받을지 묻는 다이얼로그를 띄운다. "예"를 선택하면
-/// 그 자리에서 OS 알림 권한을 요청해 등록한다.
-class ReminderPermissionScreen extends StatefulWidget {
-  const ReminderPermissionScreen({super.key, required this.onDone});
+/// 식단을 기록한 직후 1회(보통 첫 기록 때), 하루 기록 리마인더 푸시를 받을지 묻는다.
+/// 이미 물어봤으면 아무것도 하지 않는다. "예"를 선택하면 그 자리에서 OS 알림
+/// 권한을 요청해 등록한다.
+Future<void> maybeShowReminderPrompt(BuildContext context) async {
+  if (FirestoreService.loadReminderPromptSeen()) return;
+  // 다시 안 뜨는 게 중요하므로 먼저 표시해 둔다. 저장 실패는 무시한다
+  // (최악의 경우 다음 실행에서 한 번 더 물어볼 뿐이다).
+  FirestoreService.markReminderPromptSeen().catchError((Object e) {
+    debugPrint('리마인더 동의 완료 저장 실패(무시): $e');
+  });
 
-  final VoidCallback onDone;
-
-  @override
-  State<ReminderPermissionScreen> createState() =>
-      _ReminderPermissionScreenState();
-}
-
-class _ReminderPermissionScreenState extends State<ReminderPermissionScreen> {
-  bool _dialogShown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showDialog());
-  }
-
-  Future<void> _showDialog() async {
-    if (_dialogShown || !mounted) return;
-    _dialogShown = true;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ReminderPermissionDialog(onAnswer: _answer),
-    );
-    widget.onDone();
-  }
-
-  /// 다이얼로그 버튼 선택에 따른 실제 처리. 팝업을 닫는 것과는 분리해,
-  /// 권한 요청이 끝난 뒤에 다이얼로그가 닫히도록 한다.
-  Future<void> _answer(bool yes) async {
-    if (!yes) return;
-    final granted =
-        await PushNotificationService.requestPermissionAndRegister();
-    FirestoreService.saveDailyReminderEnabled(granted);
-    if (!granted && mounted) {
-      showCenterToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return const CalorieDashboardPage();
-  }
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => _ReminderPermissionDialog(
+      onAnswer: (yes) async {
+        if (!yes) return;
+        final granted =
+            await PushNotificationService.requestPermissionAndRegister();
+        FirestoreService.saveDailyReminderEnabled(granted);
+        if (!granted && context.mounted) {
+          showCenterToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요.');
+        }
+      },
+    ),
+  );
 }
 
 class _ReminderPermissionDialog extends StatefulWidget {
   const _ReminderPermissionDialog({required this.onAnswer});
 
+  /// 버튼 선택에 따른 실제 처리. 권한 요청이 끝난 뒤에 다이얼로그가 닫힌다.
   final Future<void> Function(bool yes) onAnswer;
 
   @override
@@ -99,7 +76,7 @@ class _ReminderPermissionDialogState
             ),
             const SizedBox(height: 16),
             const Text(
-              '매일 저녁 식단 기록을\n리마인드 해드릴까요?',
+              '기록 완료!\n내일도 잊지 않게 알려드릴까요?',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 18,
