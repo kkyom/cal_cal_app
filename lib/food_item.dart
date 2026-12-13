@@ -227,7 +227,14 @@ class FoodItem {
         .trim();
     final displayName = cleanedName.isNotEmpty ? cleanedName : fallback;
 
-    final brand = firstStr(const ['BRAND_DISPLAY', 'MAKER_NM', 'MAKER_NAME']);
+    // 서버는 공장·위탁 제조사처럼 브랜드로 보여 주지 않을 이름이면
+    // BRAND_DISPLAY를 빈 값으로 보낸다. 키가 있으면 빈 값이어도 그대로
+    // 따른다. 빈 값을 건너뛰고 MAKER_NM으로 넘어가면 서버가 숨긴 공장
+    // 이름("(주)함소아제약 익산공장")이 그대로 보인다. MAKER_NM은
+    // BRAND_DISPLAY가 없는 응답에서만 쓴다.
+    final brand = _get(map, const ['BRAND_DISPLAY']) != null
+        ? firstStr(const ['BRAND_DISPLAY'])
+        : firstStr(const ['MAKER_NM', 'MAKER_NAME']);
 
     // SERVING_SIZE = 영양성분함량기준량 (보통 100g/100ml). AMT_NUM* 값의 기준.
     final rawNutrientBasis = firstStr(const [
