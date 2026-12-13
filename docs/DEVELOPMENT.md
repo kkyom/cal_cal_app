@@ -117,6 +117,10 @@ firebase deploy --only firestore:rules,firestore:indexes
 
 커밋 메시지는 Conventional Commits 형식으로 씁니다. 자세한 규칙은 [COMMIT_CONVENTION.md](COMMIT_CONVENTION.md)를 참고하세요.
 
+## 브랜치·PR
+
+브랜치와 PR은 주제 하나에 하나씩 만들고 merge commit으로 병합합니다. 자세한 규칙은 [BRANCH_PR_RULES.md](BRANCH_PR_RULES.md)를 참고하세요.
+
 ## 보안 메모
 
 - API 키·비밀키는 절대 커밋하지 않습니다. `.env*`, `*.p8`, `*.p12`, `*.jks`, Firebase 설정 파일은 `.gitignore`로 차단되어 있습니다.
