@@ -22,6 +22,8 @@ const {
 const {
   loadDataset,
   stripForMatch,
+  stripHanjaAnnotations,
+  removeRedundantHanja,
   forEachFoodNameMatch,
   findFoodsByName,
   foodAt,
@@ -83,11 +85,15 @@ function isGenericFoodAt(index) {
   return /^[DR]/.test(foodCodeAt(index)) && normMakerAt(index) === "";
 }
 
-/** 원본 이름의 단어 경계가 비교용 이름(특수문자 제거)에서 몇 번째 글자인지. */
+/**
+ * 원본 이름의 단어 경계가 비교용 이름(특수문자 제거)에서 몇 번째 글자인지.
+ * 덧붙인 한자는 나누기 전에 지운다. 괄호로 나누면 "(辛)"이 "辛" 한 단어가
+ * 되어 "신"으로 읽히는데, 이름 전체를 정리할 때는 지워지므로 길이가 어긋난다.
+ */
 function wordEdgeOffsets(rawName) {
   const edges = new Set([0]);
   let pos = 0;
-  for (const part of String(rawName ?? "").split(WORD_SEPARATORS)) {
+  for (const part of removeRedundantHanja(rawName).split(WORD_SEPARATORS)) {
     pos += stripForMatch(part).length;
     edges.add(pos);
   }
@@ -116,11 +122,17 @@ function makerNameOf(row) {
 
 /**
  * 식약처 DB 원본 표기("달걀_난백_삶은것" 등)의 "_"는 화면에 노출하지
- * 않는다. 클라이언트에 내려주기 직전에 이름 관련 필드만 정리한다.
+ * 않는다. 괄호 안에 덧붙인 한자도 뺀다("신(辛)라면" → "신라면"). 괄호
+ * 밖의 한자("辛당동")는 상품명의 일부라 그대로 둔다. 클라이언트에
+ * 내려주기 직전에 이름 관련 필드만 정리한다. 같은 식품 합치기도 이
+ * 이름으로 비교하므로, "신(辛)라면"과 "신라면"은 값이 같으면 합쳐진다.
  */
 function cleanDisplayText(value) {
   if (typeof value !== "string") return value;
-  return value.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return stripHanjaAnnotations(value)
+    .replace(/_/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function sanitizeItemForDisplay(item) {
