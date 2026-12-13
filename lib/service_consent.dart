@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_identity.dart';
 import 'legal_links.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -24,7 +25,7 @@ Future<bool> showServiceConsentDialog(BuildContext context) {
   return showConfirmDialog(
     context,
     title: '서비스 이용 동의',
-    message: '칼캘을 이용하려면 아래 약관 및 방침에 동의해야 해요.',
+    message: '$appName을 이용하려면 아래 약관 및 방침에 동의해야 해요.',
     body: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

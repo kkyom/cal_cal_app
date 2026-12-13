@@ -1,6 +1,6 @@
 {
-    "name": "칼캘: 칼로리 캘린더",
-    "short_name": "칼캘",
+    "name": "먹든말든: 칼로리 캘린더",
+    "short_name": "먹든말든",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
