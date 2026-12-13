@@ -165,7 +165,17 @@ MainTabBuilder _fakeTabs(_Calls calls) => (context, tab, scope) {
         case MainTab.myDiet:
           return const Scaffold(body: Center(child: Text('가짜 마이 식단')));
         case MainTab.settings:
-          return const Scaffold(body: Center(child: Text('가짜 설정')));
+          // 실제 설정처럼 controller 없이 만든 세로 목록. 셸이 내려 준
+          // PrimaryScrollController 를 쓴다.
+          return Scaffold(
+            body: ListView(
+              children: [
+                const Text('가짜 설정'),
+                for (var i = 0; i < 40; i++)
+                  SizedBox(height: 60, child: Text('설정 줄 $i')),
+              ],
+            ),
+          );
       }
     };
 
@@ -345,6 +355,25 @@ void main() {
         0,
       );
       expect(find.text(_todayLabel()), findsOneWidget);
+    });
+
+    testWidgets('홈 밖 탭도 그 칸을 다시 누르면 맨 위로 올라간다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(_shell(_Calls())));
+      await tester.tap(_barItem('설정'));
+      await tester.pump();
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      double pixels() => tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .pixels;
+      expect(pixels(), greaterThan(0));
+
+      await tester.tap(_barItem('설정'));
+      await tester.pumpAndSettle();
+      expect(pixels(), 0);
+      expect(_currentTab(tester), MainTab.settings);
     });
 
     testWidgets('가운데 기록 칸은 탭을 바꾸지 않고 홈에 기록 시트를 시킨다',

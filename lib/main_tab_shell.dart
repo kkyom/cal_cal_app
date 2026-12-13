@@ -127,6 +127,14 @@ class MainTabShellState extends State<MainTabShell> {
   );
   StreamSubscription<HomeWidgetAction>? _widgetSub;
 
+  /// 홈 밖 탭의 스크롤. 탭마다 [PrimaryScrollController]로 내려 주어, 탭 화면의
+  /// 세로 목록(controller 를 지정하지 않은 것)이 저절로 이것을 쓴다. 같은 탭을
+  /// 다시 누르면 맨 위로 올린다. 홈은 자기 컨트롤러를 [HomeTabActions]로 올린다.
+  final Map<MainTab, ScrollController> _tabScrolls = {
+    for (final tab in MainTab.values)
+      if (tab != MainTab.home) tab: ScrollController(),
+  };
+
   MainTab get currentTab => _tab;
 
   @override
@@ -153,6 +161,9 @@ class MainTabShellState extends State<MainTabShell> {
     FoodSearchWarmup.detach();
     _widgetSub?.cancel();
     _date.dispose();
+    for (final c in _tabScrolls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -171,12 +182,33 @@ class MainTabShellState extends State<MainTabShell> {
       unawaited(_home.actions?.openRecordSheet());
       return;
     }
-    if (tab == MainTab.home && _tab == MainTab.home) {
-      _date.goToToday();
-      _home.actions?.scrollToTop();
+    if (tab == _tab) {
+      // 지금 탭을 다시 누르면 맨 위로(제목 줄이 다시 보인다). 홈은 오늘로도 간다.
+      if (tab == MainTab.home) {
+        _date.goToToday();
+        _home.actions?.scrollToTop();
+      } else {
+        _scrollToTop(_tabScrolls[tab]);
+      }
       return;
     }
     _selectTab(tab);
+  }
+
+  void _scrollToTop(ScrollController? controller) {
+    if (controller == null || !controller.hasClients) return;
+    controller.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Widget _buildTab(BuildContext context, MainTab tab) {
+    final child = widget.tabBuilder(context, tab, _scope);
+    final scroll = _tabScrolls[tab];
+    if (scroll == null) return child;
+    return PrimaryScrollController(controller: scroll, child: child);
   }
 
   void _showDayOnHome(DateTime day) {
@@ -223,7 +255,7 @@ class MainTabShellState extends State<MainTabShell> {
                         enabled: tab == _tab,
                         child: KeyedSubtree(
                           key: ValueKey(tab),
-                          child: widget.tabBuilder(context, tab, _scope),
+                          child: _buildTab(context, tab),
                         ),
                       )
                     : const SizedBox.shrink(),
