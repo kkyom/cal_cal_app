@@ -29,6 +29,9 @@
     },
     "functions": {
         "source": "functions",
+        "predeploy": [
+            "node \"$PROJECT_DIR/tool/food_dataset/check.js\""
+        ],
         "ignore": [
             "node_modules",
             ".git",

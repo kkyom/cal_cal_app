@@ -14,80 +14,42 @@ const {
   RAW_VARIANT_SYNONYMS,
 } = require("./raw-food-overrides");
 const { brandDisplayNameOf } = require("./brand-overrides");
+const {
+  stripForMatch,
+  forEachFoodNameMatch,
+  findFoodsByName,
+  foodAt,
+  foodNameAt,
+  foodCodeAt,
+  normMakerAt,
+} = require("./food-dataset");
 
 if (!admin.apps.length) {
   admin.initializeApp();
 }
 
-const BASE_URL =
-  "https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02";
-
-// --- 검색 결과 캐시 ---
-// 1) 인스턴스 메모리 → 2) Firestore(foodSearchCache) → 3) 공공데이터 API
-// 성공 응답만 캐시. 결과 있음 30일 / 0건 1시간. 에러는 캐시하지 않음.
-// 식약처 데이터는 거의 안 바뀌고 data.go.kr 연결이 불안정하므로 길게 잡는다.
-// 만료 문서는 Firestore TTL 정책(expiresAt 필드)이 자동 삭제한다.
-// v3: 후보 풀 확대 + 엄격 필터(부분 토큰 제외) + 정확/접두 일치 우선 랭킹
-// v4: "{검색어}_생것" 원재료 변형 조회 추가 + 최상단 고정
-// v5: 상태 접미사(삶은것/구운것/찐것/볶은것/튀김) 일반화 + 다음 토큰 폴백
-// v6: 이름 필드의 "_"를 공백으로 정리해서 반환(화면에 언더바 노출 금지)
-// v7: 원재료 표제어 예외(감자→감자_수미_생것 등) 최상단 고정
-// v8: 옥수수→옥수수_찰옥수수_생것 예외 추가 + 품종 분화 식재료(대표
-//     표제어 없이 품종만 있는 경우) 최대 2개까지 자동 나열
-// v9: 메인 쿼리에 이미 정확 일치가 있으면 원재료 변형 조회 생략(동시
-//     호출 수 절감) + API 타임아웃 6000→9000ms
-// v10: v9의 순차 실행(정확 일치 시 생략)을 되돌려 병렬 실행으로 복귀 —
-//      동시 호출 절감 효과가 불확실한 반면 지연시간 증가는 확실해서
-//      되돌림. 폴백 토큰이 결과를 구제했는데도 unavailable을 잘못 던지던
-//      경계 조건 버그 수정은 유지. API 타임아웃 9000ms는 유지.
-// v11: 옥수수 오버라이드 제거(자동 품종 나열로 전환) + 품종 후보 상한
-//      2→3개
-// v12: 품종 후보 표시명에서 대표명 접두사 제거 — "고추 풋고추"→"풋고추"
-const CACHE_VERSION = 12;
-const CACHE_COLLECTION = "foodSearchCache";
-const CACHE_TTL_NONEMPTY_MS = 30 * 24 * 60 * 60 * 1000;
-const CACHE_TTL_EMPTY_MS = 60 * 60 * 1000;
-const CACHE_MAX_ENTRIES = 500;
-const searchCache = new Map(); // docId -> { body, expiresAt }
-
+// --- 음식 검색 ---
+// 식약처 식품영양성분DB 전체를 함수에 번들해 메모리에서 찾는다
+// (food-dataset.js, 데이터 파일은 tool/food_dataset/dump.js로 생성).
+// 예전에는 검색마다 data.go.kr API를 호출했는데, 호출당 4초 안팎으로
+// 느린 데다 클라우드 IP에서 간헐적으로 타임아웃이 나서 걷어냈다
+// (경과: docs/food-search-latency-log.md).
 const MIN_TOKEN_LEN = 2;
-// 공공데이터(data.go.kr)가 클라우드 IP를 스로틀링하면 버스트가 잘 막히므로
-// 한 검색당 호출 수를 줄인다(전체 문장 + 최장 토큰만).
-const MAX_API_QUERIES = 2;
-const API_NUM_OF_ROWS = 100;
+// 한 검색에서 이름으로 조회할 검색어 수: 전체 문장 + 가장 긴 토큰.
+const MAX_NAME_QUERIES = 2;
 const MAX_RESULT_ITEMS = 20;
-
-// 공공데이터 API가 GCF 리전에서 간헐적으로 응답을 지연/드롭한다.
-// 짧은 타임아웃 + 재시도로 사용자를 오래 기다리게 하지 않으면서 뚫릴 확률을 높인다.
-// 6000ms는 정상 응답(3.7~4초대)과 여유가 너무 적어 자주 걸렸다 → 9000ms로 완화.
-const API_TIMEOUT_MS = 9000;
-const API_MAX_ATTEMPTS = 2; // 최초 1회 + 재시도 1회
-
-/**
- * 특수문자·공백 제거 후 비교용 문자열.
- * 예: "하림 오!늘단백" → "하림오늘단백"
- */
-function stripForMatch(s) {
-  return String(s ?? "")
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[^\p{Script=Hangul}\p{Script=Latin}0-9]/gu, "");
-}
-
-/** 캐시 키용: 특수문자 무시 정규화 (동일 의도 검색어가 같은 키를 쓰도록). */
-function normalizeQueryForCache(query) {
-  const stripped = stripForMatch(query);
-  if (stripped) return stripped;
-  return query.trim().replace(/\s+/g, " ").toLowerCase().normalize("NFC");
-}
-
-function cacheDocId(normalizedQuery) {
-  return crypto.createHash("sha256").update(normalizedQuery).digest("hex");
-}
-
-function ttlForItemCount(count) {
-  return count === 0 ? CACHE_TTL_EMPTY_MS : CACHE_TTL_NONEMPTY_MS;
-}
+// 검색어 길이 상한. 누구나 부를 수 있는 함수라, 수만 자짜리 검색어로 CPU를
+// 붙잡아 두지 못하게 한다(정상 검색어는 길어야 수십 자).
+const MAX_QUERY_LENGTH = 100;
+// 대표 항목(제조사 없는 음식·원재료)에 주는 랭킹 가점. 전체 35만 건 중
+// 32만 건이 가공식품이라, 가점이 없으면 "밥"을 쳤을 때 김밥·찰밥보다
+// "밥꽃…" 같은 제품명이 먼저 나온다. 크기는 "이름에 포함된 대표 항목
+// (1000+4500)"이 "이름이 검색어로 시작하는 제품(5000)"보다 위, "이름이
+// 정확히 같은 제품(10000)"보다는 아래가 되도록 잡았다.
+const GENERIC_FOOD_BONUS = 4500;
+// 이름을 단어로 나누는 구분자. 가점을 줄 때 일치 위치가 단어 경계에
+// 닿는지 볼 때 쓴다.
+const WORD_SEPARATORS = /[\s_,()/]+/;
 
 function foodNameOf(row) {
   return String(
@@ -97,6 +59,46 @@ function foodNameOf(row) {
       row?.RCP_NM ||
       ""
   ).trim();
+}
+
+/** 식품코드 첫 글자: D=음식, R=원재료성, P=가공식품. */
+function isRawIngredient(row) {
+  return String(row?.FOOD_CD ?? "").startsWith("R");
+}
+
+/**
+ * 제조사 없는 음식·원재료인가. 음식(D)이라도 약 8할은 프랜차이즈 메뉴라
+ * 제조사가 붙어 있으므로, 코드만 보지 않고 제조사가 비었는지도 본다.
+ */
+function isGenericFoodAt(index) {
+  return /^[DR]/.test(foodCodeAt(index)) && normMakerAt(index) === "";
+}
+
+/** 원본 이름의 단어 경계가 비교용 이름(특수문자 제거)에서 몇 번째 글자인지. */
+function wordEdgeOffsets(rawName) {
+  const edges = new Set([0]);
+  let pos = 0;
+  for (const part of String(rawName ?? "").split(WORD_SEPARATORS)) {
+    pos += stripForMatch(part).length;
+    edges.add(pos);
+  }
+  return edges;
+}
+
+/**
+ * needle이 단어의 처음이나 끝에 닿게 들어 있는가. "김밥"의 "밥", "배추전"의
+ * "배"는 닿지만, "채소 주스"의 "소주"처럼 두 단어에 걸친 우연한 일치는
+ * 닿지 않는다.
+ */
+function touchesWordEdge(nNorm, edges, needle) {
+  for (
+    let at = nNorm.indexOf(needle);
+    at >= 0;
+    at = nNorm.indexOf(needle, at + 1)
+  ) {
+    if (edges.has(at) || edges.has(at + needle.length)) return true;
+  }
+  return false;
 }
 
 function makerNameOf(row) {
@@ -137,10 +139,8 @@ function itemDedupeKey(row) {
 }
 
 /**
- * API에 넣을 검색어 후보 전체 목록(잘라내지 않음): 전체 문장 + 공백 토큰(긴 것 우선).
- * DB에 특수문자가 끼어 있어도 "프로틴","쿠키" 같은 토큰으로 후보를 끌어온다.
- * 실제로 몇 개를 쓸지는 호출부(searchFoodItemsWithTokens)가 결정한다
- * (1차 MAX_API_QUERIES개 + 결과 없을 때 폴백으로 다음 후보 1개 추가).
+ * 이름 조회에 쓸 검색어 후보 전체 목록(잘라내지 않음): 전체 문장 + 공백 토큰(긴 것 우선).
+ * 실제로 몇 개를 쓸지는 호출부(searchFoodItems)가 결정한다.
  */
 function buildSearchQueryCandidates(query) {
   const trimmed = query.trim().replace(/\s+/g, " ");
@@ -162,33 +162,53 @@ function buildSearchQueryCandidates(query) {
   return queries;
 }
 
+/** 점수 내림차순으로 limit개만 유지한다. 동점이면 먼저 넣은 쪽(DB 등록순)이 앞. */
+function insertTopScore(top, index, score, limit) {
+  if (top.length === limit && score <= top[top.length - 1].score) return;
+  let at = top.length;
+  while (at > 0 && top[at - 1].score < score) at--;
+  top.splice(at, 0, { index, score });
+  if (top.length > limit) top.pop();
+}
+
 /**
- * 후보를 특수문자 무시 기준으로 엄격 필터·정렬.
+ * 이름으로 찾아 특수문자 무시 기준으로 엄격 필터·정렬한 상위 limit건.
  * - 노출: 정규화 전체 검색어가 이름에 포함, 또는 모든 토큰이 이름에 포함
  * - 부분 토큰만 맞는 항목은 제외
- * - 정렬: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점
+ * - 정렬: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
+ *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
+ *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
+ *
+ * 조회는 "전체 문장 + 가장 긴 토큰" 둘로 충분하다: 통과하는 항목은 전체
+ * 문장을 포함하거나 모든 토큰을 포함하는데, 후자는 반드시 가장 긴 토큰도
+ * 포함한다. 건수 제한 없이 전체를 훑으므로 둘의 합집합이 통과 가능한 전부다.
  */
-function filterAndRankItems(items, query) {
+function rankFoodsByName(query, limit) {
   const qNorm = stripForMatch(query);
-  const tokens = query
-    .trim()
-    .split(/\s+/)
-    .map(stripForMatch)
-    .filter((t) => t.length >= MIN_TOKEN_LEN);
+  const tokens = [
+    ...new Set(
+      query
+        .trim()
+        .split(/\s+/)
+        .map(stripForMatch)
+        .filter((t) => t.length >= MIN_TOKEN_LEN)
+    ),
+  ];
+  const nameQueries = buildSearchQueryCandidates(query).slice(
+    0,
+    MAX_NAME_QUERIES
+  );
 
-  const scored = [];
-  for (const item of items) {
-    const nNorm = stripForMatch(foodNameOf(item));
-    if (!nNorm) continue;
-
+  const top = [];
+  forEachFoodNameMatch(nameQueries, (index, nNorm) => {
     const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
     const allTokens =
       tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
-    if (!fullHit && !allTokens) continue;
+    if (!fullHit && !allTokens) return;
 
     const exact = qNorm.length > 0 && nNorm === qNorm;
     const prefix = !exact && qNorm.length > 0 && nNorm.startsWith(qNorm);
-    const makerNorm = stripForMatch(makerNameOf(item));
+    const makerNorm = normMakerAt(index);
     const makerFullHit = qNorm.length > 0 && makerNorm.includes(qNorm);
     const makerTokenHits = tokens.filter((t) => makerNorm.includes(t)).length;
 
@@ -199,20 +219,26 @@ function filterAndRankItems(items, query) {
     if (allTokens) score += 100;
     if (makerFullHit) score += 50;
     score += makerTokenHits * 15;
+    if (isGenericFoodAt(index)) {
+      const edges = wordEdgeOffsets(foodNameAt(index));
+      const onWordEdge = fullHit
+        ? touchesWordEdge(nNorm, edges, qNorm)
+        : tokens.every((t) => touchesWordEdge(nNorm, edges, t));
+      if (onWordEdge) score += GENERIC_FOOD_BONUS;
+    }
     // 동점이면 짧은 이름이 위로
     score -= Math.min(nNorm.length, 200) * 0.01;
-    scored.push({ item, score });
-  }
+    insertTopScore(top, index, score, limit);
+  });
 
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, MAX_RESULT_ITEMS).map((s) => s.item);
+  return top.map((entry) => foodAt(entry.index));
 }
 
 // 검색어에 "삶은/구운/찐/볶은/튀김" 같은 상태 표현이 있으면, DB는 그
 // 상태의 원재료 표제어("달걀_삶은것" 등)를 따로 갖고 있는 경우가 많다.
 // 접미사가 여러 형태로 갈리는 경우(예: 구운것/구운것(팬)/구운것(오븐))엔
-// API엔 공통 부분만 보내 한 번에 다 받아오고(FOOD_NM_KR은 부분 문자열
-// 검색), acceptSuffixes 중 하나라도 정확히 일치하면 채택한다.
+// 공통 부분만으로 조회해 한 번에 다 받아오고(이름 부분 문자열 조회),
+// acceptSuffixes 중 하나라도 정확히 일치하면 채택한다.
 const STATE_RULES = [
   { pattern: /삶은(것)?/, querySuffix: "삶은것", acceptSuffixes: ["삶은것"] },
   { pattern: /찐(것)?/, querySuffix: "찐것", acceptSuffixes: ["찐것"] },
@@ -249,39 +275,26 @@ function applyDisplayName(item, displayName) {
 /**
  * override.apiName으로 조회한 뒤 그 이름과 정확히 맞는 행만 채택한다.
  */
-async function fetchRawFoodOverrideItem(override, originalQuery, serviceKey) {
+function findRawFoodOverrideItem(override, originalQuery) {
   if (!override) return null;
   const { apiName, displayName } = override;
-  try {
-    const items = await fetchFoodApiItems(apiName, serviceKey);
-    const want = stripForMatch(apiName);
-    const match = items.find((it) => stripForMatch(foodNameOf(it)) === want);
-    if (!match) return null;
-    const name =
-      (displayName && String(displayName).trim()) ||
-      originalQuery.trim().replace(/\s+/g, " ");
-    return applyDisplayName(match, name);
-  } catch (error) {
-    if (
-      error instanceof functions.https.HttpsError &&
-      error.code === "unauthenticated"
-    ) {
-      throw error;
-    }
-    console.warn("[search] 원재료 예외 조회 실패 (건너뜀)", {
-      apiName,
-      message: error?.message ?? String(error),
-    });
-    return null;
-  }
+  const want = stripForMatch(apiName);
+  const match = findFoodsByName(apiName).find(
+    (it) => isRawIngredient(it) && stripForMatch(foodNameOf(it)) === want
+  );
+  if (!match) return null;
+  const name =
+    (displayName && String(displayName).trim()) ||
+    originalQuery.trim().replace(/\s+/g, " ");
+  return applyDisplayName(match, name);
 }
 
 /**
  * 짧은 순수 식재료명 검색일 때만 원재료 상태 변형(예: "사과_생것",
- * "달걀_삶은것")을 추가로 조회한다. 식약처 DB는 원재료 항목을 상태
- * 접미사로 등록해 두는데, 등록순 정렬 특성상 몇 페이지 뒤에 묻혀 있어
- * 기존 numOfRows=100/1페이지 조회로는 못 건져낸다. 가공식품/조리식품
- * 형태를 가리키는 검색어(가루/즙/주스/잼/통조림/냉동/건조)는 제외한다.
+ * "달걀_삶은것")을 추가로 조회해 최상단에 고정한다. 식약처 DB는 원재료
+ * 항목을 상태 접미사로 등록해 두는데, 일반 랭킹만으로는 같은 단어로
+ * 시작하는 수많은 가공식품에 묻힌다. 가공식품/조리식품 형태를 가리키는
+ * 검색어(가루/즙/주스/잼/통조림/냉동/건조)는 제외한다.
  */
 function buildRawVariantQuery(query) {
   const trimmed = query.trim().replace(/\s+/g, "");
@@ -333,51 +346,42 @@ const MAX_VARIETY_CANDIDATES = 3;
  *    동떨어지지 않는다.
  * 둘 다 없으면 빈 배열.
  */
-async function fetchRawVariantCandidates(rawVariant, originalQuery, serviceKey) {
+function findRawVariantCandidates(rawVariant, originalQuery) {
   if (!rawVariant) return [];
   const { apiQuery, canonical, acceptSuffixes } = rawVariant;
-  try {
-    const items = await fetchFoodApiItems(apiQuery, serviceKey);
-    const displayPrefix = originalQuery.trim().replace(/\s+/g, " ");
+  // 원재료 표제어만 고정 대상이다. 특수문자를 떼고 비교하다 보니 이름이
+  // 우연히 같은 가공식품("야채튀김" 제품 등)도 걸리는데, 그런 행을 최상단에
+  // 올리고 이름까지 바꿔 보여주면 안 된다.
+  const items = findFoodsByName(apiQuery).filter(isRawIngredient);
+  const displayPrefix = originalQuery.trim().replace(/\s+/g, " ");
 
-    const acceptableNorms = acceptSuffixes.map((suffix) =>
-      stripForMatch(`${canonical}${suffix}`)
-    );
-    const exactMatch = items.find((it) =>
-      acceptableNorms.includes(stripForMatch(foodNameOf(it)))
-    );
-    if (exactMatch) {
-      // 상태 접미사(및 동의어 치환)는 내부 처리일 뿐이라 사용자에게는
-      // 검색한 단어 그대로 보여준다.
-      return [applyDisplayName(exactMatch, displayPrefix)];
-    }
-
-    const acceptSuffixNorms = acceptSuffixes.map((s) => stripForMatch(s));
-    const varieties = [];
-    for (const it of items) {
-      const segments = foodNameOf(it)
-        .split("_")
-        .map((s) => s.trim());
-      if (segments.length !== 3) continue;
-      if (segments[0] !== canonical) continue;
-      if (!acceptSuffixNorms.includes(stripForMatch(segments[2]))) continue;
-      varieties.push(applyDisplayName(it, segments[1]));
-      if (varieties.length >= MAX_VARIETY_CANDIDATES) break;
-    }
-    return varieties;
-  } catch (error) {
-    if (
-      error instanceof functions.https.HttpsError &&
-      error.code === "unauthenticated"
-    ) {
-      throw error;
-    }
-    console.warn("[search] 상태/품종 변형 검색 실패 (건너뜀)", {
-      apiQuery,
-      message: error?.message ?? String(error),
-    });
-    return [];
+  const acceptableNorms = acceptSuffixes.map((suffix) =>
+    stripForMatch(`${canonical}${suffix}`)
+  );
+  const exactMatch = items.find((it) =>
+    acceptableNorms.includes(stripForMatch(foodNameOf(it)))
+  );
+  if (exactMatch) {
+    // 상태 접미사(및 동의어 치환)는 내부 처리일 뿐이라 사용자에게는
+    // 검색한 단어 그대로 보여준다.
+    return [applyDisplayName(exactMatch, displayPrefix)];
   }
+
+  const acceptSuffixNorms = acceptSuffixes.map((s) => stripForMatch(s));
+  const varieties = [];
+  for (const it of items) {
+    // 구분자는 "_"와 ","가 섞여 있다(현재 원재료 표제어는 "옥수수,
+    // 단옥수수, 생것"처럼 쉼표를 쓴다).
+    const segments = foodNameOf(it)
+      .split(/[_,]/)
+      .map((s) => s.trim());
+    if (segments.length !== 3) continue;
+    if (segments[0] !== canonical) continue;
+    if (!acceptSuffixNorms.includes(stripForMatch(segments[2]))) continue;
+    varieties.push(applyDisplayName(it, segments[1]));
+    if (varieties.length >= MAX_VARIETY_CANDIDATES) break;
+  }
+  return varieties;
 }
 
 function dedupeItems(items) {
@@ -392,38 +396,6 @@ function dedupeItems(items) {
   return out;
 }
 
-function normalizeItemRows(items) {
-  if (items == null) return [];
-  if (Array.isArray(items)) {
-    return items.filter(
-      (e) => e && typeof e === "object" && !Array.isArray(e)
-    );
-  }
-  if (typeof items === "object") {
-    if (Object.prototype.hasOwnProperty.call(items, "item")) {
-      return normalizeItemRows(items.item);
-    }
-    return [items];
-  }
-  return [];
-}
-
-/** API 원본 JSON에서 식품 row만 추출 (문서 크기 최소화용). */
-function extractItemsFromApiBody(body) {
-  if (!body || typeof body !== "object") return [];
-  if (body.I2790 && body.I2790.row != null) {
-    return normalizeItemRows(body.I2790.row);
-  }
-  const respBody = body.response?.body ?? body.body;
-  if (respBody && typeof respBody === "object") {
-    const fromItems = normalizeItemRows(respBody.items);
-    const fromItem = normalizeItemRows(respBody.item);
-    if (fromItems.length || fromItem.length) {
-      return [...fromItems, ...fromItem];
-    }
-  }
-  return [];
-}
 
 /** 클라이언트의 기존 파서가 읽을 수 있는 형태로 감싼다. */
 function wrapItemsAsClientBody(items) {
@@ -435,325 +407,24 @@ function wrapItemsAsClientBody(items) {
   };
 }
 
-function getMemoryCachedResult(docId) {
-  const entry = searchCache.get(docId);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    searchCache.delete(docId);
-    return null;
-  }
-  searchCache.delete(docId);
-  searchCache.set(docId, entry);
-  return entry.body;
-}
-
-function setMemoryCachedResult(docId, body, ttlMs) {
-  if (searchCache.size >= CACHE_MAX_ENTRIES) {
-    const oldestKey = searchCache.keys().next().value;
-    if (oldestKey !== undefined) searchCache.delete(oldestKey);
-  }
-  searchCache.set(docId, { body, expiresAt: Date.now() + ttlMs });
-}
-
-function timestampToMillis(value) {
-  if (value == null) return null;
-  if (typeof value.toMillis === "function") return value.toMillis();
-  if (typeof value.toDate === "function") return value.toDate().getTime();
-  if (typeof value === "number") return value;
-  return null;
-}
-
-/**
- * Firestore 캐시 조회. 실패·만료·버전 불일치는 null (API로 fallback).
- * @returns {Promise<{ body: object, ttlRemainingMs: number } | null>}
- */
-async function getFirestoreCachedResult(docId) {
-  try {
-    const ref = admin.firestore().collection(CACHE_COLLECTION).doc(docId);
-    const snap = await ref.get();
-    if (!snap.exists) return null;
-
-    const data = snap.data() || {};
-    if (data.v !== CACHE_VERSION) return null;
-    if (!Array.isArray(data.items)) return null;
-
-    const expiresAtMs = timestampToMillis(data.expiresAt);
-    if (expiresAtMs == null || Date.now() > expiresAtMs) {
-      ref.delete().catch((err) => {
-        console.warn("만료 캐시 삭제 실패:", err?.message ?? err);
-      });
-      return null;
-    }
-
-    return {
-      body: wrapItemsAsClientBody(data.items),
-      ttlRemainingMs: Math.max(expiresAtMs - Date.now(), 1),
-    };
-  } catch (err) {
-    console.error("Firestore 캐시 읽기 실패 (API로 fallback):", err?.message ?? err);
-    return null;
-  }
-}
-
-async function setFirestoreCachedResult(docId, normalizedQuery, items) {
-  const ttlMs = ttlForItemCount(items.length);
-  const now = Date.now();
-  try {
-    await admin.firestore().collection(CACHE_COLLECTION).doc(docId).set({
-      v: CACHE_VERSION,
-      query: normalizedQuery,
-      items,
-      itemCount: items.length,
-      createdAt: admin.firestore.Timestamp.fromMillis(now),
-      expiresAt: admin.firestore.Timestamp.fromMillis(now + ttlMs),
-    });
-  } catch (err) {
-    console.error("Firestore 캐시 쓰기 실패:", err?.message ?? err);
-  }
-  return ttlMs;
-}
-
-/** 디코딩 인증키를 .env에 넣은 경우: 한 번 디코드 후 axios가 쿼리스트링으로 인코딩 */
-function tryDecodeServiceKey(raw) {
-  if (!raw) return raw;
-  try {
-    return decodeURIComponent(raw.trim());
-  } catch (_) {
-    return raw.trim();
-  }
-}
-
-function extractApiErrorMessage(payload) {
-  if (!payload) return "";
-  if (typeof payload === "string") return payload.slice(0, 180);
-  const header = payload?.response?.header;
-  if (header?.resultMsg) return String(header.resultMsg);
-  if (payload?.message) return String(payload.message);
-  return "";
-}
-
-/**
- * 네트워크 타임아웃/연결 오류일 때만 짧게 재시도한다. HTTP 상태 코드는
- * validateStatus로 통과시키므로 여기서 throw되는 건 순수 네트워크 오류뿐.
- */
-async function axiosGetFoodApi(params) {
-  let lastErr;
-  for (let attempt = 1; attempt <= API_MAX_ATTEMPTS; attempt++) {
-    try {
-      return await axios.get(BASE_URL, {
-        params,
-        timeout: API_TIMEOUT_MS,
-        validateStatus: () => true,
-      });
-    } catch (err) {
-      lastErr = err;
-      const retriable =
-        !err.response ||
-        ["ECONNABORTED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(
-          err.code
-        );
-      console.warn("[search] 공공데이터 요청 네트워크 오류", {
-        attempt,
-        code: err.code,
-        message: err.message,
-      });
-      if (!retriable || attempt === API_MAX_ATTEMPTS) throw err;
-      await new Promise((r) => setTimeout(r, 400 * attempt));
-    }
-  }
-  throw lastErr;
-}
-
-/**
- * 공공데이터 401 대응: 인코딩 키를 그대로 두면 axios가 한 번 더 인코딩해 401이 나는 경우가 많음.
- * variant 순서대로 시도한다.
- */
-async function fetchFoodApi(query, envKey) {
-  const trimmed = envKey.trim();
-  const variants = [
-    { label: "decode-then-axios-encode", key: tryDecodeServiceKey(trimmed) },
-    { label: "raw-trim-only", key: trimmed },
-  ];
-
-  let lastStatus;
-  let lastData;
-  let lastLabel;
-
-  for (const { label, key } of variants) {
-    if (!key) continue;
-    const attemptStart = Date.now();
-    const response = await axiosGetFoodApi({
-      serviceKey: key,
-      pageNo: 1,
-      numOfRows: API_NUM_OF_ROWS,
-      type: "json",
-      FOOD_NM_KR: query,
-    });
-    console.log("[timing] 공공데이터 API 응답 시간", {
-      query,
-      variant: label,
-      status: response.status,
-      elapsedMs: Date.now() - attemptStart,
-    });
-    lastStatus = response.status;
-    lastData = response.data;
-    lastLabel = label;
-
-    if (response.status !== 401) {
-      return response;
-    }
-  }
-
-  const apiMsg = extractApiErrorMessage(lastData);
-  console.error("공공데이터 401 (모든 키 변형 실패)", {
-    lastLabel,
-    lastStatus,
-    apiMsgSnippet: apiMsg || undefined,
-  });
-
-  throw new functions.https.HttpsError(
-    "unauthenticated",
-    [
-      "공공데이터 API 인증 실패(401). 아래를 확인해 주세요.",
-      "1) 공공데이터포털에서 이 API(식품영양성분DB)에 일반/활용 신청이 되어 있는지",
-      "2) Firebase Functions 환경변수 FOOD_API_KEY에 넣은 값이 '일반 인증키(Encoding)'인지",
-      "3) 포털에서 복사한 키에 따옴표·공백·줄바꿈이 섞이지 않았는지",
-      "4) .env에 '이미 % 인코딩된 문자열'을 넣었다면, '디코딩된 원문 키'로 바꿔 보세요(이중 인코딩 방지).",
-      apiMsg ? `응답: ${apiMsg}` : "",
-    ]
-      .filter(Boolean)
-      .join(" ")
-  );
-}
-
-/** 단일 검색어로 API를 호출해 items만 반환. 인증 실패는 throw, 그 외는 상위에서 처리. */
-async function fetchFoodApiItems(query, envKey) {
-  const response = await fetchFoodApi(query, envKey);
-
-  if (response.status < 200 || response.status >= 300) {
-    const apiMsg = extractApiErrorMessage(response.data);
-    throw new functions.https.HttpsError(
-      "internal",
-      `공공데이터 HTTP 오류 (${response.status})${
-        apiMsg ? ` - ${apiMsg}` : ""
-      }`
-    );
-  }
-
-  const body = response.data;
-  const rc = body?.response?.header?.resultCode;
-  const rcStr = rc != null ? String(rc) : "";
-  if (rcStr && rcStr !== "00" && rcStr !== "03") {
-    const msg = body?.response?.header?.resultMsg ?? "OpenAPI 오류";
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      `${msg} (${rcStr})`
-    );
-  }
-
-  return extractItemsFromApiBody(body);
-}
-
-/**
- * 전체 문장 + 토큰으로 병렬 검색 후 중복 제거 → 특수문자 무시 필터/정렬.
- */
-/** 검색어 후보 하나를 API로 조회. 인증 실패는 throw, 그 외는 ok:false로 감싼다. */
-async function fetchQueryCandidate(q, serviceKey) {
-  try {
-    const items = await fetchFoodApiItems(q, serviceKey);
-    return { q, items, ok: true, error: null };
-  } catch (error) {
-    if (
-      error instanceof functions.https.HttpsError &&
-      error.code === "unauthenticated"
-    ) {
-      throw error;
-    }
-    console.warn("[search] 토큰 검색 실패 (건너뜀)", {
-      q,
-      message: error?.message ?? String(error),
-    });
-    return { q, items: [], ok: false, error };
-  }
-}
-
-async function searchFoodItemsWithTokens(query, serviceKey) {
-  const candidates = buildSearchQueryCandidates(query);
-  const initialQueries = candidates.slice(0, MAX_API_QUERIES);
-  // 1차 결과가 비었을 때만 쓸 다음 토큰(있다면 1개). 예: "삶은 계란"에서
-  // 동점 정렬 때문에 "계란" 토큰이 초기 2개 슬롯에서 밀려난 경우를 구제한다.
-  const fallbackQuery = candidates[MAX_API_QUERIES] ?? null;
+function searchFoodItems(query) {
   const override = findRawFoodOverride(query);
   // 예외 표제어가 있으면 "{검색어}_생것" 추정 조회는 생략한다.
   const rawVariant = override ? null : buildRawVariantQuery(query);
-  console.log("[search] API 쿼리 목록", {
-    query,
-    initialQueries,
-    fallbackQuery,
-    rawVariant,
-    override: override
-      ? { apiName: override.apiName, displayName: override.displayName }
-      : null,
-  });
-
-  // 메인 쿼리·원재료 변형·오버라이드를 전부 병렬로 쏜다. data.go.kr
-  // 일일 트래픽 한도(10,000건)만 확인 가능하고 동시 요청 수 제한 여부는
-  // 알 수 없는 반면, 순차 실행은 지연시간이 체감될 만큼(약 2배) 늘어나는
-  // 확실한 비용이라 병렬로 유지한다(캐시가 실질적인 부하 대부분을
-  // 흡수하므로, 이 병렬 호출은 캐시 미스일 때만 발생한다).
-  const [settled, rawVariantItems, overrideItem] = await Promise.all([
-    Promise.all(initialQueries.map((q) => fetchQueryCandidate(q, serviceKey))),
-    fetchRawVariantCandidates(rawVariant, query, serviceKey),
-    fetchRawFoodOverrideItem(override, query, serviceKey),
-  ]);
-
-  let merged = [];
-  for (const part of settled) {
-    merged.push(...part.items);
-  }
-  let ranked = filterAndRankItems(dedupeItems(merged), query);
-
-  // 1차 결과가 완전히 비었고 아직 안 써본 토큰이 있으면 그것만 추가로 조회한다.
-  if (ranked.length === 0 && fallbackQuery) {
-    console.log("[search] 1차 결과 없음 → 폴백 토큰 조회", {
-      query,
-      fallbackQuery,
-    });
-    const fallback = await fetchQueryCandidate(fallbackQuery, serviceKey);
-    if (fallback.ok && fallback.items.length > 0) {
-      merged = merged.concat(fallback.items);
-      ranked = filterAndRankItems(dedupeItems(merged), query);
-    }
-  }
-
-  // 모든 쿼리가 "0건"이 아니라 "오류"로 실패했으면 상위로 던진다.
-  // (그래야 클라이언트가 "결과 없음"이 아닌 "잠시 후 다시 시도" 메시지를 띄우고,
-  //  타임아웃 결과가 빈 값으로 캐시에 저장되지 않는다.)
-  // 단, 폴백 토큰 조회나 예외/상태·품종 변형 조회로 유효한 결과를
-  // 하나라도 건졌다면(ranked가 비어있지 않다면) 그거라도 보여준다.
-  if (
-    settled.length > 0 &&
-    settled.every((p) => !p.ok) &&
-    ranked.length === 0 &&
-    rawVariantItems.length === 0 &&
-    !overrideItem
-  ) {
-    const firstErr = settled.find((p) => p.error)?.error;
-    throw new functions.https.HttpsError(
-      "unavailable",
-      `식품 정보 서버(공공데이터)에 연결하지 못했습니다: ${
-        firstErr?.message ?? "timeout"
-      }`
-    );
-  }
 
   // 예외 표제어 → 상태 변형 정확 매치/품종 후보 순으로 최상단에 고정한다.
-  return pinItemsFirst([overrideItem, ...rawVariantItems], ranked);
+  const pinned = [
+    findRawFoodOverrideItem(override, query),
+    ...findRawVariantCandidates(rawVariant, query),
+  ].filter(Boolean);
+  // 고정 항목이 순위 결과와 겹쳐 빠질 수 있으니 그만큼 넉넉히 뽑는다.
+  const ranked = rankFoodsByName(query, MAX_RESULT_ITEMS + pinned.length);
+  return pinItemsFirst(pinned, ranked);
 }
 
 /** pinned 항목을 ranked 앞에 두고, 같은 식품은 한 번만 남긴다. */
 function pinItemsFirst(pinned, ranked) {
-  return dedupeItems([...pinned.filter(Boolean), ...ranked]).slice(
+  return dedupeItems([...pinned, ...ranked]).slice(
     0,
     MAX_RESULT_ITEMS
   );
@@ -761,6 +432,8 @@ function pinItemsFirst(pinned, ranked) {
 
 exports.searchFood = functions
   .region("asia-northeast3")
+  // 식품 데이터 전체(약 35만 건)를 메모리에 올리므로 기본 256MB로는 부족하다.
+  .runWith({ memory: "512MB" })
   .https.onCall(async (data) => {
   const query = (
     data?.query ??
@@ -770,7 +443,8 @@ exports.searchFood = functions
     ""
   )
     .toString()
-    .trim();
+    .trim()
+    .slice(0, MAX_QUERY_LENGTH);
   if (!query) {
     throw new functions.https.HttpsError(
       "invalid-argument",
@@ -778,84 +452,23 @@ exports.searchFood = functions
     );
   }
 
-  const normalizedQuery = normalizeQueryForCache(query);
-  const docId = cacheDocId(normalizedQuery);
-
-  const memoryHit = getMemoryCachedResult(docId);
-  if (memoryHit) {
-    console.log("[timing] 메모리 캐시 히트, 외부 API 호출 생략", { query });
-    return memoryHit;
-  }
-
-  const firestoreHit = await getFirestoreCachedResult(docId);
-  if (firestoreHit) {
-    setMemoryCachedResult(
-      docId,
-      firestoreHit.body,
-      firestoreHit.ttlRemainingMs
-    );
-    console.log("[timing] Firestore 캐시 히트, 외부 API 호출 생략", {
-      query,
-    });
-    return firestoreHit.body;
-  }
-
-  const serviceKey = process.env.FOOD_API_KEY;
-  if (!serviceKey) {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "FOOD_API_KEY(공공데이터 serviceKey)가 Functions 환경변수에 없습니다."
-    );
-  }
-
   const handlerStart = Date.now();
   try {
-    const rawItems = await searchFoodItemsWithTokens(query, serviceKey);
-    const items = rawItems.map(sanitizeItemForDisplay);
-    const body = wrapItemsAsClientBody(items);
-    const ttlMs = await setFirestoreCachedResult(
-      docId,
-      normalizedQuery,
-      items
-    );
-    setMemoryCachedResult(docId, body, ttlMs);
-
+    const items = searchFoodItems(query).map(sanitizeItemForDisplay);
     console.log("[timing] searchFood 전체 처리 시간", {
       query,
       totalMs: Date.now() - handlerStart,
       itemCount: items.length,
-      cacheTtlMs: ttlMs,
     });
-    return body;
+    return wrapItemsAsClientBody(items);
   } catch (error) {
-    console.log("[timing] searchFood 실패까지 걸린 시간", {
-      query,
-      totalMs: Date.now() - handlerStart,
-    });
-    if (error instanceof functions.https.HttpsError) {
-      throw error;
-    }
-    if (axios.isAxiosError(error)) {
-      const status = error.response?.status;
-      const apiMsg = extractApiErrorMessage(error.response?.data);
-      console.error("API 호출 에러(axios):", {
-        status,
-        message: error.message,
-        apiMsg,
-      });
-      throw new functions.https.HttpsError(
-        "internal",
-        status != null
-          ? `공공데이터 HTTP 오류 (${status})${apiMsg ? ` - ${apiMsg}` : ""}`
-          : `공공데이터 호출 실패: ${error.message}`
-      );
-    }
-    console.error("API 호출 에러(unknown):", error);
+    // 데이터 파일이 없거나 깨진 경우뿐이다(배포 누락 등). 클라이언트는
+    // "결과 없음"이 아니라 "불러오지 못했어요 / 다시 시도"를 띄운다.
+    // 원인(서버 파일 경로 등)은 로그에만 남기고 응답에는 싣지 않는다.
+    console.error("[search] 식품 데이터 검색 실패:", error);
     throw new functions.https.HttpsError(
-      "internal",
-      `공공데이터를 불러오는 중 문제가 발생했습니다: ${
-        error?.message ?? "unknown"
-      }`
+      "unavailable",
+      "식품 정보를 불러오지 못했습니다."
     );
   }
 });

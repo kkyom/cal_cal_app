@@ -34,7 +34,7 @@ firestore.rules       # Firestore 보안 규칙
 
 | 함수 | 역할 |
 |---|---|
-| `searchFood` | 식약처 API 음식 검색 (Firestore 캐시) |
+| `searchFood` | 음식 검색. 식약처 식품영양성분DB 전체를 함수에 번들해 메모리에서 찾음 |
 | `parseNutritionLabel` | Gemini로 영양성분표 이미지 인식 |
 | `kakaoSignIn` | 카카오 토큰 검증 후 Firebase Custom Token 발급 |
 | `registerAppleRefreshToken` | Apple 로그인 refresh token 저장 (탈퇴 시 revoke용) |
@@ -71,7 +71,7 @@ cp functions/.env.example functions/.env
 
 | 변수 | 설명 |
 |---|---|
-| `FOOD_API_KEY` | 공공데이터포털 식품영양성분DB 인증키 (Encoding 키) |
+| `FOOD_API_KEY` | 공공데이터포털 식품영양성분DB 인증키 (Encoding 키). 함수 실행에는 쓰지 않고, 음식 데이터를 다시 내려받을 때만 필요 |
 | `GEMINI_API_KEY` | Google AI Studio API 키 |
 | `APP_STORE_ENVIRONMENT` | `sandbox`(기본) 또는 `production` |
 
@@ -112,6 +112,31 @@ cd functions && npm install
 firebase deploy --only functions
 firebase deploy --only firestore:rules,firestore:indexes
 ```
+
+`functions/data/foods.json.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
+없거나 깨져 있으면 음식 검색이 전부 `unavailable` 오류를 내므로, 함수 배포 전에
+`tool/food_dataset/check.js`가 자동으로 돌아 파일을 점검합니다(CI에서도 같은 점검).
+이 파일을 Git LFS로 옮기면 포인터 파일이 배포되어 같은 장애가 납니다.
+
+### 음식 데이터 갱신
+
+식약처 DB에 새로 등록된 식품은 데이터를 다시 받아 배포해야 검색됩니다.
+
+```bash
+# 저장소 루트에서. API를 약 3,500회 호출한다(일일 한도 10,000회).
+FOOD_API_KEY=... node tool/food_dataset/dump.js
+firebase deploy --only functions:searchFood
+```
+
+- 중간에 끊기면 같은 명령으로 이어받습니다. 단, 처음 받기 시작한 지 하루가
+  지나면 이어받지 않습니다(그사이 바뀐 원본과 섞이지 않게).
+- 받은 원본은 `tool/food_dataset/.cache/`(git 제외)에 남습니다. 응답에 넣을
+  필드를 바꿀 때는 `dump.js`의 `OUTPUT_FIELDS`를 고치고 `--build-only`로
+  파일만 다시 만들면 됩니다.
+- 전체 건수가 달라졌거나 중복 행이 나오면 스크립트가 멈추고 배포용 파일을
+  건드리지 않습니다. 캐시 폴더를 지우고 처음부터 받습니다.
+- 파일을 만들 때 손보는 것은 두 가지뿐입니다: 제조사가 "테스트"인 시험 행 제외,
+  수치의 천 단위 쉼표 제거("1,056.000g" → "1056.000g"). 나머지 값은 원본 그대로입니다.
 
 ## 커밋 메시지
 

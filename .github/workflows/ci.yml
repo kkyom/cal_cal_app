@@ -96,3 +96,7 @@ jobs:
 
       - name: Load modules
         run: node -e "require('./index.js')"
+
+      # 음식 데이터는 첫 검색 때 적재되므로 위 단계로는 파일 누락·손상을 못 잡는다.
+      - name: Food dataset check
+        run: node ../tool/food_dataset/check.js
