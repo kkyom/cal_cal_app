@@ -187,7 +187,7 @@ class ReminderPromptDialog extends StatelessWidget {
     return AppDialog(
       header: const _FlameSays(bubbleText),
       // 설명은 짧은 두 문장을 한 줄에 하나씩 보인다(DESIGN_RULES 8절 줄바꿈 예외).
-      title: onlyThisDevice ? '이 기기도 알림받기' : '하루 기록 리마인더를 켤까요?',
+      title: onlyThisDevice ? '이 기기도 알림받기' : '하루 기록 리마인더',
       message: onlyThisDevice
           ? '다른 기기에서는 알림을 받아요.\n이 기기에서도 받을까요?'
           : '저녁 8시에 알려드려요.\n알림 설정에서 언제든 끌 수 있어요.',

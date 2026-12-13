@@ -185,14 +185,14 @@ void main() {
       await pumpDialog(tester, ReminderPromptKind.first, answers.add);
       expect(tester.takeException(), isNull);
       // 제목은 keepAll 로 줄바꿈 표시가 들어가 읽기 이름으로 찾는다.
-      expect(find.bySemanticsLabel('하루 기록 리마인더를 켤까요?'), findsOneWidget);
+      expect(find.bySemanticsLabel('하루 기록 리마인더'), findsOneWidget);
       // 불꽃이 말풍선은 제목 위에 있다.
       final bubble = find.bySemanticsLabel(ReminderPromptDialog.bubbleText);
       expect(bubble, findsOneWidget);
       expect(
         tester.getRect(bubble).bottom,
         lessThan(
-          tester.getRect(find.bySemanticsLabel('하루 기록 리마인더를 켤까요?')).top,
+          tester.getRect(find.bySemanticsLabel('하루 기록 리마인더')).top,
         ),
       );
 
