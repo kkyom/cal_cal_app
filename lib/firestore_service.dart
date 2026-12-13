@@ -669,6 +669,15 @@ class FirestoreService {
   static bool loadOnboardingCompleted() =>
       _userDoc['onboardingCompleted'] as bool? ?? false;
 
+  /// 테스트에서 로그인 없이 사용자 문서를 채운다(목표가 있는 대시보드 등).
+  /// 식사 캐시도 비운다. 서버에는 아무것도 쓰지 않는다.
+  @visibleForTesting
+  static void debugReset({Map<String, dynamic> userDoc = const {}}) {
+    _userDoc = {...userDoc};
+    _mealsCache.clear();
+    _goalKcalCache.clear();
+  }
+
   // --- 게스트 백업 안내 배너 ---
 
   static int loadBackupNudgeDismissCount() =>
