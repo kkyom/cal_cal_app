@@ -99,6 +99,51 @@ if (mismatched.length > 0) {
       `(예: "${mismatched[0]}"). functions/food-dataset.js의 검색 로직을 확인하세요`
   );
 }
+// 원재료 1개 무게 표는 식품코드로 찾는다. 데이터를 새로 받아 코드가 바뀌면
+// 오류 없이 무게만 빠지거나, 다른 식품(흰자 등)에 무게가 붙을 수 있다.
+const { RAW_FOOD_UNIT_WEIGHTS } = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "raw-food-unit-weights.js"
+));
+const unitWeightNames = new Map();
+for (const { food, grams, rows } of RAW_FOOD_UNIT_WEIGHTS) {
+  if (!(Number.isFinite(grams) && grams > 0)) {
+    problems.push(`1개 무게 표의 "${food}" 무게가 잘못됐습니다: ${grams}`);
+  }
+  for (const [code, name] of Object.entries(rows)) {
+    if (unitWeightNames.has(code)) {
+      problems.push(`1개 무게 표에 식품코드 ${code}가 두 번 있습니다`);
+    }
+    unitWeightNames.set(code, name);
+  }
+}
+const unitWeightFound = new Set();
+for (let i = 0; i < loaded.rowCount; i++) {
+  const code = dataset.foodCodeAt(i);
+  if (!unitWeightNames.has(code)) continue;
+  unitWeightFound.add(code);
+  if (dataset.foodNameAt(i) !== unitWeightNames.get(code)) {
+    problems.push(
+      `1개 무게 표의 ${code}는 "${unitWeightNames.get(code)}"인데 데이터에서는 ` +
+        `"${dataset.foodNameAt(i)}"입니다. functions/raw-food-unit-weights.js를 고치세요`
+    );
+  }
+}
+for (const [code, name] of unitWeightNames) {
+  if (!code.startsWith("R")) {
+    problems.push(`1개 무게 표의 ${code}(${name})는 원재료(R) 코드가 아닙니다`);
+  }
+  if (!unitWeightFound.has(code)) {
+    problems.push(
+      `1개 무게 표의 ${code}(${name})가 데이터에 없습니다. ` +
+        "functions/raw-food-unit-weights.js를 고치세요"
+    );
+  }
+}
+
 if (problems.length > 0) {
   for (const p of problems) console.error(`✖ ${p}`);
   process.exit(1);

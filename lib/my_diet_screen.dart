@@ -111,9 +111,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
                 itemBuilder: (ctx, index) {
                   final item = _items[index];
                   final food = item.food;
-                  final servingLabel = food.rawServingSize.isNotEmpty
-                      ? food.rawServingSize
-                      : '${food.servingAmount.toStringAsFixed(0)}${food.servingUnit}';
+                  final servingLabel = food.servingLabel;
                   final nutritionLine =
                       '에너지 ${_fmt(food.kcal)}kcal · 탄 ${_fmt(food.carb)}g · 단 ${_fmt(food.protein)}g · 지 ${_fmt(food.fat)}g';
 
