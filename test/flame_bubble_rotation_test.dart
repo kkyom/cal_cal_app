@@ -59,7 +59,7 @@ class _RotatingHomeState extends State<_RotatingHome> {
     await showConfirmDialog(
       context,
       title: '식사 삭제',
-      message: '삭제하시겠습니까?',
+      message: '이 식사를 삭제할까요?',
       confirmLabel: '삭제',
       destructive: true,
     );
@@ -453,7 +453,7 @@ void main() {
       await tester.pumpWidget(_app(model));
       await openAndPump(tester, '확인 창');
       await openAndPump(tester, '삭제');
-      expect(_plain('삭제하시겠습니까?'), findsNothing);
+      expect(_plain('이 식사를 삭제할까요?'), findsNothing);
       expect(_bubble(tester), copies()[0]);
     });
 
@@ -461,7 +461,7 @@ void main() {
       await tester.pumpWidget(_app(model));
       await openAndPump(tester, '확인 창');
       await openAndPump(tester, '취소');
-      expect(_plain('삭제하시겠습니까?'), findsNothing);
+      expect(_plain('이 식사를 삭제할까요?'), findsNothing);
       expect(_bubble(tester), copies()[0]);
     });
 

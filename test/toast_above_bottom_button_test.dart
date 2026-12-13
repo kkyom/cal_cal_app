@@ -157,7 +157,7 @@ void main() {
   });
 
   group('음식 검색 "기록 완료" 버튼', () {
-    testWidgets('직접 기록으로 추가하면 "음식 추가 완료!"가 버튼 위 12에 뜬다',
+    testWidgets('직접 기록으로 추가하면 "음식을 추가했어요"가 버튼 위 12에 뜬다',
         (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(const FoodSearchScreen(mealName: '아침')));
@@ -186,7 +186,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('음식 추가 완료!'), findsOneWidget);
+      expect(find.text('음식을 추가했어요'), findsOneWidget);
       final button = tester.getRect(_elevated('기록 완료'));
       expect(button.height, AppSizes.primaryButtonHeight);
       expect(_toastRect(tester).bottom, button.top - AppSpacing.sm);

@@ -73,7 +73,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(
-      find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해주세요')),
+      find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해 주세요')),
       findsWidgets,
     );
     expect(
@@ -163,7 +163,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(AppDialog), findsNothing);
-    expect(find.text('이메일 주소를 복사했어요.'), findsOneWidget);
+    expect(find.text('이메일 주소를 복사했어요'), findsOneWidget);
   });
 
   testWidgets('서비스 동의 창: 360폭·글자 2배에서 넘치지 않고 취소는 false',

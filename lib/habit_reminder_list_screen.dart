@@ -45,7 +45,7 @@ class _HabitReminderListScreenState extends State<HabitReminderListScreen> {
       setState(() {
         _reminders = [for (final r in _reminders) r.copyWith(enabled: false)];
       });
-      showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.', kind: AppToastKind.error);
+      showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요', kind: AppToastKind.error);
     }
     FirestoreService.saveHabitReminders(_reminders);
     setState(() => _busy = false);

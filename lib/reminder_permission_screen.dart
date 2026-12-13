@@ -26,7 +26,7 @@ Future<void> maybeShowReminderPrompt(BuildContext context) async {
             await PushNotificationService.requestPermissionAndRegister();
         FirestoreService.saveDailyReminderEnabled(granted);
         if (!granted && context.mounted) {
-          showAppToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요.');
+          showAppToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요');
         }
       },
     ),

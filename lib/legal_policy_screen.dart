@@ -14,7 +14,7 @@ class LegalPolicyScreen extends StatelessWidget {
     if (!ok && context.mounted) {
       showAppToast(
         context,
-        '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.',
+        '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요',
         kind: AppToastKind.error,
       );
     }

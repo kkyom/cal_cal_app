@@ -43,7 +43,7 @@ class _NotificationSettingsScreenState
       if (!granted) {
         setState(() => _dailyEnabled = false);
         FirestoreService.saveDailyReminderEnabled(false);
-        showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.', kind: AppToastKind.error);
+        showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요', kind: AppToastKind.error);
         return;
       }
       FirestoreService.saveDailyReminderEnabled(true);
@@ -53,7 +53,7 @@ class _NotificationSettingsScreenState
       }
       if (!mounted) return;
       setState(() => _dailyEnabled = !value);
-      showAppToast(context, '알림 설정을 변경하지 못했어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
+      showAppToast(context, '알림 설정을 변경하지 못했어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
     } finally {
       if (mounted) setState(() => _dailyBusy = false);
     }

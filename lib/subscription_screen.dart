@@ -72,7 +72,7 @@ Future<void> _openLegal(
 ) async {
   final ok = await open();
   if (!ok && context.mounted) {
-    showAppToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
+    showAppToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
   }
 }
 
@@ -124,7 +124,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       await SubscriptionService.buyProMonthly(product);
     } catch (e) {
       if (mounted) {
-        showAppToast(context, '결제를 시작할 수 없어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
+        showAppToast(context, '결제를 시작할 수 없어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
       }
     } finally {
       if (mounted) setState(() => _purchasing = false);
@@ -138,7 +138,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       await SubscriptionService.restorePurchases();
       if (mounted) showAppToast(context, '구매 내역을 확인하고 있어요');
     } catch (e) {
-      if (mounted) showAppToast(context, '구매 복원에 실패했어요. 잠시 후 다시 시도해 주세요.', kind: AppToastKind.error);
+      if (mounted) showAppToast(context, '구매 복원에 실패했어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
     } finally {
       if (mounted) setState(() => _restoring = false);
     }

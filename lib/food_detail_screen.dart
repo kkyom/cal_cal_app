@@ -124,7 +124,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     if (_inputAmount <= 0) {
       showAppToast(
         context,
-        '1 이상의 섭취량을 입력해주세요.',
+        '섭취량은 1 이상으로 입력해 주세요',
         kind: AppToastKind.error,
         // 방금 누른 하단 버튼을 가리지 않게 그 위로 띄운다. 키보드가 올라오면
         // 이 화면은 줄어들지 않아 버튼이 키보드 밑에 가려지므로 더하지 않는다.

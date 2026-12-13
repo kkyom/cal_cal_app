@@ -13,7 +13,7 @@ enum AppToastKind { info, success, error }
 /// 화면 하단에 2초 동안 뜨는 알림. `showCenterToast`·`SnackBar` 를 대신한다.
 ///
 /// ```dart
-/// showAppToast(context, '추가 완료!', kind: AppToastKind.success);
+/// showAppToast(context, '저장했어요', kind: AppToastKind.success);
 /// ```
 ///
 /// [extraBottomInset] 는 이 화면에만 있는 하단 버튼(고정 주요 버튼, 플로팅 버튼)을

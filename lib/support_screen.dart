@@ -28,7 +28,7 @@ Future<void> showSupportFallbackDialog(BuildContext context) {
             Navigator.pop(ctx);
             showAppToast(
               context,
-              '이메일 주소를 복사했어요.',
+              '이메일 주소를 복사했어요',
               kind: AppToastKind.success,
             );
           },

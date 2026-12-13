@@ -488,7 +488,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     });
     showAppToast(
       context,
-      '음식 추가 완료!',
+      '음식을 추가했어요',
       kind: AppToastKind.success,
       // 검색어를 지우면 하단 "기록 완료" 버튼이 다시 나타나므로 그 위로 띄운다.
       // 위 setState 안의 clear() 가 리스너로 _hasQuery 를 바로 갱신해 지금 값이
@@ -532,7 +532,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     final discard = await showConfirmDialog(
       context,
       title: '저장하지 않고 나갈까요?',
-      message: '변경한 내용이 저장되지 않습니다.',
+      message: '변경한 내용은 저장되지 않아요.',
       confirmLabel: '나가기',
       barrierDismissible: false,
     );

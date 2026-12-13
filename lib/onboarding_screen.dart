@@ -94,10 +94,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const double _maxHeightCm = 300;
   static const double _maxWeightKg = 350;
 
-  static const String _ageErrorText = '올바른 나이를 다시 입력해주세요';
-  static const String _heightErrorText = '올바른 키를 다시 입력해주세요';
-  static const String _weightErrorText = '올바른 체중을 다시 입력해주세요';
-  static const String _genericErrorText = '올바른 값으로 다시 입력해주세요';
+  static const String _ageErrorText = '올바른 나이를 다시 입력해 주세요';
+  static const String _heightErrorText = '올바른 키를 다시 입력해 주세요';
+  static const String _weightErrorText = '올바른 체중을 다시 입력해 주세요';
+  static const String _genericErrorText = '올바른 값으로 다시 입력해 주세요';
 
   final PageController _pageController = PageController(initialPage: 0);
   int _currentStep = 0;
@@ -404,7 +404,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (!mounted) return;
       setState(() => _submitting = false);
       _showToast(
-        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.',
+        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해 주세요',
         kind: AppToastKind.error,
       );
     }

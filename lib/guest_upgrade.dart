@@ -94,14 +94,14 @@ Future<GuestUpgradeResult> runGuestUpgrade(
     );
     switch (result) {
       case GuestUpgradeResult.linked:
-        toaster.show('로그인되었어요. 이제 기록이 백업됩니다.', kind: AppToastKind.success);
+        toaster.show('로그인했어요. 이제 기록이 백업돼요', kind: AppToastKind.success);
       case GuestUpgradeResult.switched:
         // uid 가 바뀌어 AuthGate 가 새 계정으로 다시 분기한다. 위에 쌓인 화면을
         // 걷어내야 새 대시보드가 보인다.
         navigator.popUntil((route) => route.isFirst);
       case GuestUpgradeResult.failed:
         toaster.show(
-          '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
+          '로그인에 실패했어요. 잠시 후 다시 시도해 주세요',
           kind: AppToastKind.error,
         );
       case GuestUpgradeResult.canceled:

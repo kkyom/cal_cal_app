@@ -300,7 +300,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   void _addMeal() {
     if (_countAddedMeals(_meals) >= _maxAddedMeals) {
-      _showToast('간식 추가는 $_maxAddedMeals개까지 가능해요', kind: AppToastKind.error);
+      _showToast('간식은 $_maxAddedMeals개까지 추가할 수 있어요', kind: AppToastKind.error);
       return;
     }
     setState(() {
@@ -313,7 +313,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
         goalKcal: _goalKcalSnapshot,
       );
     });
-    _showToast('추가 완료!', kind: AppToastKind.success);
+    _showToast('간식 칸을 추가했어요', kind: AppToastKind.success);
   }
 
   /// 홈의 안내 배너·첫 기록 카드·하단 메뉴바의 기록 시트·홈 화면 위젯에서 여는
@@ -921,7 +921,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                         onDelete: _meals[index].isFixed
                             ? null
                             : () {
-                                final deletedName = _meals[index].name;
                                 setState(() {
                                   _meals.removeAt(index);
                                   _meals = _renumberAddedMeals(_meals);
@@ -931,7 +930,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                                   _meals,
                                   goalKcal: _goalKcalSnapshot,
                                 );
-                                _showToast('$deletedName 삭제 완료!');
+                                _showToast('식사를 삭제했어요');
                               },
                       ),
                     ),
@@ -1327,7 +1326,7 @@ class _MealItem extends StatelessWidget {
     final confirmed = await showConfirmDialog(
       context,
       title: '식사 삭제',
-      message: '삭제하시겠습니까?',
+      message: '이 식사를 삭제할까요?',
       confirmLabel: '삭제',
       destructive: true,
       barrierDismissible: false,

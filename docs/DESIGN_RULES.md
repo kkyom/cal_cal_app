@@ -94,7 +94,7 @@ IconButton(...); // 기본 48
 showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text('식사 삭제'), actions: [TextButton(child: Text('아니오')), TextButton(child: Text('예'))]));
 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장했어요')));
 // ✓
-if (await showConfirmDialog(context, title: '식사 삭제', message: '삭제하시겠습니까?', confirmLabel: '삭제', destructive: true)) { ... }
+if (await showConfirmDialog(context, title: '식사 삭제', message: '이 식사를 삭제할까요?', confirmLabel: '삭제', destructive: true)) { ... }
 showAppToast(context, '저장했어요', kind: AppToastKind.success);
 
 // ✗
@@ -194,6 +194,12 @@ Container(decoration: BoxDecoration(color: AppColors.bgSurface, borderRadius: Bo
 
 - 확인 창 버튼은 동작 이름("삭제"/"취소", "나가기"/"취소"). "예"/"아니오"·"확인"을 쓰지 않는다.
 - 오류 문구, 확인 창을 거치는 작업, 이탈 확인 문구는 [SCREEN_SPEC 3장](SCREEN_SPEC.md#3-공통-규칙)을 따른다.
+- 토스트·확인 창은 해요체다. "~하시겠습니까?", "~됩니다"를 쓰지 않고 "~할까요?", "~돼요"로 쓴다. 되돌릴 수 없는 무거운 동작(기록 삭제·탈퇴)만 "정말 ~하시겠어요?"를 쓴다.
+- 성공 토스트는 "~했어요"로 쓴다. "~완료!"와 느낌표를 쓰지 않는다(느낌표는 불꽃이 말풍선에만).
+- 토스트 끝에는 마침표를 찍지 않는다. 두 문장이면 문장 사이에만 찍는다("…실패했어요. 잠시 후 다시 시도해 주세요"). 확인 창 본문은 문단이라 마침표를 찍는다.
+- 보조용언은 띄어 쓴다: "입력해 주세요", "시도해 주세요".
+- 탄수화물·단백질·지방: 숫자 옆 라벨은 한 글자("탄 30g · 단 12g · 지 5g"), 오류 문구는 입력칸 이름 그대로("탄수화물·단백질·지방은 …"), 안내 문장은 "탄단지"까지 허용한다. 빗금(탄/단/지)은 쓰지 않는다(읽기 도구가 "빗금"으로 읽는다). 나열은 가운뎃점(·)으로 한다.
+- 날짜·목표 용어: "이날"(붙여 씀), "목표일"(목표 날짜 대신), "바꾸기"(변경하기 대신).
 
 ## 9. 점검 명령
 

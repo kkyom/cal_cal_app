@@ -79,13 +79,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() {});
     } on NicknameTakenException {
       if (!mounted) return;
-      showAppToast(context, '이미 사용 중인 닉네임이에요.', kind: AppToastKind.error);
+      showAppToast(context, '이미 사용 중인 닉네임이에요', kind: AppToastKind.error);
     } catch (e) {
       debugPrint('닉네임 수정 실패: $e');
       if (!mounted) return;
       showAppToast(
         context,
-        '닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요.',
+        '닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요',
         kind: AppToastKind.error,
       );
     } finally {
@@ -99,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showConfirmDialog(
       context,
       title: '로그아웃',
-      message: '로그아웃 하시겠어요?',
+      message: '로그아웃할까요?',
       confirmLabel: '로그아웃',
     );
     if (!confirmed) return;
@@ -192,7 +192,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       showAppToast(
         context,
-        '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요.',
+        '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요',
         kind: AppToastKind.error,
       );
     } finally {

@@ -219,7 +219,7 @@ class ForceUpdateScreen extends StatelessWidget {
       }
     }
     if (!opened && context.mounted) {
-      showAppToast(context, '스토어에서 \'칼캘\'을 검색해 업데이트해 주세요.');
+      showAppToast(context, '스토어에서 \'칼캘\'을 검색해 업데이트해 주세요');
     }
   }
 

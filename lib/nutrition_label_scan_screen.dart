@@ -387,13 +387,13 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      _showSnack('이름을 입력해 주세요.');
+      _showSnack('이름을 입력해 주세요');
       return;
     }
 
     final amount = _parseNumber(_amountCtrl.text, allowZero: false);
     if (amount == null) {
-      _showSnack('기준량을 0보다 큰 숫자로 입력해 주세요.');
+      _showSnack('기준량을 0보다 큰 숫자로 입력해 주세요');
       return;
     }
 
@@ -401,17 +401,17 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     final protein = _parseNumber(_proteinCtrl.text, allowZero: true);
     final fat = _parseNumber(_fatCtrl.text, allowZero: true);
     if (carb == null || protein == null || fat == null) {
-      _showSnack('탄/단/지는 0 이상의 숫자로 입력해 주세요.');
+      _showSnack('탄수화물·단백질·지방은 0 이상의 숫자로 입력해 주세요');
       return;
     }
     if ((carb + protein + fat) <= 0) {
-      _showSnack('탄/단/지 중 하나 이상을 입력해 주세요.');
+      _showSnack('탄수화물·단백질·지방 중 하나 이상을 입력해 주세요');
       return;
     }
 
     final kcalInput = _parseNumber(_kcalCtrl.text, allowZero: true);
     if (kcalInput == null) {
-      _showSnack('열량은 0 이상의 숫자로 입력해 주세요.');
+      _showSnack('열량은 0 이상의 숫자로 입력해 주세요');
       return;
     }
     final kcal = kcalInput > 0 ? kcalInput : carb * 4 + protein * 4 + fat * 9;
