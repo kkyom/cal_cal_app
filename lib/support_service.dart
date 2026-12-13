@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_identity.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
 
@@ -94,8 +95,8 @@ class SupportService {
         '$where$diagnostics';
 
     final subject = contextLabel == null
-        ? '[칼캘 ${topic.label}] '
-        : '[칼캘 ${topic.label}] $contextLabel - ';
+        ? '[$appName ${topic.label}] '
+        : '[$appName ${topic.label}] $contextLabel - ';
 
     final uri = Uri(
       scheme: 'mailto',

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import 'app_identity.dart';
 import 'firestore_service.dart';
 import 'notification_service.dart';
 
@@ -25,7 +26,7 @@ class PushNotificationService {
       final notification = message.notification;
       if (notification == null) return;
       NotificationService.showNow(
-        title: notification.title ?? '칼캘',
+        title: notification.title ?? appName,
         body: notification.body ?? '',
       );
     });
