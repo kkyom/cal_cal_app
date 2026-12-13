@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -33,8 +34,15 @@ class AppLoadingScreen extends StatefulWidget {
   /// 이보다 짧은 기다림에는 문구가 보이지 않는다(불꽃이는 처음부터 보인다).
   static const Duration revealDelay = Duration(seconds: 1);
 
-  /// 문구가 나타나는 시간.
+  /// 문구가 나타나는 시간. 문구가 다음 것으로 바뀔 때도 같은 시간으로 엇갈린다.
   static const Duration fadeDuration = Duration(milliseconds: 200);
+
+  /// 기다리는 동안 돌려 쓰는 문구. 기다림마다 아무 문구에서 시작해
+  /// [copyInterval]마다 다음 문구로 넘어가고, 끝까지 가면 처음으로 돌아간다.
+  static const List<String> copies = ['불꽃이가 장작 챙기는 중이에요', '불꽃이가 기록장 펼치는 중이에요'];
+
+  /// 문구 하나가 머무는 시간. 한 문장을 다 읽을 만큼은 둔다.
+  static const Duration copyInterval = Duration(milliseconds: 2500);
 
   @override
   State<AppLoadingScreen> createState() => _AppLoadingScreenState();
@@ -44,16 +52,23 @@ class _AppLoadingScreenState extends State<AppLoadingScreen> {
   static int _alive = 0;
   static Timer? _revealTimer;
   static final ValueNotifier<bool> _revealed = ValueNotifier(false);
+  static Timer? _copyTimer;
+  static final ValueNotifier<int> _copy = ValueNotifier(0);
 
   @override
   void initState() {
     super.initState();
     if (_alive++ == 0) {
       _revealed.value = false;
-      _revealTimer = Timer(
-        AppLoadingScreen.revealDelay,
-        () => _revealed.value = true,
-      );
+      _copy.value = math.Random().nextInt(AppLoadingScreen.copies.length);
+      _revealTimer = Timer(AppLoadingScreen.revealDelay, () {
+        _revealed.value = true;
+        _copyTimer = Timer.periodic(
+          AppLoadingScreen.copyInterval,
+          (_) =>
+              _copy.value = (_copy.value + 1) % AppLoadingScreen.copies.length,
+        );
+      });
     }
   }
 
@@ -62,6 +77,8 @@ class _AppLoadingScreenState extends State<AppLoadingScreen> {
     if (--_alive == 0) {
       _revealTimer?.cancel();
       _revealTimer = null;
+      _copyTimer?.cancel();
+      _copyTimer = null;
       _revealed.value = false;
     }
     super.dispose();
@@ -97,12 +114,22 @@ class _AppLoadingScreenState extends State<AppLoadingScreen> {
                     duration: AppLoadingScreen.fadeDuration,
                     child: child,
                   ),
-                  child: Text(
-                    '불러오는 중이에요',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.small.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _copy,
+                    builder: (context, index, _) {
+                      final copy = AppLoadingScreen.copies[index];
+                      return AnimatedSwitcher(
+                        duration: AppLoadingScreen.fadeDuration,
+                        child: Text(
+                          copy,
+                          key: ValueKey(copy),
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.small.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

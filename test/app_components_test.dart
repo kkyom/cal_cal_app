@@ -705,6 +705,15 @@ void main() {
   group('앱 시작 로딩 화면', () {
     double opacityOf(WidgetTester tester) =>
         tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+    // 바뀌는 중에는 앞뒤 문구가 함께 있으므로, 다 바뀐 뒤에 부른다.
+    String shownCopy(WidgetTester tester) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(AnimatedSwitcher),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
 
     testWidgets('문구는 1초 안에는 안 보이고, 넘으면 보인다', (tester) async {
       await tester.pumpWidget(_app(const AppLoadingScreen()));
@@ -713,7 +722,26 @@ void main() {
       expect(opacityOf(tester), 0);
       await tester.pump(const Duration(milliseconds: 100));
       expect(opacityOf(tester), 1);
-      expect(find.text('불러오는 중이에요'), findsOneWidget);
+      expect(shownCopy(tester), isIn(AppLoadingScreen.copies));
+    });
+
+    testWidgets('기다림이 길어지면 문구를 돌려 쓴다', (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      await tester.pump(AppLoadingScreen.revealDelay);
+      final first = shownCopy(tester);
+      final seen = <String>{first};
+      for (var i = 0; i < AppLoadingScreen.copies.length; i++) {
+        await tester.pump(AppLoadingScreen.copyInterval);
+        // 바뀜이 끝나 앞 문구가 빠질 때까지. 바뀜(0.2초)은 다음 문구까지의
+        // 2.5초보다 훨씬 짧아 그사이 문구가 또 넘어가지 않는다.
+        await tester.pumpAndSettle();
+        seen.add(shownCopy(tester));
+      }
+      // 모든 문구를 한 번씩 거쳐 처음 문구로 돌아온다.
+      expect(seen, AppLoadingScreen.copies.toSet());
+      expect(shownCopy(tester), first);
+      // 기다림이 끝나면 문구 타이머도 멈춘다(남은 타이머가 있으면 테스트가 실패한다).
+      await tester.pumpWidget(_app(const SizedBox()));
     });
 
     // iOS 런치 화면이 같은 크기의 불꽃이 그림을 화면 한가운데 둔다. 여기서
