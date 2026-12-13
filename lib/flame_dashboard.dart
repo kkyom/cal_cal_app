@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 
 import 'flame_status.dart';
@@ -19,6 +22,7 @@ class FlameDashboardCard extends StatelessWidget {
     required this.macros,
     required this.onEditGoal,
     this.overPose,
+    this.reveal,
   });
 
   final String headerLabel;
@@ -32,8 +36,13 @@ class FlameDashboardCard extends StatelessWidget {
   /// 목표 넘음 모양. 비우면 앱을 켤 때 정한 모양([FlameOverPose.session]).
   final FlameOverPose? overPose;
 
+  /// 기록 직후 연출 중이면 이전 값과 진행값. 비우면 지금 값을 그대로 그린다.
+  final FlameCardReveal? reveal;
+
   @override
   Widget build(BuildContext context) {
+    final reveal = this.reveal;
+    final morph = reveal?.mascot;
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
@@ -92,35 +101,111 @@ class FlameDashboardCard extends StatelessWidget {
                               AppSizes.flameMascotHeight) /
                           2,
                     ),
-                    child: FlameMascot(
-                      state: state,
-                      height: AppSizes.flameMascotHeight,
-                      overPose: overPose,
-                    ),
+                    child: morph != null && reveal!.mascotProgress < 1
+                        ? FlameMascotMorphView(
+                            morph: morph,
+                            progress: reveal.mascotProgress,
+                            height: AppSizes.flameMascotHeight,
+                          )
+                        : FlameMascot(
+                            state: state,
+                            height: AppSizes.flameMascotHeight,
+                            overPose: overPose,
+                          ),
                   ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: KcalLine(intakeKcal: intakeKcal, goalKcal: goalKcal),
+                child: KcalLine(
+                  intakeKcal: intakeKcal,
+                  goalKcal: goalKcal,
+                  fromIntakeKcal: reveal?.fromIntakeKcal,
+                  progress: reveal?.kcalProgress ?? 1,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          FlameBubble(
-            text: bubbleText,
-            // 꼬리는 불꽃이 상자 가운데(= 불꽃이 몸통 가운데)를 가리킨다.
-            tailCenterX: AppSizes.flameBoxWidth / 2,
-          ),
+          _bubble(reveal),
           const SizedBox(height: AppSpacing.lg),
           for (var i = 0; i < macros.length; i++) ...[
             if (i > 0) const SizedBox(height: AppSpacing.md),
-            _MacroBarRow(macro: macros[i]),
+            _MacroBarRow(
+              macro: macros[i],
+              fromGrams: reveal?.fromMacroGrams[i],
+              progress: reveal?.macroProgress[i] ?? 1,
+            ),
           ],
         ],
       ),
     );
   }
+
+  // 꼬리는 불꽃이 상자 가운데(= 불꽃이 몸통 가운데)를 가리킨다.
+  static const double _tailCenterX = AppSizes.flameBoxWidth / 2;
+
+  /// 연출 중에는 바꾸는 시점까지 이전 문구를 두고, 그 뒤 새 문구가 꼬리 끝을
+  /// 기준으로 작은 크기에서 튀어나온다.
+  Widget _bubble(FlameCardReveal? reveal) {
+    final previous = reveal?.fromBubbleText;
+    if (reveal == null || previous == null || reveal.bubbleProgress >= 1) {
+      return FlameBubble(text: bubbleText, tailCenterX: _tailCenterX);
+    }
+    if (reveal.bubbleProgress <= 0) {
+      return FlameBubble(
+        text: previous,
+        tailCenterX: _tailCenterX,
+        semanticsLabel: bubbleText,
+      );
+    }
+    final t = reveal.bubbleProgress;
+    final scale = lerpDouble(
+      AppMotion.bubblePopFromScale,
+      1,
+      AppMotion.grow.transform(t),
+    )!;
+    return Opacity(
+      opacity: AppMotion.fadeIn.transform(t),
+      child: Transform.scale(
+        scale: scale,
+        alignment: Alignment.topLeft,
+        origin: const Offset(_tailCenterX, 0),
+        child: FlameBubble(text: bubbleText, tailCenterX: _tailCenterX),
+      ),
+    );
+  }
+}
+
+/// 기록 직후 연출 중인 카드의 이전 값과 진행값. 진행값은 0(이전 값)~1(지금
+/// 값)이고 곡선은 카드가 입힌다. 시간표는 `lib/record_reveal.dart`가 정한다.
+@immutable
+class FlameCardReveal {
+  const FlameCardReveal({
+    required this.fromIntakeKcal,
+    required this.kcalProgress,
+    required this.fromMacroGrams,
+    required this.macroProgress,
+    this.mascot,
+    this.mascotProgress = 1,
+    this.fromBubbleText,
+    this.bubbleProgress = 1,
+  });
+
+  final double fromIntakeKcal;
+  final double kcalProgress;
+
+  /// 탄·단·지 순서. 카드의 `macros`와 길이가 같다.
+  final List<double> fromMacroGrams;
+  final List<double> macroProgress;
+
+  /// 불꽃이 전환. 비우면 지금 상태를 그대로 그린다.
+  final FlameMascotMorph? mascot;
+  final double mascotProgress;
+
+  /// 바꾸기 전 말풍선 문구. 비우면 지금 문구를 바로 보여 준다.
+  final String? fromBubbleText;
+  final double bubbleProgress;
 }
 
 /// 탄단지 한 줄의 값. [color]는 어두운 면용(`macro*OnDark`)이다.
@@ -138,24 +223,52 @@ class MacroProgress {
   final Color color;
 
   double get percent => goalGrams == 0 ? 0 : grams / goalGrams * 100;
+
+  MacroProgress _withGrams(double value) => MacroProgress(
+    label: label,
+    grams: value,
+    goalGrams: goalGrams,
+    color: color,
+  );
 }
 
 class _MacroBarRow extends StatelessWidget {
-  const _MacroBarRow({required this.macro});
+  const _MacroBarRow({required this.macro, this.fromGrams, this.progress = 1});
 
   final MacroProgress macro;
 
+  /// 기록 직후 연출의 이전 g 값과 진행값(곡선 전).
+  final double? fromGrams;
+  final double progress;
+
   @override
   Widget build(BuildContext context) {
+    final from = fromGrams;
+    final moving = from != null && progress < 1;
+    final shown = moving
+        ? macro._withGrams(
+            lerpDouble(
+              from,
+              macro.grams,
+              AppMotion.settle.transform(progress.clamp(0.0, 1.0)),
+            )!,
+          )
+        : macro;
     // 넘어도 막대는 100% 에서 멈추고 색도 그대로 둔다(꾸짖지 않는다).
-    final ratio = (macro.percent / 100).clamp(0.0, 1.0);
+    final ratio = (shown.percent / 100).clamp(0.0, 1.0);
     const radius = BorderRadius.all(
       Radius.circular(AppSizes.macroBarHeight / 2),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _MacroBarLabel(macro: macro),
+        _MacroBarLabel(
+          macro: shown,
+          // 연출 중에는 이전 값과 새 값 중 넓은 쪽으로 줄을 정하고, 읽기
+          // 도구에는 새 값만 읽힌다.
+          layoutMacros: moving ? [macro._withGrams(from), macro] : null,
+          settled: moving ? macro : null,
+        ),
         const SizedBox(height: AppSpacing.xs),
         Container(
           height: AppSizes.macroBarHeight,
@@ -184,9 +297,21 @@ class _MacroBarRow extends StatelessWidget {
 /// 으로 두고, 모자라면 값 묶음을 다음 줄 오른쪽으로 내린다. 숫자는 자르거나
 /// 줄이지 않는다(잘린 g 값은 틀린 정보가 되고, 글자 최소 크기 규칙이 있다).
 class _MacroBarLabel extends StatelessWidget {
-  const _MacroBarLabel({required this.macro});
+  const _MacroBarLabel({required this.macro, this.layoutMacros, this.settled});
 
   final MacroProgress macro;
+
+  /// 한 줄·두 줄을 정할 때 잴 값들. 비우면 [macro]만 잰다.
+  final List<MacroProgress>? layoutMacros;
+
+  /// 연출 중이면 끝 값. 읽기 도구는 중간 숫자 대신 이 값을 읽는다.
+  final MacroProgress? settled;
+
+  static String _gramsOf(MacroProgress m) =>
+      '${m.grams.toStringAsFixed(0)} / ${m.goalGrams.toStringAsFixed(0)}g';
+
+  static String _percentOf(MacroProgress m) =>
+      '${m.percent.toStringAsFixed(0)}%';
 
   // 한 줄 판정에서 라벨과 값 사이에 남길 최소 간격.
   static const double _minGap = AppSpacing.sm;
@@ -204,10 +329,11 @@ class _MacroBarLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final grams =
-        '${macro.grams.toStringAsFixed(0)} / '
-        '${macro.goalGrams.toStringAsFixed(0)}g';
-    final percent = '${macro.percent.toStringAsFixed(0)}%';
+    final grams = _gramsOf(macro);
+    final percent = _percentOf(macro);
+    final settled = this.settled;
+    final gramsLabel = settled == null ? null : _gramsOf(settled);
+    final percentLabel = settled == null ? null : _percentOf(settled);
     final base = DefaultTextStyle.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
     double measure(String s, TextStyle style) {
@@ -224,10 +350,14 @@ class _MacroBarLabel extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final valuesW =
-            measure(grams, _gramsStyle) +
-            AppSpacing.xs +
-            measure(percent, _percentStyle);
+        final valuesW = (layoutMacros ?? [macro])
+            .map(
+              (m) =>
+                  measure(_gramsOf(m), _gramsStyle) +
+                  AppSpacing.xs +
+                  measure(_percentOf(m), _percentStyle),
+            )
+            .reduce(math.max);
         final fits =
             measure(macro.label, _labelStyle) + _minGap + valuesW <=
             constraints.maxWidth;
@@ -235,9 +365,9 @@ class _MacroBarLabel extends StatelessWidget {
           return Row(
             children: [
               Expanded(child: Text(macro.label, style: _labelStyle)),
-              Text(grams, style: _gramsStyle),
+              Text(grams, semanticsLabel: gramsLabel, style: _gramsStyle),
               const SizedBox(width: AppSpacing.xs),
-              Text(percent, style: _percentStyle),
+              Text(percent, semanticsLabel: percentLabel, style: _percentStyle),
             ],
           );
         }
@@ -254,8 +384,17 @@ class _MacroBarLabel extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: AppSpacing.xs,
                 children: [
-                  Text(grams, textAlign: TextAlign.end, style: _gramsStyle),
-                  Text(percent, style: _percentStyle),
+                  Text(
+                    grams,
+                    semanticsLabel: gramsLabel,
+                    textAlign: TextAlign.end,
+                    style: _gramsStyle,
+                  ),
+                  Text(
+                    percent,
+                    semanticsLabel: percentLabel,
+                    style: _percentStyle,
+                  ),
                 ],
               ),
             ),
@@ -277,18 +416,30 @@ bool kcalFitsOneLine({
 
 /// 먹은 kcal(32 굵게) + "/ 목표 kcal"(14). 한 줄이면 글자 기준선을 맞춘다.
 class KcalLine extends StatelessWidget {
-  const KcalLine({super.key, required this.intakeKcal, required this.goalKcal});
+  const KcalLine({
+    super.key,
+    required this.intakeKcal,
+    required this.goalKcal,
+    this.fromIntakeKcal,
+    this.progress = 1,
+  });
 
   final double intakeKcal;
   final int goalKcal;
 
+  /// 기록 직후 연출의 이전 값. [progress](곡선 전)만큼 [intakeKcal]로 센다.
+  final double? fromIntakeKcal;
+  final double progress;
+
   static const double _gap = 6;
 
+  // 셀 때 "/ 목표 kcal"이 좌우로 떨리지 않도록 숫자 폭을 고정한다(멈춰 있을 때도).
   static const TextStyle _intakeStyle = TextStyle(
     fontSize: AppFontSize.hero,
     fontWeight: AppFontWeight.bold,
     color: AppColors.textOnDark,
     height: AppLineHeight.tight,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle _goalStyle = TextStyle(
@@ -299,7 +450,16 @@ class KcalLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final intake = intakeKcal.toStringAsFixed(0);
+    final from = fromIntakeKcal;
+    final moving = from != null && progress < 1;
+    final settled = intakeKcal.toStringAsFixed(0);
+    final intake = moving
+        ? lerpDouble(
+            from,
+            intakeKcal,
+            AppMotion.settle.transform(progress.clamp(0.0, 1.0)),
+          )!.toStringAsFixed(0)
+        : settled;
     final goal = '/ $goalKcal kcal';
     final base = DefaultTextStyle.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
@@ -317,9 +477,22 @@ class KcalLine extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final intakeW = measure(intake, _intakeStyle);
+        // 연출 중에는 이전 값과 새 값 중 넓은 쪽으로 줄을 정해, 세는 도중에
+        // 목표가 다음 줄로 내려갔다 올라오지 않게 한다.
+        final intakeW = moving
+            ? math.max(
+                measure(from.toStringAsFixed(0), _intakeStyle),
+                measure(settled, _intakeStyle),
+              )
+            : measure(intake, _intakeStyle);
         final goalW = measure(goal, _goalStyle);
-        final intakeText = Text(intake, maxLines: 1, style: _intakeStyle);
+        final intakeText = Text(
+          intake,
+          maxLines: 1,
+          // 읽기 도구는 세는 중간 숫자 대신 끝 값을 읽는다.
+          semanticsLabel: moving ? settled : null,
+          style: _intakeStyle,
+        );
         final goalText = Text(goal, maxLines: 1, style: _goalStyle);
         if (kcalFitsOneLine(
           intakeWidth: intakeW,
@@ -362,9 +535,17 @@ class KcalLine extends StatelessWidget {
 /// 왼쪽에 붙어 오른쪽이 비어 보이지 않도록 가운데 정렬한다(긴 문구는 폭이
 /// 글자에 맞춰져 정렬과 관계없이 같다).
 class FlameBubble extends StatelessWidget {
-  const FlameBubble({super.key, required this.text, required this.tailCenterX});
+  const FlameBubble({
+    super.key,
+    required this.text,
+    required this.tailCenterX,
+    this.semanticsLabel,
+  });
 
   final String text;
+
+  /// 읽기 도구에 읽힐 문구. 연출 중 이전 문구를 보여 줄 때 새 문구를 넘긴다.
+  final String? semanticsLabel;
 
   /// 말풍선 왼쪽 끝에서 꼬리 가운데까지 거리.
   final double tailCenterX;
@@ -382,6 +563,7 @@ class FlameBubble extends StatelessWidget {
           ),
           child: Text(
             text,
+            semanticsLabel: semanticsLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -440,6 +622,7 @@ class WeekFlameStrip extends StatelessWidget {
     required this.markFor,
     required this.streak,
     required this.onDayTap,
+    this.markTransition,
   });
 
   final List<DateTime> days;
@@ -450,6 +633,9 @@ class WeekFlameStrip extends StatelessWidget {
   /// 연속 기록 일수. 0 이면 머리줄 오른쪽을 비운다.
   final int streak;
   final ValueChanged<DateTime> onDayTap;
+
+  /// 기록 직후 연출에서 바뀌는 그날 칸. "연속 N일"은 바로 바뀐다.
+  final FlameMarkTransition? markTransition;
 
   static const _weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -516,6 +702,8 @@ class WeekFlameStrip extends StatelessWidget {
     final isSelected = _same(day, selected);
     final kind = markFor(day);
     final meaning = _markMeaning(kind);
+    final change = markTransition;
+    final moving = change != null && _same(change.day, day);
     return Semantics(
       button: true,
       selected: isSelected,
@@ -547,7 +735,13 @@ class WeekFlameStrip extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),
-              FlameMarkRing(kind: kind, isToday: isToday),
+              FlameMarkRing(
+                kind: kind,
+                isToday: isToday,
+                from: moving ? change.from : null,
+                progress: moving ? change.progress : 1,
+                pop: moving && change.pop,
+              ),
             ],
           ),
         ),
@@ -556,15 +750,72 @@ class WeekFlameStrip extends StatelessWidget {
   }
 }
 
+/// 주간 줄 한 칸의 불꽃 표시가 바뀌는 중(기록 직후 연출).
+@immutable
+class FlameMarkTransition {
+  const FlameMarkTransition({
+    required this.day,
+    required this.from,
+    required this.progress,
+    this.pop = true,
+  });
+
+  final DateTime day;
+
+  /// 바뀌기 전 표시. 바뀐 뒤 표시는 주간 줄의 `markFor`가 정한다.
+  final FlameMarkKind from;
+
+  /// 0~1(곡선 전).
+  final double progress;
+
+  /// 전체 연출이면 넘쳤다 돌아오며 링 안에서 한 번 커진다. 조용한 연출은 false.
+  final bool pop;
+}
+
 /// Flame Mark 와 그 둘레 34 원. 오늘이면 남색 2px 링을 두른다.
 class FlameMarkRing extends StatelessWidget {
-  const FlameMarkRing({super.key, required this.kind, required this.isToday});
+  const FlameMarkRing({
+    super.key,
+    required this.kind,
+    required this.isToday,
+    this.from,
+    this.progress = 1,
+    this.pop = false,
+  });
 
   final FlameMarkKind kind;
   final bool isToday;
 
+  /// 기록 직후 연출에서 바뀌기 전 표시와 진행값(곡선 전).
+  final FlameMarkKind? from;
+  final double progress;
+  final bool pop;
+
+  static const double _ringWidth = 2;
+
+  /// 팝이 가장 클 때의 배율. 링 안쪽(34 − 2×2 = 30)을 넘지 않는다.
+  static const double _popPeak =
+      (AppSizes.flameMarkRing - 2 * _ringWidth) / AppSizes.flameMark;
+
   @override
   Widget build(BuildContext context) {
+    final from = this.from;
+    Widget mark = FlameMark(kind: kind, size: AppSizes.flameMark);
+    if (from != null && progress < 1) {
+      final p = progress.clamp(0.0, 1.0);
+      mark = FlameMark(
+        kind: kind,
+        size: AppSizes.flameMark,
+        from: from,
+        progress: (pop ? AppMotion.grow : AppMotion.settle).transform(p),
+      );
+      if (pop) {
+        mark = Transform.scale(
+          scale: 1 + (_popPeak - 1) * math.sin(math.pi * p),
+          child: mark,
+        );
+      }
+    }
     return Container(
       width: AppSizes.flameMarkRing,
       height: AppSizes.flameMarkRing,
@@ -572,10 +823,13 @@ class FlameMarkRing extends StatelessWidget {
       decoration: isToday
           ? BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.brandPrimary, width: 2),
+              border: Border.all(
+                color: AppColors.brandPrimary,
+                width: _ringWidth,
+              ),
             )
           : null,
-      child: FlameMark(kind: kind, size: AppSizes.flameMark),
+      child: mark,
     );
   }
 }
