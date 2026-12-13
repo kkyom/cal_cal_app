@@ -483,6 +483,14 @@ class FirestoreService {
     );
   }
 
+  /// 그날 음식별 kcal 합. 달성 판정([achievementForDate])과 같은 기준이다.
+  static double intakeKcalForDate(DateTime date) =>
+      _intakeKcalForKey(dateStorageKey(date));
+
+  /// 그날 저장할 때 남긴 목표 kcal 스냅샷. 없으면 null.
+  static double? goalKcalSnapshotForDate(DateTime date) =>
+      _goalKcalCache[dateStorageKey(date)];
+
   static bool hasRecordForDate(DateTime date) {
     final meals = _mealsCache[dateStorageKey(date)];
     if (meals == null) return false;

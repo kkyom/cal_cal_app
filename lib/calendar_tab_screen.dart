@@ -1,45 +1,69 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_date_picker.dart';
 import 'firestore_service.dart';
+import 'flame_dashboard.dart';
+import 'flame_status.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
-/// 저장할 때 남긴 목표 kcal 스냅샷으로 본 그날의 달성 여부 점 색. 기록이 없으면 null.
-Color? achievementDotColor(DateTime day) {
-  switch (FirestoreService.achievementForDate(day)) {
-    case GoalAchievement.good:
-      return AppColors.achievementGood;
-    case GoalAchievement.warn:
-      return AppColors.achievementWarn;
-    case GoalAchievement.bad:
-      return AppColors.achievementBad;
-    case GoalAchievement.none:
-      return null;
-  }
-}
+/// 캐시에 있는 그날 기록으로 고른 Flame Mark. 주간 줄과 같은 기준이다.
+FlameMarkKind achievementMarkKind(DateTime day) => flameMarkKindFor(
+  achievement: FirestoreService.achievementForDate(day),
+  hasRecord: FirestoreService.hasRecordForDate(day),
+  day: day,
+  today: DateTime.now(),
+);
 
-const List<CalendarDotLegendItem> achievementDotLegend = [
-  CalendarDotLegendItem(color: AppColors.achievementGood, label: '목표 달성'),
-  CalendarDotLegendItem(color: AppColors.achievementWarn, label: '목표 근접'),
-  CalendarDotLegendItem(color: AppColors.achievementBad, label: '목표 벗어남'),
+const List<CalendarMarkerLegendItem> achievementMarkLegend = [
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.big, size: AppSizes.flameMarkSmall),
+    label: '달성',
+  ),
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.small, size: AppSizes.flameMarkSmall),
+    label: '근접',
+  ),
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.ember, size: AppSizes.flameMarkSmall),
+    label: '기록만',
+  ),
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.empty, size: AppSizes.flameMarkSmall),
+    label: '기록 없음',
+  ),
 ];
 
-/// 하단 메뉴바의 캘린더 탭. 월 달력에 날짜별 달성 여부를 점으로 보여주고,
+/// 하단 메뉴바의 캘린더 탭. 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
 /// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]).
 class CalendarTabScreen extends StatelessWidget {
   const CalendarTabScreen({
     super.key,
     required this.selectedDate,
     required this.onDaySelected,
-    this.dayDotColorBuilder,
+    this.markKindFor,
   });
 
   /// 홈과 함께 보는 날짜. 달력에 동그라미로 표시하고, 바뀌면 그 달을 보여준다.
   final ValueListenable<DateTime> selectedDate;
   final ValueChanged<DateTime> onDaySelected;
-  final Color? Function(DateTime day)? dayDotColorBuilder;
+  /// 날짜별 Flame Mark. null 이면 표시 없이 날짜만 보여준다.
+  final FlameMarkKind Function(DateTime day)? markKindFor;
+
+  static bool _isAfterToday(DateTime day, DateTime now) =>
+      DateTime(day.year, day.month, day.day)
+          .isAfter(DateTime(now.year, now.month, now.day));
+
+  /// 요일 줄 + 6주. 한 주 칸은 숫자 줄 + 2 + 링(34) + 여백이고 최소 58(시안).
+  static double _monthHeight(TextScaler scaler) {
+    final label = scaler.scale(AppFontSize.caption) * 1.4;
+    final week = math.max(58.0, label + 2 + AppSizes.flameMarkRing + 6);
+    return label + 4 + 6 * week;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,11 +92,10 @@ class CalendarTabScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.lg,
+              // 7칸이 360폭에서도 칸마다 40 이상이 되도록 좌우 여백을 줄였다.
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.md,
               ),
               decoration: BoxDecoration(
                 color: AppColors.bgSurface,
@@ -85,9 +108,20 @@ class CalendarTabScreen extends StatelessWidget {
                   firstDate: DateTime(now.year - 10),
                   lastDate: DateTime(now.year + 1, 12, 31),
                   onSelect: onDaySelected,
-                  dayDotColorBuilder: dayDotColorBuilder,
-                  dotLegend:
-                      dayDotColorBuilder == null ? null : achievementDotLegend,
+                  monthHeight: _monthHeight(MediaQuery.textScalerOf(context)),
+                  dayMarkerBuilder: markKindFor == null
+                      ? null
+                      : (day, isToday) => _isAfterToday(day, now)
+                          // 앞으로 올 날은 표시 없이 자리만 둔다.
+                          ? const SizedBox.square(
+                              dimension: AppSizes.flameMarkRing,
+                            )
+                          : FlameMarkRing(
+                              kind: markKindFor!(day),
+                              isToday: isToday,
+                            ),
+                  markerLegend:
+                      markKindFor == null ? null : achievementMarkLegend,
                 ),
               ),
             ),

@@ -862,19 +862,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _ReadOnlyMacroTile(
             label: '탄수화물',
             grams: targets.carbGrams,
-            color: AppColors.goalBarCarb,
+            color: AppColors.macroCarbOnLight,
           ),
           const SizedBox(height: 12),
           _ReadOnlyMacroTile(
             label: '단백질',
             grams: targets.proteinGrams,
-            color: AppColors.goalBarProtein,
+            color: AppColors.macroProteinOnLight,
           ),
           const SizedBox(height: 12),
           _ReadOnlyMacroTile(
             label: '지방',
             grams: targets.fatGrams,
-            color: AppColors.goalBarFat,
+            color: AppColors.macroFatOnLight,
           ),
           const SizedBox(height: 22),
           Container(

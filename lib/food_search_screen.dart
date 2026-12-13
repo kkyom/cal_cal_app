@@ -7,6 +7,7 @@ import 'analytics_service.dart';
 import 'models.dart';
 import 'firestore_service.dart';
 import 'food_item.dart';
+import 'food_merge.dart';
 import 'food_detail_screen.dart';
 import 'keyboard_actions_config.dart';
 import 'widgets/widgets.dart';
@@ -463,27 +464,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return (macroKcal / _totalKcal * 100).clamp(0, 100);
   }
 
-  /// 검색/API 기반 동일 식품인지 — 이름·단위·단위당 영양으로 판별.
-  bool _sameSourceFood(FoodRecord a, FoodRecord b) {
-    final aj = a.sourceFoodItemJson;
-    final bj = b.sourceFoodItemJson;
-    if (aj == null || bj == null || aj.isEmpty || bj.isEmpty) return false;
-
-    bool numEq(dynamic x, dynamic y) {
-      final dx = (x as num?)?.toDouble();
-      final dy = (y as num?)?.toDouble();
-      if (dx == null || dy == null) return dx == dy;
-      return (dx - dy).abs() < 1e-9;
-    }
-
-    return aj['name'] == bj['name'] &&
-        aj['servingUnit'] == bj['servingUnit'] &&
-        numEq(aj['kcalPerUnit'], bj['kcalPerUnit']) &&
-        numEq(aj['carbPerUnit'], bj['carbPerUnit']) &&
-        numEq(aj['proteinPerUnit'], bj['proteinPerUnit']) &&
-        numEq(aj['fatPerUnit'], bj['fatPerUnit']);
-  }
-
   /// [method] 기본값은 검색 결과에서 추가한 경우(검색 결과 위젯이
   /// [OnFoodRecordAdd] 로 이 함수를 그대로 받아 쓴다).
   void _addFood(
@@ -492,26 +472,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     String method = AnalyticsService.logMethodSearch,
   }) {
     setState(() {
-      final canMerge = food.sourceFoodItemJson != null &&
-          food.sourceFoodItemJson!.isNotEmpty;
-      final mergeIndex = canMerge
-          ? _recordedFoods.indexWhere((e) => _sameSourceFood(e, food))
-          : -1;
-
-      if (mergeIndex >= 0) {
-        final existing = _recordedFoods[mergeIndex];
-        final totalAmount = (existing.sourceLoggedAmount ?? 0) +
-            (food.sourceLoggedAmount ?? 0);
-        final item = FoodItem.fromJson(existing.sourceFoodItemJson!);
-        final merged = item.toRecord(totalAmount);
-        _recordedFoods[mergeIndex] = merged;
-        // 같은 음식을 더 먹은 것도 이번 추가로 센다(마지막 추가 경로 기준).
-        _addMethods.remove(existing);
-        _addMethods[merged] = method;
-      } else {
-        _recordedFoods.add(food);
-        _addMethods[food] = method;
-      }
+      // 같은 식품은 섭취량을 합친다(마이 식단 탭 기록과 같은 규칙).
+      final result = addOrMergeFood(_recordedFoods, food);
+      _recordedFoods
+        ..clear()
+        ..addAll(result.foods);
+      // 같은 음식을 더 먹은 것도 이번 추가로 센다(마지막 추가 경로 기준).
+      if (result.replaced case final old?) _addMethods.remove(old);
+      _addMethods[result.added] = method;
 
       if (clearSearch) {
         _searchCtrl.clear();
@@ -984,19 +952,19 @@ class _NutritionSummary extends StatelessWidget {
           _MacroBar(
             label: '탄수화물',
             percent: carbPercent,
-            color: AppColors.macroCarb,
+            color: AppColors.macroCarbOnLight,
           ),
           const SizedBox(height: 6),
           _MacroBar(
             label: '단백질',
             percent: proteinPercent,
-            color: AppColors.macroProtein,
+            color: AppColors.macroProteinOnLight,
           ),
           const SizedBox(height: 6),
           _MacroBar(
             label: '지방',
             percent: fatPercent,
-            color: AppColors.macroFat,
+            color: AppColors.macroFatOnLight,
           ),
         ],
       ),
@@ -1282,7 +1250,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                       controller: _carbCtrl,
                       focusNode: _carbFocus,
                       label: '탄수화물',
-                      color: AppColors.macroCarb,
+                      color: AppColors.macroCarbOnLight,
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1292,7 +1260,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                       controller: _proteinCtrl,
                       focusNode: _proteinFocus,
                       label: '단백질',
-                      color: AppColors.macroProtein,
+                      color: AppColors.macroProteinOnLight,
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1302,7 +1270,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                       controller: _fatCtrl,
                       focusNode: _fatFocus,
                       label: '지방',
-                      color: AppColors.macroFat,
+                      color: AppColors.macroFatOnLight,
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1595,10 +1563,12 @@ class _MacroField extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  // 흰 면용 탄수화물 색은 글자 대비(4.06:1)가 부족해 글자는
+                  // 본문 색으로 두고 색은 점에만 쓴다.
+                  style: const TextStyle(
                     fontSize: AppFontSize.small,
                     fontWeight: AppFontWeight.bold,
-                    color: color,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),

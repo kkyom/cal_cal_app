@@ -54,7 +54,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
         builder: (context, _) => CalendarTabScreen(
           selectedDate: scope.selectedDate,
           onDaySelected: scope.showDayOnHome,
-          dayDotColorBuilder: achievementDotColor,
+          markKindFor: achievementMarkKind,
         ),
       );
     case MainTab.myDiet:

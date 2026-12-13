@@ -1,5 +1,7 @@
 import 'package:cal_cal_app/app_date_picker.dart';
 import 'package:cal_cal_app/calendar_tab_screen.dart';
+import 'package:cal_cal_app/flame_status.dart';
+import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/my_diet_screen.dart';
@@ -222,15 +224,25 @@ void main() {
           CalendarTabScreen(
             selectedDate: selected,
             onDaySelected: (d) => tapped = d,
-            dayDotColorBuilder: (d) =>
-                d.day == 3 ? AppColors.achievementGood : null,
+            // 지난달(2026-11)을 보여 줘서 "앞으로 올 날" 처리와 무관하게 센다.
+            markKindFor: (d) =>
+                d.day == 3 ? FlameMarkKind.big : FlameMarkKind.empty,
           ),
           textScale: 1.3,
         ),
       );
       expect(tester.takeException(), isNull);
       expect(find.text('2026년 12월'), findsOneWidget);
-      expect(find.text('목표 달성'), findsOneWidget);
+      // 범례 4개(달성·근접·기록만·기록 없음)는 Flame Mark 로 그린다.
+      for (final label in ['달성', '근접', '기록만', '기록 없음']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is FlameMark && w.kind == FlameMarkKind.big,
+        ),
+        findsWidgets,
+      );
       // 요일 줄은 일요일부터.
       final sun = tester.getRect(find.text('일')).left;
       final mon = tester.getRect(find.text('월')).left;

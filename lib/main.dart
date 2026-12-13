@@ -14,6 +14,7 @@ import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
 import 'force_update_gate.dart';
+import 'home_tab.dart';
 import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
 import 'main_tab_shell.dart';
@@ -62,6 +63,8 @@ class MyApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: AppTheme.light(),
+      // 홈 말풍선이 "돌아옴"을 셀 때 대화창과 화면을 가를 수 있도록 route 쌓임을 본다.
+      navigatorObservers: [appRouteStack],
       // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다.
       home: const ConnectivityGate(child: ForceUpdateGate(child: AuthGate())),
     );

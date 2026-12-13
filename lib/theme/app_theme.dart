@@ -111,6 +111,21 @@ abstract final class AppButtonStyles {
     ),
   );
 
+  /// 화면 하단 보조 동작 버튼: 옅은 네이비 면 + 네이비 글자, 높이 52, 폭 가득.
+  /// [primaryCta] 바로 아래에 둔다. `TextButton(style: AppButtonStyles.secondaryCta, ...)`.
+  static final ButtonStyle secondaryCta = TextButton.styleFrom(
+    foregroundColor: AppColors.brandPrimary,
+    backgroundColor: AppColors.brandPrimaryTint,
+    minimumSize: const Size.fromHeight(AppSizes.primaryButtonHeight),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+    ),
+    textStyle: const TextStyle(
+      fontSize: AppFontSize.body,
+      fontWeight: AppFontWeight.bold,
+    ),
+  );
+
   /// 연한 네이비 알약 버튼(대시보드 캘린더·목표일). 보이는 높이 40, 탭 영역 48.
   static final ButtonStyle pillTonal = TextButton.styleFrom(
     foregroundColor: AppColors.brandPrimary,

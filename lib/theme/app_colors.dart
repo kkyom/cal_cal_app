@@ -106,25 +106,58 @@ abstract final class AppColors {
   /// 회색 보조 글자(불투명). 영양성분 "먹은양" 같은 중립 라벨. Figma 변수 없음.
   static const Color textNeutral = Color(0xFF757575);
 
-  // --- 매크로 ---
+  // --- 매크로 (v3 차가운 세 색) ---
+  // 바탕 밝기에 따라 두 벌을 쓴다. 같은 영양소는 어느 화면이든 같은 색 계열이다.
 
-  /// `macro/carb` 탄수화물.
-  static const Color macroCarb = Color(0xFF34C759);
+  /// `v3/macro-carb-on-light` 흰·회색 바탕 위 탄수화물 막대·점.
+  /// 흰 바탕 대비 4.06:1 이라 **글자에 쓰지 않는다**(그래픽 3:1 만 통과).
+  static const Color macroCarbOnLight = Color(0xFF2A86B5);
 
-  /// `macro/protein` 단백질.
-  static const Color macroProtein = Color(0xFF2196F3);
+  /// `v3/macro-protein-on-light` 흰·회색 바탕 위 단백질 막대·점.
+  static const Color macroProteinOnLight = Color(0xFF5B45D6);
 
-  /// `macro/fat` 지방.
-  static const Color macroFat = Color(0xFFF5A623);
+  /// `v3/macro-fat-on-light` 흰·회색 바탕 위 지방 막대·점.
+  static const Color macroFatOnLight = Color(0xFF1A7663);
+
+  /// `v3/macro-carb-on-dark` 어두운 면 전용([flameNight] 카드). 흰 바탕에 쓰지 않는다.
+  static const Color macroCarbOnDark = Color(0xFFCFECFA);
+
+  /// `v3/macro-protein-on-dark` 어두운 면 전용.
+  static const Color macroProteinOnDark = Color(0xFFB3A6FF);
+
+  /// `v3/macro-fat-on-dark` 어두운 면 전용.
+  static const Color macroFatOnDark = Color(0xFF79DDC4);
 
   /// 식이섬유(직접 기록 입력 카드). Figma 변수 없음.
   static const Color macroFiber = Color(0xFF8D6E63);
 
-  // 목표 설정·수정 화면의 비율 막대 색. 대시보드 매크로 색과 팔레트가 달라
-  // 따로 둔다. Figma 변수 없음.
-  static const Color goalBarCarb = Color(0xFFFFCE54);
-  static const Color goalBarProtein = Color(0xFFF6D55C);
-  static const Color goalBarFat = Color(0xFF4B89DC);
+  // --- 불꽃이(마스코트)·대시보드 카드 ---
+
+  /// `flame/night` 대시보드 카드 바탕(밤색). 이 위에 얹는 색은 "어두운 면 전용"
+  /// 토큰([textOnDark], [textMacroLabel], [navyRaised], `macro*OnDark`)만 쓴다.
+  static const Color flameNight = Color(0xFF26335F);
+
+  /// `flame/body` 불꽃이 몸통·Flame Mark 불꽃. 다른 용도로 쓰지 않는다.
+  static const Color flameBody = Color(0xFFFFA93A);
+
+  /// `flame/ink` 불꽃이 얼굴(눈·입)과 깃발 칸.
+  static const Color flameInk = Color(0xFF2A2550);
+
+  /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
+  static const Color flameProp = Color(0xFFFFFFFF);
+
+  /// `flame/cushion` "기록 전" 불꽃이가 앉은 쿠션.
+  static const Color flameCushion = Color(0xFFD9E0F5);
+
+  /// `flame/empty-dot` Flame Mark "기록 없음" 점.
+  static const Color flameEmptyDot = Color(0xFFA9B4C2);
+
+  /// Flame Mark "기록 없음"·"앞으로 올 날" 원 바탕. Figma 변수 없음(시안 값 #EAEEF3).
+  static const Color flameEmptyTile = Color(0xFFEAEEF3);
+
+  /// `v2/navy-raised` 어두운 면 전용 한 단계 밝은 면: 카드의 말풍선·목표 수정
+  /// 알약·매크로 막대 트랙. 흰 글자 대비 4.85:1.
+  static const Color navyRaised = Color(0xFF56739C);
 
   // --- 상태 ---
 
@@ -138,15 +171,6 @@ abstract final class AppColors {
 
   /// 성공·사용 가능 표시(초록). Figma 변수 없음.
   static const Color statusSuccess = Color(0xFF4CAF50);
-
-  /// `achievement/good` 캘린더 점: 목표 달성.
-  static const Color achievementGood = Color(0xFF06E563);
-
-  /// `achievement/warn` 캘린더 점: 목표 근접.
-  static const Color achievementWarn = Color(0xFFFFA200);
-
-  /// `achievement/bad` 캘린더 점: 목표 벗어남.
-  static const Color achievementBad = Color(0xFFFF1702);
 
   /// 즐겨찾기 별. Figma 변수 없음.
   static const Color accentStar = Color(0xFFFFC107);

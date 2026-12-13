@@ -26,22 +26,7 @@ void main() {
                   firstDate: DateTime(2024),
                   lastDate: DateTime(2027, 12, 31),
                   helpText: '날짜 선택',
-                  helpSubtitle: '점 색으로 그날 목표 달성 여부를 볼 수 있어요',
-                  dayDotColorBuilder: (_) => AppColors.achievementGood,
-                  dotLegend: const [
-                    CalendarDotLegendItem(
-                      color: AppColors.achievementGood,
-                      label: '목표 달성',
-                    ),
-                    CalendarDotLegendItem(
-                      color: AppColors.achievementWarn,
-                      label: '목표 근접',
-                    ),
-                    CalendarDotLegendItem(
-                      color: AppColors.achievementBad,
-                      label: '목표 벗어남',
-                    ),
-                  ],
+                  helpSubtitle: '변경한 날짜에 맞게 칼로리가 조정돼요',
                 ),
                 child: const Text('open'),
               ),

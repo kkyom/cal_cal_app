@@ -61,6 +61,42 @@ abstract final class AppSizes {
   /// 기록 방법 시트의 선택지 한 줄 최소 높이. Figma Sheet Option v2.
   static const double sheetOptionMinHeight = 76;
 
+  // --- 대시보드 카드·불꽃이 (Figma F/Dashboard Card 다, Flame Mark, Week Strip) ---
+
+  /// 카드의 불꽃이 상자. 말풍선 꼬리는 이 상자 가운데를 가리킨다.
+  static const double flameBoxWidth = 72;
+  static const double flameBoxHeight = 66;
+
+  /// 상자 안 불꽃이 높이(136×120 시안 상자의 0.495배).
+  static const double flameMascotHeight = 59.4;
+
+  /// 말풍선 최소 폭(짧은 문구에서도 꼬리가 둥근 모서리에 걸리지 않게).
+  static const double bubbleMinWidth = 88;
+
+  /// 말풍선 꼬리(위쪽 삼각형) 폭·높이.
+  static const double bubbleTailWidth = 14;
+  static const double bubbleTailHeight = 8;
+
+  /// 매크로 막대 두께.
+  static const double macroBarHeight = 10;
+
+  /// 주간 줄·캘린더 칸의 Flame Mark 와 그 둘레(오늘 표시 링).
+  static const double flameMark = 28;
+  static const double flameMarkRing = 34;
+
+  /// 머리줄·범례에 쓰는 작은 Flame Mark.
+  static const double flameMarkSmall = 20;
+
+  /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
+  static const double weekDayCellMinHeight = 60;
+
+  /// 목표 수정 총 칼로리 카드의 탄단지 구성 막대 두께(끝은 두께의 반으로 둥글린다).
+  static const double compositionBarHeight = 12;
+
+  /// 범례 점(8)과 입력칸 라벨 앞 점(10). 색을 짚는 그래픽이라 글자보다 작다.
+  static const double legendDot = 8;
+  static const double labelDot = 10;
+
   /// 아이콘 크기.
   /// 16 — 13 글자 옆 안내 아이콘(입력창 오류 줄).
   static const double iconXs = 16;
