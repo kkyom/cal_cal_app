@@ -13,8 +13,9 @@ import 'flame_mascot.dart';
 /// 런치 화면(iOS `LaunchScreen.storyboard`)과 같은 자리·같은 크기로 불꽃이를
 /// 처음부터 그린다. 런치 화면의 불꽃이 그림이 이 화면의 불꽃이로 그대로
 /// 이어져야 넘어갈 때 깜빡이거나 움직이지 않는다. 모양([mascotState])이나
-/// 높이([AppSizes.launchMascotHeight])를 바꾸면 런치 화면 그림도 다시 만든다
-/// (`tool/launch_flame/render.dart`).
+/// 높이([AppSizes.launchMascotHeight])를 바꾸면 런치 화면 그림도 다시 만들고
+/// (`tool/launch_flame/render.dart`), 스토리보드의 세로 가운데 맞춤 값도
+/// [mascotLift]에 맞춘다.
 ///
 /// 문구는 기다림이 [revealDelay]를 넘을 때만 서서히 보인다. 1초 안에 끝나는
 /// 기다림에 문구나 스피너를 띄우면 깜빡임만 남고, 게이트마다 띄우면 짧은 기다림
@@ -26,10 +27,15 @@ import 'flame_mascot.dart';
 class AppLoadingScreen extends StatefulWidget {
   const AppLoadingScreen({super.key});
 
-  /// 런치 화면과 이 화면의 불꽃이 모양. 쿠션에서 자는 모양이고, 바탕이 밝아
-  /// Zzz는 잉크색으로 그린다(`FlameMascot.onLightSurface`). 오늘 기록 상태와는
-  /// 관계없다.
-  static const FlameState mascotState = FlameState.beforeRecord;
+  /// 런치 화면과 이 화면의 불꽃이 모양. 소품 없이 깨어서 웃는 모양으로, 앱
+  /// 아이콘의 불꽃이와 같은 얼굴이다. 오늘 기록 상태와는 관계없다.
+  static const FlameState mascotState = FlameState.growing;
+
+  /// 불꽃이 상자를 화면 가운데보다 올리는 거리. 몸통이 상자 바닥에 붙어 있어,
+  /// 이만큼 올려야 몸통이 화면 한가운데 온다. iOS 런치 화면은 그림의 세로
+  /// 가운데 맞춤 값(`constant`)을 이 값의 음수로 둔다.
+  static double get mascotLift =>
+      FlameMascot.bodyCenterOffset(mascotState, AppSizes.launchMascotHeight);
 
   /// 이보다 짧은 기다림에는 문구가 보이지 않는다(불꽃이는 처음부터 보인다).
   static const Duration revealDelay = Duration(seconds: 1);
@@ -87,8 +93,9 @@ class _AppLoadingScreenState extends State<AppLoadingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // 위아래 빈 칸이 같은 비율이라 불꽃이가 화면 한가운데 온다. 문구는 아래
-      // 칸에 두어, 나타나도 불꽃이를 밀지 않는다.
+      // 위아래 빈 칸이 같은 비율이고 맨 아래에 올리는 거리의 두 배를 더 두어,
+      // 불꽃이 상자가 [mascotLift]만큼 위로 가고 몸통이 화면 한가운데 온다.
+      // 문구는 아래 칸에 두어, 나타나도 불꽃이를 밀지 않는다.
       body: Column(
         children: [
           const Spacer(),
@@ -135,6 +142,7 @@ class _AppLoadingScreenState extends State<AppLoadingScreen> {
               ),
             ),
           ),
+          SizedBox(height: AppLoadingScreen.mascotLift * 2),
         ],
       ),
     );

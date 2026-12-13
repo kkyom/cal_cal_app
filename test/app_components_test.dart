@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -746,13 +748,16 @@ void main() {
 
     // iOS 런치 화면이 같은 크기의 불꽃이 그림을 화면 한가운데 둔다. 여기서
     // 자리나 크기가 달라지면 런치 화면에서 넘어올 때 불꽃이가 튄다.
-    testWidgets('불꽃이는 처음부터 화면 한가운데, 런치 화면과 같은 크기', (tester) async {
+    testWidgets('불꽃이 몸통은 처음부터 화면 한가운데, 런치 화면과 같은 크기', (tester) async {
       await tester.pumpWidget(_app(const AppLoadingScreen()));
       final mascot = find.byType(FlameMascot);
       final screen = tester.getSize(find.byType(Scaffold));
+      // 상자는 몸통이 가운데 오도록 올라가 있다.
+      final box = tester.getCenter(mascot);
+      expect(box.dx, screen.width / 2);
       expect(
-        tester.getCenter(mascot),
-        Offset(screen.width / 2, screen.height / 2),
+        box.dy + AppLoadingScreen.mascotLift,
+        closeTo(screen.height / 2, 0.01),
       );
       expect(
         tester.getSize(mascot),
@@ -768,8 +773,22 @@ void main() {
       );
       final widget = tester.widget<FlameMascot>(mascot);
       expect(widget.state, AppLoadingScreen.mascotState);
-      // 바탕이 밝아 Zzz 를 잉크색으로 그린다(런치 화면 그림과 같은 설정).
+      // 밝은 바탕용으로 그린다(런치 화면 그림과 같은 설정).
       expect(widget.onLightSurface, isTrue);
+    });
+
+    // 런치 화면 그림도 같은 거리만큼 올라가 있어야 넘어갈 때 불꽃이가 튀지 않는다.
+    test('런치 화면 그림은 로딩 화면 불꽃이와 같은 거리만큼 올라가 있다', () {
+      final storyboard = File(
+        'ios/Runner/Base.lproj/LaunchScreen.storyboard',
+      ).readAsStringSync();
+      final centerY = RegExp(
+        r'<constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY"[^>]*>',
+      ).firstMatch(storyboard)![0]!;
+      final constant = double.parse(
+        RegExp(r'constant="([-0-9.]+)"').firstMatch(centerY)?[1] ?? '0',
+      );
+      expect(constant, closeTo(-AppLoadingScreen.mascotLift, 0.01));
     });
 
     testWidgets('문구가 나타나도, 글자를 키워도 불꽃이는 움직이지 않는다', (tester) async {

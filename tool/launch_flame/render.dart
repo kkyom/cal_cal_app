@@ -11,7 +11,9 @@
 //
 // 만드는 파일: ios/Runner/Assets.xcassets/LaunchFlame.imageset/launch_flame*.png
 // 높이를 바꿨으면 LaunchScreen.storyboard의 `<image name="LaunchFlame" .../>`
-// 크기도 같이 고친다.
+// 크기도 같이 고친다. 모양이나 높이를 바꿨으면 스토리보드의 그림 세로 가운데
+// 맞춤(`centerY` constraint)의 `constant`도 `-AppLoadingScreen.mascotLift`로
+// 고친다(아래에 찍힌다). 몸통이 화면 한가운데 오도록 그림을 올리는 값이다.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -46,6 +48,8 @@ void main() {
         ),
       ),
     );
+    // ignore: avoid_print
+    print('storyboard centerY constant: ${-AppLoadingScreen.mascotLift}');
     final boundary =
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
 
