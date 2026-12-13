@@ -15,6 +15,7 @@ const {
 } = require("./raw-food-overrides");
 const { brandDisplayNameOf } = require("./brand-overrides");
 const {
+  loadDataset,
   stripForMatch,
   forEachFoodNameMatch,
   findFoodsByName,
@@ -435,6 +436,26 @@ exports.searchFood = functions
   // 식품 데이터 전체(약 35만 건)를 메모리에 올리므로 기본 256MB로는 부족하다.
   .runWith({ memory: "512MB" })
   .https.onCall(async (data) => {
+  // 미리 깨우기: 앱이 켜질 때와 검색 화면에 들어올 때 앱이 보낸다. 검색은
+  // 하지 않고 데이터만 메모리에 올려, 뒤이은 첫 검색이 적재를 기다리지
+  // 않게 한다. 이미 올라와 있으면 바로 끝난다.
+  if (data?.warmup === true) {
+    const warmupStart = Date.now();
+    try {
+      loadDataset();
+    } catch (error) {
+      console.error("[search] 식품 데이터 적재 실패(미리 깨우기):", error);
+      throw new functions.https.HttpsError(
+        "unavailable",
+        "식품 정보를 불러오지 못했습니다."
+      );
+    }
+    console.log("[timing] searchFood 미리 깨우기", {
+      totalMs: Date.now() - warmupStart,
+    });
+    return { warmed: true };
+  }
+
   const query = (
     data?.query ??
     data?.searchQuery ??
