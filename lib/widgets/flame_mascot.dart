@@ -17,10 +17,16 @@ class FlameMascot extends StatelessWidget {
     required this.state,
     required this.height,
     this.overPose,
+    this.onLightSurface = false,
   });
 
   final FlameState state;
   final double height;
+
+  /// 밝은 바탕(런치 화면·앱 시작 로딩 화면)에 놓일 때 켠다. 기록 전 불꽃이의
+  /// Zzz를 흰색 대신 얼굴과 같은 잉크색으로 그린다. 흰 Zzz는 남색 카드 위를
+  /// 전제로 한 색이라 밝은 바탕에서는 보이지 않는다.
+  final bool onLightSurface;
 
   /// 목표 넘음 모양. 비우면 [FlameOverPose.session](앱을 켤 때 정한 모양)을 쓴다.
   final FlameOverPose? overPose;
@@ -36,6 +42,7 @@ class FlameMascot extends StatelessWidget {
         painter: FlameMascotPainter(
           state,
           overPose: overPose ?? FlameOverPose.session,
+          onLightSurface: onLightSurface,
         ),
       ),
     );
@@ -224,12 +231,19 @@ final Path _flagOutline = parseSvgPath(
 );
 
 class FlameMascotPainter extends CustomPainter {
-  FlameMascotPainter(this.state, {this.overPose = FlameOverPose.tilted});
+  FlameMascotPainter(
+    this.state, {
+    this.overPose = FlameOverPose.tilted,
+    this.onLightSurface = false,
+  });
 
   final FlameState state;
 
   /// [state]가 [FlameState.over]일 때만 쓴다.
   final FlameOverPose overPose;
+
+  /// 밝은 바탕용. [FlameState.beforeRecord]의 Zzz를 잉크색으로 그린다.
+  final bool onLightSurface;
 
   // 넘음 세 모양. 시안에서 "헐" 글자 소품과 놀람 선은 빼고 몸통·얼굴만 옮겼다.
   void _paintOver(Canvas canvas, Paint body, Paint ink) {
@@ -345,9 +359,9 @@ class FlameMascotPainter extends CustomPainter {
           const Offset(68.61, 91.69),
           eye,
         );
-        final prop = fill(AppColors.flameProp);
+        final zzz = onLightSurface ? ink : fill(AppColors.flameProp);
         for (final z in _zzz) {
-          canvas.drawPath(z, prop);
+          canvas.drawPath(z, zzz);
         }
       case FlameState.started:
         canvas.drawCircle(const Offset(52.14, 95.16), 3.33, ink);
@@ -394,7 +408,9 @@ class FlameMascotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FlameMascotPainter oldDelegate) =>
-      oldDelegate.state != state || oldDelegate.overPose != overPose;
+      oldDelegate.state != state ||
+      oldDelegate.overPose != overPose ||
+      oldDelegate.onLightSurface != onLightSurface;
 }
 
 class FlameMarkPainter extends CustomPainter {
