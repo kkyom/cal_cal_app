@@ -27,14 +27,26 @@ enum CalCalShared {
   static let todayURL = URL(string: "calcal://today?homeWidget")!
 }
 
-/// 대시보드 카드와 같은 색.
+/// 앱 대시보드 카드와 같은 색(lib/theme/app_colors.dart). 모두 어두운 면 전용이다.
+/// 글자·막대 채움은 흰색, 흐린 글자는 [muted]. 목표를 넘어도 색을 바꾸지 않는다
+/// (머리줄 문구가 알린다).
 enum CalCalColor {
-  static let card = Color(red: 0x3F / 255, green: 0x5F / 255, blue: 0x8B / 255)
-  static let remain = Color(red: 0x5F / 255, green: 0xE0 / 255, blue: 0xA6 / 255)
-  static let carb = Color(red: 0x34 / 255, green: 0xC7 / 255, blue: 0x59 / 255)
-  static let protein = Color(red: 0x21 / 255, green: 0x96 / 255, blue: 0xF3 / 255)
-  static let fat = Color(red: 0xF5 / 255, green: 0xA6 / 255, blue: 0x23 / 255)
-  static let over = Color(red: 0xFF / 255, green: 0x6B / 255, blue: 0x6B / 255)
+  /// `flameNight` (navy/900). 위젯 바탕.
+  static let card = Color(red: 0x26 / 255, green: 0x33 / 255, blue: 0x5F / 255)
+  /// `macroTrack` (navy/700). 막대 바탕줄. 글자를 얹지 않는다.
+  static let track = Color(red: 0x48 / 255, green: 0x53 / 255, blue: 0x7C / 255)
+  /// `textMacroLabel` (navy/300). 머리줄·보조 줄·단위. [card] 대비 6.5:1.
+  static let muted = Color(red: 0xB5 / 255, green: 0xBD / 255, blue: 0xD8 / 255)
+  /// `macroCarbOnDark`·`macroProteinOnDark`·`macroFatOnDark` (v3).
+  static let carb = Color(red: 0xCF / 255, green: 0xEC / 255, blue: 0xFA / 255)
+  static let protein = Color(red: 0xB3 / 255, green: 0xA6 / 255, blue: 0xFF / 255)
+  static let fat = Color(red: 0x79 / 255, green: 0xDD / 255, blue: 0xC4 / 255)
+}
+
+/// 위젯 글자 크기(Figma 9절 E줄). 가장 작은 글자는 13(앱 `AppFontSize.caption`과 같은 바닥).
+/// 글자 스타일로 써서 큰 글자 설정을 따르되, 좁은 위젯이 넘치지 않게 [maxDynamicType]까지만 키운다.
+enum CalCalType {
+  static let maxDynamicType = DynamicTypeSize.xLarge
 }
 
 /// 위젯에 그릴 하루 요약.

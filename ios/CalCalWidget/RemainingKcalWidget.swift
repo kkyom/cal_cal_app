@@ -28,6 +28,7 @@ struct RemainingKcalEntryView: View {
 
   var body: some View {
     content
+      .dynamicTypeSize(...CalCalType.maxDynamicType)
       .widgetURL(CalCalShared.todayURL)
       .containerBackground(for: .widget) {
         if isSystemFamily { CalCalColor.card } else { Color.clear }
@@ -67,14 +68,14 @@ private struct SmallView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       Text(summary.isOver ? "목표보다 더 먹었어요" : "오늘 남은 칼로리")
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(.white.opacity(0.8))
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(CalCalColor.muted)
       Spacer(minLength: 0)
       KcalHeadline(summary: summary, size: 34)
-      ProgressBar(progress: summary.progress, color: summary.isOver ? CalCalColor.over : CalCalColor.remain)
+      ProgressBar(progress: summary.progress, color: .white)
       Text("목표 \(summary.goalKcal.formatted())kcal")
-        .font(.caption2)
-        .foregroundStyle(.white.opacity(0.7))
+        .font(.footnote)
+        .foregroundStyle(CalCalColor.muted)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
@@ -87,13 +88,13 @@ private struct MediumView: View {
     HStack(spacing: 16) {
       VStack(alignment: .leading, spacing: 6) {
         Text(summary.isOver ? "목표보다 더 먹었어요" : "오늘 남은 칼로리")
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(.white.opacity(0.8))
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(CalCalColor.muted)
         Spacer(minLength: 0)
         KcalHeadline(summary: summary, size: 32)
         Text("\(summary.intakeKcal.formatted()) / \(summary.goalKcal.formatted())kcal")
-          .font(.caption2)
-          .foregroundStyle(.white.opacity(0.7))
+          .font(.footnote)
+          .foregroundStyle(CalCalColor.muted)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
@@ -105,7 +106,7 @@ private struct MediumView: View {
         // 중간 크기부터 위젯 안의 Link 가 따로 동작한다(작은 크기는 widgetURL 하나뿐).
         Link(destination: CalCalShared.photoURL) {
           Label("사진으로 기록", systemImage: "camera.fill")
-            .font(.caption.weight(.semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(CalCalColor.card)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
@@ -123,15 +124,16 @@ private struct KcalHeadline: View {
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 2) {
+      // 넘어도 숫자 색은 그대로 둔다. 넘음은 머리줄 문구가 알린다.
       Text((summary.isOver ? summary.overKcal : summary.remainKcal).formatted())
         .font(.system(size: size, weight: .bold, design: .rounded))
-        .foregroundStyle(summary.isOver ? CalCalColor.over : .white)
+        .foregroundStyle(.white)
         .minimumScaleFactor(0.5)
         .lineLimit(1)
         .contentTransition(.numericText())
       Text("kcal")
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.white.opacity(0.8))
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(CalCalColor.muted)
     }
   }
 }
@@ -143,7 +145,7 @@ private struct ProgressBar: View {
   var body: some View {
     GeometryReader { geo in
       ZStack(alignment: .leading) {
-        Capsule().fill(.white.opacity(0.2))
+        Capsule().fill(CalCalColor.track)
         Capsule().fill(color).frame(width: geo.size.width * progress)
       }
     }
@@ -165,14 +167,16 @@ private struct MacroBar: View {
   var body: some View {
     HStack(spacing: 6) {
       Text(label)
-        .font(.caption2.weight(.bold))
-        .foregroundStyle(.white.opacity(0.85))
-        .frame(width: 12)
+        .font(.footnote.weight(.bold))
+        .foregroundStyle(.white)
+        .fixedSize()
       ProgressBar(progress: progress, color: color)
       Text("\(Int(value.rounded()))g")
-        .font(.caption2.monospacedDigit())
-        .foregroundStyle(.white.opacity(0.85))
-        .frame(width: 38, alignment: .trailing)
+        .font(.footnote.monospacedDigit())
+        .foregroundStyle(CalCalColor.muted)
+        .lineLimit(1)
+        .fixedSize()
+        .frame(minWidth: 40, alignment: .trailing)
     }
   }
 }
@@ -225,7 +229,7 @@ private struct SignedOutView: View {
           .font(.title3)
         Spacer(minLength: 0)
         Text("칼캘을 열어\n목표를 설정해 주세요")
-          .font(.caption.weight(.semibold))
+          .font(.footnote.weight(.semibold))
       }
       .foregroundStyle(.white)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

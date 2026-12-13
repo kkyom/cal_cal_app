@@ -37,6 +37,7 @@ struct PhotoLogEntryView: View {
 
   var body: some View {
     content
+      .dynamicTypeSize(...CalCalType.maxDynamicType)
       .widgetURL(CalCalShared.photoURL)
       .containerBackground(for: .widget) {
         if family == .systemSmall { CalCalColor.card } else { Color.clear }
@@ -56,15 +57,15 @@ struct PhotoLogEntryView: View {
       VStack(alignment: .leading, spacing: 4) {
         Image(systemName: "camera.fill")
           .font(.system(size: 26, weight: .semibold))
-          .foregroundStyle(CalCalColor.remain)
+          .foregroundStyle(.white)
           .widgetAccentable()
         Spacer(minLength: 0)
         Text("사진으로 기록")
           .font(.headline)
           .foregroundStyle(.white)
         Text("찍으면 AI가\n칼로리를 계산해요")
-          .font(.caption2)
-          .foregroundStyle(.white.opacity(0.75))
+          .font(.footnote)
+          .foregroundStyle(CalCalColor.muted)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
