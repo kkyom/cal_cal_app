@@ -1456,7 +1456,7 @@ exports.sendDailyReminderPush = functions
           messages.push({
             token,
             notification: {
-              title: "CalCal",
+              title: "먹든말든",
               body: "오늘 식사 기록하셨나요?",
             },
           });

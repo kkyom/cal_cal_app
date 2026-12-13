@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import 'widgets/widgets.dart';
+import 'app_identity.dart';
 import 'firestore_service.dart';
 import 'legal_links.dart';
 import 'responsive_content.dart';
@@ -202,7 +203,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        '칼캘: 칼로리 캘린더 Pro',
+                        '$appName: $appTagline Pro',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: AppFontSize.title,

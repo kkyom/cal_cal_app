@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 
+import 'app_identity.dart';
 import 'keyboard_actions_config.dart';
 import 'nutrition_calculator.dart';
 import 'responsive_content.dart';
@@ -519,7 +520,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildPurposeStep() {
     return _OnboardingStep(
       title: '목표 설정',
-      description: '칼캘을 사용하는 목표를 선택해 주세요',
+      description: '$appName을 사용하는 목표를 선택해 주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
