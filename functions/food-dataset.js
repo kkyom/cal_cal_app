@@ -26,6 +26,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const zlib = require("zlib");
+const { HANJA_READINGS } = require("./hanja-readings");
 
 const DATA_PATH = path.join(__dirname, "data", "foods.bin.gz");
 const FORMAT_VERSION = 3;
@@ -36,16 +37,54 @@ const NAME_FIELD = "FOOD_NM_KR";
 const CODE_FIELD = "FOOD_CD";
 const MAKER_FIELD = "MAKER_NM";
 
+// 괄호 안에 한자만 덧붙인 것: "신(辛)라면", "미녀[美女]의", "약과(手作藥菓)".
+// 읽기는 바로 앞에 한글로 이미 있다.
+const HANJA_ANNOTATION = /[(（[]\s*\p{Script=Han}+\s*[)）\]]/gu;
+// 한자 뒤에 한글 읽기를 괄호로 단 것: "오징어 愛(애)", "조청산자小(소)".
+const HANJA_BEFORE_READING =
+  /\p{Script=Han}+\s*(?=[(（]\s*\p{Script=Hangul}+\s*[)）])/gu;
+const HAN_CHAR = /\p{Script=Han}/gu;
+const HAS_HAN = /\p{Script=Han}/u;
+
 /**
- * 특수문자·공백 제거 후 비교용 문자열.
- * 예: "하림 오!늘단백" → "하림오늘단백"
- *
- * 데이터 파일의 비교용 이름도 이 함수로 만든다(dump.js). 규칙을 바꾸면
- * 데이터 파일을 다시 만들어야 하고, 안 만들면 check.js가 잡는다.
+ * 괄호 안에 한자만 덧붙인 부분을 지운다. "신(辛)라면" → "신라면".
+ * 화면에 보여 줄 이름(index.js cleanDisplayText)에도 쓴다.
  */
-function stripForMatch(s) {
+function stripHanjaAnnotations(s) {
   return String(s ?? "")
     .normalize("NFC")
+    .replace(HANJA_ANNOTATION, "");
+}
+
+/**
+ * 비교하기 전에 같은 읽기가 두 번 들어가지 않게 한자를 덜어 낸다.
+ * 덧붙인 한자와, 뒤에 한글 읽기가 달린 한자를 지운다. 남은 한자는
+ * stripForMatch가 한글 읽기로 바꾼다("辛당동" → "신당동").
+ */
+function removeRedundantHanja(s) {
+  return stripHanjaAnnotations(s).replace(HANJA_BEFORE_READING, "");
+}
+
+/**
+ * 특수문자·공백 제거 후 비교용 문자열. 한자는 한글 읽기로 바꾼다.
+ * 예: "하림 오!늘단백" → "하림오늘단백", "辛당동 떡볶이" → "신당동떡볶이",
+ *     "신(辛)라면" → "신라면"
+ *
+ * 데이터 파일의 비교용 이름도 이 함수로 만든다(dump.js). 규칙이나 한자
+ * 읽기 표(hanja-readings.js)를 바꾸면 데이터 파일을 다시 만들어야 하고,
+ * 안 만들면 check.js가 잡는다.
+ */
+function stripForMatch(s) {
+  let text = String(s ?? "").normalize("NFC");
+  // 한자가 든 이름은 0.2%뿐이라, 없으면 한자 처리를 건너뛴다(적재 때
+  // 제조사 이름 수만 개를 이 함수로 정리한다).
+  if (HAS_HAN.test(text)) {
+    text = removeRedundantHanja(text).replace(
+      HAN_CHAR,
+      (han) => HANJA_READINGS[han] ?? ""
+    );
+  }
+  return text
     .toLowerCase()
     .replace(/[^\p{Script=Hangul}\p{Script=Latin}0-9]/gu, "");
 }
@@ -328,6 +367,8 @@ module.exports = {
   FORMAT_VERSION,
   VALUE_SEPARATOR,
   stripForMatch,
+  stripHanjaAnnotations,
+  removeRedundantHanja,
   loadDataset,
   forEachFoodNameMatch,
   findFoodsByName,

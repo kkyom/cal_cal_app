@@ -279,6 +279,10 @@ abstract final class AppColors {
   /// `bg/inverse`(= `navy/950`) 토스트 같은 가장 짙은 남색 면. 흰 글자 대비 15:1.
   static const Color bgInverse = Color(0xFF1D2443);
 
+  /// `navy/100` 흰 대화창 위 밝은 말풍선 바탕. [bgApp] 은 흰 면 위에서 너무
+  /// 옅어 한 단계 진하게 쓴다. [textPrimary] 글자 대비 약 13:1.
+  static const Color bgBubbleLight = Color(0xFFE7EBF6);
+
   /// `v2/neutral-button` 확인 창의 취소처럼 중립 버튼 면.
   static const Color bgNeutralButton = Color(0xFFEEF1F5);
 

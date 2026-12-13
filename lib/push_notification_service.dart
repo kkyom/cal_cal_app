@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'app_identity.dart';
 import 'firestore_service.dart';
+import 'notification_permission.dart';
 import 'notification_service.dart';
 
 /// FCM 기반 서버 푸시("하루 기록 리마인더")를 위한 토큰 등록·수신 처리.
@@ -39,29 +40,28 @@ class PushNotificationService {
     });
   }
 
-  /// 알림 권한을 요청하고, 허용되면 토큰을 발급받아 Firestore에 저장한다.
-  /// 거부되면 false.
+  /// 알림 권한이 이미 있을 때만 이 기기 토큰을 등록한다. 권한 창은 띄우지
+  /// 않는다. 앱 시작 재등록처럼 사용자가 아무것도 고르지 않은 경로에서 쓴다.
+  static Future<bool> registerIfPermitted({
+    bool Function()? stillWanted,
+  }) async {
+    final permission = await NotificationPermission.check();
+    if (permission != NotificationPermissionState.granted) {
+      if (kDebugMode) {
+        debugPrint('알림 권한이 없어 토큰을 등록하지 않음: $permission');
+      }
+      return false;
+    }
+    return register(stillWanted: stillWanted);
+  }
+
+  /// 토큰을 발급받아 Firestore에 저장한다. 권한은 부르는 쪽이 먼저 받아 둔다
+  /// ([NotificationPermission]). 저장하지 못하면 false.
   ///
   /// [stillWanted]를 주면 토큰을 저장하기 직전에 다시 묻고, false 면 저장하지
   /// 않는다. 기다리지 않고 뒤에서 부르는 곳(앱 시작 재등록)에서, APNs 토큰을
   /// 기다리는 몇 초 사이 사용자가 리마인더를 끄거나 계정을 바꾼 경우를 거른다.
-  static Future<bool> requestPermissionAndRegister({
-    bool Function()? stillWanted,
-  }) async {
-    final settings = await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    final granted =
-        settings.authorizationStatus == AuthorizationStatus.authorized ||
-        settings.authorizationStatus == AuthorizationStatus.provisional;
-    if (!granted) {
-      if (kDebugMode) {
-        debugPrint('푸시 알림 권한이 거부됨: ${settings.authorizationStatus}');
-      }
-      return false;
-    }
+  static Future<bool> register({bool Function()? stillWanted}) async {
     // iOS는 권한 허용 직후 APNS 토큰이 OS로부터 비동기로 전달되는데, 그 전에
     // getToken()을 호출하면 apns-token-not-set 예외가 난다. 짧게 재시도하며 기다린다.
     if (!kIsWeb && Platform.isIOS) {

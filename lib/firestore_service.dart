@@ -314,6 +314,8 @@ class FirestoreService {
     'myDiet',
     _photoAiIntroKey,
     'reminderPromptSeen',
+    'reminderPromptLaterAt',
+    'reminderPromptRetried',
     'dailyReminderEnabled',
     'habitReminders',
   ];
@@ -730,6 +732,34 @@ class FirestoreService {
     if (uid == null) return;
     await _userRef(uid).set(
       {'reminderPromptSeen': true},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 첫 안내에서 "나중에"를 고른 때. 이때부터 7일 뒤 기록할 때 한 번 더 묻는다.
+  /// 이 값이 생기기 전에 안내를 본 계정은 null 이라 다시 묻지 않는다.
+  static DateTime? loadReminderPromptLaterAt() {
+    final ms = _userDoc['reminderPromptLaterAt'] as int?;
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  static void saveReminderPromptLaterAt(DateTime at) {
+    final ms = at.millisecondsSinceEpoch;
+    _userDoc = {..._userDoc, 'reminderPromptLaterAt': ms};
+    _writeUser({'reminderPromptLaterAt': ms});
+  }
+
+  /// 한 번 더 묻기를 했는지. 그 뒤로는 앱이 먼저 묻지 않는다.
+  static bool loadReminderPromptRetried() =>
+      _userDoc['reminderPromptRetried'] as bool? ?? false;
+
+  /// [markReminderPromptSeen]과 같은 까닭으로 서버 반영까지 기다린다.
+  static Future<void> markReminderPromptRetried() async {
+    _userDoc = {..._userDoc, 'reminderPromptRetried': true};
+    final uid = _uid;
+    if (uid == null) return;
+    await _userRef(uid).set(
+      {'reminderPromptRetried': true},
       SetOptions(merge: true),
     );
   }

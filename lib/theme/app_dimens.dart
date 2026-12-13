@@ -83,6 +83,10 @@ abstract final class AppSizes {
   static const double bubbleTailWidth = 14;
   static const double bubbleTailHeight = 8;
 
+  /// 대화창 머리(`AppDialog.header`)의 불꽃이 높이. 옆 말풍선 한 줄보다 조금
+  /// 크게 둔다. Figma 변수 없음.
+  static const double dialogMascotHeight = 64;
+
   /// 매크로 막대 두께.
   static const double macroBarHeight = 10;
 

@@ -196,7 +196,8 @@ class AuthService {
       FirestoreService.setPendingImport(null);
       if (reminderWasOn) {
         FirestoreService.saveDailyReminderEnabled(true);
-        unawaited(PushNotificationService.requestPermissionAndRegister());
+        // 로그인 처리 중이라 권한 창은 띄우지 않는다. 이미 허용된 기기만 다시 등록한다.
+        unawaited(PushNotificationService.registerIfPermitted());
       }
       rethrow;
     }
