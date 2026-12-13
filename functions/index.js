@@ -13,6 +13,7 @@ const {
   RAW_FOOD_OVERRIDES,
   RAW_VARIANT_SYNONYMS,
 } = require("./raw-food-overrides");
+const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
 const { brandDisplayNameOf } = require("./brand-overrides");
 const {
   DAILY_REMINDER_TITLE,
@@ -135,6 +136,21 @@ function sanitizeItemForDisplay(item) {
   return sanitized;
 }
 
+/**
+ * 원재료 행에 1개 무게(식품중량 Z10500)를 채운다. 원재료 행은 이 값이 비어
+ * 있어 앱이 100g을 1개로 보여 주기 때문이다(raw-food-unit-weights.js).
+ * UNIT_NAME은 이 무게가 "1개"라는 표시로, 앱 목록이 "1개(55g)"로 보여
+ * 준다(예전 앱은 무시하고 "55g"으로 보여 준다).
+ * 같은 식품 합치기는 Z10500을 비교하므로, 합친 뒤의 결과에만 적용한다.
+ */
+function withRawUnitWeight(item) {
+  if (!isRawIngredient(item)) return item;
+  if (String(item.Z10500 ?? "").trim() !== "") return item;
+  const grams = rawFoodUnitGramsOf(item.FOOD_CD);
+  if (grams == null) return item;
+  return { ...item, Z10500: `${grams}g`, UNIT_NAME: "개" };
+}
+
 function itemDedupeKey(row) {
   const code = row?.FOOD_CD ?? row?.foodCd ?? row?.NUM;
   if (code != null && String(code).trim() !== "") return `cd:${code}`;
@@ -145,25 +161,93 @@ function itemDedupeKey(row) {
 
 // 내용으로 같은 식품인지 볼 때 빼는 필드. 이름은 따로 정리해서 비교한다.
 const PRODUCT_KEY_SKIPPED_FIELDS = new Set(["FOOD_CD", "MAKER_NM", "FOOD_NM_KR"]);
+// 영양 수치 필드(AMT_NUM1 에너지, AMT_NUM3 단백질 등). 비교할 때 반올림한다.
+const NUTRIENT_FIELD = /^AMT_NUM\d+$/;
+// 식이섬유. 값이 비어 있는 행이 많아서, 한쪽만 비어 있으면 같은 식품으로 본다.
+const FIBER_FIELD = "AMT_NUM8";
+
+/** 앱(FoodItem.fromApiRow의 firstStr)처럼 빈 값·"null"·"-"는 값이 없다고 본다. */
+function hasFieldValue(value) {
+  const text = String(value ?? "").trim();
+  return text !== "" && text !== "-" && text.toLowerCase() !== "null";
+}
+
+/** 소수 첫째 자리까지 반올림한 값(15.38과 15.39는 둘 다 "15.4"). */
+function roundedNutrient(value) {
+  const number = Number(String(value).replace(/,/g, ""));
+  return Number.isFinite(number)
+    ? String(Math.round(number * 10) / 10)
+    : String(value).trim();
+}
 
 /**
- * 제조사만 다르고 내용이 같은 행(같은 제품을 여러 공장이 위탁 생산해
- * 제조사마다 따로 등록된 경우 등)을 묶는 기준.
- * - 식품코드·제조사를 뺀 모든 필드가 같아야 한다. 그러면 앱에서는 브랜드
- *   말고는 구별되지 않는 같은 음식이다.
+ * 같은 제품이 여러 행으로 등록된 경우(위탁 생산으로 제조사마다 따로
+ * 등록되거나, 같은 제조사가 거의 같은 값으로 다시 등록한 경우)를 묶는 기준.
+ * key가 같고 식이섬유(fiber)가 맞으면 같은 식품이다.
+ * - 식품코드·제조사를 뺀 필드를 비교한다. 앱이 쓰지 않는 차이는 무시한다.
+ *   - 영양 수치는 소수 첫째 자리까지 반올림해 비교한다(15.38과 15.39).
+ *   - 1회 섭취참고량(NUTRI_AMOUNT_SERVING)은 식품중량(Z10500)이 있으면
+ *     무시한다. 앱은 식품중량이 있으면 이 값을 쓰지 않는다.
+ *   - 식이섬유는 key에서 빼고 fiber로 따로 돌려준다. 한쪽이 비어 있으면
+ *     같은 식품이고, 양쪽 값이 다르면 다른 식품이다(dedupeItems가 판단).
  * - 이름은 앱이 보여 주는 표시 이름(cleanDisplayText)을 그대로 비교한다.
  *   마이 식단이 같은 음식을 가리는 기준(MyDietItem.sameFood)도 표시
  *   이름 완전 일치라서, 이보다 느슨하게(특수문자·대소문자 무시) 묶으면
  *   별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
- * - 빈 값과 없는 필드는 같게 본다.
  */
-function productDedupeKey(row) {
-  const fields = Object.keys(row)
-    .filter((key) => !PRODUCT_KEY_SKIPPED_FIELDS.has(key))
-    .map((key) => [key, String(row[key] ?? "").trim()])
-    .filter(([, value]) => value !== "")
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return JSON.stringify([cleanDisplayText(foodNameOf(row)), fields]);
+function productIdentity(row) {
+  const hasProductWeight = hasFieldValue(row.Z10500);
+  const fields = [];
+  let fiber = "";
+  for (const key of Object.keys(row)) {
+    if (PRODUCT_KEY_SKIPPED_FIELDS.has(key)) continue;
+    if (!hasFieldValue(row[key])) continue;
+    if (key === "NUTRI_AMOUNT_SERVING" && hasProductWeight) continue;
+    const value = NUTRIENT_FIELD.test(key)
+      ? roundedNutrient(row[key])
+      : String(row[key]).trim();
+    if (key === FIBER_FIELD) fiber = value;
+    else fields.push([key, value]);
+  }
+  fields.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return {
+    key: JSON.stringify([cleanDisplayText(foodNameOf(row)), fields]),
+    fiber,
+  };
+}
+
+/** 값이 있는 내용 필드 수. 대표 행을 고를 때 빈칸이 적은 행을 고른다. */
+function filledFieldCount(row) {
+  return Object.keys(row).filter(
+    (key) => !PRODUCT_KEY_SKIPPED_FIELDS.has(key) && hasFieldValue(row[key])
+  ).length;
+}
+
+/** 제조사 없는 음식·원재료 행인가(isGenericFoodAt의 행 버전). */
+function isGenericFoodRow(row) {
+  return (
+    /^[DR]/.test(String(row?.FOOD_CD ?? "")) &&
+    stripForMatch(makerNameOf(row)) === ""
+  );
+}
+
+/**
+ * 묶음의 대표로 a가 b보다 나은가. 검색어마다 대표가 바뀌면 마이 식단의
+ * 별이 검색어에 따라 켜졌다 꺼졌다 하므로(반올림으로 합친 행은 값이 조금
+ * 다르다), 검색 순위는 보지 않고 행의 데이터만 본다.
+ * ① 제조사 없는 음식·원재료 행 ② 브랜드를 보여 주는 행 ③ 빈칸이 적은 행
+ * ④ 식품코드가 작은 행.
+ * ①이 먼저인 이유: 대표 항목은 순위 가점(GENERIC_FOOD_BONUS)을 받아 같은
+ * 묶음의 가공식품보다 한참 위에 있다. 검색어에 따라 가공식품 행은 뽑힌
+ * 후보에 들기도 하고 빠지기도 하는데, 대표 항목은 늘 들어 있다. 그래서
+ * 대표 항목을 먼저 고르면 어떤 검색어로 찾아도 같은 행이 대표가 된다.
+ */
+function isBetterRepresentative(a, b) {
+  const aGeneric = isGenericFoodRow(a.item);
+  if (aGeneric !== isGenericFoodRow(b.item)) return aGeneric;
+  if (Boolean(a.brand) !== Boolean(b.brand)) return Boolean(a.brand);
+  if (a.filled !== b.filled) return a.filled > b.filled;
+  return String(a.item.FOOD_CD ?? "") < String(b.item.FOOD_CD ?? "");
 }
 
 function brandDisplayOf(row) {
@@ -420,36 +504,50 @@ function findRawVariantCandidates(rawVariant, originalQuery) {
 }
 
 /**
- * 같은 식품을 한 번만 남긴다. 아래 둘 중 하나라도 겹치면 같은 식품이다.
+ * 같은 식품을 한 번만 남긴다. 아래 둘 중 하나라도 맞으면 같은 식품이다.
  * - 식품코드: 고정 항목은 이름을 검색어로 바꿔 보여 주므로 내용으로는
  *   원래 행과 겹치지 않는다. 같은 행이 순위 결과에 또 나오면 코드로 거른다.
- * - 내용(productDedupeKey): 제조사만 다른 같은 제품.
- * 묶음은 먼저 나온 행의 자리에 남는다. 그 행이 브랜드를 보여 주지 않는
- * 행(공장·위탁 제조사)이면, 묶음 안에서 브랜드를 보여 주는 첫 행으로
- * 바꾼다. 앞쪽 pinnedCount개(고정 항목)는 바꾸지 않는다.
+ * - 내용(productIdentity): key가 같고, 식이섬유가 같거나 한쪽이 비었다.
+ * 묶음은 가장 먼저(순위가 높게) 나온 행의 자리에 남고, 보여 줄 행은
+ * isBetterRepresentative로 고른다. 앞쪽 pinnedCount개(고정 항목)가 든
+ * 묶음은 고정 항목을 그대로 보여 준다.
  */
 function dedupeItems(items, pinnedCount = 0) {
-  const kept = [];
-  const slotByKey = new Map();
+  const groups = [];
+  const slotByCode = new Map();
+  const slotsByProduct = new Map();
   items.forEach((item, i) => {
-    const keys = [itemDedupeKey(item), `pd:${productDedupeKey(item)}`];
-    const slot = keys
-      .map((key) => slotByKey.get(key))
-      .find((s) => s !== undefined);
+    const codeKey = itemDedupeKey(item);
+    const { key, fiber } = productIdentity(item);
+    const productSlots = slotsByProduct.get(key) ?? [];
+    let slot = slotByCode.get(codeKey);
     if (slot === undefined) {
-      for (const key of keys) slotByKey.set(key, kept.length);
-      kept.push({ item, pinned: i < pinnedCount, brand: null });
-      return;
+      slot = productSlots.find(
+        (s) => !fiber || !groups[s].fiber || groups[s].fiber === fiber
+      );
     }
-    for (const key of keys) if (!slotByKey.has(key)) slotByKey.set(key, slot);
-    const entry = kept[slot];
-    if (entry.pinned) return;
-    entry.brand ??= brandDisplayOf(entry.item);
-    if (entry.brand) return;
-    const brand = brandDisplayOf(item);
-    if (brand) Object.assign(entry, { item, brand });
+    if (slot === undefined) {
+      slot = groups.length;
+      groups.push({ pinned: i < pinnedCount, fiber: "", rep: null });
+    }
+    slotByCode.set(codeKey, slot);
+    if (!productSlots.includes(slot)) {
+      slotsByProduct.set(key, [...productSlots, slot]);
+    }
+
+    const group = groups[slot];
+    if (fiber && !group.fiber) group.fiber = fiber;
+    const member = {
+      item,
+      brand: brandDisplayOf(item),
+      filled: filledFieldCount(item),
+    };
+    if (!group.rep) group.rep = member;
+    else if (!group.pinned && isBetterRepresentative(member, group.rep)) {
+      group.rep = member;
+    }
   });
-  return kept.map((entry) => entry.item);
+  return groups.map((group) => group.rep.item);
 }
 
 
@@ -530,7 +628,9 @@ exports.searchFood = functions
 
   const handlerStart = Date.now();
   try {
-    const items = searchFoodItems(query).map(sanitizeItemForDisplay);
+    const items = searchFoodItems(query)
+      .map(withRawUnitWeight)
+      .map(sanitizeItemForDisplay);
     console.log("[timing] searchFood 전체 처리 시간", {
       query,
       totalMs: Date.now() - handlerStart,
