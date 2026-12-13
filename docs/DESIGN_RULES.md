@@ -193,7 +193,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 대시보드 카드 | `FlameDashboardCard(headerLabel:, state:, bubbleText:, intakeKcal:, goalKcal:, macros: [MacroProgress(...)], onEditGoal:)` | 평면 밤색 카드. 말풍선은 숫자 없는 문구 한 줄이다. 문구는 `FlameBubbleRotation`으로 고르고 `HomeReturnWatcher`의 `builder` 안에서 읽는다. 앱을 켠 뒤 그날을 처음 볼 때는 며칠째인지로 고르고(`flameBubbleCopyFor`: 상태가 바뀐 날 후보 1), 그 뒤로는 홈으로 돌아올 때마다(다른 탭에서 홈 탭으로, 홈에서 연 화면·시트가 닫힐 때) 같은 상태의 다음 후보로 넘어간다. 대화창(`showConfirmDialog`·`AppDialog`·`showDialog`·날짜 고르는 창 등 `RawDialogRoute`)과 대화창만 여는 작은 시트(`routeSettings: RouteSettings(name: homeQuietRouteName)`, 예: 식사 메뉴)는 떴다 닫혀도 돌아옴으로 세지 않는다. 이를 위해 앱 `MaterialApp`에 `navigatorObservers: [appRouteStack]`을 둔다. 끝까지 가면 처음으로 돌아간다. 상태가 바뀌면 새 상태의 후보 1부터다. 다시 그리기, 날짜 바꾸기, 백그라운드에서 돌아오기로는 바뀌지 않는다. 넘음 외 상태는 후보 1만 반말이고 후보가 4개, 넘음은 모두 반말이고 후보가 11개다(짧은 감탄·되묻기와 넘쳐도 받아 주는 말, 시키는 반말은 넣지 않는다). 말풍선 글자는 가운데 정렬이라 최소 폭(88)보다 짧은 문구도 가운데에 온다. 막대 색은 `macro*OnDark` |
 | 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다 |
 | 달력 칸 표시 | `AppMonthCalendar(dayMarkerBuilder:, markerLegend: [CalendarMarkerLegendItem(...)])` | 날짜 아래에 위젯을 둔다(캘린더 탭). 달성 여부는 불꽃 표시로만 보인다. 옛 색 점 모드(`dayDotColorBuilder`·`dotLegend`)와 `achievement*` 색은 지웠다 |
-| 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈된다. 컴포넌트는 이미 적용했다 |
+| 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈되고, 같이 읽히는 낱말 사이에서는 갈리지 않는다(8절 "줄바꿈"). 대화창·입력창·고르기 칸은 이미 적용했다. 두 줄 이상이 될 수 있는 새 글자 자리에는 이것을 쓴다 |
 | 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 불꽃이(`AppLoadingScreen.mascotState` = 쿠션에서 자는 기록 전 모양, 높이 `AppSizes.launchMascotHeight` 180, `onLightSurface: true`)는 처음부터 화면 한가운데 보이고, "불러오는 중이에요"는 1초(`revealDelay`)를 넘을 때만 그 아래에 나타난다. 불꽃이의 자리·크기·모양은 iOS 런치 화면의 그림과 같아야 한다(11절 "앱을 켤 때"). 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
 
 공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`), 직접 기록 시트의 조밀한 매크로 칸, 여러 줄 메모, 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 권한 안내 창(`reminder_permission_screen.dart`), 날짜 선택·시간 입력·사진 출처 대화창.
@@ -210,6 +210,19 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - 보조용언은 띄어 쓴다: "입력해 주세요", "시도해 주세요". 불꽃이 반말 말풍선의 "~줘"만 붙여 쓴다("보여줘", "붙여줘").
 - 탄수화물·단백질·지방: 숫자 옆 라벨은 한 글자("탄 30g · 단 12g · 지 5g"), 오류 문구는 입력칸 이름 그대로("탄수화물·단백질·지방은 …"), 안내 문장은 "탄단지"까지 허용한다. 빗금(탄/단/지)은 쓰지 않는다(읽기 도구가 "빗금"으로 읽는다). 나열은 가운뎃점(·)으로 한다.
 - 날짜·목표 용어: "이날"(붙여 씀), "목표일"(목표 날짜 대신), "바꾸기"(변경하기 대신).
+- 줄바꿈: 같이 읽히는 낱말이 줄 끝과 다음 줄로 갈리지 않게 한다. 기기 폭과 글자 크기에 따라 끊기는 자리가 달라 문구로는 맞출 수 없으므로 `keepAll`(`lib/widgets/keep_all.dart`)이 아래 띄어쓰기에서 줄을 바꾸지 않는다. 규칙을 고치면 `test/keep_all_test.dart`에 예문을 더한다.
+
+  | 붙이는 것 | 예 | 피하는 끊김 |
+  | --- | --- | --- |
+  | 한 글자 낱말 + 뒤 낱말(관형사·부사·의존명사) | 이 기기, 끌 수 있어요, 더 먹을, 한 끼 | 이 / 기기에서 |
+  | 앞 낱말 + 의존명사(수·것·거·줄·때·데·뿐·듯·척·채·적) | 먹을 때, 할 줄 | 먹을 / 때 |
+  | 본용언(-아/-어·-고·-게·-지) + 보조용언(주다·드리다·보다·두다·놓다·있다·없다·않다·싶다·버리다) | 알려 드려요, 허용해 주세요, 켜져 있어요 | 알려 / 드려요 |
+  | 숫자 + 4글자 이하 단위 | 1,200 kcal, 3 끼 | 1,200 / kcal |
+
+  - 한 묶음은 띄어쓰기를 빼고 10글자(`maxBoundLength`)까지다. 한 줄보다 긴 묶음은 글자 단위로 갈리기 때문이다.
+  - 표에 없는데 꼭 붙여야 하는 곳은 문구에 줄바꿈 없는 띄어쓰기(`\u00A0`)를 쓴다. 표에 넣을 만큼 자주 나오면 규칙에 더한다.
+  - 줄바꿈(`\n`)을 문구에 넣어 줄을 맞추지 않는다. 폭이 바뀌면 짧은 줄이 생긴다. 일부러 나눈 두 문장(제목·말풍선의 의도한 줄바꿈)만 예외다.
+  - 화면 낭독기에는 원문을 넘긴다(`semanticsLabel: s`). 테스트에서 글자로 찾을 때는 `keepAll(s)`로 찾거나 U+2060을 빼고 비교한다.
 - 불꽃이 말투: 불꽃이는 지켜본다. 압박은 풀 방법이 있는 곳에만 건다.
   - 기록을 안 한 날: 시간이 갈수록 세게 조른다. 기록하면 바로 풀린다.
   - 기록한 날: 숫자가 얼마든 먼저 반긴다.
