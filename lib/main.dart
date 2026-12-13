@@ -18,6 +18,7 @@ import 'home_tab.dart';
 import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
 import 'main_tab_shell.dart';
+import 'notification_permission.dart';
 import 'notification_service.dart';
 import 'push_notification_service.dart';
 import 'theme/theme.dart';
@@ -110,7 +111,8 @@ class _SignedInGate extends StatefulWidget {
   State<_SignedInGate> createState() => _SignedInGateState();
 }
 
-class _SignedInGateState extends State<_SignedInGate> {
+class _SignedInGateState extends State<_SignedInGate>
+    with WidgetsBindingObserver {
   late Future<void> _initFuture;
 
   Future<void> _bootstrap(String uid) async {
@@ -149,12 +151,20 @@ class _SignedInGateState extends State<_SignedInGate> {
     unawaited(_resyncNotifications(uid));
   }
 
+  /// 마지막으로 본 이 기기의 알림 권한. 부트스트랩 전이면 null.
+  NotificationPermissionState? _lastPermission;
+
+  /// 권한 창은 띄우지 않는다(`docs/DESIGN_RULES.md` 11절 "권한·메뉴"). 이미
+  /// 허용된 기기에서만 토큰과 습관 알림 예약을 저장된 값에 맞춘다.
   Future<void> _resyncNotifications(String uid) async {
     try {
+      final permission = await NotificationPermission.check();
+      _lastPermission = permission;
+      if (permission != NotificationPermissionState.granted) return;
       // 하루 기록 리마인더가 켜져 있으면, 재설치 등으로 토큰이 비어 있을 수 있으니
       // 이 기기의 FCM 토큰을 다시 등록해둔다(서버가 그날 기록 여부를 판단해 발송).
       if (FirestoreService.loadDailyReminderEnabled()) {
-        await PushNotificationService.requestPermissionAndRegister(
+        await PushNotificationService.register(
           // 기다리는 사이 다른 계정으로 바뀌었거나 리마인더를 껐으면 다시 쓰지 않는다.
           stillWanted: () =>
               FirestoreService.currentUid == uid &&
@@ -175,7 +185,45 @@ class _SignedInGateState extends State<_SignedInGate> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initFuture = _bootstrap(widget.uid);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 허용되지 않았던 기기가 앱으로 돌아오면(기기 설정에서 알림을 켜고 오거나
+  /// OS 권한 창이 닫히면) 다시 확인해, 허용됐으면 리마인더 토큰만 등록한다.
+  ///
+  /// 습관 알림 예약은 여기서 맞추지 않는다. 습관 알림 화면에서 켜는 중에 OS
+  /// 권한 창이 닫혀도 이 콜백이 불리는데, 그때 저장 전의 옛 목록으로 예약을
+  /// 맞추면 화면이 방금 한 예약을 지울 수 있다. 습관 알림은 앱 시작과 습관
+  /// 알림 화면이 맞춘다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final last = _lastPermission;
+    if (last == null || last == NotificationPermissionState.granted) return;
+    unawaited(_registerIfNowPermitted(widget.uid));
+  }
+
+  Future<void> _registerIfNowPermitted(String uid) async {
+    try {
+      final permission = await NotificationPermission.check();
+      _lastPermission = permission;
+      if (permission != NotificationPermissionState.granted) return;
+      if (!FirestoreService.loadDailyReminderEnabled()) return;
+      await PushNotificationService.register(
+        stillWanted: () =>
+            FirestoreService.currentUid == uid &&
+            FirestoreService.loadDailyReminderEnabled(),
+      );
+    } catch (e) {
+      debugPrint('알림 권한 재확인 실패(무시): $e');
+    }
   }
 
   @override

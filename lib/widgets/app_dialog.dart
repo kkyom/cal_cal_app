@@ -80,15 +80,19 @@ class AppDialogAction {
 ///
 /// [actions] 는 왼쪽(취소)부터 넣는다. 버튼 문구가 반폭에 한 줄로 들어가지
 /// 않으면 세로로 쌓고, 이때는 동작 버튼이 위·취소가 아래로 온다.
+///
+/// [header] 는 제목 위에 두는 그림(예: 알림 안내의 불꽃이와 말풍선).
 class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
+    this.header,
     required this.title,
     this.message,
     this.content,
     required this.actions,
   });
 
+  final Widget? header;
   final String title;
   final String? message;
   final Widget? content;
@@ -99,6 +103,7 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     assert(actions.isNotEmpty && actions.length <= 2);
+    final header = this.header;
     final message = this.message;
     final content = this.content;
     return Dialog(
@@ -130,6 +135,10 @@ class AppDialog extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (header != null) ...[
+                      header,
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     Semantics(
                       header: true,
                       child: Text(

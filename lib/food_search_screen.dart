@@ -1889,9 +1889,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       itemBuilder: (ctx, index) {
         final item = _results[index];
         final n = _fmt;
-        final servingLabel = item.rawServingSize.isNotEmpty
-            ? item.rawServingSize
-            : '${item.servingAmount.toStringAsFixed(0)}${item.servingUnit}';
+        final servingLabel = item.servingLabel;
         final nutritionLine =
             '${n(item.kcal)}kcal · 탄 ${n(item.carb)}g · 단 ${n(item.protein)}g · 지 ${n(item.fat)}g';
 

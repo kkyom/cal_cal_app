@@ -206,13 +206,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Stack(
       children: [
         Scaffold(
-          // 하단 메뉴바의 설정 탭으로만 열리므로 뒤로 가기 버튼을 두지 않는다.
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            title: const Text(
-              '설정',
-            ),
-          ),
+          // 하단 메뉴바의 설정 탭으로만 열리므로 뒤로 가기 버튼과 고정 바를 두지 않는다.
           // 광고 비활성화로 배너 바 임시 제거
           // bottomNavigationBar: SafeArea(
           //   top: false,
@@ -224,126 +218,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
           //     ),
           //   ),
           // ),
-          body: ResponsiveContent(
-            child: ListView(
-              // 닉네임 · 연동 이메일 · 소셜 로그인 제공자 아이콘.
-              children: [
-                _ProfileHeader(
-                  nickname: _nickname,
-                  email: _email,
-                  authProvider: _authProvider,
-                  isGuest: _isGuest,
-                  onEditNickname: (_busy || _isGuest) ? null : _editNickname,
-                ),
-                const Divider(height: 1),
-                if (_isGuest) ...[
-                  ListTile(
-                    leading: const Icon(Icons.cloud_upload_outlined,
-                        color: AppColors.brandPrimary),
-                    title: const Text(
-                      '로그인하고 기록 백업하기',
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: AppFontWeight.semibold,
-                      ),
+          body: SafeArea(
+            bottom: false,
+            child: ResponsiveContent(
+              child: ListView(
+                children: [
+                  // 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.screenHorizontal,
+                      AppSpacing.xxs,
+                      AppSpacing.screenHorizontal,
+                      0,
                     ),
-                    subtitle: const Text(
-                      '로그인하면 지금 기록이 그대로 유지돼요',
-                      style: TextStyle(fontSize: AppFontSize.small),
+                    child: AppPageTitle('설정'),
+                  ),
+                  // 닉네임 · 연동 이메일 · 소셜 로그인 제공자 아이콘.
+                  _ProfileHeader(
+                    nickname: _nickname,
+                    email: _email,
+                    authProvider: _authProvider,
+                    isGuest: _isGuest,
+                    onEditNickname: (_busy || _isGuest) ? null : _editNickname,
+                  ),
+                  const Divider(height: 1),
+                  if (_isGuest) ...[
+                    ListTile(
+                      leading: const Icon(Icons.cloud_upload_outlined,
+                          color: AppColors.brandPrimary),
+                      title: const Text(
+                        '로그인하고 기록 백업하기',
+                        style: TextStyle(
+                          color: AppColors.textStrong,
+                          fontWeight: AppFontWeight.semibold,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        '로그인하면 지금 기록이 그대로 유지돼요',
+                        style: TextStyle(fontSize: AppFontSize.small),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _busy ? null : _startGuestUpgrade,
+                    ),
+                    const Divider(height: 1),
+                  ],
+                  ListTile(
+                    leading: const Icon(
+                      Icons.flag_outlined,
+                      color: AppColors.brandPrimary,
+                    ),
+                    title: const Text(
+                      '목표 설정',
+                      style: TextStyle(color: AppColors.textStrong),
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : _startGuestUpgrade,
+                    onTap: _busy ? null : _openGoalEdit,
                   ),
                   const Divider(height: 1),
-                ],
-                ListTile(
-                  leading: const Icon(
-                    Icons.flag_outlined,
-                    color: AppColors.brandPrimary,
-                  ),
-                  title: const Text(
-                    '목표 설정',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openGoalEdit,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.notifications_outlined,
-                    color: AppColors.brandPrimary,
-                  ),
-                  title: const Text(
-                    '알림 설정',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openNotificationSettings,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.help_outline,
-                    color: AppColors.brandPrimary,
-                  ),
-                  title: const Text(
-                    '문의 및 피드백',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openSupport,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.info_outline,
-                    color: AppColors.brandPrimary,
-                  ),
-                  title: const Text(
-                    '앱 정보',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openAppInfo,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.gavel_outlined,
-                    color: AppColors.brandPrimary,
-                  ),
-                  title: const Text(
-                    '이용 약관 및 정책',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openLegalPolicy,
-                ),
-                const Divider(height: 1),
-                if (!_isGuest) ...[
                   ListTile(
-                    leading: const Icon(Icons.logout, color: AppColors.brandPrimary),
-                    title: const Text(
-                      '로그아웃',
-                      style: TextStyle(color: Colors.black),
+                    leading: const Icon(
+                      Icons.notifications_outlined,
+                      color: AppColors.brandPrimary,
                     ),
-                    onTap: _busy ? null : _confirmSignOut,
+                    title: const Text(
+                      '알림 설정',
+                      style: TextStyle(color: AppColors.textStrong),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _busy ? null : _openNotificationSettings,
                   ),
                   const Divider(height: 1),
-                ],
-                ListTile(
-                  title: Text(
-                    _isGuest ? '기록 삭제' : '회원 탈퇴',
-                    style: const TextStyle(
-                      color: AppColors.textFaint,
-                      fontSize: AppFontSize.small,
-                      fontWeight: AppFontWeight.regular,
+                  ListTile(
+                    leading: const Icon(
+                      Icons.help_outline,
+                      color: AppColors.brandPrimary,
                     ),
+                    title: const Text(
+                      '문의 및 피드백',
+                      style: TextStyle(color: AppColors.textStrong),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _busy ? null : _openSupport,
                   ),
-                  onTap: _busy ? null : _confirmDeleteAccount,
-                ),
-              ],
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.info_outline,
+                      color: AppColors.brandPrimary,
+                    ),
+                    title: const Text(
+                      '앱 정보',
+                      style: TextStyle(color: AppColors.textStrong),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _busy ? null : _openAppInfo,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.gavel_outlined,
+                      color: AppColors.brandPrimary,
+                    ),
+                    title: const Text(
+                      '이용 약관 및 정책',
+                      style: TextStyle(color: AppColors.textStrong),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _busy ? null : _openLegalPolicy,
+                  ),
+                  const Divider(height: 1),
+                  if (!_isGuest) ...[
+                    ListTile(
+                      leading: const Icon(Icons.logout, color: AppColors.brandPrimary),
+                      title: const Text(
+                        '로그아웃',
+                        style: TextStyle(color: AppColors.textStrong),
+                      ),
+                      onTap: _busy ? null : _confirmSignOut,
+                    ),
+                    const Divider(height: 1),
+                  ],
+                  ListTile(
+                    title: Text(
+                      _isGuest ? '기록 삭제' : '회원 탈퇴',
+                      style: const TextStyle(
+                        color: AppColors.textFaint,
+                        fontSize: AppFontSize.small,
+                        fontWeight: AppFontWeight.regular,
+                      ),
+                    ),
+                    onTap: _busy ? null : _confirmDeleteAccount,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

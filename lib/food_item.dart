@@ -21,6 +21,11 @@ class FoodItem {
   /// 파싱된 단위 문자열 ("g" 또는 "ml")
   final String servingUnit;
 
+  /// [servingAmount]를 셀 때 쓰는 말(예: "개"). 서버가 1개 무게를 아는
+  /// 원재료(계란 등)에만 채운다. 비어 있으면 [servingAmount]는 상품 용량이나
+  /// 100g 기준량이라 개수로 부르지 않는다.
+  final String unitName;
+
   /// [servingAmount] 기준 영양소 값
   final double kcal;
   final double carb;
@@ -41,6 +46,7 @@ class FoodItem {
     required this.rawServingSize,
     required this.servingAmount,
     required this.servingUnit,
+    this.unitName = '',
     required this.kcal,
     required this.carb,
     required this.protein,
@@ -52,6 +58,15 @@ class FoodItem {
     required this.fatPerUnit,
     required this.fiberPerUnit,
   });
+
+  /// 목록에 보여 줄 기준량. 1개 무게를 아는 원재료는 "1개(55g)", 나머지는
+  /// "130g"처럼 용량만 보여 준다.
+  String get servingLabel {
+    final amount = rawServingSize.isNotEmpty
+        ? rawServingSize
+        : '${servingAmount.toStringAsFixed(0)}$servingUnit';
+    return unitName.isEmpty ? amount : '1$unitName($amount)';
+  }
 
   // ── 비례 계산 ──────────────────────────────────────────────
   double kcalFor(double amount) => kcalPerUnit * amount;
@@ -77,6 +92,7 @@ class FoodItem {
         'rawServingSize': rawServingSize,
         'servingAmount': servingAmount,
         'servingUnit': servingUnit,
+        'unitName': unitName,
         'kcal': kcal,
         'carb': carb,
         'protein': protein,
@@ -97,6 +113,7 @@ class FoodItem {
       rawServingSize: (m['rawServingSize'] ?? '').toString(),
       servingAmount: d('servingAmount'),
       servingUnit: (m['servingUnit'] ?? 'g').toString(),
+      unitName: (m['unitName'] ?? '').toString(),
       kcal: d('kcal'),
       carb: d('carb'),
       protein: d('protein'),
@@ -147,7 +164,7 @@ class FoodItem {
   /// [FoodItem.fromFoodRecord]와 같지만, 기록 당시 실제 섭취량
   /// ([FoodRecord.sourceLoggedAmount])을 "1단위" 기준으로 삼는다.
   /// "마이 식단"에 저장할 때, 나중에 다시 열었을 때 기본값이 실제 먹은 양과
-  /// 같도록 하기 위해 쓴다.
+  /// 같도록 하기 위해 쓴다. 기준량이 1개가 아니게 되므로 [unitName]은 버린다.
   factory FoodItem.fromFoodRecordAtLoggedAmount(FoodRecord r) {
     final base = FoodItem.fromFoodRecord(r);
     final amount = r.sourceLoggedAmount;
@@ -227,7 +244,14 @@ class FoodItem {
         .trim();
     final displayName = cleanedName.isNotEmpty ? cleanedName : fallback;
 
-    final brand = firstStr(const ['BRAND_DISPLAY', 'MAKER_NM', 'MAKER_NAME']);
+    // 서버는 공장·위탁 제조사처럼 브랜드로 보여 주지 않을 이름이면
+    // BRAND_DISPLAY를 빈 값으로 보낸다. 키가 있으면 빈 값이어도 그대로
+    // 따른다. 빈 값을 건너뛰고 MAKER_NM으로 넘어가면 서버가 숨긴 공장
+    // 이름("(주)함소아제약 익산공장")이 그대로 보인다. MAKER_NM은
+    // BRAND_DISPLAY가 없는 응답에서만 쓴다.
+    final brand = _get(map, const ['BRAND_DISPLAY']) != null
+        ? firstStr(const ['BRAND_DISPLAY'])
+        : firstStr(const ['MAKER_NM', 'MAKER_NAME']);
 
     // SERVING_SIZE = 영양성분함량기준량 (보통 100g/100ml). AMT_NUM* 값의 기준.
     final rawNutrientBasis = firstStr(const [
@@ -250,6 +274,9 @@ class FoodItem {
     var product = hasProduct
         ? parseServingSize(rawProduct)
         : nutrientBasis;
+    // 서버가 1개 무게를 채운 원재료에만 오는 값(functions/index.js
+    // withRawUnitWeight). 무게 없이 오면 셀 대상이 없으니 쓰지 않는다.
+    final unitName = hasProduct ? firstStr(const ['UNIT_NAME']) : '';
 
     // 음료 등: 기준은 ml인데 식품중량만 g로 오는 경우 → 용량 단위는 ml로 표시.
     var productUnit = product.unit;
@@ -278,6 +305,7 @@ class FoodItem {
       rawServingSize: servingLabel,
       servingAmount: servingAmount,
       servingUnit: productUnit,
+      unitName: unitName,
       // 목록·상세 기본 표시는 상품 1개(식품중량) 기준 영양
       kcal: kcalPerUnit * servingAmount,
       carb: carbPerUnit * servingAmount,

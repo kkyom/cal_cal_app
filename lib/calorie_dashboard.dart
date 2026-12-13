@@ -126,6 +126,14 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   final ScrollController _scroll = ScrollController();
 
+  /// 내용이 고정 머리줄 밑으로 스크롤됐는지. 머리줄 아래 선만 다시 그린다.
+  final ValueNotifier<bool> _headerScrolled = ValueNotifier(false);
+
+  void _onScroll() {
+    final scrolled = _scroll.offset > 0;
+    if (_headerScrolled.value != scrolled) _headerScrolled.value = scrolled;
+  }
+
   /// 말풍선 문구 순서. 탭을 오가도 이 State 는 남아 있어 앱이 켜져 있는 동안 이어진다.
   final FlameBubbleRotation _bubbleRotation = FlameBubbleRotation();
 
@@ -137,6 +145,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     _dateNotifier.addListener(_onSelectedDateChanged);
     widget.homeController?.attach(this);
     _reloadDashboardFromCache();
@@ -183,6 +192,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     // 셸이 넘긴 날짜는 셸이 정리한다.
     _ownDate?.dispose();
     _scroll.dispose();
+    _headerScrolled.dispose();
     super.dispose();
   }
 
@@ -775,236 +785,261 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          // 셸 안에서는 하단 메뉴바가 안전 영역을 맡아 padding.bottom 이 0 이다.
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + MediaQuery.paddingOf(context).bottom,
-          ),
-          child: ResponsiveContent(
-            maxWidth: 420,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                  // 날짜 이동만 둔다. 설정·알림은 설정 탭, 달력은 캘린더 탭으로 옮겼다.
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        onPressed: _goToPreviousDay,
-                        icon: const Icon(Icons.chevron_left),
-                        color: AppColors.textPrimary,
-                        tooltip: '이전 날',
-                      ),
-                      // 큰 글자에서 날짜 묶음이 넘치지 않도록 탭 대상이 아닌 이
-                      // 묶음만 줄인다.
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${_selectedDate.month}.${_selectedDate.day}',
-                                style: AppTextStyles.headline.copyWith(
-                                  color: AppColors.textStrong,
+        child: Column(
+          children: [
+            // 날짜 머리줄은 스크롤해도 남긴다(보고 있는 날짜를 잃지 않게).
+            // 위 여백은 상태 표시줄 바로 아래로 얇게 둔다.
+            ResponsiveContent(
+              maxWidth: 420,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.xxs,
+                  AppSpacing.screenHorizontal,
+                  0,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      onPressed: _goToPreviousDay,
+                      icon: const Icon(Icons.chevron_left),
+                      color: AppColors.textPrimary,
+                      tooltip: '이전 날',
+                    ),
+                    // 큰 글자에서 날짜 묶음이 넘치지 않도록 탭 대상이 아닌 이
+                    // 묶음만 줄인다.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${_selectedDate.month}.${_selectedDate.day}',
+                              style: AppTextStyles.headline.copyWith(
+                                color: AppColors.textStrong,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _isSelectedToday()
+                                    ? AppColors.brandPrimary
+                                    : AppColors.textDisabled,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                _isSelectedToday()
+                                    ? '오늘'
+                                    : _weekdayShortKo[
+                                        _selectedDate.weekday - 1],
+                                style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.textOnDark,
+                                  fontWeight: AppFontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _isSelectedToday()
-                                      ? AppColors.brandPrimary
-                                      : AppColors.textDisabled,
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.pill),
-                                ),
-                                child: Text(
-                                  _isSelectedToday()
-                                      ? '오늘'
-                                      : _weekdayShortKo[
-                                          _selectedDate.weekday - 1],
-                                  style: AppTextStyles.caption.copyWith(
-                                    color: AppColors.textOnDark,
-                                    fontWeight: AppFontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                      IconButton(
-                        onPressed: _goToNextDay,
-                        icon: const Icon(Icons.chevron_right),
-                        color: AppColors.textPrimary,
-                        tooltip: '다음 날',
-                      ),
-                    ],
-                  ),
-                  if (!showFirstRecord) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    // 목표가 있으면 주간 줄과 카드를 함께 그린다(기록 직후 연출).
-                    if (_hasGoal)
-                      _buildFlameCard(data, totalCarb, totalProtein, totalFat)
-                    else
-                      _buildWeekStrip(),
-                  ],
-                  // 시안 79:3248: 주간 줄과 카드 사이 12. 목표일 줄은 목표 수정
-                  // 화면으로 옮겼다.
-                  if (!_hasGoal) const SizedBox(height: AppSpacing.sm),
-                  if (showFirstRecord)
-                    _FirstRecordCard(
-                      onPhoto: _openPhotoAi,
-                      onSearch: _openFirstRecordSearch,
-                    )
-                  else if (!_hasGoal)
-                    _NoGoalCard(
-                      headerLabel: _intakeHeaderLabel(),
-                      intakeKcal: data.intakeKcal,
-                      carbGram: totalCarb,
-                      proteinGram: totalProtein,
-                      fatGram: totalFat,
-                      onSetGoal: _openGoalSetup,
                     ),
-
-                  if (!_photoAiIntroDone && !showFirstRecord) ...[
-                    const SizedBox(height: 16),
-                    _PhotoAiBanner(
-                      onTap: _openPhotoAi,
-                      onDismiss: _dismissPhotoAiBanner,
+                    IconButton(
+                      onPressed: _goToNextDay,
+                      icon: const Icon(Icons.chevron_right),
+                      color: AppColors.textPrimary,
+                      tooltip: '다음 날',
                     ),
                   ],
-
-                  if (showBackupBanner) ...[
-                    const SizedBox(height: 16),
-                    _BackupBanner(
-                      recordedDays: FirestoreService.recordedDayCount(),
-                      onTap: _openBackupFromBanner,
-                      onDismiss: _dismissBackupBanner,
-                    ),
-                  ],
-
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // Figma Meal Section Header v2: 빨강은 삭제·초과에만 남기고
-                  // "추가"는 옅은 네이비 알약으로 둔다.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '식단 기록',
-                          style: AppTextStyles.title.copyWith(
-                            color: AppColors.textStrong,
-                          ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: _reorderMode ? null : _addMeal,
-                        icon: const Icon(Icons.add, size: AppSizes.iconSm),
-                        label: const Text('추가'),
-                        style: AppButtonStyles.pillTonal,
-                      ),
-                      const SizedBox(width: AppSpacing.xxs),
-                      IconButton(
-                        onPressed: () =>
-                            setState(() => _reorderMode = !_reorderMode),
-                        icon: Icon(
-                          _reorderMode ? Icons.check : Icons.swap_vert,
-                        ),
-                        color: AppColors.textPrimary,
-                        tooltip: _reorderMode ? '완료' : '순서 변경',
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  ReorderableListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    buildDefaultDragHandles: false,
-                    proxyDecorator: (child, index, animation) => Material(
-                      type: MaterialType.transparency,
-                      child: child,
-                    ),
-                    itemCount: _meals.length,
-                    itemBuilder: (context, index) => Padding(
-                      key: ValueKey(_meals[index].id),
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _MealItem(
-                        meal: _meals[index],
-                        reorderMode: _reorderMode,
-                        dragHandle: _reorderMode
-                            ? ReorderableDragStartListener(
-                                index: index,
-                                child: const Icon(
-                                  Icons.drag_handle,
-                                  color: AppColors.textMuted,
-                                ),
-                              )
-                            : null,
-                        onTap: () => _openFoodSearch(index),
-                        onRename: _meals[index].isFixed
-                            ? null
-                            : (newName) {
-                                setState(() {
-                                  _meals[index] = _meals[index].copyWith(
-                                    name: newName,
-                                    isCustomNamed: true,
-                                  );
-                                });
-                                FirestoreService.saveMealsForDate(
-                                  _selectedDate,
-                                  _meals,
-                                  goalKcal: _goalKcalSnapshot,
-                                );
-                              },
-                        onDelete: _meals[index].isFixed
-                            ? null
-                            : () {
-                                _reveal.arm();
-                                setState(() {
-                                  _meals.removeAt(index);
-                                  _meals = _renumberAddedMeals(_meals);
-                                });
-                                FirestoreService.saveMealsForDate(
-                                  _selectedDate,
-                                  _meals,
-                                  goalKcal: _goalKcalSnapshot,
-                                );
-                                _showToast('식사를 삭제했어요');
-                              },
-                      ),
-                    ),
-                    onReorderItem: (oldIndex, newIndex) {
-                      setState(() {
-                        final item = _meals.removeAt(oldIndex);
-                        _meals.insert(newIndex, item);
-                      });
-                      FirestoreService.saveMealsForDate(
-                        _selectedDate,
-                        _meals,
-                        goalKcal: _goalKcalSnapshot,
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 20),
-                  // Center(child: AdBannerWidget(adUnitId: AdUnitIds.dashboard)), // 광고 비활성화
-                ],
+                ),
               ),
             ),
-          ),
+            // 내용이 머리줄 밑으로 들어갈 때만 1px 선을 보인다.
+            ValueListenableBuilder<bool>(
+              valueListenable: _headerScrolled,
+              builder: (_, scrolled, _) => Container(
+                height: 1,
+                color: scrolled ? AppColors.divider : Colors.transparent,
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _scroll,
+                // 셸 안에서는 하단 메뉴바가 안전 영역을 맡아 padding.bottom 이 0 이다.
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  AppSpacing.xxs,
+                  20,
+                  20 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: ResponsiveContent(
+                  maxWidth: 420,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 목표가 있으면 주간 줄과 카드를 함께 그린다(기록 직후 연출).
+                      if (!showFirstRecord)
+                        if (_hasGoal)
+                          _buildFlameCard(
+                              data, totalCarb, totalProtein, totalFat)
+                        else
+                          _buildWeekStrip(),
+                      // 시안 79:3248: 주간 줄과 카드 사이 12. 목표일 줄은 목표 수정
+                      // 화면으로 옮겼다.
+                      if (!_hasGoal) const SizedBox(height: AppSpacing.sm),
+                      if (showFirstRecord)
+                        _FirstRecordCard(
+                          onPhoto: _openPhotoAi,
+                          onSearch: _openFirstRecordSearch,
+                        )
+                      else if (!_hasGoal)
+                        _NoGoalCard(
+                          headerLabel: _intakeHeaderLabel(),
+                          intakeKcal: data.intakeKcal,
+                          carbGram: totalCarb,
+                          proteinGram: totalProtein,
+                          fatGram: totalFat,
+                          onSetGoal: _openGoalSetup,
+                        ),
+
+                      if (!_photoAiIntroDone && !showFirstRecord) ...[
+                        const SizedBox(height: 16),
+                        _PhotoAiBanner(
+                          onTap: _openPhotoAi,
+                          onDismiss: _dismissPhotoAiBanner,
+                        ),
+                      ],
+
+                      if (showBackupBanner) ...[
+                        const SizedBox(height: 16),
+                        _BackupBanner(
+                          recordedDays: FirestoreService.recordedDayCount(),
+                          onTap: _openBackupFromBanner,
+                          onDismiss: _dismissBackupBanner,
+                        ),
+                      ],
+
+                      const SizedBox(height: AppSpacing.lg),
+
+                      // Figma Meal Section Header v2: 빨강은 삭제·초과에만 남기고
+                      // "추가"는 옅은 네이비 알약으로 둔다.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '식단 기록',
+                              style: AppTextStyles.title.copyWith(
+                                color: AppColors.textStrong,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _reorderMode ? null : _addMeal,
+                            icon: const Icon(Icons.add, size: AppSizes.iconSm),
+                            label: const Text('추가'),
+                            style: AppButtonStyles.pillTonal,
+                          ),
+                          const SizedBox(width: AppSpacing.xxs),
+                          IconButton(
+                            onPressed: () =>
+                                setState(() => _reorderMode = !_reorderMode),
+                            icon: Icon(
+                              _reorderMode ? Icons.check : Icons.swap_vert,
+                            ),
+                            color: AppColors.textPrimary,
+                            tooltip: _reorderMode ? '완료' : '순서 변경',
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      ReorderableListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        proxyDecorator: (child, index, animation) => Material(
+                          type: MaterialType.transparency,
+                          child: child,
+                        ),
+                        itemCount: _meals.length,
+                        itemBuilder: (context, index) => Padding(
+                          key: ValueKey(_meals[index].id),
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _MealItem(
+                            meal: _meals[index],
+                            reorderMode: _reorderMode,
+                            dragHandle: _reorderMode
+                                ? ReorderableDragStartListener(
+                                    index: index,
+                                    child: const Icon(
+                                      Icons.drag_handle,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  )
+                                : null,
+                            onTap: () => _openFoodSearch(index),
+                            onRename: _meals[index].isFixed
+                                ? null
+                                : (newName) {
+                                    setState(() {
+                                      _meals[index] = _meals[index].copyWith(
+                                        name: newName,
+                                        isCustomNamed: true,
+                                      );
+                                    });
+                                    FirestoreService.saveMealsForDate(
+                                      _selectedDate,
+                                      _meals,
+                                      goalKcal: _goalKcalSnapshot,
+                                    );
+                                  },
+                            onDelete: _meals[index].isFixed
+                                ? null
+                                : () {
+                                    _reveal.arm();
+                                    setState(() {
+                                      _meals.removeAt(index);
+                                      _meals = _renumberAddedMeals(_meals);
+                                    });
+                                    FirestoreService.saveMealsForDate(
+                                      _selectedDate,
+                                      _meals,
+                                      goalKcal: _goalKcalSnapshot,
+                                    );
+                                    _showToast('식사를 삭제했어요');
+                                  },
+                          ),
+                        ),
+                        onReorderItem: (oldIndex, newIndex) {
+                          setState(() {
+                            final item = _meals.removeAt(oldIndex);
+                            _meals.insert(newIndex, item);
+                          });
+                          FirestoreService.saveMealsForDate(
+                            _selectedDate,
+                            _meals,
+                            goalKcal: _goalKcalSnapshot,
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: 20),
+                      // Center(child: AdBannerWidget(adUnitId: AdUnitIds.dashboard)), // 광고 비활성화
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
   }
 }
 

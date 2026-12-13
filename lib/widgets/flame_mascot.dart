@@ -31,6 +31,16 @@ class FlameMascot extends StatelessWidget {
   /// 목표 넘음 모양. 비우면 [FlameOverPose.session](앱을 켤 때 정한 모양)을 쓴다.
   final FlameOverPose? overPose;
 
+  /// 소품(쿠션·Zzz·깃발·달력)을 뺀 몸통의 세로 가운데가 상자 세로 가운데보다
+  /// 얼마나 아래에 있는지(높이 [height]로 그렸을 때). 몸통은 상자 바닥에 붙어
+  /// 있어 상자를 가운데에 두면 불꽃이가 낮아 보인다. 몸통을 가운데에 두려면
+  /// 상자를 이만큼 올린다. 넘음은 안 1·2의 바탕 크기로 센다.
+  static double bodyCenterOffset(FlameState state, double height) {
+    final body = _bodyFor(state);
+    final center = body.bottom - body.scale * _bodyHeight / 2;
+    return (center - _boxH / 2) * height / _boxH;
+  }
+
   /// 시안 상자 비율(136×120).
   static const double aspectRatio = _boxW / _boxH;
 

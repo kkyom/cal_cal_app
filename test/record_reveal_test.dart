@@ -7,12 +7,15 @@ import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
 import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/notification_permission.dart';
 import 'package:cal_cal_app/record_reveal.dart';
+import 'package:cal_cal_app/reminder_permission_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 기록 직후 연출: 언제 움직이는지, 시간표, 햅틱·낭독, 끝 그림, 넘침.
 
@@ -955,8 +958,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    /// 리마인더 안내가 기기 권한 상태를 읽을 수 있게 한다(아직 안 물어본 기기).
+    void allowReminderPrompt() {
+      SharedPreferences.setMockInitialValues({});
+      NotificationPermission.debugState = NotificationPermissionState.notAsked;
+      addTearDown(() => NotificationPermission.debugState = null);
+    }
+
     testWidgets('홈에서 기록하면 리마인더 창은 연출이 끝난 뒤에 뜬다', (tester) async {
       FirestoreService.debugReset(userDoc: {'onboardingCompleted': true});
+      allowReminderPrompt();
       useNarrowView(tester);
       _recordHaptics(tester);
       await tester.pumpWidget(shell());
@@ -965,20 +976,24 @@ void main() {
       unawaited(dashboard(tester).recordFood(food, method: 'test'));
       await pickLunch(tester);
       await tester.pump(const Duration(milliseconds: 1000));
-      expect(find.textContaining('내일도 잊지 않게'), findsNothing);
+      expect(find.byType(ReminderPromptDialog), findsNothing);
       expect(_intake(tester), greaterThan(0));
       await tester.pump(const Duration(milliseconds: 1000));
       await tester.pump();
-      expect(find.textContaining('내일도 잊지 않게'), findsOneWidget);
+      expect(find.byType(ReminderPromptDialog), findsOneWidget);
       expect(_intake(tester), food.kcal);
 
-      await tester.tap(find.text('아니요, 나중에 할게요'));
+      // 창이 다 떠야 읽기 이름이 잡힌다(뜨는 중에는 투명해서 빠진다). 버튼 글자는
+      // keepAll 로 줄바꿈 표시가 들어가 읽기 이름으로 찾는다.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.bySemanticsLabel('나중에'));
       await tester.pump(const Duration(seconds: 3));
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('홈이 안 보일 때 기록하면 리마인더 창은 바로 뜬다', (tester) async {
       FirestoreService.debugReset(userDoc: {'onboardingCompleted': true});
+      allowReminderPrompt();
       useNarrowView(tester);
       _recordHaptics(tester);
       await tester.pumpWidget(shell());
@@ -990,9 +1005,12 @@ void main() {
       await pickLunch(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('내일도 잊지 않게'), findsOneWidget);
+      expect(find.byType(ReminderPromptDialog), findsOneWidget);
 
-      await tester.tap(find.text('아니요, 나중에 할게요'));
+      // 창이 다 떠야 읽기 이름이 잡힌다(뜨는 중에는 투명해서 빠진다). 버튼 글자는
+      // keepAll 로 줄바꿈 표시가 들어가 읽기 이름으로 찾는다.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.bySemanticsLabel('나중에'));
       await tester.pump(const Duration(seconds: 3));
       expect(tester.takeException(), isNull);
     });
