@@ -18,6 +18,11 @@ import 'widgets/widgets.dart';
 ///
 /// 맨 위 그림은 성 앞에 모인 불꽃이들([FlameKingdom])이다. 화면 폭(최대 420)에
 /// 맞춰 그리고, 그림·제목 묶음과 버튼 사이 빈칸은 위 빈칸의 절반이다.
+///
+/// 처음 그려질 때 등장 연출([AppMotion.welcomeIntro])이 돈다. 앞 화면인 앱
+/// 시작 로딩 화면([AppLoadingScreen])의 불꽃이가 같은 자리·크기에서 작아지며
+/// 왕 자리로 가고, 성·신하·왕관이 차례로 나타난 뒤 글자와 버튼이 떠오른다.
+/// 동작 줄이기가 켜져 있으면 다 모인 그림부터 보인다.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -25,9 +30,34 @@ class WelcomeScreen extends StatefulWidget {
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen> {
+class _WelcomeScreenState extends State<WelcomeScreen>
+    with SingleTickerProviderStateMixin {
   bool _loading = false;
   String? _error;
+
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: AppMotion.welcomeIntro,
+  );
+  bool _introStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introStarted) return;
+    _introStarted = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _intro.value = 1;
+    } else {
+      _intro.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
 
   Future<void> _start() async {
     if (_loading) return;
@@ -94,23 +124,46 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Spacer(flex: 2),
-        const FlameKingdom(),
-        const SizedBox(height: AppSpacing.md),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenHorizontal,
-          ),
-          child: _title(),
+        FlameKingdom(
+          intro: _intro,
+          introFrom: AppLoadingScreen.mascotRectFor(MediaQuery.sizeOf(context)),
         ),
+        const SizedBox(height: AppSpacing.md),
+        _rising(_title()),
         const Spacer(),
         const SizedBox(height: AppSpacing.xl),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenHorizontal,
-          ),
-          child: _actions(error),
-        ),
+        _rising(_actions(error)),
       ],
+    );
+  }
+
+  /// 등장 연출 끝 무렵 아래에서 떠오르며 나타나는 글자·버튼 묶음.
+  Widget _rising(Widget child) {
+    return AnimatedBuilder(
+      animation: _intro,
+      builder: (context, child) {
+        final ms = _intro.value * AppMotion.welcomeIntro.inMilliseconds;
+        final p =
+            ((ms - AppMotion.welcomeTextStart.inMilliseconds) /
+                    AppMotion.welcomeTextFade.inMilliseconds)
+                .clamp(0.0, 1.0);
+        return Opacity(
+          opacity: AppMotion.fadeIn.transform(p),
+          child: Transform.translate(
+            offset: Offset(
+              0,
+              AppMotion.welcomeTextRise * (1 - AppMotion.settle.transform(p)),
+            ),
+            child: child,
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenHorizontal,
+        ),
+        child: child,
+      ),
     );
   }
 

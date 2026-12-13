@@ -138,10 +138,102 @@ void main() {
   });
 
   group('웰컴 화면', () {
+    testWidgets('로딩 화면 불꽃이 자리 계산이 실제 로딩 화면과 같다', (tester) async {
+      for (final (h, bottom) in [(844.0, 34.0), (568.0, 0.0)]) {
+        _useView(tester, height: h, bottomPadding: bottom);
+        await tester.pumpWidget(_app(const AppLoadingScreen()));
+        expect(
+          tester.getRect(find.byType(FlameMascot)),
+          AppLoadingScreen.mascotRectFor(Size(360, h)),
+        );
+      }
+    });
+
+    test('등장 시간표: 모두 welcomeIntro 안에 끝나고, 빼꼼은 성이 다 나온 뒤', () {
+      const intro = AppMotion.welcomeIntro;
+      bool within(Duration start, Duration length) => start + length <= intro;
+      expect(within(Duration.zero, AppMotion.welcomeFlight), isTrue);
+      expect(
+        within(AppMotion.welcomeCastleStart, AppMotion.welcomeCastleFade),
+        isTrue,
+      );
+      expect(
+        within(AppMotion.welcomeCushionStart, AppMotion.welcomeCushionGrow),
+        isTrue,
+      );
+      // 신하 여섯 중 마지막(5번째 차례).
+      expect(
+        within(
+          AppMotion.welcomeSubjectsStart + AppMotion.welcomeSubjectStagger * 5,
+          AppMotion.welcomeSubjectPop,
+        ),
+        isTrue,
+      );
+      expect(
+        within(AppMotion.welcomeCrownStart, AppMotion.welcomeCrownDrop),
+        isTrue,
+      );
+      expect(
+        within(AppMotion.welcomeKingSettleStart, AppMotion.welcomeKingSettle),
+        isTrue,
+      );
+      expect(
+        within(AppMotion.welcomeSparksStart, AppMotion.welcomeSparksFade),
+        isTrue,
+      );
+      expect(
+        within(AppMotion.welcomeTextStart, AppMotion.welcomeTextFade),
+        isTrue,
+      );
+      // 빼꼼(4번째 차례)을 가리는 탑 앞면은 성이 다 나온 뒤에만 그린다.
+      expect(
+        AppMotion.welcomeSubjectsStart + AppMotion.welcomeSubjectStagger * 4,
+        greaterThanOrEqualTo(
+          AppMotion.welcomeCastleStart + AppMotion.welcomeCastleFade,
+        ),
+      );
+      // 왕관은 왕이 다 날아온 뒤에 내려온다.
+      expect(
+        AppMotion.welcomeCrownStart,
+        greaterThanOrEqualTo(AppMotion.welcomeFlight),
+      );
+    });
+
+    testWidgets('등장 연출은 welcomeIntro 동안 돌고 멈춘다', (tester) async {
+      _useView(tester);
+      await tester.pumpWidget(_app(const WelcomeScreen()));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(AppMotion.welcomeIntro ~/ 2);
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(AppMotion.welcomeIntro);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('동작 줄이기면 연출 없이 다 모인 그림부터', (tester) async {
+      _useView(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: const WelcomeScreen(),
+        ),
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+      // 글자가 처음부터 제자리에 다 보인다.
+      final title = tester.widget<Opacity>(
+        find.ancestor(of: find.text('먹든말든'), matching: find.byType(Opacity)),
+      );
+      expect(title.opacity, 1);
+    });
+
     testWidgets('불꽃이 왕국은 화면 폭(최대 420)에 시안 비율, 제목 바로 위', (tester) async {
       for (final width in [360.0, 430.0]) {
         _useView(tester, width: width, height: 844, bottomPadding: 34);
         await tester.pumpWidget(_app(const WelcomeScreen()));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         final kingdom = tester.getRect(find.byType(FlameKingdom));
@@ -169,6 +261,7 @@ void main() {
     testWidgets('로그인하기는 채운 버튼 하나, 버튼은 홈 표시줄 위 16', (tester) async {
       _useView(tester, height: 844, bottomPadding: 34);
       await tester.pumpWidget(_app(const WelcomeScreen()));
+      await tester.pumpAndSettle();
 
       expect(find.byType(FilledButton), findsOneWidget);
       expect(
@@ -193,6 +286,7 @@ void main() {
       testWidgets('$w×$h·글자 $scale배에서 넘치지 않는다', (tester) async {
         _useView(tester, width: w, height: h);
         await tester.pumpWidget(_app(const WelcomeScreen(), textScale: scale));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         // 아래 칸이 모자라면 스크롤해 버튼까지 닿는다.
         await tester.scrollUntilVisible(

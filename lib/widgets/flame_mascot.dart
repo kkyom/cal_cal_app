@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../flame_status.dart';
@@ -959,8 +960,14 @@ const Rect _fadeBounds = Rect.fromLTRB(-_boxW, -_boxH, _boxW * 2, _boxH * 2);
 
 /// 연출 중 나타나고 사라지는 얼굴·소품의 불투명도. 정해 둔 반투명 색이 아니라
 /// 움직임이라 레이어 하나를 통째로 이 값으로 덮는다(겹친 칸이 진해지지 않게).
-/// saveLayer 는 paint 색의 알파만 쓴다.
-void _faded(Canvas canvas, double opacity, VoidCallback draw) {
+/// saveLayer 는 paint 색의 알파만 쓴다. [bounds]는 지금 좌표계에서 레이어가
+/// 덮는 범위다(기본은 136×120 상자 둘레).
+void _faded(
+  Canvas canvas,
+  double opacity,
+  VoidCallback draw, {
+  Rect bounds = _fadeBounds,
+}) {
   final o = opacity.clamp(0.0, 1.0);
   if (o <= 0) return;
   if (o >= 1) {
@@ -968,7 +975,7 @@ void _faded(Canvas canvas, double opacity, VoidCallback draw) {
     return;
   }
   canvas.saveLayer(
-    _fadeBounds,
+    bounds,
     Paint()..color = AppColors.flameInk.withAlpha((o * 255).round()),
   );
   draw();
