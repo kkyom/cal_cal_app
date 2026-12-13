@@ -249,13 +249,22 @@ class _ActionButton extends StatelessWidget {
         AppColors.textOnDark,
       ),
     };
+    // 주 동작의 비활성은 화면 주요 버튼(테마)과 같은 옅은 남색이다. 회색으로 두면
+    // 옆의 취소 버튼과 똑같아 보여 어느 쪽이 주 동작인지 사라진다.
+    final (Color disabledBg, Color disabledFg) = switch (action.variant) {
+      AppDialogActionVariant.primary => (
+        AppColors.brandPrimary40,
+        AppColors.textOnDark,
+      ),
+      _ => (AppColors.bgNeutralButton, AppColors.textDisabled),
+    };
     return FilledButton(
       onPressed: action.onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: bg,
         foregroundColor: fg,
-        disabledBackgroundColor: AppColors.bgNeutralButton,
-        disabledForegroundColor: AppColors.textDisabled,
+        disabledBackgroundColor: disabledBg,
+        disabledForegroundColor: disabledFg,
         minimumSize: const Size.fromHeight(AppSizes.minTouch),
         padding: const EdgeInsets.symmetric(horizontal: _ActionBar._hPadding),
         shape: RoundedRectangleBorder(

@@ -97,6 +97,8 @@ class _ReminderPermissionDialogState
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.brandPrimary,
                   foregroundColor: Colors.white,
+                  // 비활성은 처리 중일 때뿐이라 색을 유지한다(안에 스피너).
+                  disabledBackgroundColor: AppColors.brandPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   minimumSize: const Size.fromHeight(
                     AppSizes.primaryButtonHeight,

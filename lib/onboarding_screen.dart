@@ -975,18 +975,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     height: AppSizes.primaryButtonHeight,
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: (_canProceed && !_submitting) ? _goNext : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brandPrimary,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                        ),
-                        disabledBackgroundColor: AppColors.brandPrimary40,
-                        elevation: 2,
-                      ),
+                      // 아직 못 누름(_canProceed 아님)은 테마의 옅은 남색, 처리 중은 색 유지.
+                      style: _submitting
+                          ? AppButtonStyles.primaryCtaBusy
+                          : AppButtonStyles.primaryCta,
                       child: _submitting
                           ? const SizedBox(
                               height: 22,

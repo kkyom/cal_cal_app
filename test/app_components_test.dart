@@ -702,6 +702,89 @@ void main() {
     });
   });
 
+  group('비활성 버튼', () {
+    // 대화창 버튼 문구는 keepAll 로 바뀌므로 읽기 레이블로 찾는다.
+    Material materialOf(WidgetTester tester, String label) =>
+        tester.widget<Material>(
+          find
+              .descendant(
+                of: find.ancestor(
+                  of: find.bySemanticsLabel(label),
+                  matching: find.byType(FilledButton),
+                ),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+
+    testWidgets('아직 못 누르는 주요 버튼은 옅은 남색 면 + 흰 글자', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: Column(
+              children: [
+                FilledButton(
+                  onPressed: null,
+                  style: AppButtonStyles.primaryCta,
+                  child: const Text('다음'),
+                ),
+                const FilledButton(onPressed: null, child: Text('보내기')),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (final label in ['다음', '보내기']) {
+        final m = materialOf(tester, label);
+        expect(m.color, AppColors.brandPrimary40, reason: label);
+        expect(m.textStyle?.color, AppColors.textOnDark, reason: label);
+      }
+    });
+
+    testWidgets('처리 중인 주요 버튼은 눌리지 않아도 색을 유지한다', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: FilledButton(
+              onPressed: null,
+              style: AppButtonStyles.primaryCtaBusy,
+              child: const Text('완료'),
+            ),
+          ),
+        ),
+      );
+      expect(materialOf(tester, '완료').color, AppColors.brandPrimary);
+    });
+
+    testWidgets('대화창: 주 동작 비활성은 옅은 남색, 취소는 중립 면', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(
+        _app(
+          _launcher(
+            (c) => showDialog<void>(
+              context: c,
+              builder: (_) => AppDialog(
+                title: '이름 변경',
+                actions: [
+                  AppDialogAction(
+                    label: '취소',
+                    variant: AppDialogActionVariant.neutral,
+                    onPressed: () {},
+                  ),
+                  const AppDialogAction(label: '저장', onPressed: null),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(materialOf(tester, '저장').color, AppColors.brandPrimary40);
+      expect(materialOf(tester, '취소').color, AppColors.bgNeutralButton);
+    });
+  });
+
   test('keepAll 은 띄어쓰기만 남기고 단어 안을 붙인다', () {
     expect(keepAll('다시 입력'), '다\u2060시 입\u2060력');
     expect(keepAll('kg'), 'k\u2060g');

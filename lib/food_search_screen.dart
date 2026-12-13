@@ -1406,7 +1406,7 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
                 ),
               ),
               const SizedBox(height: 20),
-              ElevatedButton(
+              FilledButton(
                 onPressed: _selectedCategory == null ? null : _submit,
                 child: const Text('문의 보내기'),
               ),

@@ -42,10 +42,16 @@ abstract final class AppTheme {
       // 맨 FilledButton 이 시드 파생 색이 아니라 브랜드 네이비가 되게 한다.
       // 색 구성 전체(primary)를 바꾸면 스위치·포커스 테두리까지 번지므로
       // 버튼 테마에서만 지정한다.
+      //
+      // 비활성("아직 못 누름")은 같은 버튼을 옅게: 옅은 남색 면 + 흰 글자.
+      // 버튼 색은 상태별로 위젯 style → 테마 → 기본값 순으로 찾으므로, 비활성
+      // 색을 정하지 않은 style(예: primaryCta)도 여기 값을 쓴다.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brandPrimary,
           foregroundColor: AppColors.textOnDark,
+          disabledBackgroundColor: AppColors.brandPrimary40,
+          disabledForegroundColor: AppColors.textOnDark,
           minimumSize: buttonMinSize,
           textStyle: buttonText,
         ),
@@ -109,6 +115,15 @@ abstract final class AppButtonStyles {
       fontSize: AppFontSize.body,
       fontWeight: AppFontWeight.bold,
     ),
+  );
+
+  /// [primaryCta]의 처리 중 모양. 처리 중은 비활성이 아니다: 눌림은 막되
+  /// (`onPressed: null`) 색은 그대로 두고 버튼 안에 스피너를 둔다. 옅게 바꾸면
+  /// "방금 누른 게 안 먹혔나" 하고 다시 누르게 된다.
+  /// `style: busy ? AppButtonStyles.primaryCtaBusy : AppButtonStyles.primaryCta`.
+  static final ButtonStyle primaryCtaBusy = primaryCta.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
+    foregroundColor: const WidgetStatePropertyAll(AppColors.textOnDark),
   );
 
   /// 화면 하단 보조 동작 버튼: 옅은 네이비 면 + 네이비 글자, 높이 52, 폭 가득.

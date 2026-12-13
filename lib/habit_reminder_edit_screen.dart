@@ -293,22 +293,9 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 child: SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
+                  child: FilledButton(
                     onPressed: _isValid ? _submit : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.brandPrimary,
-                      disabledBackgroundColor: AppColors.bgField,
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.black38,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      minimumSize: const Size.fromHeight(
-                        AppSizes.primaryButtonHeight,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      elevation: 0,
-                    ),
+                    style: AppButtonStyles.primaryCta,
                     child: Text(_isEditing ? '수정 완료' : '추가 완료'),
                   ),
                 ),

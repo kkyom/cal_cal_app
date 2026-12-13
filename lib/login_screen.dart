@@ -188,7 +188,8 @@ class _LoginButton extends StatelessWidget {
           backgroundColor: backgroundColor,
           foregroundColor: foregroundColor,
           elevation: 0,
-          disabledBackgroundColor: backgroundColor.withValues(alpha: 0.6),
+          // 비활성은 처리 중일 때뿐이라 색을 유지한다(안에 스피너).
+          disabledBackgroundColor: backgroundColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             side: borderColor != null
