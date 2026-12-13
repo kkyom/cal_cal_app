@@ -2,6 +2,9 @@
 // TODO: 결제 재도입 시 아래 주석 해제 + pubspec.yaml의 in_app_purchase 의존성 복구
 // + 이 화면으로 이동하던 진입점(calorie_dashboard.dart의 Pro 배지, food_search_screen.dart의
 //   무료 인식 소진 안내) 주석도 함께 복구할 것.
+// + 복구 시 디자인 규칙(docs/DESIGN_RULES.md)에 맞출 것: 상단 카드의 그라데이션(옛 남색
+//   #3F5F8B→#2C4870)·그림자를 brandPrimary 단색 평면으로 바꾸고, Colors.*·withValues·
+//   숫자 글자 크기를 토큰으로 옮긴다. Figma 시안은 아직 없다.
 /*
 import 'dart:async';
 

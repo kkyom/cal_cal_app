@@ -7,7 +7,7 @@ import 'app_typography.dart';
 /// 앱 [ThemeData]. `main.dart` 와 위젯 테스트가 같은 테마를 쓰도록 함수로 노출한다.
 abstract final class AppTheme {
   static ThemeData light() {
-    // 색 구성은 예전과 같은 시드 파생 그대로 둔다. primary 를 #3F5F8B 로 덮으면
+    // 색 구성은 예전과 같은 시드 파생 그대로 둔다. primary 를 brandPrimary 로 덮으면
     // 스위치·날짜 선택기·포커스 테두리처럼 기본 색에 기대던 위젯이 모두 달라진다.
     final scheme = ColorScheme.fromSeed(seedColor: AppColors.brandPrimary);
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);

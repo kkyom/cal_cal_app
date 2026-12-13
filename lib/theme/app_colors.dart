@@ -11,8 +11,8 @@ import 'package:flutter/widgets.dart';
 abstract final class AppColors {
   // --- 배경 ---
 
-  /// `bg/app` 화면 바탕(회색).
-  static const Color bgApp = Color(0xFFF2F2F2);
+  /// `bg/app`(= `navy/50`) 화면 바탕. 아주 옅은 남색 회색.
+  static const Color bgApp = Color(0xFFF5F7FB);
 
   /// `bg/surface` 카드·시트·대화창 바탕.
   static const Color bgSurface = Color(0xFFFFFFFF);
@@ -37,11 +37,11 @@ abstract final class AppColors {
 
   // --- 브랜드 ---
 
-  /// `brand/primary` 네이비. 주요 버튼·강조·대시보드 카드.
-  static const Color brandPrimary = Color(0xFF3F5F8B);
+  /// `brand/primary`(= `navy/600`) 네이비. 주요 버튼·강조. 흰 글자 대비 6.37:1.
+  static const Color brandPrimary = Color(0xFF525D8B);
 
   /// `brand/primary-tint` primary 10%. 알약 버튼 바탕.
-  static const Color brandPrimaryTint = Color(0x1A3F5F8B);
+  static const Color brandPrimaryTint = Color(0x1A525D8B);
 
   /// `brand/goal-calendar` 목표일 캘린더 머리 색.
   static const Color brandGoalCalendar = Color(0xFF5B8DD6);
@@ -52,17 +52,19 @@ abstract final class AppColors {
 
   // --- 글자 ---
 
-  /// `text/primary` 검정 87%. 본문 기본.
-  static const Color textPrimary = Color(0xDD000000);
+  /// `text/primary`(= `ink/default`) 본문 기본. 흰 바탕 대비 15:1.
+  static const Color textPrimary = Color(0xFF212635);
 
-  /// `text/strong` 검정. 목록 제목처럼 가장 진한 글자.
-  static const Color textStrong = Color(0xFF000000);
+  /// `text/strong`(= `ink/default`) 목록 제목처럼 가장 진한 글자. 지금은
+  /// [textPrimary] 와 값이 같다(Figma 에서 둘 다 ink/default 를 가리킨다).
+  static const Color textStrong = Color(0xFF212635);
 
-  /// `text/secondary` 검정 55%. 부제·보조 설명.
-  static const Color textSecondary = Color(0x8C000000);
+  /// `text/secondary`(= `ink/muted`) 부제·보조 설명. 흰 바탕 5.54:1, [bgApp] 위 5.17:1.
+  static const Color textSecondary = Color(0xFF656875);
 
-  /// `text/tertiary` 검정 45%. 단위·캡션.
-  static const Color textTertiary = Color(0x73000000);
+  /// `text/tertiary`(= `ink/muted`) 단위·캡션. Figma 에서 secondary 와 합쳐져
+  /// 값이 같다. 화면 코드를 건드리지 않으려고 토큰은 남겨 둔다.
+  static const Color textTertiary = Color(0xFF656875);
 
   /// `text/muted` 검정 38%. 비활성·자리표시.
   static const Color textMuted = Color(0x61000000);
@@ -70,8 +72,8 @@ abstract final class AppColors {
   /// `text/on-dark` 어두운 바탕 위 글자.
   static const Color textOnDark = Color(0xFFFFFFFF);
 
-  /// `text/on-dark-muted` 어두운 바탕 위 흐린 글자(흰색 70%).
-  static const Color textOnDarkMuted = Color(0xB3FFFFFF);
+  /// `text/on-dark-muted`(= `navy/300`) 어두운 바탕 위 흐린 글자.
+  static const Color textOnDarkMuted = Color(0xFFB5BDD8);
 
   /// `text/macro-label`(= `navy/300`) 어두운 면 전용: 대시보드 카드의 머리줄·
   /// "/ 목표 kcal"·매크로 수치처럼 흐린 글자. [flameNight] 대비 6.5:1.
@@ -82,8 +84,8 @@ abstract final class AppColors {
   /// 어두운 면·진행 바의 "초과" 표시는 [statusOver] 를 쓴다.
   static const Color textDanger = Color(0xFFB3261E);
 
-  /// 진한 남색 잉크. 큰 제목·안내 화면 제목. Figma 변수 없음.
-  static const Color textInk = Color(0xFF1F2D3D);
+  /// `v2/ink`(= `ink/default`) 큰 제목·안내 화면 제목. [textPrimary] 와 값이 같다.
+  static const Color textInk = Color(0xFF212635);
 
   /// 대화창 취소 버튼처럼 중립 동작 글자(보통 80% 로 흐리게 쓴다). Figma 변수 없음.
   static const Color textNeutralAction = Color(0xFF767474);
@@ -218,25 +220,25 @@ abstract final class AppColors {
   static const Color scrimLight = Color(0x33000000);
 
   /// 오프라인·업데이트 안내의 큰 아이콘(브랜드 85%).
-  static const Color brandPrimary85 = Color(0xD93F5F8B);
+  static const Color brandPrimary85 = Color(0xD9525D8B);
 
   /// 아바타·원형 아이콘 바탕(브랜드 12%).
-  static const Color brandPrimary12 = Color(0x1F3F5F8B);
+  static const Color brandPrimary12 = Color(0x1F525D8B);
 
   /// 아주 옅은 브랜드 바탕(브랜드 8%). 달력 이동 버튼.
-  static const Color brandPrimary8 = Color(0x143F5F8B);
+  static const Color brandPrimary8 = Color(0x14525D8B);
 
   /// 보조 버튼 테두리(브랜드 45%).
-  static const Color brandPrimary45 = Color(0x733F5F8B);
+  static const Color brandPrimary45 = Color(0x73525D8B);
 
   /// 비활성 주요 버튼 바탕(브랜드 40%).
-  static const Color brandPrimary40 = Color(0x663F5F8B);
+  static const Color brandPrimary40 = Color(0x66525D8B);
 
   /// 페이지 점의 비활성(브랜드 25%).
-  static const Color brandPrimary25 = Color(0x403F5F8B);
+  static const Color brandPrimary25 = Color(0x40525D8B);
 
   /// 대화창 확인 글자(브랜드 80%).
-  static const Color brandPrimary80 = Color(0xCC3F5F8B);
+  static const Color brandPrimary80 = Color(0xCC525D8B);
 
   /// 대화창 취소 글자([textNeutralAction] 80%).
   static const Color textNeutralAction80 = Color(0xCC767474);
@@ -272,9 +274,8 @@ abstract final class AppColors {
 
   // --- 공용 컴포넌트(토스트·확인 창) ---
 
-  /// `v2/ink` 토스트 같은 짙은 남색 면. [textInk] 와 값이 같지만 글자가 아니라
-  /// 면으로 쓰므로 따로 둔다.
-  static const Color bgInverse = Color(0xFF1F2D3D);
+  /// `bg/inverse`(= `navy/950`) 토스트 같은 가장 짙은 남색 면. 흰 글자 대비 15:1.
+  static const Color bgInverse = Color(0xFF1D2443);
 
   /// `v2/neutral-button` 확인 창의 취소처럼 중립 버튼 면.
   static const Color bgNeutralButton = Color(0xFFEEF1F5);
