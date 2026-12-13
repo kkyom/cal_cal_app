@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cal_cal_app/notification_permission.dart';
 import 'package:cal_cal_app/reminder_permission_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -65,9 +67,17 @@ void main() {
       );
     });
 
-    test('기기 알림이 거부돼 있으면 띄우지 않는다', () {
+    test('기기 알림이 거부돼 있어도 처음 묻기는 한 번 띄운다', () {
+      // 예전 버전이 앱 시작 때 맥락 없이 물어 거부한 사람도 기능을 알게 한다.
       expect(
         _kind(permission: NotificationPermissionState.denied),
+        ReminderPromptKind.first,
+      );
+    });
+
+    test('기기 알림이 거부된 채 이미 본 계정에는 다시 띄우지 않는다', () {
+      expect(
+        _kind(permission: NotificationPermissionState.denied, promptSeen: true),
         ReminderPromptKind.none,
       );
     });
@@ -209,6 +219,38 @@ void main() {
         find.bySemanticsLabel(ReminderPromptDialog.bubbleText),
         findsOneWidget,
       );
+    });
+  });
+
+  group('기기 설정에서 돌아옴', () {
+    void go(WidgetTester tester, List<AppLifecycleState> states) {
+      for (final s in states) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    testWidgets('설정이 열리기 전 비활성 깜빡임은 돌아온 것으로 보지 않는다', (tester) async {
+      go(tester, [AppLifecycleState.resumed]);
+      final watcher = AppReturnWatcher();
+      addTearDown(watcher.dispose);
+      var back = false;
+      unawaited(watcher.returned.then((_) => back = true));
+
+      go(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+      await tester.pump();
+      expect(back, isFalse);
+
+      // 기기 설정으로 갔다가 돌아온다.
+      go(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await tester.pump();
+      expect(back, isTrue);
     });
   });
 }

@@ -30,8 +30,10 @@ const Duration reminderPromptRetryAfter = Duration(days: 7);
 
 /// 기록 직후 안내를 정한다. 기준은 `docs/DESIGN_RULES.md` 11절 "권한·메뉴".
 ///
-/// 이 기기에서 알림을 이미 거부했으면 아무것도 띄우지 않는다. 기록한 직후에
-/// 기기 설정으로 보내면 흐름이 끊기므로, 거부 상태는 알림 설정 화면이 알린다.
+/// 이 기기에서 알림을 이미 거부했어도 처음 묻기는 계정당 한 번 띄운다. 예전
+/// 버전은 앱을 켜자마자 맥락 없이 OS 창을 띄웠어서, 그때 거부한 사람은 이
+/// 기능을 모른다. 그 뒤로는(7일 뒤 다시 묻기) 띄우지 않고 알림 설정 화면이
+/// 거부 상태를 알린다.
 ReminderPromptKind reminderPromptKindFor({
   required NotificationPermissionState permission,
   required bool reminderEnabled,
@@ -41,9 +43,6 @@ ReminderPromptKind reminderPromptKindFor({
   required bool thisDeviceAsked,
   required DateTime now,
 }) {
-  if (permission == NotificationPermissionState.denied) {
-    return ReminderPromptKind.none;
-  }
   if (reminderEnabled) {
     return permission == NotificationPermissionState.notAsked &&
             !thisDeviceAsked
@@ -51,6 +50,9 @@ ReminderPromptKind reminderPromptKindFor({
         : ReminderPromptKind.none;
   }
   if (!promptSeen) return ReminderPromptKind.first;
+  if (permission == NotificationPermissionState.denied) {
+    return ReminderPromptKind.none;
+  }
   if (laterAt != null &&
       !retried &&
       now.difference(laterAt) >= reminderPromptRetryAfter) {
@@ -64,7 +66,9 @@ ReminderPromptKind reminderPromptKindFor({
 const String _thisDeviceAskedKey = 'reminderPrompt.thisDeviceAsked';
 
 /// 식단을 기록한 직후 부른다. 필요하면 하루 기록 리마인더를 받을지 묻고,
-/// "알림 받기"를 고르면 그 자리에서 OS 알림 권한을 요청해 켠다.
+/// "알림 받기"를 고르면 그 자리에서 OS 알림 권한을 요청해 켠다. 이미 거부한
+/// 기기는 OS 창을 다시 띄울 수 없어 기기 설정으로 보내고, 돌아왔을 때
+/// 허용됐으면 켠다.
 Future<void> maybeShowReminderPrompt(BuildContext context) async {
   // 기기 상태를 읽는 사이 기록을 또 하면 안내가 두 번 뜰 수 있어 하나만 돌린다.
   if (_promptInFlight) return;
@@ -139,8 +143,16 @@ Future<void> _maybeShowReminderPrompt(BuildContext context) async {
     return;
   }
 
-  final granted = permission == NotificationPermissionState.granted ||
-      await NotificationPermission.request();
+  final bool granted;
+  switch (permission) {
+    case NotificationPermissionState.granted:
+      granted = true;
+    case NotificationPermissionState.notAsked:
+      granted = await NotificationPermission.request();
+    case NotificationPermissionState.denied:
+      if (!context.mounted) return;
+      granted = await showNotificationSettingsGuide(context);
+  }
   final onlyThisDevice = kind == ReminderPromptKind.thisDevice;
   if (!granted) {
     toaster.show(
