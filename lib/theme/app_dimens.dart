@@ -116,4 +116,8 @@ abstract final class AppSizes {
 
   /// 24 — 하단 메뉴바·기록 시트처럼 Material 기본 크기 아이콘.
   static const double iconNav = 24;
+
+  /// 설정 계정 줄의 로그인 수단 배지(지름 22) 안 Google 로고. 로고는 상자를
+  /// 꽉 채워 그려서 Material 아이콘보다 한 단계 작게 둔다.
+  static const double providerBadgeLogo = 14;
 }

@@ -7,6 +7,7 @@ import 'app_identity.dart';
 import 'auth_service.dart';
 import 'service_consent.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 이미 계정이 있는 사람이 웰컴 화면에서 들어오는 로그인 화면.
 /// Google / Apple / Kakao 중 하나로 로그인해 기존 기록을 불러온다.
@@ -18,13 +19,19 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  bool _loading = false;
+  /// 로그인 중인 수단. 그 버튼에만 스피너를 돌리고 나머지는 누름만 막는다.
+  SocialLoginProvider? _pending;
   String? _error;
 
-  Future<void> _handle(Future<void> Function() signIn) async {
+  bool get _loading => _pending != null;
+
+  Future<void> _handle(
+    SocialLoginProvider provider,
+    Future<void> Function() signIn,
+  ) async {
     if (_loading) return;
     setState(() {
-      _loading = true;
+      _pending = provider;
       _error = null;
     });
     try {
@@ -45,11 +52,14 @@ class _LoginScreenState extends State<LoginScreen> {
         debugPrint('로그인 실패: $e');
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _pending = null);
     }
   }
 
-  Future<void> _handleWithConsent(Future<void> Function() signIn) async {
+  Future<void> _handleWithConsent(
+    SocialLoginProvider provider,
+    Future<void> Function() signIn,
+  ) async {
     if (_loading) return;
     final agreed = await showServiceConsentDialog(context);
     if (!agreed || !mounted) return;
@@ -57,7 +67,15 @@ class _LoginScreenState extends State<LoginScreen> {
     // 않도록 로그인 요청 전에 켠다.
     await AnalyticsService.enableCollection();
     if (!mounted) return;
-    await _handle(signIn);
+    await _handle(provider, signIn);
+  }
+
+  Widget _button(SocialLoginProvider provider, Future<void> Function() signIn) {
+    return SocialLoginButton(
+      provider: provider,
+      busy: _pending == provider,
+      onPressed: _loading ? null : () => _handleWithConsent(provider, signIn),
+    );
   }
 
   @override
@@ -113,35 +131,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        _LoginButton(
-                          label: 'Google로 로그인',
-                          icon: Icons.g_mobiledata_rounded,
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black87,
-                          borderColor: AppColors.borderStrong,
-                          loading: _loading,
-                          onPressed: () =>
-                              _handleWithConsent(AuthService.signInWithGoogle),
+                        _button(
+                          SocialLoginProvider.google,
+                          AuthService.signInWithGoogle,
                         ),
-                        const SizedBox(height: 12),
-                        _LoginButton(
-                          label: 'Apple로 로그인',
-                          icon: Icons.apple,
-                          backgroundColor: Colors.black,
-                          foregroundColor: Colors.white,
-                          loading: _loading,
-                          onPressed: () =>
-                              _handleWithConsent(AuthService.signInWithApple),
+                        const SizedBox(height: AppSpacing.sm),
+                        _button(
+                          SocialLoginProvider.apple,
+                          AuthService.signInWithApple,
                         ),
-                        const SizedBox(height: 12),
-                        _LoginButton(
-                          label: '카카오로 로그인',
-                          icon: Icons.chat_bubble_rounded,
-                          backgroundColor: AppColors.kakaoYellow,
-                          foregroundColor: Colors.black87,
-                          loading: _loading,
-                          onPressed: () =>
-                              _handleWithConsent(AuthService.signInWithKakao),
+                        const SizedBox(height: AppSpacing.sm),
+                        _button(
+                          SocialLoginProvider.kakao,
+                          AuthService.signInWithKakao,
                         ),
                       ],
                     ),
@@ -155,76 +157,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _LoginButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final Color? borderColor;
-  final bool loading;
-  final VoidCallback onPressed;
-
-  const _LoginButton({
-    required this.label,
-    required this.icon,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    this.borderColor,
-    required this.loading,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: AppSizes.primaryButtonHeight,
-      child: ElevatedButton(
-        onPressed: loading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
-          elevation: 0,
-          // 비활성은 처리 중일 때뿐이라 색을 유지한다(안에 스피너).
-          disabledBackgroundColor: backgroundColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            side: borderColor != null
-                ? BorderSide(color: borderColor!)
-                : BorderSide.none,
-          ),
-        ),
-        child: loading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(foregroundColor),
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 22),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight: AppFontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
       ),
     );
   }

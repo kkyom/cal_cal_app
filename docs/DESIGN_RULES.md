@@ -59,7 +59,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy` + 버튼 안 스피너(색 유지, 11절) |
 | 처리 중 화면 덮개 | `AppColors.scrimLight` |
 | 달력 일요일 / 토요일 글자 | `AppColors.calendarSunday` / `AppColors.calendarSaturday` |
-| 카카오 / Google 로그인 버튼 | `AppColors.kakaoYellow` / `AppColors.googleBlue` (그 버튼에만) |
+| Google·Apple·카카오 로그인 버튼 | `SocialLoginButton`(7절). 브랜드 색(`kakaoYellow`·`appleBlack`·`google*`)은 그 버튼과 `GoogleLogo` 안에서만 |
 | 테두리 / 옅은 구분선 | `AppColors.borderDefault` / `AppColors.borderSubtle` |
 | 면과 면을 가르는 1px 선(하단 메뉴바 윗선) | `AppColors.divider` (Figma `v2/divider`) |
 | 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만) |
@@ -155,7 +155,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `statusRemain` | 남은 칼로리 |
 | `accentStar` | 즐겨찾기 별만 |
 | `calendarSunday` / `calendarSaturday` | 달력 요일 글자만 |
-| `kakaoYellow` / `googleBlue` | 해당 로그인 버튼만 |
+| `kakaoYellow` / `appleBlack` / `googleBlue`·`googleRed`·`googleYellow`·`googleGreen` | 해당 로그인 버튼과 Google 로고 그림만 |
 
 - 옛 `macroCarb`/`macroProtein`/`macroFat`·`goalBarCarb`/`goalBarProtein`/`goalBarFat`은 지웠다(사용처는 모두 `macro*OnLight`/`macro*OnDark`로 옮겼다). `accentBlue`를 단백질 대신, `macroProteinOnLight`를 일반 보라·파랑 대신 쓰지 않는다. `macroFiber`는 아직 v3 값이 없어 그대로다.
 - 새 코드는 `app_colors.dart`에서 "Figma 변수 없음"이 붙은 토큰보다 Figma 변수 토큰을 먼저 고른다. "Figma 변수 없음" 토큰은 기존 화면 값을 옮기려고 둔 것이다.
@@ -196,6 +196,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 대시보드 카드 | `FlameDashboardCard(headerLabel:, state:, bubbleText:, intakeKcal:, goalKcal:, macros: [MacroProgress(...)], onEditGoal:)` | 평면 밤색 카드. 말풍선은 숫자 없는 문구 한 줄이다. 문구는 `FlameBubbleRotation`으로 고르고 `HomeReturnWatcher`의 `builder` 안에서 읽는다. 앱을 켠 뒤 그날을 처음 볼 때는 며칠째인지로 고르고(`flameBubbleCopyFor`: 상태가 바뀐 날 후보 1), 그 뒤로는 홈으로 돌아올 때마다(다른 탭에서 홈 탭으로, 홈에서 연 화면·시트가 닫힐 때) 같은 상태의 다음 후보로 넘어간다. 대화창(`showConfirmDialog`·`AppDialog`·`showDialog`·날짜 고르는 창 등 `RawDialogRoute`)과 대화창만 여는 작은 시트(`routeSettings: RouteSettings(name: homeQuietRouteName)`, 예: 식사 메뉴)는 떴다 닫혀도 돌아옴으로 세지 않는다. 이를 위해 앱 `MaterialApp`에 `navigatorObservers: [appRouteStack]`을 둔다. 끝까지 가면 처음으로 돌아간다. 상태가 바뀌면 새 상태의 후보 1부터다. 다시 그리기, 날짜 바꾸기, 백그라운드에서 돌아오기로는 바뀌지 않는다. 넘음 외 상태는 후보 1만 반말이고 후보가 4개, 넘음은 모두 반말이고 후보가 11개다(짧은 감탄·되묻기와 넘쳐도 받아 주는 말, 시키는 반말은 넣지 않는다). 말풍선 글자는 가운데 정렬이라 최소 폭(88)보다 짧은 문구도 가운데에 온다. 막대 색은 `macro*OnDark`. 주간 줄과 카드는 `RecordRevealHost`(`lib/record_reveal.dart`)로 함께 감싸고, `reveal:`(`FlameCardReveal`)·주간 줄 `markTransition:`은 호스트가 넘긴 프레임만 쓴다. 문구는 호스트 밖(`HomeReturnWatcher`의 `builder`)에서 빌드마다 한 번 골라 `RecordRevealValues`로 넘긴다(연출 프레임마다 고르지 않는다) |
 | 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:, markTransition:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다. `markTransition`은 기록 직후 연출의 그날 칸(위 대시보드 카드)이고, "연속 N일"은 바로 바뀐다 |
 | 달력 칸 표시 | `AppMonthCalendar(dayMarkerBuilder:, markerLegend: [CalendarMarkerLegendItem(...)])` | 날짜 아래에 위젯을 둔다(캘린더 탭). 달성 여부는 불꽃 표시로만 보인다. 옛 색 점 모드(`dayDotColorBuilder`·`dotLegend`)와 `achievement*` 색은 지웠다 |
+| 로그인 버튼 | `SocialLoginButton(provider: SocialLoginProvider.google/apple/kakao, onPressed:, busy:)` | 로그인 화면·게스트 전환 시트. 높이 52, 모서리 `AppRadius.lg`. 아이콘은 왼쪽 같은 자리(`iconMd` 칸), 글자는 버튼 가운데라 쌓아도 아이콘 줄이 맞는다. `busy`인 버튼만 스피너, 나머지는 `onPressed: null`로 막되 면 색은 서비스 가이드 색 그대로다. Google 아이콘은 4색 `GoogleLogo(size:)`(설정 계정 배지도 같은 로고) |
 | 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈되고, 같이 읽히는 낱말 사이에서는 갈리지 않는다(8절 "줄바꿈"). 대화창·입력창·고르기 칸은 이미 적용했다. 두 줄 이상이 될 수 있는 새 글자 자리에는 이것을 쓴다 |
 | 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 불꽃이(`AppLoadingScreen.mascotState` = 소품 없이 웃는 `growing` 모양, 앱 아이콘과 같은 얼굴, 높이 `AppSizes.launchMascotHeight` 180, `onLightSurface: true`)는 처음부터 보이고, 소품을 뺀 몸통이 화면 한가운데 온다. 몸통이 상자 바닥에 붙어 있어 상자를 `AppLoadingScreen.mascotLift`(19.2, `FlameMascot.bodyCenterOffset`)만큼 올린다. 문구는 1초(`revealDelay`)를 넘을 때만 그 아래에 나타난다. 문구는 `AppLoadingScreen.copies`("불꽃이가 장작 챙기는 중이에요"·"불꽃이가 기록장 펼치는 중이에요")를 돌려 쓴다. 기다림마다 아무 문구에서 시작해 2.5초(`copyInterval`)마다 다음 문구로 서서히 바뀐다. 불꽃이의 자리·크기·모양은 iOS 런치 화면의 그림과 같아야 한다(11절 "앱을 켤 때"). 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
 
@@ -279,7 +280,7 @@ flutter test
 | 아직 못 누름(입력이 비었음, 고르지 않음) | `onPressed: null`. 색은 지정하지 않는다 | 같은 버튼을 옅게: `brandPrimary40` 면 + 흰 글자(테마). 대화창 주 동작도 같고, 취소·글자 버튼은 회색 |
 | 처리 중(눌러서 기다리는 중) | `onPressed: null` + `primaryCtaBusy` + 버튼 안 스피너 | 색 유지. 옅게 바꾸면 "안 눌렸나" 하고 다시 누른다 |
 
-- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 기존 버튼(웰컴 "시작하기", 로그인)은 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다.
+- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 웰컴 "시작하기"는 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다. 로그인 버튼(`SocialLoginButton`)은 서비스 가이드 색이라 컴포넌트 안에서 꺼진 색을 원래 면·글자 색으로 둔다.
 - Figma Button v2에는 비활성 변형이 없다. 이 표가 기준이다.
 
 ### 강조는 하나만
