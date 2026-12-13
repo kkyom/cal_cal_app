@@ -67,7 +67,11 @@ function normalizeKey(name) {
     .replace(/\s+/g, '');
 }
 
-/** index.js의 stripForMatch와 동일한 정규화. 이 파일은 독립 모듈로 유지하기 위해 자체 구현. */
+/**
+ * food-dataset.js의 stripForMatch와 같은 정규화에서 한자 읽기 바꾸기만 뺀 것.
+ * 브랜드 키워드는 한글이라 한자를 읽을 필요가 없다. 이 파일은 독립 모듈로
+ * 유지하기 위해 자체 구현.
+ */
 function normalizeForMatch(s) {
   return String(s ?? '')
     .normalize('NFC')
