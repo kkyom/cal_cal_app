@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -705,6 +707,15 @@ void main() {
   group('앱 시작 로딩 화면', () {
     double opacityOf(WidgetTester tester) =>
         tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+    // 바뀌는 중에는 앞뒤 문구가 함께 있으므로, 다 바뀐 뒤에 부른다.
+    String shownCopy(WidgetTester tester) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(AnimatedSwitcher),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
 
     testWidgets('문구는 1초 안에는 안 보이고, 넘으면 보인다', (tester) async {
       await tester.pumpWidget(_app(const AppLoadingScreen()));
@@ -713,18 +724,40 @@ void main() {
       expect(opacityOf(tester), 0);
       await tester.pump(const Duration(milliseconds: 100));
       expect(opacityOf(tester), 1);
-      expect(find.text('불러오는 중이에요'), findsOneWidget);
+      expect(shownCopy(tester), isIn(AppLoadingScreen.copies));
+    });
+
+    testWidgets('기다림이 길어지면 문구를 돌려 쓴다', (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      await tester.pump(AppLoadingScreen.revealDelay);
+      final first = shownCopy(tester);
+      final seen = <String>{first};
+      for (var i = 0; i < AppLoadingScreen.copies.length; i++) {
+        await tester.pump(AppLoadingScreen.copyInterval);
+        // 바뀜이 끝나 앞 문구가 빠질 때까지. 바뀜(0.2초)은 다음 문구까지의
+        // 2.5초보다 훨씬 짧아 그사이 문구가 또 넘어가지 않는다.
+        await tester.pumpAndSettle();
+        seen.add(shownCopy(tester));
+      }
+      // 모든 문구를 한 번씩 거쳐 처음 문구로 돌아온다.
+      expect(seen, AppLoadingScreen.copies.toSet());
+      expect(shownCopy(tester), first);
+      // 기다림이 끝나면 문구 타이머도 멈춘다(남은 타이머가 있으면 테스트가 실패한다).
+      await tester.pumpWidget(_app(const SizedBox()));
     });
 
     // iOS 런치 화면이 같은 크기의 불꽃이 그림을 화면 한가운데 둔다. 여기서
     // 자리나 크기가 달라지면 런치 화면에서 넘어올 때 불꽃이가 튄다.
-    testWidgets('불꽃이는 처음부터 화면 한가운데, 런치 화면과 같은 크기', (tester) async {
+    testWidgets('불꽃이 몸통은 처음부터 화면 한가운데, 런치 화면과 같은 크기', (tester) async {
       await tester.pumpWidget(_app(const AppLoadingScreen()));
       final mascot = find.byType(FlameMascot);
       final screen = tester.getSize(find.byType(Scaffold));
+      // 상자는 몸통이 가운데 오도록 올라가 있다.
+      final box = tester.getCenter(mascot);
+      expect(box.dx, screen.width / 2);
       expect(
-        tester.getCenter(mascot),
-        Offset(screen.width / 2, screen.height / 2),
+        box.dy + AppLoadingScreen.mascotLift,
+        closeTo(screen.height / 2, 0.01),
       );
       expect(
         tester.getSize(mascot),
@@ -740,8 +773,22 @@ void main() {
       );
       final widget = tester.widget<FlameMascot>(mascot);
       expect(widget.state, AppLoadingScreen.mascotState);
-      // 바탕이 밝아 Zzz 를 잉크색으로 그린다(런치 화면 그림과 같은 설정).
+      // 밝은 바탕용으로 그린다(런치 화면 그림과 같은 설정).
       expect(widget.onLightSurface, isTrue);
+    });
+
+    // 런치 화면 그림도 같은 거리만큼 올라가 있어야 넘어갈 때 불꽃이가 튀지 않는다.
+    test('런치 화면 그림은 로딩 화면 불꽃이와 같은 거리만큼 올라가 있다', () {
+      final storyboard = File(
+        'ios/Runner/Base.lproj/LaunchScreen.storyboard',
+      ).readAsStringSync();
+      final centerY = RegExp(
+        r'<constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY"[^>]*>',
+      ).firstMatch(storyboard)![0]!;
+      final constant = double.parse(
+        RegExp(r'constant="([-0-9.]+)"').firstMatch(centerY)?[1] ?? '0',
+      );
+      expect(constant, closeTo(-AppLoadingScreen.mascotLift, 0.01));
     });
 
     testWidgets('문구가 나타나도, 글자를 키워도 불꽃이는 움직이지 않는다', (tester) async {
