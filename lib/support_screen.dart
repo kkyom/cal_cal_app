@@ -3,35 +3,35 @@ import 'package:flutter/services.dart';
 
 import 'responsive_content.dart';
 import 'support_service.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 메일 앱을 열지 못했을 때 이메일 주소를 안내하는 공통 다이얼로그.
 Future<void> showSupportFallbackDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('메일 앱을 열 수 없어요'),
-      content: const Text(
-        '아래 주소로 문의해 주세요.\n\n${SupportService.supportEmail}',
-      ),
+    builder: (ctx) => AppDialog(
+      title: '메일 앱을 열 수 없어요',
+      message: '아래 주소로 문의해 주세요.\n\n${SupportService.supportEmail}',
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '닫기',
+          variant: AppDialogActionVariant.neutral,
+          onPressed: () => Navigator.pop(ctx),
+        ),
+        AppDialogAction(
+          label: '주소 복사',
           onPressed: () {
             Clipboard.setData(
               const ClipboardData(text: SupportService.supportEmail),
             );
             Navigator.pop(ctx);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('이메일 주소를 복사했어요.')),
+            showAppToast(
+              context,
+              '이메일 주소를 복사했어요',
+              kind: AppToastKind.success,
             );
           },
-          child: const Text('주소 복사'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('확인'),
         ),
       ],
     ),
@@ -71,7 +71,7 @@ class SupportReportButton extends StatelessWidget {
       ),
       icon: const Icon(Icons.error_outline, size: 18),
       label: const Text('오류 신고'),
-      style: TextButton.styleFrom(foregroundColor: _primaryColor),
+      style: TextButton.styleFrom(foregroundColor: AppColors.brandPrimary),
     );
   }
 }
@@ -84,14 +84,9 @@ class SupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
         title: const Text(
           '문의 및 피드백',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
       ),
       body: ResponsiveContent(
@@ -100,7 +95,7 @@ class SupportScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(
                 Icons.mail_outline,
-                color: _primaryColor,
+                color: AppColors.brandPrimary,
               ),
               title: const Text(
                 '문의하기',
@@ -108,7 +103,7 @@ class SupportScreen extends StatelessWidget {
               ),
               subtitle: const Text(
                 '기능 제안, 사용 중 궁금한 점',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: AppFontSize.small),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => composeSupportMail(context, SupportTopic.inquiry),
@@ -117,7 +112,7 @@ class SupportScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(
                 Icons.bug_report_outlined,
-                color: _primaryColor,
+                color: AppColors.brandPrimary,
               ),
               title: const Text(
                 '오류 신고하기',
@@ -125,7 +120,7 @@ class SupportScreen extends StatelessWidget {
               ),
               subtitle: const Text(
                 '검색이 안 되거나 값이 이상할 때',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: AppFontSize.small),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => composeSupportMail(context, SupportTopic.bug),
@@ -137,7 +132,7 @@ class SupportScreen extends StatelessWidget {
                 '메일 앱이 열리면서 앱 버전·기기 정보·사용자 식별자가 본문에 자동으로 '
                 '채워져요. 문제를 빠르게 확인하는 데만 쓰이며, 원하지 않으면 지우고 '
                 '보내도 됩니다.',
-                style: TextStyle(fontSize: 12, color: Colors.black45, height: 1.5),
+                style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textTertiary, height: 1.5),
               ),
             ),
           ],

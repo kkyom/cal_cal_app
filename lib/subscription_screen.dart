@@ -2,20 +2,23 @@
 // TODO: 결제 재도입 시 아래 주석 해제 + pubspec.yaml의 in_app_purchase 의존성 복구
 // + 이 화면으로 이동하던 진입점(calorie_dashboard.dart의 Pro 배지, food_search_screen.dart의
 //   무료 인식 소진 안내) 주석도 함께 복구할 것.
+// + 복구 시 디자인 규칙(docs/DESIGN_RULES.md)에 맞출 것: 상단 카드의 그라데이션(옛 남색
+//   #3F5F8B→#2C4870)·그림자를 brandPrimary 단색 평면으로 바꾸고, Colors.*·withValues·
+//   숫자 글자 크기를 토큰으로 옮긴다. Figma 시안은 아직 없다.
 /*
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'legal_links.dart';
 import 'responsive_content.dart';
 import 'subscription_service.dart';
+import 'theme/theme.dart';
 
 const Color _bgColor = Color(0xFFD9D9DF);
-const Color _primaryColor = Color(0xFF3F5F8B);
 const Color _ctaColor = Color(0xFF3B82F6);
 
 class _Feature {
@@ -72,7 +75,7 @@ Future<void> _openLegal(
 ) async {
   final ok = await open();
   if (!ok && context.mounted) {
-    showCenterToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.');
+    showAppToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
   }
 }
 
@@ -124,7 +127,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       await SubscriptionService.buyProMonthly(product);
     } catch (e) {
       if (mounted) {
-        showCenterToast(context, '결제를 시작할 수 없어요. 잠시 후 다시 시도해 주세요.');
+        showAppToast(context, '결제를 시작할 수 없어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
       }
     } finally {
       if (mounted) setState(() => _purchasing = false);
@@ -136,9 +139,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     setState(() => _restoring = true);
     try {
       await SubscriptionService.restorePurchases();
-      if (mounted) showCenterToast(context, '구매 내역을 확인하고 있어요');
+      if (mounted) showAppToast(context, '구매 내역을 확인하고 있어요');
     } catch (e) {
-      if (mounted) showCenterToast(context, '구매 복원에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      if (mounted) showAppToast(context, '구매 복원에 실패했어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
     } finally {
       if (mounted) setState(() => _restoring = false);
     }
@@ -150,11 +153,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       backgroundColor: _bgColor,
       appBar: AppBar(
         backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
         title: const Text(
           '구독',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
       ),
       body: SafeArea(
@@ -171,7 +171,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     horizontal: 24,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -179,7 +179,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: _primaryColor.withValues(alpha: 0.25),
+                        color: AppColors.brandPrimary25,
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                       ),
@@ -205,8 +205,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         '칼캘: 칼로리 캘린더 Pro',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.heavy,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -214,7 +214,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         '광고 없이, 더 똑똑하게 기록하세요',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 22,
+                          fontSize: AppFontSize.display,
                         ),
                       ),
                     ],
@@ -226,8 +226,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 const Text(
                   '구독하면 이런 기능들이 달라져요',
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                    fontSize: AppFontSize.body,
+                    fontWeight: AppFontWeight.bold,
                     color: Colors.black87,
                   ),
                 ),
@@ -249,8 +249,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     backgroundColor: _ctaColor,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
+                    minimumSize: const Size.fromHeight(
+                      AppSizes.primaryButtonHeight,
+                    ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
                     elevation: 2,
                   ),
@@ -272,8 +275,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               ? '지금은 구독할 수 없어요'
                               : '구독하기 · ${_product!.price}/월',
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontSize: AppFontSize.body,
+                            fontWeight: AppFontWeight.bold,
                           ),
                         ),
                 ),
@@ -290,44 +293,65 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 16,
-                  runSpacing: 8,
+                  runSpacing: 0,
                   children: [
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: _restoring ? null : _handleRestore,
-                      child: Text(
+                      child: SizedBox(
+                        height: AppSizes.minTouchCompact,
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
                         _restoring ? '복원 중...' : '구매복원',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           color: Colors.black45,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppFontWeight.semibold,
+                        ),
+                      ),
                         ),
                       ),
                     ),
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => _openLegal(
                         context,
                         LegalLinks.openTermsOfService,
                       ),
-                      child: const Text(
+                      child: const SizedBox(
+                        height: AppSizes.minTouchCompact,
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
                         '이용약관',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           color: Colors.black45,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppFontWeight.semibold,
+                        ),
+                      ),
                         ),
                       ),
                     ),
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => _openLegal(
                         context,
                         LegalLinks.openPrivacyPolicy,
                       ),
-                      child: const Text(
+                      child: const SizedBox(
+                        height: AppSizes.minTouchCompact,
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
                         '개인정보방침',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           color: Colors.black45,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppFontWeight.semibold,
+                        ),
+                      ),
                         ),
                       ),
                     ),
@@ -353,7 +377,7 @@ class _FeatureCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -369,7 +393,7 @@ class _FeatureCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: feature.color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Icon(feature.icon, color: feature.color, size: 22),
           ),
@@ -381,8 +405,8 @@ class _FeatureCard extends StatelessWidget {
                 Text(
                   feature.title,
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: AppFontSize.body,
+                    fontWeight: AppFontWeight.bold,
                     color: Colors.black87,
                   ),
                 ),
@@ -390,7 +414,7 @@ class _FeatureCard extends StatelessWidget {
                 Text(
                   feature.description,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.small,
                     color: Colors.black54,
                     height: 1.3,
                   ),
@@ -423,7 +447,7 @@ class _LegalBullet extends StatelessWidget {
           child: Text(
             text,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: AppFontSize.caption,
               color: Colors.black45,
               height: 1.4,
             ),

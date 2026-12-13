@@ -11,12 +11,7 @@ import 'models.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primary = Color(0xFF3F5F8B);
-const Color _borderColor = Color(0xFFE0E0E0);
-const Color _chipBorder = Color(0xFFDDE3EB);
-const Color _errorColor = Color(0xFFB3261E);
+import 'theme/theme.dart';
 
 /// 업로드 크기를 줄이면서 음식 형태는 충분히 보이는 크기.
 /// (영양성분표 스캔과 같은 값. Gemini 3 계열은 이미지당 고정 토큰이라
@@ -32,11 +27,7 @@ Future<ImageSource?> showFoodPhotoSourceSheet(
 ) {
   return showModalBottomSheet<ImageSource>(
     context: context,
-    backgroundColor: Colors.white,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => SafeArea(
       top: false,
       child: Padding(
@@ -51,7 +42,7 @@ Future<ImageSource?> showFoodPhotoSourceSheet(
                 height: 4,
                 decoration: BoxDecoration(
                   color: Colors.black12,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
             ),
@@ -62,8 +53,8 @@ Future<ImageSource?> showFoodPhotoSourceSheet(
                   child: Text(
                     '사진으로 기록하기',
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.title,
+                      fontWeight: AppFontWeight.heavy,
                       color: Colors.black87,
                     ),
                   ),
@@ -102,7 +93,7 @@ Future<ImageSource?> showFoodPhotoSourceSheet(
                   Expanded(
                     child: Text(
                       '음식이 잘 보이게 위에서 찍으면 더 정확해요',
-                      style: TextStyle(fontSize: 12, color: Colors.black45),
+                      style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textTertiary),
                     ),
                   ),
                 ],
@@ -368,11 +359,8 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     final entries = _busy || _error != null ? null : _entries;
     final showResult = entries != null;
     return Scaffold(
-      backgroundColor: _bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back_ios, size: 20),
@@ -382,11 +370,6 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         titleSpacing: 0,
         title: Text(
           showResult ? '분석 결과' : '사진 분석',
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: Colors.black87,
-          ),
         ),
       ),
       bottomNavigationBar: entries != null && entries.isNotEmpty
@@ -422,7 +405,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       ],
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: height == null
           ? AspectRatio(aspectRatio: 1, child: stack)
           : SizedBox(height: height, child: stack),
@@ -445,14 +428,14 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                   'AI가 음식을 분석하고 있어요',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontSize: AppFontSize.body,
+                    fontWeight: AppFontWeight.semibold,
                   ),
                 ),
                 SizedBox(height: 4),
                 Text(
                   '보통 5초 정도 걸려요',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
                 ),
               ],
             ),
@@ -460,10 +443,10 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         ),
         const SizedBox(height: 20),
         ClipRRect(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           child: LinearProgressIndicator(
             minHeight: 6,
-            color: _primary,
+            color: AppColors.brandPrimary,
             backgroundColor: Colors.black.withValues(alpha: 0.08),
           ),
         ),
@@ -471,9 +454,9 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         Text(
           '사진 속 음식 종류와 양을 추정하고 있어요',
           style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: Colors.black.withValues(alpha: 0.55),
+            fontSize: AppFontSize.small,
+            fontWeight: AppFontWeight.semibold,
+            color: AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: 12),
@@ -494,10 +477,12 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   Widget _buildRetakeButtons() {
     final disabled = _quotaExceeded;
     final style = OutlinedButton.styleFrom(
-      foregroundColor: _primary,
-      side: const BorderSide(color: _chipBorder),
+      foregroundColor: AppColors.brandPrimary,
+      side: const BorderSide(color: AppColors.borderChip),
+      // 반폭 버튼이라 글자(16)가 들어가도록 좌우 여백을 기본보다 줄인다.
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       minimumSize: const Size(0, 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
     );
     return Row(
       children: [
@@ -532,7 +517,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       children: [
         _photo(),
         const SizedBox(height: 16),
-        _Notice(icon: Icons.error_outline, text: _error!, color: _errorColor),
+        _Notice(icon: Icons.error_outline, text: _error!, color: AppColors.textDanger),
         const SizedBox(height: 16),
         if (_retriable) ...[
           FilledButton.icon(
@@ -540,10 +525,10 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
             icon: const Icon(Icons.refresh, size: 18),
             label: const Text('다시 시도'),
             style: FilledButton.styleFrom(
-              backgroundColor: _primary,
+              backgroundColor: AppColors.brandPrimary,
               minimumSize: const Size(0, 48),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
             ),
           ),
@@ -565,7 +550,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
           text: _removedAll
               ? '기록할 음식을 모두 지웠어요. 다시 찍거나 뒤로 가서 취소해 주세요.'
               : '사진에서 음식을 찾지 못했어요. 음식이 잘 보이게 다시 찍어 주세요.',
-          color: _primary,
+          color: AppColors.brandPrimary,
         ),
         const SizedBox(height: 16),
         _buildRetakeButtons(),
@@ -588,8 +573,8 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _borderColor, width: 1.2),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.borderDefault, width: 1.2),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -597,9 +582,9 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
               Text(
                 '이 사진의 예상 칼로리',
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black.withValues(alpha: 0.55),
+                  fontSize: AppFontSize.small,
+                  fontWeight: AppFontWeight.semibold,
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -609,14 +594,14 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                     TextSpan(
                       text: _fmt(kcal),
                       style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
+                        fontSize: AppFontSize.hero,
+                        fontWeight: AppFontWeight.bold,
                         color: Colors.black,
                       ),
                     ),
                     const TextSpan(
                       text: ' kcal',
-                      style: TextStyle(fontSize: 20, color: Colors.black45),
+                      style: TextStyle(fontSize: AppFontSize.headline, color: AppColors.textTertiary),
                     ),
                   ],
                 ),
@@ -626,7 +611,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 '탄 ${_fmt(sum((r) => r.netCarb))}g · '
                 '단 ${_fmt(sum((r) => r.protein))}g · '
                 '지 ${_fmt(sum((r) => r.fat))}g',
-                style: const TextStyle(fontSize: 13, color: Colors.black45),
+                style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -635,8 +620,8 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         Text(
           '인식된 음식 ${entries.length}개',
           style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontSize: AppFontSize.body,
+            fontWeight: AppFontWeight.semibold,
             color: Colors.black,
           ),
         ),
@@ -650,8 +635,8 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 20),
               decoration: BoxDecoration(
-                color: const Color(0xFFFF6B6B),
-                borderRadius: BorderRadius.circular(16),
+                color: AppColors.statusOver,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               child: const Icon(Icons.delete_outline, color: Colors.white),
             ),
@@ -666,14 +651,14 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         const _Notice(
           icon: Icons.info_outline,
           text: 'AI가 추정한 값이에요. 양이 다르면 연필을 눌러 고치고, 빼고 싶은 음식은 왼쪽으로 밀어 지워 주세요.',
-          color: _primary,
+          color: AppColors.brandPrimary,
         ),
         const SizedBox(height: 20),
         const Text(
           '어느 식사에 기록할까요?',
           style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontSize: AppFontSize.body,
+            fontWeight: AppFontWeight.semibold,
             color: Colors.black,
           ),
         ),
@@ -699,7 +684,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: const Border(top: BorderSide(color: _borderColor)),
+        border: const Border(top: BorderSide(color: AppColors.borderDefault)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
@@ -715,14 +700,14 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
           child: FilledButton(
             onPressed: _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: _primary,
+              backgroundColor: AppColors.brandPrimary,
               minimumSize: const Size.fromHeight(52),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+                fontSize: AppFontSize.body,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
             child: Text('${_selectedMeal.name}에 기록하기 · ${_fmt(kcal)} kcal'),
@@ -746,15 +731,15 @@ class _FoodResultTile extends StatelessWidget {
     String g(double v) => v.round().toString();
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onEdit,
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _borderColor, width: 1.2),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.borderDefault, width: 1.2),
           ),
           child: Row(
             children: [
@@ -765,8 +750,8 @@ class _FoodResultTile extends StatelessWidget {
                     Text(
                       r.name,
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.semibold,
                         color: Colors.black,
                       ),
                     ),
@@ -774,14 +759,14 @@ class _FoodResultTile extends StatelessWidget {
                     Text(
                       entry.amountLabel,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: AppFontSize.small,
                         color: Colors.black45,
                       ),
                     ),
                     Text(
                       '탄 ${g(r.netCarb)}g · 단 ${g(r.protein)}g · 지 ${g(r.fat)}g',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.small,
                         color: Colors.black45,
                       ),
                     ),
@@ -791,8 +776,8 @@ class _FoodResultTile extends StatelessWidget {
               Text(
                 '${g(r.kcal)} kcal',
                 style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontSize: AppFontSize.body,
+                  fontWeight: AppFontWeight.semibold,
                   color: Colors.black87,
                 ),
               ),
@@ -828,11 +813,11 @@ class _MealChip extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? _primary : Colors.white,
+        color: selected ? AppColors.brandPrimary : AppColors.bgSurface,
         shape: StadiumBorder(
           side: selected
               ? BorderSide.none
-              : const BorderSide(color: _chipBorder),
+              : const BorderSide(color: AppColors.borderChip),
         ),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -846,8 +831,8 @@ class _MealChip extends StatelessWidget {
                 child: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    fontSize: AppFontSize.body,
+                    fontWeight: selected ? AppFontWeight.bold : AppFontWeight.semibold,
                     color: selected ? Colors.white : Colors.black87,
                   ),
                 ),
@@ -874,7 +859,7 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -885,8 +870,8 @@ class _Notice extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontSize: AppFontSize.small,
+                fontWeight: AppFontWeight.semibold,
                 color: color,
                 height: 1.4,
               ),

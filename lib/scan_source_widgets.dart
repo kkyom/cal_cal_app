@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'nutrition_scan_quota.dart';
+import 'theme/theme.dart';
 
 /// 남은 무료 인식 횟수(또는 구독 중) 표시 칩.
 class ScanQuotaChip extends StatelessWidget {
@@ -20,15 +21,15 @@ class ScanQuotaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFF2196F3).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(999),
+        color: AppColors.accentBlue10,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF2196F3),
+          fontSize: AppFontSize.caption,
+          fontWeight: AppFontWeight.bold,
+          color: AppColors.accentBlue,
         ),
       ),
     );
@@ -53,10 +54,10 @@ class ScanSourceOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFF6F8FB),
-      borderRadius: BorderRadius.circular(14),
+      color: AppColors.bgFieldTint,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -68,9 +69,9 @@ class ScanSourceOption extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Icon(icon, color: const Color(0xFF2196F3), size: 20),
+                child: Icon(icon, color: AppColors.accentBlue, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -80,8 +81,8 @@ class ScanSourceOption extends StatelessWidget {
                     Text(
                       label,
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.bold,
                         color: Colors.black87,
                       ),
                     ),
@@ -89,9 +90,9 @@ class ScanSourceOption extends StatelessWidget {
                     Text(
                       description,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.small,
                         color: Colors.black45,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                   ],
@@ -121,8 +122,8 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF6F8FB),
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.bgFieldTint,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,11 +134,11 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(
                   Icons.bedtime_outlined,
-                  color: Color(0xFF2196F3),
+                  color: AppColors.accentBlue,
                   size: 18,
                 ),
               ),
@@ -149,8 +150,8 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
                     const Text(
                       '오늘 무료 인식을 모두 사용했어요',
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.bold,
                         color: Colors.black87,
                       ),
                     ),
@@ -158,9 +159,9 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
                     Text(
                       '내일 다시 $kFreeDailyScanLimit회 무료로 이용할 수 있어요',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.small,
                         color: Colors.black45,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                   ],
@@ -171,10 +172,10 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Material(
-          color: const Color(0xFF2196F3),
-          borderRadius: BorderRadius.circular(14),
+          color: AppColors.accentBlue,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             onTap: onSubscribeTap,
             child: const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
@@ -183,8 +184,8 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
                   '구독하고 기능 제한 없이 사용하기',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: AppFontSize.body,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
               ),

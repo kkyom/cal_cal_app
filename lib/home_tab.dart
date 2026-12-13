@@ -1,0 +1,186 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import 'models.dart';
+
+/// 홈(대시보드)에서 보고 있는 날짜. 하단 메뉴바 셸이 갖고 홈·캘린더 탭이 함께 쓴다.
+///
+/// 늘 날짜만(자정) 담는다. 시각이 섞이면 같은 날인데도 값이 달라져 리스너가
+/// 쓸데없이 불리고 "같은 날" 비교가 어긋난다.
+class SelectedDateNotifier extends ValueNotifier<DateTime> {
+  SelectedDateNotifier(DateTime day) : super(dateOnly(day));
+
+  static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  @override
+  set value(DateTime newValue) => super.value = dateOnly(newValue);
+
+  void goToToday() => value = DateTime.now();
+}
+
+/// 셸이 홈 탭에 시키는 일. 대시보드 State 가 구현해 [HomeTabController]에 붙인다.
+/// 기록은 모두 홈이 보고 있는 날짜에 들어간다.
+abstract interface class HomeTabActions {
+  /// 가운데 "기록" 칸: 기록 방법 시트를 연다.
+  Future<void> openRecordSheet();
+
+  /// 홈 화면 위젯의 사진 버튼: 사진으로 기록을 바로 시작한다.
+  Future<void> openPhotoRecord();
+
+  /// 마이 식단 탭에서 고른 음식을 식사를 골라 기록한다.
+  Future<void> recordFood(FoodRecord record, {required String method});
+
+  /// 홈 칸을 다시 눌렀을 때 맨 위로 올린다.
+  void scrollToTop();
+}
+
+/// 셸과 대시보드를 잇는다. 대시보드가 만들어지면 [attach], 사라지면 [detach] 한다.
+class HomeTabController {
+  HomeTabActions? _actions;
+
+  HomeTabActions? get actions => _actions;
+
+  void attach(HomeTabActions actions) => _actions = actions;
+
+  void detach(HomeTabActions actions) {
+    if (identical(_actions, actions)) _actions = null;
+  }
+}
+
+/// 홈 위에 떠도 홈을 "떠난" 것으로 치지 않는 창에 붙이는 route 이름.
+/// 대화창(`showDialog` 계열)은 이름 없이도 그렇게 본다. 대화창만 여는 작은
+/// 시트(식사 메뉴)처럼, 화면으로 이어지지 않는 창에 붙인다.
+const String homeQuietRouteName = 'home-quiet';
+
+/// 닫혀도 말풍선 문구를 넘기지 않는 창인지. 대화창·날짜·시각 고르는 창은 모두
+/// [RawDialogRoute]다.
+bool isHomeQuietRoute(Route<dynamic> route) =>
+    route is RawDialogRoute || route.settings.name == homeQuietRouteName;
+
+/// 앱 루트 Navigator 에 쌓인 route. [HomeReturnWatcher]가 홈을 가린 것이
+/// 대화창뿐인지 알려고 쓴다(`isCurrent`만으로는 대화창과 시트를 가를 수 없다).
+class AppRouteStack extends NavigatorObserver with ChangeNotifier {
+  final List<Route<dynamic>> _routes = [];
+
+  /// [route] 위에 [isHomeQuietRoute]가 아닌 route 가 있는지. [route]가 이 스택에
+  /// 없으면(관찰자를 붙이지 않은 Navigator) null.
+  bool? isCoveredByScreen(Route<dynamic> route) {
+    final i = _routes.indexOf(route);
+    if (i < 0) return null;
+    return _routes.skip(i + 1).any((r) => !isHomeQuietRoute(r));
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.add(route);
+    notifyListeners();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.remove(route);
+    notifyListeners();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.remove(route);
+    notifyListeners();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final i = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
+    if (i >= 0 && newRoute != null) {
+      _routes[i] = newRoute;
+    } else if (newRoute != null) {
+      _routes.add(newRoute);
+    }
+    notifyListeners();
+  }
+}
+
+/// 앱의 [MaterialApp.navigatorObservers]에 넣는 하나뿐인 관찰자.
+final AppRouteStack appRouteStack = AppRouteStack();
+
+/// 홈이 가려졌다가 다시 보이는 순간에 [onReturn]을 부르고, 이어서 [builder]로
+/// 다시 그린다. 다른 탭에 갔다가 홈 탭으로 돌아오거나, 홈 위에 연 화면·시트가
+/// 닫혔을 때다. 대화창처럼 [isHomeQuietRoute]인 창만 떴다 닫힌 것은 세지 않는다.
+///
+/// 셸은 보이지 않는 탭을 [TickerMode]로 끄고, [AppRouteStack]은 홈 위에 쌓인
+/// route 를 안다. 보임 여부는 빌드 때만 계산하므로 다시 그려지기만 하거나 앱이
+/// 백그라운드에서 돌아올 때는 바뀌지 않는다. 화면이 닫히자마자 다른 화면이
+/// 열리는(시트 → 검색) 경우는 한 프레임 안에서 끝나 돌아옴으로 치지 않는다.
+class HomeReturnWatcher extends StatefulWidget {
+  const HomeReturnWatcher({
+    super.key,
+    required this.onReturn,
+    required this.builder,
+    this.routes,
+  });
+
+  /// 상태를 바꾸지 말고 표시만 남긴다. 바로 뒤 [builder]가 그 표시를 읽는다.
+  final VoidCallback onReturn;
+  final WidgetBuilder builder;
+
+  /// 비우면 [appRouteStack]. 이 관찰자가 붙지 않은 Navigator 에서는 대화창도
+  /// 화면처럼 센다(홈 route 가 current 인지만 본다).
+  final AppRouteStack? routes;
+
+  @override
+  State<HomeReturnWatcher> createState() => _HomeReturnWatcherState();
+}
+
+class _HomeReturnWatcherState extends State<HomeReturnWatcher> {
+  bool? _visible;
+
+  AppRouteStack get _routes => widget.routes ?? appRouteStack;
+
+  @override
+  void initState() {
+    super.initState();
+    _routes.addListener(_onRoutesChanged);
+  }
+
+  @override
+  void didUpdateWidget(HomeReturnWatcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.routes ?? appRouteStack;
+    if (!identical(old, _routes)) {
+      old.removeListener(_onRoutesChanged);
+      _routes.addListener(_onRoutesChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _routes.removeListener(_onRoutesChanged);
+    super.dispose();
+  }
+
+  // route 가 바뀐 프레임에 다시 빌드해 보임 여부를 계산한다. 같은 프레임 안의
+  // 닫기 + 열기는 한 번의 빌드로 합쳐진다.
+  void _onRoutesChanged() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    final covered = route == null
+        ? false
+        : (_routes.isCoveredByScreen(route) ?? !route.isCurrent);
+    final visible = TickerMode.valuesOf(context).enabled && !covered;
+    if (_visible == false && visible) widget.onReturn();
+    _visible = visible;
+    return widget.builder(context);
+  }
+}

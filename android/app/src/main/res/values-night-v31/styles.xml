@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 다크 모드의 Android 12+ 시스템 스플래시. 앱은 밝은 테마만 쓰므로 바탕은
+         밝은 모드와 같은 앱 배경색이고 부모 테마도 밝은 쪽이다.
+         나머지는 values-night/styles.xml 과 같다. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/app_background</item>
+    </style>
+</resources>

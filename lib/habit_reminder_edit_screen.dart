@@ -3,10 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'models.dart';
 import 'responsive_content.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
-const Color _fieldBgColor = Color(0xFFEDEDED);
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 const List<String> _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -104,25 +102,14 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('알림 삭제'),
-        content: const Text('이 알림을 삭제할까요?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('삭제'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '알림 삭제',
+      message: '이 알림을 삭제할까요?',
+      confirmLabel: '삭제',
+      destructive: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       Navigator.of(context).pop(const HabitReminderDeleted());
     }
   }
@@ -138,14 +125,9 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
         title: Text(
           _isEditing ? '알림 수정' : '알림 추가',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         actions: [
           if (_isEditing)
@@ -164,67 +146,76 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 72, 20, 20),
                   children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _fieldBgColor,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
+                    AppTextField(
+                      label: '알림 이름',
+                      hint: '최대 15자',
+                      controller: _nameController,
+                      maxLength: 15,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    // 바로 위 이름 칸(AppTextField)과 한 묶음으로 보이도록 레이블·바탕·
+                    // 테두리·모서리·높이를 그 칸과 같게 둔다. 누르면 시간 선택 창이 뜬다.
+                    MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(
-                            Icons.edit_note_outlined,
-                            color: Colors.black45,
+                          Text(
+                            '시간',
+                            style: AppTextStyles.small.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: AppFontWeight.bold,
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _nameController,
-                              maxLength: 15,
-                              onChanged: (_) => setState(() {}),
-                              decoration: const InputDecoration(
-                                hintText: '알림 이름 (최대 15자)',
-                                counterText: '',
-                                border: InputBorder.none,
+                          const SizedBox(height: AppSpacing.xs),
+                          Material(
+                            color: AppColors.bgSurface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.md),
+                              side: const BorderSide(
+                                color: AppColors.borderDefault,
+                              ),
+                            ),
+                            child: InkWell(
+                              customBorder: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                              ),
+                              onTap: _pickTime,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: AppSizes.inputHeight,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.access_time_outlined,
+                                        size: AppSizes.iconMd,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          _timeLabel,
+                                          style: AppTextStyles.title.copyWith(
+                                            color: _time == null
+                                                ? AppColors.textMuted
+                                                : AppColors.textStrong,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Material(
-                      color: _fieldBgColor,
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: _pickTime,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 18,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.access_time_outlined,
-                                color: Colors.black45,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _timeLabel,
-                                style: TextStyle(
-                                  color: _time == null
-                                      ? Colors.black45
-                                      : Colors.black87,
-                                  fontWeight: _time == null
-                                      ? FontWeight.w400
-                                      : FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -232,8 +223,8 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                       '알림 받을 요일',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                        fontWeight: AppFontWeight.bold,
+                        fontSize: AppFontSize.body,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -242,20 +233,29 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                       children: List.generate(7, (i) {
                         final weekday = i + 1;
                         final selected = _weekdays.contains(weekday);
+                        // 7개가 폭 320 에 들어가야 해서 48 대신 44 로 탭 영역을 잡는다.
                         return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => _toggleWeekday(weekday),
-                          child: CircleAvatar(
-                            radius: 20,
-                            backgroundColor:
-                                selected ? _primaryColor : _fieldBgColor,
-                            child: Text(
-                              _weekdayLabels[i],
-                              style: TextStyle(
-                                color:
-                                    selected ? Colors.white : Colors.black54,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
+                          child: SizedBox.square(
+                            dimension: AppSizes.minTouchCompact,
+                            child: Center(
+                              child: CircleAvatar(
+                                radius: 20,
+                                backgroundColor: selected
+                                    ? AppColors.brandPrimary
+                                    : AppColors.bgField,
+                                child: Text(
+                                  _weekdayLabels[i],
+                                  style: TextStyle(
+                                    color: selected
+                                        ? AppColors.textOnDark
+                                        : AppColors.textSecondary,
+                                    fontWeight: selected
+                                        ? AppFontWeight.bold
+                                        : AppFontWeight.regular,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -272,16 +272,16 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                               : Icons.check_circle_outline,
                           size: 18,
                           color: _weekdays.length == 7
-                              ? _primaryColor
+                              ? AppColors.brandPrimary
                               : Colors.black38,
                         ),
                         label: Text(
                           '매일 받을래요',
                           style: TextStyle(
                             color: _weekdays.length == 7
-                                ? _primaryColor
+                                ? AppColors.brandPrimary
                                 : Colors.black45,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: AppFontWeight.semibold,
                           ),
                         ),
                       ),
@@ -293,19 +293,9 @@ class _HabitReminderEditScreenState extends State<HabitReminderEditScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 child: SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
+                  child: FilledButton(
                     onPressed: _isValid ? _submit : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      disabledBackgroundColor: _fieldBgColor,
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.black38,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      elevation: 0,
-                    ),
+                    style: AppButtonStyles.primaryCta,
                     child: Text(_isEditing ? '수정 완료' : '추가 완료'),
                   ),
                 ),
@@ -365,7 +355,7 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
     final valid = _parsed != null;
     return Dialog(
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
         child: Column(
@@ -374,7 +364,7 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
           children: [
             const Text(
               '알림 받을 시간',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              style: TextStyle(fontWeight: AppFontWeight.heavy, fontSize: AppFontSize.title),
             ),
             const SizedBox(height: 20),
             Row(
@@ -397,8 +387,8 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
                   child: Text(
                     ':',
                     style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppFontSize.display,
+                      fontWeight: AppFontWeight.bold,
                       color: Colors.black38,
                     ),
                   ),
@@ -423,7 +413,7 @@ class _TimeInputDialogState extends State<_TimeInputDialog> {
                 ),
                 TextButton(
                   onPressed: valid ? _confirm : null,
-                  style: TextButton.styleFrom(foregroundColor: _primaryColor),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.brandPrimary),
                   child: const Text('확인'),
                 ),
               ],
@@ -447,27 +437,31 @@ class _PeriodToggle extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 4),
       decoration: BoxDecoration(
-        color: _fieldBgColor,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.bgField,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         children: [
           for (final pm in const [false, true])
             GestureDetector(
               onTap: () => onChanged(pm),
+              behavior: HitTestBehavior.opaque,
               child: Container(
                 width: 52,
+                constraints: const BoxConstraints(
+                  minHeight: AppSizes.minTouchCompact,
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: isPm == pm ? _primaryColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
+                  color: isPm == pm ? AppColors.brandPrimary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   pm ? '오후' : '오전',
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontSize: AppFontSize.small,
+                    fontWeight: AppFontWeight.bold,
                     color: isPm == pm ? Colors.white : Colors.black45,
                   ),
                 ),
@@ -502,23 +496,23 @@ class _TimeField extends StatelessWidget {
           keyboardType: TextInputType.number,
           maxLength: 2,
           style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
+            fontSize: AppFontSize.display,
+            fontWeight: AppFontWeight.bold,
             color: Colors.black87,
           ),
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
             counterText: '',
             filled: true,
-            fillColor: _fieldBgColor,
+            fillColor: AppColors.bgField,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: _primaryColor, width: 1.6),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.6),
             ),
           ),
         ),
@@ -526,8 +520,8 @@ class _TimeField extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontSize: AppFontSize.caption,
+            fontWeight: AppFontWeight.semibold,
             color: Colors.black45,
           ),
         ),

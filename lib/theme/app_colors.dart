@@ -1,0 +1,296 @@
+import 'package:flutter/widgets.dart';
+
+/// 앱 전체 색상 토큰.
+///
+/// 이름은 Figma "칼캘 UI" 변수(`bg/app` → [bgApp])와 맞춘다. 화면 코드에서
+/// `Color(0x...)` 리터럴 대신 이 값을 쓴다. 모두 `const` 라서 `const TextStyle`,
+/// `const Icon` 안에서도 그대로 쓸 수 있다.
+///
+/// "Figma 변수 없음" 표시는 코드에 이미 쓰이던 값을 화면 변화 없이 옮기려고
+/// 만든 토큰이다. 이후 단계에서 Figma 변수로 합치거나 없앨 수 있다.
+abstract final class AppColors {
+  // --- 배경 ---
+
+  /// `bg/app`(= `navy/50`) 화면 바탕. 아주 옅은 남색 회색.
+  /// 런치 화면 색(iOS `LaunchScreen.storyboard`, Android `values/colors.xml`
+  /// `app_background`)과 같아야 앱을 켤 때 색이 바뀌지 않는다. 바꾸면 함께 바꾼다.
+  static const Color bgApp = Color(0xFFF5F7FB);
+
+  /// `bg/surface` 카드·시트·대화창 바탕.
+  static const Color bgSurface = Color(0xFFFFFFFF);
+
+  /// `bg/icon-tile` 식사 아이콘 같은 작은 타일 바탕.
+  static const Color bgIconTile = Color(0xFFF0F4FA);
+
+  /// 목록 행·보조 카드 바탕. Figma 변수 없음.
+  static const Color bgSubtle = Color(0xFFF8F8F8);
+
+  /// 회색 입력창 바탕(설정·알림 편집). Figma 변수 없음.
+  static const Color bgField = Color(0xFFEDEDED);
+
+  /// 연한 푸른 입력창 바탕(음식 검색 직접 입력). Figma 변수 없음.
+  static const Color bgFieldTint = Color(0xFFF6F8FB);
+
+  /// 선택된 항목 바탕(연한 파랑). Figma 변수 없음.
+  static const Color bgSelected = Color(0xFFEAF0FB);
+
+  /// 키보드 위 완료 바 바탕. Figma 변수 없음.
+  static const Color bgKeyboardBar = Color(0xFFE7ECF3);
+
+  // --- 브랜드 ---
+
+  /// `brand/primary`(= `navy/600`) 네이비. 주요 버튼·강조. 흰 글자 대비 6.37:1.
+  static const Color brandPrimary = Color(0xFF525D8B);
+
+  /// `brand/primary-tint` primary 10%. 알약 버튼 바탕.
+  static const Color brandPrimaryTint = Color(0x1A525D8B);
+
+  /// `brand/goal-calendar` 목표일 캘린더 머리 색.
+  static const Color brandGoalCalendar = Color(0xFF5B8DD6);
+
+  /// 강조용 밝은 파랑(검색 화면 추가 버튼 등). 매크로 단백질 색과 값은 같지만
+  /// 의미가 달라 따로 둔다. Figma 변수 없음.
+  static const Color accentBlue = Color(0xFF2196F3);
+
+  // --- 글자 ---
+
+  /// `text/primary`(= `ink/default`) 본문 기본. 흰 바탕 대비 15:1.
+  static const Color textPrimary = Color(0xFF212635);
+
+  /// `text/strong`(= `ink/default`) 목록 제목처럼 가장 진한 글자. 지금은
+  /// [textPrimary] 와 값이 같다(Figma 에서 둘 다 ink/default 를 가리킨다).
+  static const Color textStrong = Color(0xFF212635);
+
+  /// `text/secondary`(= `ink/muted`) 부제·보조 설명. 흰 바탕 5.54:1, [bgApp] 위 5.17:1.
+  static const Color textSecondary = Color(0xFF656875);
+
+  /// `text/tertiary`(= `ink/muted`) 단위·캡션. Figma 에서 secondary 와 합쳐져
+  /// 값이 같다. 화면 코드를 건드리지 않으려고 토큰은 남겨 둔다.
+  static const Color textTertiary = Color(0xFF656875);
+
+  /// `text/muted` 검정 38%. 비활성·자리표시.
+  static const Color textMuted = Color(0x61000000);
+
+  /// `text/on-dark` 어두운 바탕 위 글자.
+  static const Color textOnDark = Color(0xFFFFFFFF);
+
+  /// `text/on-dark-muted`(= `navy/300`) 어두운 바탕 위 흐린 글자.
+  static const Color textOnDarkMuted = Color(0xFFB5BDD8);
+
+  /// `text/macro-label`(= `navy/300`) 어두운 면 전용: 대시보드 카드의 머리줄·
+  /// "/ 목표 kcal"·매크로 수치처럼 흐린 글자. [flameNight] 대비 6.5:1.
+  static const Color textMacroLabel = Color(0xFFB5BDD8);
+
+  /// `text/danger` 밝은 면(흰색·회색 바탕) 위의 오류 문구와 파괴적 동작(삭제
+  /// 글자·삭제 아이콘). 흰 바탕 대비 약 10:1 로 글자에 쓸 수 있다.
+  /// 어두운 면·진행 바의 "초과" 표시는 [statusOver] 를 쓴다.
+  static const Color textDanger = Color(0xFFB3261E);
+
+  /// `v2/ink`(= `ink/default`) 큰 제목·안내 화면 제목. [textPrimary] 와 값이 같다.
+  static const Color textInk = Color(0xFF212635);
+
+  /// 대화창 취소 버튼처럼 중립 동작 글자(보통 80% 로 흐리게 쓴다). Figma 변수 없음.
+  static const Color textNeutralAction = Color(0xFF767474);
+
+  /// 빈 목록 안내 문구처럼 아주 흐린 글자. Figma 변수 없음.
+  static const Color textPlaceholder = Color(0xFFBBBBBB);
+
+  /// 설정 화면의 흐린 값 글자. Figma 변수 없음.
+  static const Color textFaint = Color(0xFFB0B0B0);
+
+  /// 남은 횟수 같은 푸른 회색 안내 글자. Figma 변수 없음.
+  static const Color textHintCool = Color(0xFF8A8F98);
+
+  /// 일부만 인식했을 때 같은 주의 문구(짙은 황토색, 흰 바탕 대비 4.5:1 이상).
+  /// Figma 변수 없음.
+  static const Color textWarning = Color(0xFF9A6700);
+
+  /// 비활성 글자·아이콘(검정 26%). Figma 변수 없음.
+  static const Color textDisabled = Color(0x42000000);
+
+  /// 회색 보조 글자(불투명). 영양성분 "먹은양" 같은 중립 라벨. Figma 변수 없음.
+  static const Color textNeutral = Color(0xFF757575);
+
+  // --- 매크로 (v3 차가운 세 색) ---
+  // 바탕 밝기에 따라 두 벌을 쓴다. 같은 영양소는 어느 화면이든 같은 색 계열이다.
+
+  /// `v3/macro-carb-on-light` 흰·회색 바탕 위 탄수화물 막대·점.
+  /// 흰 바탕 대비 4.06:1 이라 **글자에 쓰지 않는다**(그래픽 3:1 만 통과).
+  static const Color macroCarbOnLight = Color(0xFF2A86B5);
+
+  /// `v3/macro-protein-on-light` 흰·회색 바탕 위 단백질 막대·점.
+  static const Color macroProteinOnLight = Color(0xFF5B45D6);
+
+  /// `v3/macro-fat-on-light` 흰·회색 바탕 위 지방 막대·점.
+  static const Color macroFatOnLight = Color(0xFF1A7663);
+
+  /// `v3/macro-carb-on-dark` 어두운 면 전용([flameNight] 카드). 흰 바탕에 쓰지 않는다.
+  static const Color macroCarbOnDark = Color(0xFFCFECFA);
+
+  /// `v3/macro-protein-on-dark` 어두운 면 전용.
+  static const Color macroProteinOnDark = Color(0xFFB3A6FF);
+
+  /// `v3/macro-fat-on-dark` 어두운 면 전용.
+  static const Color macroFatOnDark = Color(0xFF79DDC4);
+
+  /// 식이섬유(직접 기록 입력 카드). Figma 변수 없음.
+  static const Color macroFiber = Color(0xFF8D6E63);
+
+  // --- 불꽃이(마스코트)·대시보드 카드 ---
+
+  /// `flame/night` 대시보드 카드 바탕(밤색). 이 위에 얹는 색은 "어두운 면 전용"
+  /// 토큰([textOnDark], [textMacroLabel], [navyRaised], [macroTrack],
+  /// `macro*OnDark`)만 쓴다.
+  static const Color flameNight = Color(0xFF26335F);
+
+  /// `flame/body` 불꽃이 몸통·Flame Mark 불꽃. 다른 용도로 쓰지 않는다.
+  static const Color flameBody = Color(0xFFFFA93A);
+
+  /// `flame/ink` 불꽃이 얼굴(눈·입)과 깃발 칸.
+  static const Color flameInk = Color(0xFF2A2550);
+
+  /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
+  static const Color flameProp = Color(0xFFFFFFFF);
+
+  /// `flame/cushion` "기록 전" 불꽃이가 앉은 쿠션.
+  static const Color flameCushion = Color(0xFFD9E0F5);
+
+  /// `flame/empty-dot` Flame Mark "기록 없음" 점.
+  static const Color flameEmptyDot = Color(0xFFA9B4C2);
+
+  /// Flame Mark "기록 없음"·"앞으로 올 날" 원 바탕. Figma 변수 없음(시안 값 #EAEEF3).
+  static const Color flameEmptyTile = Color(0xFFEAEEF3);
+
+  /// `v2/navy-raised`(= `navy/500`) 어두운 면 전용 한 단계 밝은 면: 카드의
+  /// 말풍선·목표 수정 알약. 흰 글자 대비 4.83:1.
+  static const Color navyRaised = Color(0xFF65709C);
+
+  /// `v3/macro-track`(= `navy/700`) 어두운 면 전용: 카드의 매크로 막대 바탕.
+  /// 글자를 얹지 않는다. 그 위 `macro*OnDark` 막대 대비 3.5:1 이상.
+  static const Color macroTrack = Color(0xFF48537C);
+
+  // --- 상태 ---
+
+  /// `status/remain` 남은 칼로리(민트).
+  static const Color statusRemain = Color(0xFF5FE0A6);
+
+  /// `status/over` 목표 초과(코랄). 진행 바, 네이비 카드 같은 어두운 면 위
+  /// 수치, 흰 글자를 얹는 삭제 배경처럼 "면"으로만 쓴다. 흰 바탕 대비가 약
+  /// 3:1 이라 밝은 면 위 글자·아이콘에는 [textDanger] 를 쓴다.
+  static const Color statusOver = Color(0xFFFF6B6B);
+
+  /// 성공·사용 가능 표시(초록). Figma 변수 없음.
+  static const Color statusSuccess = Color(0xFF4CAF50);
+
+  /// 즐겨찾기 별. Figma 변수 없음.
+  static const Color accentStar = Color(0xFFFFC107);
+
+  // --- 테두리 ---
+
+  /// `border/default` 카드·입력창 테두리.
+  static const Color borderDefault = Color(0xFFE0E0E0);
+
+  /// 목록 행·구분선처럼 더 옅은 테두리. Figma 변수 없음.
+  static const Color borderSubtle = Color(0xFFEEEEEE);
+
+  /// 소셜 로그인 버튼처럼 조금 진한 테두리. Figma 변수 없음.
+  static const Color borderStrong = Color(0xFFDDDDDD);
+
+  /// 칩 테두리(푸른 회색). Figma 변수 없음.
+  static const Color borderChip = Color(0xFFDDE3EB);
+
+  /// 아주 옅은 테두리·손잡이(검정 12%). Figma 변수 없음.
+  static const Color borderFaint = Color(0x1F000000);
+
+  /// `v2/divider` 하단 메뉴바 윗선처럼 면과 면을 가르는 1px 선.
+  static const Color divider = Color(0xFFE3E7ED);
+
+  /// 어두운 면 위 구분선(흰색 24%). Figma 변수 없음.
+  static const Color dividerOnDark = Color(0x3DFFFFFF);
+
+  /// 빈 목록 안내의 큰 아이콘. Figma 변수 없음.
+  static const Color iconEmptyState = Color(0xFFDDDDDD);
+
+  /// 사진 자리표시 같은 중립 회색 면. Figma 변수 없음.
+  static const Color fillPlaceholder = Color(0xFFE2E5EA);
+
+  // --- 반투명 변형 ---
+  // 화면 코드에서 `.withValues(alpha: ...)` 를 직접 붙이지 않도록 자주 쓰는
+  // 조합을 미리 만들어 둔다. 이름 끝 숫자는 불투명도(%).
+
+  /// 처리 중 화면을 덮는 막(검정 20%).
+  static const Color scrimLight = Color(0x33000000);
+
+  /// 오프라인·업데이트 안내의 큰 아이콘(브랜드 85%).
+  static const Color brandPrimary85 = Color(0xD9525D8B);
+
+  /// 아바타·원형 아이콘 바탕(브랜드 12%).
+  static const Color brandPrimary12 = Color(0x1F525D8B);
+
+  /// 아주 옅은 브랜드 바탕(브랜드 8%). 달력 이동 버튼.
+  static const Color brandPrimary8 = Color(0x14525D8B);
+
+  /// 보조 버튼 테두리(브랜드 45%).
+  static const Color brandPrimary45 = Color(0x73525D8B);
+
+  /// 비활성 주요 버튼 바탕(브랜드 40%).
+  static const Color brandPrimary40 = Color(0x66525D8B);
+
+  /// 페이지 점의 비활성(브랜드 25%).
+  static const Color brandPrimary25 = Color(0x40525D8B);
+
+  /// 대화창 확인 글자(브랜드 80%).
+  static const Color brandPrimary80 = Color(0xCC525D8B);
+
+  /// 대화창 취소 글자([textNeutralAction] 80%).
+  static const Color textNeutralAction80 = Color(0xCC767474);
+
+  /// 스캔 안내 칩 바탕([accentBlue] 10%).
+  static const Color accentBlue10 = Color(0x1A2196F3);
+
+  /// 어두운 면 위 반투명 흰 면(18%). 원형 아이콘 바탕·배지.
+  static const Color onDarkFill18 = Color(0x2EFFFFFF);
+
+  /// 어두운 면 위 흐린 흰 글자(80%).
+  static const Color textOnDark80 = Color(0xCCFFFFFF);
+
+  // --- 달력 ---
+
+  /// 달력 일요일 글자. Figma 변수 없음.
+  static const Color calendarSunday = Color(0xFFE0685C);
+
+  /// 달력 토요일 글자. Figma 변수 없음.
+  static const Color calendarSaturday = Color(0xFF5C86C9);
+
+  // --- 외부 브랜드 ---
+  // 각 서비스의 브랜드 가이드 색. 우리 팔레트가 아니라 바꾸지 않는다.
+
+  /// 카카오 로그인 버튼 노랑.
+  static const Color kakaoYellow = Color(0xFFFEE500);
+
+  /// Google "G" 파랑.
+  static const Color googleBlue = Color(0xFF4285F4);
+
+  /// 로그인 제공자를 모를 때의 회색 배지 바탕. Figma 변수 없음.
+  static const Color bgBadgeNeutral = Color(0xFFE8E8E8);
+
+  // --- 공용 컴포넌트(토스트·확인 창) ---
+
+  /// `bg/inverse`(= `navy/950`) 토스트 같은 가장 짙은 남색 면. 흰 글자 대비 15:1.
+  static const Color bgInverse = Color(0xFF1D2443);
+
+  /// `v2/neutral-button` 확인 창의 취소처럼 중립 버튼 면.
+  static const Color bgNeutralButton = Color(0xFFEEF1F5);
+
+  /// `v2/danger` 삭제·탈퇴처럼 되돌릴 수 없는 동작 버튼의 면(흰 글자 대비 4.55:1).
+  /// [statusOver] 는 흰 글자 대비가 약 3:1 이라 버튼 면으로 쓰지 않는다.
+  static const Color dangerFill = Color(0xFFD93A3F);
+
+  /// [bgInverse] 위 성공 아이콘(민트). Figma 는 `status/remain` 을 쓰지만
+  /// "남은 칼로리" 뜻과 섞이지 않게 따로 둔다.
+  static const Color onInverseSuccess = Color(0xFF5FE0A6);
+
+  /// [bgInverse] 위 오류 아이콘(코랄). Figma 는 `status/over` 를 쓰지만
+  /// "목표 초과" 뜻과 섞이지 않게 따로 둔다.
+  static const Color onInverseDanger = Color(0xFFFF6B6B);
+}

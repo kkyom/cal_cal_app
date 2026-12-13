@@ -6,9 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'center_toast.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'widgets/widgets.dart';
+import 'theme/theme.dart';
 
 /// 강제 업데이트에 쓰는 Remote Config 키.
 ///
@@ -64,11 +63,18 @@ class ForceUpdateService {
     }();
   }
 
-  /// 업데이트가 필요하면 정보를, 아니면 null 을 돌려준다.
+  /// 서버에서 새 값을 받아(최대 6초) 판단한다. 업데이트가 필요하면 정보를,
+  /// 아니면 null 을 돌려준다.
   ///
   /// 가져오기에 실패하면 마지막으로 받아 둔 값으로 판단하고, 그것도 없으면
   /// 앱을 막지 않는다(Remote Config 장애로 모든 사용자가 갇히지 않게).
-  static Future<ForceUpdateInfo?> check() async {
+  static Future<ForceUpdateInfo?> check() => _check(fetch: true);
+
+  /// 네트워크를 기다리지 않고, 기기에 받아 둔 값만으로 바로 판단한다. 앱을 켤
+  /// 때 첫 화면을 막지 않으려고 쓴다. 새 값은 [check]가 뒤에서 받는다.
+  static Future<ForceUpdateInfo?> checkCached() => _check(fetch: false);
+
+  static Future<ForceUpdateInfo?> _check({required bool fetch}) async {
     if (kIsWeb) return null;
     final String minKey;
     final String urlKey;
@@ -87,10 +93,15 @@ class ForceUpdateService {
       final rc = FirebaseRemoteConfig.instance;
       try {
         await _ensureSetup(rc);
-        await rc.fetchAndActivate().timeout(const Duration(seconds: 6));
+        if (fetch) {
+          await rc.fetchAndActivate().timeout(const Duration(seconds: 6));
+        } else {
+          // 지난번에 받아 두고 아직 적용하지 않은 값이 있으면 적용한다(기기 안 작업).
+          await rc.activate();
+        }
       } catch (e) {
         _setup = null;
-        debugPrint('강제 업데이트: Remote Config 가져오기 실패(저장된 값 사용): $e');
+        debugPrint('강제 업데이트: Remote Config 준비 실패(저장된 값 사용): $e');
       }
 
       final minVersion = rc.getString(minKey).trim();
@@ -138,11 +149,33 @@ bool isVersionLower(String current, String minimum) {
 
 /// 최소 버전보다 낮은 앱이면 본문 대신 업데이트 화면을 보여 준다.
 ///
-/// 앱을 켤 때와 백그라운드에서 돌아올 때마다 확인한다.
+/// 앱을 켤 때는 서버 값을 [startWait]까지만 기다린다. 보통 그 안에 와서
+/// 업데이트가 필요한 빌드는 본문(AuthGate·Firestore)보다 먼저 막힌다. 넘으면
+/// 기기에 받아 둔 값으로 들여보내고, 서버 값이 오는 대로 다시 판단한다.
+/// 백그라운드에서 돌아올 때마다 서버 값으로 다시 확인한다.
+///
+/// 본문을 보여 준 뒤에 업데이트가 필요해지면, 그사이 연 화면·대화창 밑에
+/// 업데이트 화면이 깔리지 않도록 첫 화면까지 닫는다.
 class ForceUpdateGate extends StatefulWidget {
-  const ForceUpdateGate({super.key, required this.child});
+  const ForceUpdateGate({
+    super.key,
+    required this.child,
+    this.checkFresh,
+    this.checkCached,
+  });
 
   final Widget child;
+
+  /// 테스트에서 서버 확인 대신 쓸 함수. null 이면 [ForceUpdateService.check].
+  final Future<ForceUpdateInfo?> Function()? checkFresh;
+
+  /// 테스트에서 받아 둔 값 확인 대신 쓸 함수. null 이면
+  /// [ForceUpdateService.checkCached].
+  final Future<ForceUpdateInfo?> Function()? checkCached;
+
+  /// 앱을 켤 때 서버 값을 기다리는 최대 시간. 원래는 최대 6초를 다 기다려 첫
+  /// 화면이 늦었고, 안 기다리면 막아야 할 빌드가 Firestore 를 먼저 쓴다.
+  static const Duration startWait = Duration(milliseconds: 1500);
 
   @override
   State<ForceUpdateGate> createState() => _ForceUpdateGateState();
@@ -151,14 +184,41 @@ class ForceUpdateGate extends StatefulWidget {
 class _ForceUpdateGateState extends State<ForceUpdateGate>
     with WidgetsBindingObserver {
   bool _checking = true;
+
+  /// 서버 확인이 진행 중이면 true. 시작 확인은 끝까지(늦은 서버 값까지) 잡고
+  /// 있어서, 그사이 복귀 확인이 겹쳐 결과 순서가 뒤섞이지 않는다.
   bool _inFlight = false;
   ForceUpdateInfo? _update;
+
+  Future<ForceUpdateInfo?> _fresh() =>
+      (widget.checkFresh ?? ForceUpdateService.check)();
+
+  Future<ForceUpdateInfo?> _cached() =>
+      (widget.checkCached ?? ForceUpdateService.checkCached)();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _check();
+    _start();
+  }
+
+  Future<void> _start() async {
+    _inFlight = true;
+    try {
+      final fresh = _fresh();
+      try {
+        _apply(await fresh.timeout(ForceUpdateGate.startWait));
+        return;
+      } on TimeoutException {
+        _apply(await _cached());
+      }
+      // 받아 둔 값을 읽는 사이 서버 값이 이미 왔다면 이 await 은 바로 이어져,
+      // 옛 값은 한 프레임도 그려지지 않고 서버 값으로 바뀐다.
+      _apply(await fresh);
+    } finally {
+      _inFlight = false;
+    }
   }
 
   @override
@@ -176,25 +236,27 @@ class _ForceUpdateGateState extends State<ForceUpdateGate>
     if (_inFlight) return;
     _inFlight = true;
     try {
-      final update = await ForceUpdateService.check();
-      if (!mounted) return;
-      setState(() {
-        _update = update;
-        _checking = false;
-      });
+      _apply(await _fresh());
     } finally {
       _inFlight = false;
     }
   }
 
+  void _apply(ForceUpdateInfo? update) {
+    if (!mounted) return;
+    final showingChild = !_checking && _update == null;
+    setState(() {
+      _update = update;
+      _checking = false;
+    });
+    if (update != null && showingChild) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_checking) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF2F2F2),
-        body: Center(child: CircularProgressIndicator(color: _primaryColor)),
-      );
-    }
+    if (_checking) return const AppLoadingScreen();
     final update = _update;
     if (update != null) return ForceUpdateScreen(info: update);
     return widget.child;
@@ -221,7 +283,7 @@ class ForceUpdateScreen extends StatelessWidget {
       }
     }
     if (!opened && context.mounted) {
-      showCenterToast(context, '스토어에서 \'칼캘\'을 검색해 업데이트해 주세요.');
+      showAppToast(context, '스토어에서 \'칼캘\'을 검색해 업데이트해 주세요');
     }
   }
 
@@ -235,7 +297,6 @@ class ForceUpdateScreen extends StatelessWidget {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF2F2F2),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -248,16 +309,16 @@ class ForceUpdateScreen extends StatelessWidget {
                     Icon(
                       Icons.system_update_rounded,
                       size: 64,
-                      color: _primaryColor.withValues(alpha: 0.85),
+                      color: AppColors.brandPrimary85,
                     ),
                     const SizedBox(height: 20),
                     const Text(
                       '업데이트가 필요해요',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2D3D),
+                        fontSize: AppFontSize.display,
+                        fontWeight: AppFontWeight.heavy,
+                        color: AppColors.textInk,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -265,9 +326,9 @@ class ForceUpdateScreen extends StatelessWidget {
                       message,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppFontSize.small,
                         height: 1.5,
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -275,15 +336,18 @@ class ForceUpdateScreen extends StatelessWidget {
                       width: double.infinity,
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: _primaryColor,
+                          backgroundColor: AppColors.brandPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 14),
+                          minimumSize: const Size.fromHeight(
+                            AppSizes.primaryButtonHeight,
+                          ),
                         ),
                         onPressed: () => _openStore(context),
                         child: const Text(
                           '업데이트하기',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontSize: AppFontSize.body,
+                            fontWeight: AppFontWeight.bold,
                           ),
                         ),
                       ),

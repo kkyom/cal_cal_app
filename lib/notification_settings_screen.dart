@@ -1,14 +1,12 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'habit_reminder_list_screen.dart';
 import 'push_notification_service.dart';
 import 'responsive_content.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 /// 설정 > 알림 설정. 매일 저녁 8시 고정 리마인더와, 사용자가 직접 여러 개
 /// 추가하는 습관 알림 목록으로 진입하는 메뉴를 보여준다.
@@ -45,7 +43,7 @@ class _NotificationSettingsScreenState
       if (!granted) {
         setState(() => _dailyEnabled = false);
         FirestoreService.saveDailyReminderEnabled(false);
-        showCenterToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.');
+        showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요', kind: AppToastKind.error);
         return;
       }
       FirestoreService.saveDailyReminderEnabled(true);
@@ -55,7 +53,7 @@ class _NotificationSettingsScreenState
       }
       if (!mounted) return;
       setState(() => _dailyEnabled = !value);
-      showCenterToast(context, '알림 설정을 변경하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      showAppToast(context, '알림 설정을 변경하지 못했어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
     } finally {
       if (mounted) setState(() => _dailyBusy = false);
     }
@@ -70,14 +68,9 @@ class _NotificationSettingsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
         title: const Text(
           '알림 설정',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
       ),
       body: ResponsiveContent(
@@ -86,7 +79,7 @@ class _NotificationSettingsScreenState
             SwitchListTile(
               secondary: const Icon(
                 Icons.notifications_outlined,
-                color: _primaryColor,
+                color: AppColors.brandPrimary,
               ),
               title: const Text(
                 '하루 기록 리마인더',
@@ -94,9 +87,9 @@ class _NotificationSettingsScreenState
               ),
               subtitle: const Text(
                 '매일 저녁 8시, 식단 기록을 안 했으면 알려드려요',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
               ),
-              activeThumbColor: _primaryColor,
+              activeThumbColor: AppColors.brandPrimary,
               value: _dailyEnabled,
               onChanged: _dailyBusy ? null : _toggleDailyReminder,
             ),
@@ -104,7 +97,7 @@ class _NotificationSettingsScreenState
             ListTile(
               leading: const Icon(
                 Icons.checklist_outlined,
-                color: _primaryColor,
+                color: AppColors.brandPrimary,
               ),
               title: const Text(
                 '직접 알림 설정하기',
@@ -112,7 +105,7 @@ class _NotificationSettingsScreenState
               ),
               subtitle: const Text(
                 '식단 기록, 영양제 먹기, 운동 등 내 습관에 맞는 알림을 직접 설정해요',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: _openHabitReminders,

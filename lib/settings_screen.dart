@@ -8,16 +8,12 @@ import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
-import 'help_tutorial_screen.dart';
 import 'legal_policy_screen.dart';
 import 'notification_settings_screen.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
-const Color _mutedTextColor = Color(0xFFB0B0B0);
-const Color _fieldBgColor = Color(0xFFEDEDED);
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 대시보드에서 진입하는 설정 화면. 로그아웃 / 회원 탈퇴를 제공한다.
 class SettingsScreen extends StatefulWidget {
@@ -83,14 +79,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() {});
     } on NicknameTakenException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이미 사용 중인 닉네임이에요.')),
-      );
+      showAppToast(context, '이미 사용 중인 닉네임이에요', kind: AppToastKind.error);
     } catch (e) {
       debugPrint('닉네임 수정 실패: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요.')),
+      showAppToast(
+        context,
+        '닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요',
+        kind: AppToastKind.error,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -100,24 +96,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 로그아웃 확인 다이얼로그: 확인 시 세션을 종료하고 루트 화면으로 돌아간다.
   Future<void> _confirmSignOut() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('로그아웃'),
-        content: const Text('로그아웃 하시겠어요?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('로그아웃'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '로그아웃',
+      message: '로그아웃할까요?',
+      confirmLabel: '로그아웃',
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await AuthService.signOut();
     if (mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -182,42 +167,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _openHelpTutorial() {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Center(
-        child: HelpTutorialScreen(onFinish: () => Navigator.of(ctx).pop()),
-      ),
-    );
-  }
-
   /// 회원 탈퇴 확인 다이얼로그: 확인 시 계정·데이터를 삭제한다.
   Future<void> _confirmDeleteAccount() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_isGuest ? '기록 삭제' : '회원 탈퇴'),
-        content: Text(
-          _isGuest
-              ? '지금까지의 식단·목표 기록이 모두 삭제되며 되돌릴 수 없어요.\n정말 삭제하시겠어요?'
-              : '탈퇴하면 계정과 식단·목표 데이터가 모두 삭제되며 되돌릴 수 없어요.\n정말 탈퇴하시겠어요?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: Text(_isGuest ? '삭제' : '탈퇴'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: _isGuest ? '기록 삭제' : '회원 탈퇴',
+      message: _isGuest
+          ? '지금까지의 식단·목표 기록이 모두 삭제되며 되돌릴 수 없어요.\n정말 삭제하시겠어요?'
+          : '탈퇴하면 계정과 식단·목표 데이터가 모두 삭제되며 되돌릴 수 없어요.\n정말 탈퇴하시겠어요?',
+      confirmLabel: _isGuest ? '삭제' : '탈퇴',
+      destructive: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     if (!mounted) return;
 
     setState(() => _busy = true);
@@ -228,8 +190,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       debugPrint('회원 탈퇴 실패: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요.')),
+      showAppToast(
+        context,
+        '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요',
+        kind: AppToastKind.error,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -242,14 +206,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: _bgColor,
+          // 하단 메뉴바의 설정 탭으로만 열리므로 뒤로 가기 버튼을 두지 않는다.
           appBar: AppBar(
-            backgroundColor: _bgColor,
-            elevation: 0,
-            foregroundColor: Colors.black87,
+            automaticallyImplyLeading: false,
             title: const Text(
               '설정',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
             ),
           ),
           // 광고 비활성화로 배너 바 임시 제거
@@ -278,17 +239,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (_isGuest) ...[
                   ListTile(
                     leading: const Icon(Icons.cloud_upload_outlined,
-                        color: _primaryColor),
+                        color: AppColors.brandPrimary),
                     title: const Text(
                       '로그인하고 기록 백업하기',
                       style: TextStyle(
                         color: Colors.black,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                     subtitle: const Text(
                       '로그인하면 지금 기록이 그대로 유지돼요',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: AppFontSize.small),
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _busy ? null : _startGuestUpgrade,
@@ -298,7 +259,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(
                     Icons.flag_outlined,
-                    color: _primaryColor,
+                    color: AppColors.brandPrimary,
                   ),
                   title: const Text(
                     '목표 설정',
@@ -311,7 +272,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(
                     Icons.notifications_outlined,
-                    color: _primaryColor,
+                    color: AppColors.brandPrimary,
                   ),
                   title: const Text(
                     '알림 설정',
@@ -323,21 +284,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(
-                    Icons.school_outlined,
-                    color: _primaryColor,
-                  ),
-                  title: const Text(
-                    '사용법 다시 보기',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openHelpTutorial,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
                     Icons.help_outline,
-                    color: _primaryColor,
+                    color: AppColors.brandPrimary,
                   ),
                   title: const Text(
                     '문의 및 피드백',
@@ -350,7 +298,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(
                     Icons.info_outline,
-                    color: _primaryColor,
+                    color: AppColors.brandPrimary,
                   ),
                   title: const Text(
                     '앱 정보',
@@ -363,7 +311,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(
                     Icons.gavel_outlined,
-                    color: _primaryColor,
+                    color: AppColors.brandPrimary,
                   ),
                   title: const Text(
                     '이용 약관 및 정책',
@@ -375,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 if (!_isGuest) ...[
                   ListTile(
-                    leading: const Icon(Icons.logout, color: _primaryColor),
+                    leading: const Icon(Icons.logout, color: AppColors.brandPrimary),
                     title: const Text(
                       '로그아웃',
                       style: TextStyle(color: Colors.black),
@@ -388,9 +336,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: Text(
                     _isGuest ? '기록 삭제' : '회원 탈퇴',
                     style: const TextStyle(
-                      color: _mutedTextColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
+                      color: AppColors.textFaint,
+                      fontSize: AppFontSize.small,
+                      fontWeight: AppFontWeight.regular,
                     ),
                   ),
                   onTap: _busy ? null : _confirmDeleteAccount,
@@ -400,10 +348,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         if (_busy)
-          const ModalBarrier(dismissible: false, color: Color(0x33000000)),
+          const ModalBarrier(dismissible: false, color: AppColors.scrimLight),
         if (_busy)
           const Center(
-            child: CircularProgressIndicator(color: _primaryColor),
+            child: CircularProgressIndicator(color: AppColors.brandPrimary),
           ),
       ],
     );
@@ -482,48 +430,22 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      title: const Text(
-        '닉네임 수정',
-        style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold),
-      ),
+    return AppDialog(
+      title: '닉네임 수정',
       content: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: _fieldBgColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                const Icon(Icons.person_outline, color: Colors.black45),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    autofocus: true,
-                    maxLength: 20,
-                    textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
-                      hintText: '닉네임을 입력하세요',
-                      counterText: '',
-                      border: InputBorder.none,
-                    ),
-                    onChanged: _onChanged,
-                    onSubmitted: (_) => _submit(),
-                  ),
-                ),
-              ],
-            ),
+          AppTextField(
+            controller: _controller,
+            hint: '닉네임을 입력하세요',
+            autofocus: true,
+            maxLength: 20,
+            textInputAction: TextInputAction.done,
+            onChanged: _onChanged,
+            onSubmitted: (_) => _submit(),
           ),
+          // 중복 확인 상태 줄. 높이를 고정해 상태가 바뀌어도 버튼이 움직이지 않는다.
           SizedBox(
             height: 28,
             child: Align(
@@ -534,28 +456,14 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '취소',
+          variant: AppDialogActionVariant.neutral,
           onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF767474).withValues(alpha: 0.8),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Text('취소'),
         ),
-        TextButton(
+        AppDialogAction(
+          label: '저장',
           onPressed: _canSubmit ? _submit : null,
-          style: TextButton.styleFrom(
-            foregroundColor: _primaryColor.withValues(alpha: 0.8),
-            disabledForegroundColor: Colors.black26,
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Text('저장'),
         ),
       ],
     );
@@ -589,7 +497,7 @@ class _NicknameStatusLabel extends StatelessWidget {
               SizedBox(width: 6),
               Text(
                 '중복 확인 중...',
-                style: TextStyle(fontSize: 12, color: Colors.black45),
+                style: TextStyle(fontSize: AppFontSize.caption, color: AppColors.textTertiary),
               ),
             ],
           ),
@@ -603,7 +511,7 @@ class _NicknameStatusLabel extends StatelessWidget {
               SizedBox(width: 6),
               Text(
                 '사용할 수 있는 닉네임이에요',
-                style: TextStyle(fontSize: 12, color: Colors.green),
+                style: TextStyle(fontSize: AppFontSize.caption, color: AppColors.statusSuccess),
               ),
             ],
           ),
@@ -617,7 +525,7 @@ class _NicknameStatusLabel extends StatelessWidget {
               SizedBox(width: 6),
               Text(
                 '이미 사용 중인 닉네임이에요',
-                style: TextStyle(fontSize: 12, color: Colors.redAccent),
+                style: TextStyle(fontSize: AppFontSize.caption, color: AppColors.textDanger),
               ),
             ],
           ),
@@ -654,13 +562,13 @@ class _ProfileHeader extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 28,
-            backgroundColor: _primaryColor.withValues(alpha: 0.12),
-            foregroundColor: _primaryColor,
+            backgroundColor: AppColors.brandPrimary12,
+            foregroundColor: AppColors.brandPrimary,
             child: Text(
               initial,
               style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
+                fontSize: AppFontSize.display,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
           ),
@@ -675,8 +583,8 @@ class _ProfileHeader extends StatelessWidget {
                       child: Text(
                         nickname,
                         style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.bold,
                           color: Colors.black87,
                         ),
                         maxLines: 1,
@@ -687,14 +595,8 @@ class _ProfileHeader extends StatelessWidget {
                       IconButton(
                         onPressed: onEditNickname,
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        color: _primaryColor,
+                        color: AppColors.brandPrimary,
                         tooltip: '닉네임 수정',
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
                       ),
                   ],
                 ),
@@ -706,7 +608,7 @@ class _ProfileHeader extends StatelessWidget {
                       child: Text(
                         email,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: AppFontSize.small,
                           color: Colors.black54,
                         ),
                         maxLines: 1,
@@ -736,13 +638,13 @@ class _AuthProviderIcon extends StatelessWidget {
       case 'google':
         return const _ProviderBadge(
           backgroundColor: Colors.white,
-          borderColor: Color(0xFFDDDDDD),
+          borderColor: AppColors.borderStrong,
           child: Text(
             'G',
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF4285F4),
+              fontSize: AppFontSize.caption,
+              fontWeight: AppFontWeight.heavy,
+              color: AppColors.googleBlue,
               height: 1,
             ),
           ),
@@ -754,7 +656,7 @@ class _AuthProviderIcon extends StatelessWidget {
         );
       case 'kakao':
         return const _ProviderBadge(
-          backgroundColor: Color(0xFFFEE500),
+          backgroundColor: AppColors.kakaoYellow,
           child: Icon(
             Icons.chat_bubble_rounded,
             size: 12,
@@ -763,7 +665,7 @@ class _AuthProviderIcon extends StatelessWidget {
         );
       default:
         return const _ProviderBadge(
-          backgroundColor: Color(0xFFE8E8E8),
+          backgroundColor: AppColors.bgBadgeNeutral,
           child: Icon(Icons.person_outline, size: 14, color: Colors.black45),
         );
     }

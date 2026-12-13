@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 네트워크 연결이 없으면 앱 본문 대신 오프라인 차단 화면을 보여 준다.
 class ConnectivityGate extends StatefulWidget {
@@ -64,14 +64,7 @@ class _ConnectivityGateState extends State<ConnectivityGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF2F2F2),
-        body: Center(
-          child: CircularProgressIndicator(color: _primaryColor),
-        ),
-      );
-    }
+    if (!_ready) return const AppLoadingScreen();
     if (!_online) {
       return const OfflineScreen();
     }
@@ -86,7 +79,6 @@ class OfflineScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -99,16 +91,16 @@ class OfflineScreen extends StatelessWidget {
                   Icon(
                     Icons.wifi_off_rounded,
                     size: 64,
-                    color: _primaryColor.withValues(alpha: 0.85),
+                    color: AppColors.brandPrimary85,
                   ),
                   const SizedBox(height: 20),
                   const Text(
                     '인터넷 연결이 필요합니다',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1F2D3D),
+                      fontSize: AppFontSize.display,
+                      fontWeight: AppFontWeight.heavy,
+                      color: AppColors.textInk,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -116,9 +108,9 @@ class OfflineScreen extends StatelessWidget {
                     '네트워크에 연결되면 자동으로 이어집니다.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: AppFontSize.small,
                       height: 1.4,
-                      color: Colors.black.withValues(alpha: 0.55),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],

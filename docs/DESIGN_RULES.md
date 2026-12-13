@@ -1,0 +1,295 @@
+# 디자인 규칙 (UI 코드 작성용)
+
+대상: `lib/` 아래 위젯·화면 코드를 만들거나 고치는 에이전트. 토큰 정의는 `lib/theme/`가 기준이다. 이 문서와 코드가 다르면 코드를 따르고 이 문서를 고친다.
+
+## 0. 핵심 규칙
+
+화면 코드(`lib/theme/` 밖)에서 아래를 지킨다.
+
+1. 색은 `AppColors.*`만 쓴다. `Color(0x..)`, `Color.fromARGB/fromRGBO`, `Colors.*`(`Colors.transparent` 제외), 파일별 `const Color _x` 상수를 쓰지 않는다. — 같은 의미가 화면마다 다른 색이 되는 것을 막는다.
+2. 글자 크기는 `AppTextStyles.*` 또는 `AppFontSize.*`만 쓴다. `fontSize:`에 숫자를 쓰지 않는다. 13 미만은 없다. — 모바일 가독성 하한. 아이콘 크기도 숫자 대신 `AppSizes.icon*`을 쓴다.
+3. 굵기는 `AppFontWeight.*`(`regular`/`semibold`/`bold`/`heavy`)만 쓴다. `FontWeight.w500` 등을 직접 쓰지 않는다. 시안의 Medium(500)은 강조되는 글자(토스트 문구, 오류 문구)면 `semibold`, 보조 글자(단위, 부제)면 `regular`로 옮긴다.
+4. 탭 영역을 줄이지 않는다. `VisualDensity.compact`, `MaterialTapTargetSize.shrinkWrap`, `BoxConstraints()`(빈 생성자), 탭 위젯의 `minWidth`/`minHeight` < `AppSizes.minTouchCompact`(44) 금지. — 기본 탭 영역 48을 유지한다.
+5. 플랫. `LinearGradient`/`RadialGradient`/`SweepGradient`, `BoxShadow`, `BackdropFilter`, `ImageFilter.blur`, `elevation:` 1 이상, `ElevatedButton`을 쓰지 않는다. 겹치는 면은 배경 토큰의 명도 차이(`bgApp` 위 `bgSurface`)로 구분한다. — 사용자 취향.
+6. 브랜드 색은 `AppColors.brandPrimary`로 쓴다. `Theme.of(context).colorScheme.primary`는 시드 파생 색이라 브랜드 네이비와 다르다.
+7. 탄단지는 바탕에 따라 두 벌 중 하나만 쓴다. 흰·회색 면은 `AppColors.macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight`, 대시보드 밤색 카드(`flameNight`)는 `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark`. 같은 바탕이면 어느 화면이든 같다. **`macroCarbOnLight`는 글자색으로 쓰지 않는다**(흰 바탕 대비 4.06:1, 14 글자 기준 4.5 미달): 막대·점·테두리 같은 그래픽에만 쓰고, 옆 글자는 `textPrimary`/`textSecondary`로 둔다. `*OnDark`는 흰 면에 쓰지 않는다. — [SCREEN_SPEC 3장](SCREEN_SPEC.md#3-공통-규칙) "모든 진행 바에 같은 색".
+8. 필요한 토큰이 없으면 화면에 값을 쓰지 않고 `lib/theme/`에 토큰을 추가한다(6절).
+9. 토스트·확인 창·입력창은 공용 컴포넌트만 쓴다(7절). `SnackBar`, `AlertDialog`, 화면별 `InputDecoration`을 새로 만들지 않는다.
+
+## 1. import
+
+```dart
+import 'theme/theme.dart';                    // lib/ 바로 아래 파일
+import 'widgets/widgets.dart';                // 공용 컴포넌트(7절)
+import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
+```
+
+## 2. 필요 → 쓸 것
+
+| 필요 | 쓸 것 |
+| --- | --- |
+| 화면 배경 | 지정하지 않는다(`scaffoldBackgroundColor` = `AppColors.bgApp`) |
+| 카드·시트·대화창 면 | `AppColors.bgSurface` (`Card` 대신 `Container` + `BoxDecoration`) |
+| 목록 행·보조 카드 면 | `AppColors.bgSubtle` |
+| 입력창 | `AppTextField`(7절). 바탕은 `AppColors.bgSurface`(컴포넌트가 지정). `bgField`는 기존 화면 값을 옮긴 회색이다 |
+| 선택된 항목 바탕 | `AppColors.bgSelected` |
+| 본문 글자 | `AppTextStyles.body` + `AppColors.textPrimary` (`Colors.black87` 대체) |
+| 목록 행 제목 | `AppTextStyles.bodyStrong` |
+| 보조 설명·부제 | `AppTextStyles.small` + `AppColors.textSecondary` (`Colors.black54` 대체) |
+| 단위·캡션 | `AppTextStyles.caption` + `AppColors.textTertiary` (`Colors.black45` 대체) |
+| 비활성·자리표시 | `AppColors.textMuted` (`Colors.black38` 대체) |
+| 주의 문구 | `AppColors.textWarning` |
+| 성공·사용 가능 표시 | `AppColors.statusSuccess` |
+| 가장 진한 글자 | `AppColors.textStrong` (`Colors.black` 대체) |
+| 어두운 바탕 위 글자 | `AppColors.textOnDark` / 흐리게 `AppColors.textOnDarkMuted` (`Colors.white`/`white70` 대체) |
+| 오류 문구 | `AppColors.textDanger` |
+| 여러 줄 문단 줄 높이 | `height: AppLineHeight.relaxed`(본문·안내문) / `normal`(보조 설명) / `tight`(두 줄 큰 제목). 한 줄 라벨은 지정하지 않는다 |
+| 화면 하단 주요 버튼 | `FilledButton(style: AppButtonStyles.primaryCta, ...)` |
+| 그 밖의 채운 버튼 | `FilledButton`(스타일 지정 없음) |
+| 보조 버튼 | `OutlinedButton` 또는 `TextButton`(스타일 지정 없음) |
+| 주요 버튼 아래 큰 보조 버튼(높이 52) | `TextButton(style: AppButtonStyles.secondaryCta, ...)` (옅은 브랜드 면 + 남색 굵은 글자. 목표 수정 "처음부터 목표 다시 설정하기") |
+| 연한 네이비 알약 버튼 | `TextButton(style: AppButtonStyles.pillTonal, ...)` |
+| 밝은 면 위 삭제 버튼·삭제 아이콘 | `TextButton.styleFrom(foregroundColor: AppColors.textDanger)` / `Icon(..., color: AppColors.textDanger)` |
+| 흰 글자를 얹는 삭제 버튼 면 | `AppColors.dangerFill`(`showConfirmDialog(destructive: true)`가 지정) |
+| 흰 아이콘만 얹는 밀어서 삭제 바탕 | `AppColors.statusOver` |
+| 확인 창 버튼 | `showConfirmDialog`/`AppDialog`가 만든다. 취소는 왼쪽 중립 면(`bgNeutralButton`), 동작은 오른쪽 채운 면. 직접 `TextButton`으로 만들지 않는다 |
+| 옅은 브랜드 면(알약·선택·아이콘 바탕) | `AppColors.brandPrimaryTint` |
+| 흐린 브랜드 테두리·아이콘 | `AppColors.brandPrimary45` |
+| 아직 못 누르는 버튼(조건 미충족) | `onPressed: null`만. 색은 테마가 정한다(`brandPrimary40` 면 + `textOnDark` 글자, 6절). 화면에서 `disabled*Color`를 쓰지 않는다 |
+| 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy` + 버튼 안 스피너(색 유지, 11절) |
+| 처리 중 화면 덮개 | `AppColors.scrimLight` |
+| 달력 일요일 / 토요일 글자 | `AppColors.calendarSunday` / `AppColors.calendarSaturday` |
+| 카카오 / Google 로그인 버튼 | `AppColors.kakaoYellow` / `AppColors.googleBlue` (그 버튼에만) |
+| 테두리 / 옅은 구분선 | `AppColors.borderDefault` / `AppColors.borderSubtle` |
+| 면과 면을 가르는 1px 선(하단 메뉴바 윗선) | `AppColors.divider` (Figma `v2/divider`) |
+| 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만) |
+| 어두운 면 위 글자 / 흐린 수치 글자 | `AppColors.textOnDark` / `AppColors.textMacroLabel` |
+| 어두운 면 위 한 단계 밝은 면(말풍선·카드 안 버튼) | `AppColors.navyRaised` (어두운 면 전용, `navy/500`. 흰 글자 대비 4.83:1) |
+| 어두운 면 위 매크로 막대 바탕 | `AppColors.macroTrack` (어두운 면 전용, `navy/700`. 글자를 얹지 않는다) |
+| 어두운 면 위 1px 구분선 | `AppColors.dividerOnDark` |
+| 불꽃이·불꽃 표시 그림 | `FlameMascot` / `FlameMark`(7절). `flame*` 색을 화면에서 직접 쓰지 않는다 |
+| 간격 | `AppSpacing.xxs`(4) `xs`(8) `sm`(12) `md`(16) `lg`(20) `xl`(24) `xxl`(32), 화면 좌우 `AppSpacing.screenHorizontal` |
+| 모서리 | `AppRadius.xs`(막대) `sm`(썸네일·태그) `md`(입력창·칩·대화창 버튼) `lg`(카드·목록 행·주요 버튼) `xl`(큰 카드·대화창·시트) `pill` |
+| 아이콘 크기 | `AppSizes.iconXs`(16) / `iconSm`(18) / `iconMd`(22) / `iconLg`(26) / `iconNav`(24, 메뉴바·시트의 Material 기본 크기). `size:`에 숫자를 쓰지 않는다 |
+
+색을 덧입힐 때: `AppTextStyles.small.copyWith(color: AppColors.textSecondary)`. `const`가 필요하면 `const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary)`.
+
+## 3. 틀린 예 → 맞는 예
+
+```dart
+// ✗
+Text('100 kcal', style: TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600));
+// ✓
+Text('100 kcal', style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary, fontWeight: AppFontWeight.semibold));
+
+// ✗
+ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Color(0xFF3F5F8B), minimumSize: Size.fromHeight(50)), ...);
+// ✓
+FilledButton(style: AppButtonStyles.primaryCta, ...);
+
+// ✗
+IconButton(visualDensity: VisualDensity.compact, constraints: BoxConstraints(), padding: EdgeInsets.zero, ...);
+// ✓
+IconButton(...); // 기본 48
+
+// ✗
+showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text('식사 삭제'), actions: [TextButton(child: Text('아니오')), TextButton(child: Text('예'))]));
+ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장했어요')));
+// ✓
+if (await showConfirmDialog(context, title: '식사 삭제', message: '이 식사를 삭제할까요?', confirmLabel: '삭제', destructive: true)) { ... }
+showAppToast(context, '저장했어요', kind: AppToastKind.success);
+
+// ✗
+Container(decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(blurRadius: 8, color: Colors.black12)]));
+// ✓
+Container(decoration: BoxDecoration(color: AppColors.bgSurface, borderRadius: BorderRadius.circular(AppRadius.lg)));
+
+// ✗ 화면마다 다른 비활성 색 / 처리 중에 옅어지는 버튼
+ElevatedButton(onPressed: ok ? submit : null, style: ElevatedButton.styleFrom(disabledBackgroundColor: AppColors.bgField, disabledForegroundColor: Colors.black38), ...);
+FilledButton(onPressed: busy ? null : submit, style: AppButtonStyles.primaryCta, child: busy ? spinner : label);
+// ✓ 비활성 색은 테마, 처리 중은 색 유지
+FilledButton(onPressed: ok ? submit : null, style: AppButtonStyles.primaryCta, ...);
+FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonStyles.primaryCtaBusy : AppButtonStyles.primaryCta, child: busy ? spinner : label);
+```
+
+## 4. 크기
+
+| 토큰 | 값 | 용도 |
+| --- | --- | --- |
+| `AppFontSize.caption` | 13 | 배지·단위·범례 전용 |
+| `AppFontSize.small` | 14 | 보조 설명, 부제 |
+| `AppFontSize.body` | 16 | 본문, 목록 제목, 버튼 글자 |
+| `AppFontSize.title` | 18 | AppBar 제목, 섹션 제목 |
+| `AppFontSize.headline` | 20 | 카드 제목, 대화창 제목, 강조 수치 보조 |
+| `AppFontSize.display` | 24 | 큰 제목 |
+| `AppFontSize.hero` | 32 | 대표 수치(오늘 섭취 kcal 등) |
+
+- 탭 영역 최소 `AppSizes.minTouch`(48). 공간이 없을 때만 `AppSizes.minTouchCompact`(44)까지. `GestureDetector`/`InkWell`의 자식이 작으면 `ConstrainedBox`로 48을 채운다.
+- 화면 하단 주요 버튼 높이 `AppSizes.primaryButtonHeight`(52) 이상. `AppButtonStyles.primaryCta`가 지킨다.
+- 입력 칸 높이 `AppSizes.inputHeight`(56), 대화창 버튼 높이 48, 토스트 최소 높이 `AppSizes.toastMinHeight`(52). 공용 컴포넌트가 지킨다.
+- 홈 대시보드: 머리줄 → 4 → 주간 줄 → 12 → 카드(시안 79:3248). 목표일 줄은 홈에 두지 않고 목표 수정 화면의 `AppPickerField`로 바꾼다(저장 전 미리보기, 저장 때 함께 반영).
+- 하단 메뉴바 칸 높이 `AppSizes.tabBarItemMinHeight`(64, 글자를 키우면 늘어난다). 홈 머리줄에는 날짜 이동(이전/다음)만 두고 설정·알림·달력은 메뉴바 탭으로 간다. 머리줄에 아이콘 버튼을 다시 넣지 않는다.
+- 대시보드 카드(`lib/flame_dashboard.dart`): 불꽃이 상자 `AppSizes.flameBoxWidth`×`flameBoxHeight`(72×66, 숫자와 간격 12), 상자 안 불꽃이 높이 `flameMascotHeight`(59.4), 말풍선 최소 폭 `bubbleMinWidth`(88)·꼬리 `bubbleTailWidth`×`bubbleTailHeight`(14×8), 매크로 막대 두께 `macroBarHeight`(10). 먹은 칼로리는 `hero`(32) 굵게, "/ 목표 kcal"은 `small`(14) 굵게 같은 줄에 두고, 한 줄에 안 들어갈 때만 목표를 다음 줄로 내린다. 먹은 칼로리 글자는 줄이지 않는다(칸보다 숫자만으로도 넓을 때만 `FittedBox`). 탄단지 줄도 같은 방식이다. 라벨 왼쪽·"g / 목표g %" 오른쪽을 한 줄에 두고, 모자라면 값 묶음을 다음 줄 오른쪽으로 내린다(그래도 넓으면 %·g 값이 띄어쓰기에서 더 접힌다). g 값은 말줄임하거나 글자를 줄이지 않는다.
+- 불꽃 표시: 주간 줄·캘린더 칸 `AppSizes.flameMark`(28)와 오늘 링 `flameMarkRing`(34, 2px `brandPrimary`), 머리줄·범례 `flameMarkSmall`(20). 주간 줄 한 칸 최소 높이 `weekDayCellMinHeight`(60, 칸 폭은 7등분이라 360폭에서 약 46).
+- 목표 수정 구성 막대 `AppSizes.compositionBarHeight`(12), 범례 점 `legendDot`(8), 입력칸 라벨 앞 점 `labelDot`(10).
+- 알려진 예외(본뜨지 않는다): `lib/calorie_dashboard.dart` 머리줄의 날짜 묶음 `FittedBox`(탭 대상이 아닌 날짜 글자만 큰 글자에서 줄인다).
+
+## 5. 색의 의미
+
+색은 아래 의미로만 쓴다. 다른 뜻에 빌려 쓰지 않는다.
+
+| 토큰 | 의미 |
+| --- | --- |
+| `brandPrimary`, `brandPrimaryTint` | 주요 버튼, 강조, 대시보드 카드. 강조색은 이것 하나 |
+| `macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight` | 흰·회색 면 위 탄수화물 / 단백질 / 지방 그래픽(막대·점). 다른 용도 금지. `macroCarbOnLight`는 글자에 쓰지 않는다(규칙 7). 단백질·지방은 글자에 써도 4.5:1 이상 |
+| `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark` | **어두운 면 전용**. `flameNight` 카드 위 탄단지 막대. 흰 면에 쓰지 않는다 |
+| `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`) |
+| `flameBody`, `flameInk`, `flameProp`, `flameCushion`, `flameEmptyDot`, `flameEmptyTile` | 불꽃이·Flame Mark 그림 안에서만(`lib/widgets/flame_mascot.dart`) |
+| `textDanger` | 밝은 면(흰색·회색 바탕) 위 글자·아이콘·선: 오류 문구, 입력창 오류 테두리·레이블, 삭제 글자·아이콘 |
+| `dangerFill` | 삭제·탈퇴처럼 되돌릴 수 없는 동작의 버튼 면(흰 글자 대비 4.55:1). 글자색으로 쓰지 않는다(앱 배경 `bgApp` 위 13 글자 대비 약 4.2:1) |
+| `statusOver` | 목표 초과·삭제를 나타내는 면: 진행 막대, 어두운 면 위 수치, 흰 아이콘만 얹는 밀어서 삭제 바탕. 글자를 얹지 않고 밝은 면 위 글자·아이콘에도 쓰지 않는다(흰색과 대비 약 3:1) |
+| `bgInverse`, `onInverseSuccess` / `onInverseDanger` | 토스트 면과 그 위 종류 아이콘만 |
+| `bgNeutralButton` | 확인 창 취소처럼 중립 버튼 면 |
+| `statusRemain` | 남은 칼로리 |
+| `accentStar` | 즐겨찾기 별만 |
+| `calendarSunday` / `calendarSaturday` | 달력 요일 글자만 |
+| `kakaoYellow` / `googleBlue` | 해당 로그인 버튼만 |
+
+- 옛 `macroCarb`/`macroProtein`/`macroFat`·`goalBarCarb`/`goalBarProtein`/`goalBarFat`은 지웠다(사용처는 모두 `macro*OnLight`/`macro*OnDark`로 옮겼다). `accentBlue`를 단백질 대신, `macroProteinOnLight`를 일반 보라·파랑 대신 쓰지 않는다. `macroFiber`는 아직 v3 값이 없어 그대로다.
+- 새 코드는 `app_colors.dart`에서 "Figma 변수 없음"이 붙은 토큰보다 Figma 변수 토큰을 먼저 고른다. "Figma 변수 없음" 토큰은 기존 화면 값을 옮기려고 둔 것이다.
+- 오류 빨강은 둘이다: 글자·테두리·레이블은 `textDanger`, 버튼 면은 `dangerFill`. 시안의 `v2/danger` 하나를 글자에 그대로 쓰지 않는다.
+- Figma 변수와 코드 토큰은 이름이 같아도 값이 다를 수 있다. 코드 값이 기준이다. 알려진 것: Figma `border/subtle`(#DDE3EB) ≠ 코드 `borderSubtle`(#EEEEEE, Figma 값은 `borderChip`과 같다), Figma `text/faint`(#00000042) ≠ 코드 `textFaint`(#B0B0B0, Figma 값은 `textDisabled`와 같다). 시안 값을 옮길 때는 이름이 아니라 값으로 토큰을 고른다.
+- 반투명: 화면 코드에서 `.withValues(alpha: ...)`를 쓰지 않고, 새 반투명 변형 토큰도 만들지 않는다. 2절 표의 단계(`brandPrimaryTint` / `brandPrimary45` / `brandPrimary40`, `scrimLight`, 어두운 면 위 `textOnDarkMuted`) 중 가장 가까운 것을 쓴다. 나머지 알파 토큰(`brandPrimary85` / `80` / `25` / `12` / `8` 등)은 기존 화면 값을 옮긴 것이고 리디자인 때 줄일 대상이다.
+
+## 6. 테마가 처리하는 것
+
+`AppTheme.light()`가 지정한다. 화면 코드에서 다시 지정하지 않는다.
+
+- `AppBar`: 배경 `bgApp`, 글자색, `elevation: 0`, 스크롤 시 그림자·틴트 없음(`scrolledUnderElevation: 0`), 제목 스타일
+- `FilledButton`: 배경 `brandPrimary`, 글자 `textOnDark`, 최소 높이 48, 글자 `AppTextStyles.button`. 비활성(`onPressed: null`)은 `brandPrimary40` 면 + `textOnDark` 글자. 버튼 색은 상태별로 위젯 style → 테마 → 기본값 순으로 찾으므로, 비활성 색을 정하지 않은 `primaryCta`·`styleFrom(...)`도 이 값을 쓴다
+- `OutlinedButton`/`ElevatedButton`: 최소 높이 48, 글자 `AppTextStyles.button`. `ElevatedButton`·`Card`: `elevation` 0. `TextButton`: 글자 스타일
+- 입력창 `errorMaxLines: 3`, 기본 대화창 본문 글자, 바텀시트 배경 `bgSurface`와 윗모서리 `AppRadius.xl`
+
+테마가 처리하지 않는 것: 하단 주요 버튼의 높이 52·모서리(→ `primaryCta`), 삭제 글자·아이콘 색(→ `textDanger`), 화면 안 글자 색. 확인 창·토스트·입력창 모양은 테마가 아니라 7절 컴포넌트가 정한다.
+
+**토큰이 없을 때**: ① `lib/theme/`의 알맞은 파일(`app_colors.dart`, `app_typography.dart`, `app_dimens.dart`)에 의미 이름으로 `static const`를 추가하고 한 줄 주석(용도, Figma 변수 이름 또는 "Figma 변수 없음")을 단다. ② 화면에서 그 토큰을 쓴다. ③ 기존 토큰 값을 바꾸지 않는다(전 화면이 바뀐다). 반투명 변형은 예외로 새로 만들지 않는다(5절).
+
+## 7. 공용 컴포넌트
+
+`lib/widgets/`. 토스트·확인 창·입력창은 이것만 쓴다. 모양(색·모서리·높이)을 호출부에서 덮어쓰지 않는다.
+
+| 종류 | 쓸 것 | 쓰는 법 |
+| --- | --- | --- |
+| 토스트 | `showAppToast(context, message, kind: AppToastKind.info/success/error)` | 하단에 2초, 한 번에 하나. `await` 뒤에 띄울 때는 `final toaster = AppToaster.of(context);`를 미리 잡고 `toaster.show(...)` |
+| 토스트 위치 | `AppToastScope(bottomInset: h, child: ...)` / `extraBottomInset: h` / `extraBottomInsetWithKeyboard: k` | 토스트는 방금 누른 주요 버튼을 가리지 않고 그 위 12에 뜬다. 하단 메뉴바 셸(`MainTabShell`)은 탭 내용 전체를 `AppToastScope(bottomInset: AppTabBar.heightFor(글자 배율))`로 감싼다. 바와 토스트가 같은 함수를 쓰므로 글자를 키워도 어긋나지 않는다. 키보드가 있으면 메뉴바가 가려지므로 더하지 않는다. 탭 위로 push한 화면(검색·상세·목표 수정 등)은 루트 Navigator에 올라가 스코프 밖이라 메뉴바 높이를 더하지 않는다. 탭 화면에 Navigator를 따로 두지 않는다. **하단 고정 버튼·플로팅 버튼이 있는 화면은 반드시** `extraBottomInset`(버튼 높이 + 버튼 아래 여백)을 넘기고, 이 값은 키보드가 있을 때도 "키보드 + 완료 바" 위에 더해진다. 키보드가 올라오면 버튼이 키보드 밑에 가려지는 화면(`resizeToAvoidBottomInset: false`)은 `extraBottomInsetWithKeyboard: 0`을 같이 넘긴다. 값은 build 결과가 아니라 화면 상태와 상수에서 계산하고, 버튼 높이는 `AppSizes.primaryButtonHeight`로 고정해 쓴다(온보딩·음식 상세·음식 검색은 각 화면의 `_buttonBottomGap` + 버튼 높이. 홈에는 떠 있는 버튼이 없어 넘기지 않는다) |
+| 하단 메뉴바 | `AppTabBar(items: [AppTabBarItem(icon:, label:, isAction:)], selectedIndex:, onTap:)` | 셸(`lib/main_tab_shell.dart`)만 쓴다. 평면(위쪽 1px `divider`), 안전 영역은 바가 채운다. 선택 칸은 옅은 남색 알약(`brandPrimaryTint`) + 남색 굵은 글자, 동작 칸(`isAction`, 가운데 "기록")은 늘 채운 남색 알약이고 선택 칸이 되지 않는다. 레이블은 한 줄을 유지하고 칸보다 길면 줄여 맞춘다. 높이는 `AppTabBar.heightFor`가 정한다 |
+| 확인 창 | `await showConfirmDialog(context, title:, message:, confirmLabel:, destructive:, barrierDismissible:)` → `bool` | 취소·바깥 탭은 false. `destructive: true`는 저장된 기록을 지우는 동작만(삭제·탈퇴). 본문에 링크 등을 더할 때 `body:` |
+| 대화창 겉모양 | `showDialog(builder: (ctx) => AppDialog(title:, message:, content:, actions: [AppDialogAction(...)]))` | 입력창이 든 창, 반환값이 `bool`이 아닌 창. 버튼은 왼쪽 취소(`AppDialogActionVariant.neutral`)부터 넣는다. `onPressed: null`이면 비활성: 주 동작(`primary`)은 화면 버튼과 같은 옅은 남색, 취소·삭제는 회색(`bgNeutralButton` + `textDisabled`) |
+| 고르기 칸(날짜 등) | `AppPickerField(label:, value:, placeholder:, helperText:, labelTrailing:, onTap:)` | `AppTextField`와 같은 레이블·56 칸·보조 안내 모양. 누르면 고르기 창을 열고 키보드는 뜨지 않는다. 목표 수정의 "목표일"(→ `pickGoalDate`, 일요일 시작 날짜 창) |
+| 입력창 | `AppTextField(label:, suffix:, hint:, errorText:, helperText:, controller:, focusNode:, ...)` | 칸 위 고정 레이블, 칸 안 단위. `keyboard_actions` 화면은 같은 `FocusNode`를 넘긴다. 긴 안내는 `hint`가 아니라 `helperText` |
+| 반폭 두 칸 | `AppTextFieldRow(children: [AppTextField(...), AppTextField(...)])` | 짝으로 읽어야 뜻이 되는 칸에만 쓴다(11절 "입력칸"). 한쪽 오류에도 다른 칸이 움직이지 않는다. 직접 `Row`를 쓰면 `crossAxisAlignment: CrossAxisAlignment.start` |
+| 불꽃이 | `FlameMascot(state: FlameState.x, height: h)` | 6상태(`beforeRecord`/`started`/`growing`/`reached`/`over`/`missedYesterday`). 폭은 높이의 136/120. 상태는 `flameStateFor`(`lib/flame_status.dart`)로만 정한다(달성 ±100은 `achievementForDate` good과 같은 기준). 장식 그림이라 읽기 도구에서 빠진다. 목표 넘음은 세 모양(`FlameOverPose.squashed`/`tilted`/`puffed`) 중 앱을 켤 때 고른 `FlameOverPose.session`을 앱이 꺼질 때까지 쓴다. 테스트에서는 `overPose:`로 정하거나 `FlameOverPose.debugSession`으로 바꾼다. 넘음 그림에는 글자 소품("헐")을 넣지 않고 글자는 말풍선에만 둔다. 이 바꿔 쓰기는 큰 불꽃이에만 적용하고 `FlameMark`에는 쓰지 않는다(작은 크기에서는 안 3이 달성과 구분되지 않는다) |
+| 불꽃 표시 | `FlameMark(kind: FlameMarkKind.x, size:)`, 오늘 링 `FlameMarkRing(kind:, isToday:)` | `big` 달성 / `small` 근접 / `ember` 벗어남·목표 스냅샷 없음 / `empty` 기록 없는 지난날 / `blank` 오늘·앞날 기록 전. 종류는 `flameMarkKindFor`로만 정한다 |
+| 대시보드 카드 | `FlameDashboardCard(headerLabel:, state:, bubbleText:, intakeKcal:, goalKcal:, macros: [MacroProgress(...)], onEditGoal:)` | 평면 밤색 카드. 말풍선은 숫자 없는 문구 한 줄이다. 문구는 `FlameBubbleRotation`으로 고르고 `HomeReturnWatcher`의 `builder` 안에서 읽는다. 앱을 켠 뒤 그날을 처음 볼 때는 며칠째인지로 고르고(`flameBubbleCopyFor`: 상태가 바뀐 날 후보 1), 그 뒤로는 홈으로 돌아올 때마다(다른 탭에서 홈 탭으로, 홈에서 연 화면·시트가 닫힐 때) 같은 상태의 다음 후보로 넘어간다. 대화창(`showConfirmDialog`·`AppDialog`·`showDialog`·날짜 고르는 창 등 `RawDialogRoute`)과 대화창만 여는 작은 시트(`routeSettings: RouteSettings(name: homeQuietRouteName)`, 예: 식사 메뉴)는 떴다 닫혀도 돌아옴으로 세지 않는다. 이를 위해 앱 `MaterialApp`에 `navigatorObservers: [appRouteStack]`을 둔다. 끝까지 가면 처음으로 돌아간다. 상태가 바뀌면 새 상태의 후보 1부터다. 다시 그리기, 날짜 바꾸기, 백그라운드에서 돌아오기로는 바뀌지 않는다. 넘음 외 상태는 후보 1만 반말이고 후보가 4개, 넘음은 모두 반말이고 후보가 11개다(짧은 감탄·되묻기와 넘쳐도 받아 주는 말, 시키는 반말은 넣지 않는다). 말풍선 글자는 가운데 정렬이라 최소 폭(88)보다 짧은 문구도 가운데에 온다. 막대 색은 `macro*OnDark` |
+| 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다 |
+| 달력 칸 표시 | `AppMonthCalendar(dayMarkerBuilder:, markerLegend: [CalendarMarkerLegendItem(...)])` | 날짜 아래에 위젯을 둔다(캘린더 탭). 달성 여부는 불꽃 표시로만 보인다. 옛 색 점 모드(`dayDotColorBuilder`·`dotLegend`)와 `achievement*` 색은 지웠다 |
+| 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈된다. 컴포넌트는 이미 적용했다 |
+| 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 1초(`revealDelay`) 안에는 `bgApp` 빈 면이고, 넘으면 불꽃이와 "불러오는 중이에요"가 나타난다. 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
+
+공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`), 직접 기록 시트의 조밀한 매크로 칸, 여러 줄 메모, 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 권한 안내 창(`reminder_permission_screen.dart`), 날짜 선택·시간 입력·사진 출처 대화창.
+
+목표 수정 `_MacroField`는 `AppTextField`로 옮겼다(라벨 앞 색 점 `labelLeading`, 라벨 오른쪽 `labelTrailing`).
+
+## 8. 문구
+
+- 확인 창 버튼은 동작 이름("삭제"/"취소", "나가기"/"취소"). "예"/"아니오"·"확인"을 쓰지 않는다.
+- 오류 문구, 확인 창을 거치는 작업, 이탈 확인 문구는 [SCREEN_SPEC 3장](SCREEN_SPEC.md#3-공통-규칙)을 따른다.
+- 토스트·확인 창은 해요체다. "~하시겠습니까?", "~됩니다"를 쓰지 않고 "~할까요?", "~돼요"로 쓴다. 되돌릴 수 없는 무거운 동작(기록 삭제·탈퇴)만 "정말 ~하시겠어요?"를 쓴다.
+- 성공 토스트는 "~했어요"로 쓴다. "~완료!"와 느낌표를 쓰지 않는다(느낌표는 불꽃이 말풍선에만).
+- 토스트 끝에는 마침표를 찍지 않는다. 두 문장이면 문장 사이에만 찍는다("…실패했어요. 잠시 후 다시 시도해 주세요"). 확인 창 본문은 문단이라 마침표를 찍는다.
+- 보조용언은 띄어 쓴다: "입력해 주세요", "시도해 주세요".
+- 탄수화물·단백질·지방: 숫자 옆 라벨은 한 글자("탄 30g · 단 12g · 지 5g"), 오류 문구는 입력칸 이름 그대로("탄수화물·단백질·지방은 …"), 안내 문장은 "탄단지"까지 허용한다. 빗금(탄/단/지)은 쓰지 않는다(읽기 도구가 "빗금"으로 읽는다). 나열은 가운뎃점(·)으로 한다.
+- 날짜·목표 용어: "이날"(붙여 씀), "목표일"(목표 날짜 대신), "바꾸기"(변경하기 대신).
+
+## 9. 점검 명령
+
+zsh에서 glob은 반드시 따옴표로 감싼다(`--include='*.dart'`). 안 감싸면 `no matches found`로 0처럼 보인다.
+
+```sh
+P='Color\(0x|Color\.from(ARGB|RGBO)|(^|[^A-Za-z])Colors\.[a-z]|fontSize: *[0-9]|(^|[^A-Za-z])FontWeight\.|VisualDensity\.compact|MaterialTapTargetSize\.shrinkWrap|BoxConstraints\(\)|Gradient\(|BoxShadow|BackdropFilter|ImageFilter\.blur|elevation: *[1-9]|ElevatedButton|(const|final) Color _|static const Color |withValues\(alpha'
+
+# 1) 이 브랜치에서 바꾼 줄(lib/theme/ 제외). 기대: 출력 없음
+git diff -U0 "$(git merge-base main HEAD)" -- lib ':!lib/theme' | grep -E '^\+[^+]' | grep -E "$P" | grep -v 'Colors\.transparent'
+# 2) 새로 만든(추적 안 되는) 파일. 1)의 git diff 는 이 파일을 보지 못한다. lib/theme/ 는 토큰 정의라 뺀다. 기대: 출력 없음
+git ls-files --others --exclude-standard lib test | grep -v '^lib/theme/' | xargs grep -nE "$P|(^|[^A-Za-z])size: *[0-9]" | grep -v 'Colors\.transparent'
+# 3) 탭 영역 하한. 기대: 바꾼 파일에서 탭 위젯 히트 없음(레이아웃용 상자는 허용)
+grep -nE 'min(Width|Height): *([0-9]|[1-3][0-9]|4[0-3])(\.[0-9]+)?[,)]' <바꾼 파일들>
+# 4) 기대: No issues found. 인자 없는 `flutter analyze`는 build/ 산출물까지 잡으므로 쓰지 않는다
+flutter analyze lib test
+# 5) 기대: 모두 통과
+flutter test
+```
+
+`lib/` 전체 대상 grep은 0이 아니다(기존 화면 이전 중). 기준은 1)·2)의 "바꾼 코드에서 0"이다. 아이콘 크기 숫자(`size: 20`)는 기존 줄이 많아 1)의 `P`에 넣지 않았다. 바꾼 줄에서 직접 확인한다.
+
+## 10. UI 변경 전 확인 목록
+
+- [ ] `theme/theme.dart`를 import하고 색·글자·간격을 2절 표에서 골랐다
+- [ ] 색 리터럴·`Colors.*`·`fontSize` 숫자·`FontWeight.*`·사설 색 상수가 없다(0절 1~3)
+- [ ] 탭 영역 48(최소 44), 하단 주요 버튼 `primaryCta`(0절 4, 4절)
+- [ ] 그림자·그라데이션·블러·`ElevatedButton`이 없다(0절 5)
+- [ ] 색을 5절의 의미대로 썼고 탄단지는 바탕에 맞는 `macro*OnLight`/`macro*OnDark`다. `macroCarbOnLight`를 글자색으로 쓰지 않았다
+- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다
+- [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
+- [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`다(7·8절)
+- [ ] 아직 못 누름은 `onPressed: null`만(색 지정 없음), 처리 중은 `primaryCtaBusy` + 스피너다. 채운 버튼은 한 화면에 하나, 입력칸은 한 줄에 하나다(11절)
+- [ ] 9절 명령 1)~5)의 기대 결과를 확인했다
+
+## 11. 상태·배치 규칙
+
+화면이 "지금 무엇을 할 수 있고 무엇을 해야 하는지"를 보이게 하는 규칙이다. 색·크기(0~7절)가 모양을 정한다면, 이 절은 언제 무엇을 보이고 숨길지를 정한다.
+
+### 버튼 상태
+
+| 상태 | 코드 | 보이는 모양 |
+| --- | --- | --- |
+| 누를 수 있음 | `onPressed: 함수` | 채운 남색 |
+| 아직 못 누름(입력이 비었음, 고르지 않음) | `onPressed: null`. 색은 지정하지 않는다 | 같은 버튼을 옅게: `brandPrimary40` 면 + 흰 글자(테마). 대화창 주 동작도 같고, 취소·글자 버튼은 회색 |
+| 처리 중(눌러서 기다리는 중) | `onPressed: null` + `primaryCtaBusy` + 버튼 안 스피너 | 색 유지. 옅게 바꾸면 "안 눌렸나" 하고 다시 누른다 |
+
+- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 기존 버튼(웰컴 "시작하기", 로그인, 알림 권한 창)은 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다.
+- Figma Button v2에는 비활성 변형이 없다. 이 표가 기준이다.
+
+### 강조는 하나만
+
+- 한 화면·시트·대화창에서 채운 버튼은 하나다. 나란히 놓인 두 버튼은 주 동작만 채우고, 다른 하나는 중립 면(`bgNeutralButton`)·글자·외곽선 버튼으로 낮춘다. 확인 창은 `showConfirmDialog`/`AppDialog`가 지킨다.
+- 자주 쓰지 않는 옵션(고급 설정)은 접어 두고 눌러서 펼친다.
+- 빈 상태에서는 쓸 일 없는 동작(정렬·편집·삭제)을 숨긴다. 무엇이 없는지 한 줄("아직 저장한 식단이 없어요")과 채우는 버튼 하나만 둔다.
+
+### 누름 반응
+
+- 누를 수 있는 면(카드·목록 행)은 `InkWell`이나 공용 버튼으로 만든다. `GestureDetector`만 쓰면 눌러도 아무 반응이 없다. 예외: 끌기·길게 누르기처럼 제스처 전용인 곳.
+
+### 입력칸
+
+- 한 줄에 하나씩 쌓는다(`Column` 안 `AppTextField`, 칸 사이 `AppSpacing.md`). 눈이 위에서 아래로만 움직이고, 한 칸의 오류 문구가 옆 칸을 밀지 않으며, 키보드 "다음" 순서가 보이는 순서와 같다. 예: 온보딩 신체 정보.
+- `AppTextFieldRow`(나란히 두 칸)는 짝으로 읽어야 뜻이 되는 칸에만 쓴다: 시·분, 영양성분표 스캔 결과처럼 짧은 숫자를 표와 대조하며 고치는 칸(`nutrition_label_scan_screen.dart`).
+
+### 기다림 표시
+
+- 목록·카드 내용을 불러올 때: 스피너 대신 스켈레톤(최종 모양의 틀, `bgSubtle`). 예: 음식 검색 결과.
+- 버튼을 눌러 처리 중일 때: 버튼 안 스피너(위 "버튼 상태").
+- 몇 초 걸리는 작업(사진 분석, 영양성분표 스캔): 가짜 진행 막대 대신 단계 문구를 바꿔 보인다("사진 읽는 중" → "영양 계산 중").
+- 1초 안에 끝나는 기다림에는 아무것도 띄우지 않는다. 스피너가 잠깐 깜빡이면 오히려 느려 보인다.
+- 앱을 켤 때: 런치 화면(iOS `LaunchScreen.storyboard`, Android `values/colors.xml` `app_background`)은 로고 없이 `bgApp`과 같은 색이고, 이어지는 게이트는 `AppLoadingScreen`(7절)이다. 그래서 짧게 끝나면 빈 면 한 장 뒤에 바로 홈이 나온다. 첫 화면 앞의 네트워크 대기는 줄이되, 그 기다림이 지키던 순서는 남긴다: 강제 업데이트는 서버 값을 최대 1.5초(`ForceUpdateGate.startWait`) 기다려 Firestore보다 먼저 막고, 넘으면 받아 둔 값으로 들여보낸 뒤 서버 값이 오는 대로 다시 판단한다(쓰는 중에 막히면 연 화면을 닫는다). 알림 재등록은 기다리지 않되 토큰을 쓰기 직전 같은 계정·리마인더 켜짐을 다시 확인한다. 내 정보 읽기는 한꺼번에 보내고, 먼저 보낸 읽기가 App Check 준비 전에 실패하면 한 번 더 읽는다(`FirestoreService.init`).
+
+### 그래프(만들 때)
+
+- 최고·최저·목표선 값은 그래프 위에 글자로 띄운다.
+- 막대·점을 누르면 그날 내역을 보인다. 마우스를 올려야(hover) 보이는 정보를 두지 않는다. 폰에는 hover가 없다.
+- 탄단지 색은 5절을 따른다.
+
+### 권한·메뉴
+
+- 권한은 그 기능을 처음 쓰는 순간에 묻는다. 알림은 첫 기록 직후(`maybeShowReminderPrompt`), 카메라는 사진 버튼을 누를 때 묻는다. 앱 시작·온보딩에서 미리 묻지 않는다.
+- 하단 메뉴바는 5칸까지이고 스크롤해도 고정한다(7절 `AppTabBar`). 홈 머리줄(날짜·주간 줄)은 스크롤로 숨기지 않는다. 숨기면 보고 있는 날짜를 잃는다.

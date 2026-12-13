@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 import 'food_item.dart';
 import 'keyboard_actions_config.dart';
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   final FoodItem food;
@@ -28,6 +30,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   /// +/- 버튼이 다루는 최소·최대 "개수"(1개 용량 배수).
   static const double _minServings = 0.5;
   static const double _maxServings = 99;
+
+  /// 하단 "기록에 추가하기" 버튼 아래 여백(안전 영역 위). 토스트가 이 버튼을
+  /// 비킬 때도 같은 값을 쓴다.
+  static const double _buttonBottomGap = AppSpacing.md;
 
   FoodItem get _food => widget.food;
 
@@ -116,9 +122,15 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
 
   void _addRecord() {
     if (_inputAmount <= 0) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('1 이상의 섭취량을 입력해주세요.')));
+      showAppToast(
+        context,
+        '섭취량은 1 이상으로 입력해 주세요',
+        kind: AppToastKind.error,
+        // 방금 누른 하단 버튼을 가리지 않게 그 위로 띄운다. 키보드가 올라오면
+        // 이 화면은 줄어들지 않아 버튼이 키보드 밑에 가려지므로 더하지 않는다.
+        extraBottomInset: _buttonBottomGap + AppSizes.primaryButtonHeight,
+        extraBottomInsetWithKeyboard: 0,
+      );
       return;
     }
     final record = _food.toRecord(_inputAmount);
@@ -142,7 +154,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
         backgroundColor: Colors.white,
         appBar: AppBar(
           backgroundColor: Colors.white,
-          elevation: 0,
           leading: IconButton(
             icon: const Icon(
               Icons.arrow_back_ios,
@@ -155,11 +166,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             _food.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.black87,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
           ),
           centerTitle: true,
         ),
@@ -179,7 +185,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       child: Text(
                         '1개 용량: ${_food.rawServingSize}',
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: AppFontSize.small,
                           color: Colors.black45,
                         ),
                       ),
@@ -215,8 +221,8 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                               ],
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 40,
-                                fontWeight: FontWeight.w700,
+                                fontSize: AppFontSize.hero,
+                                fontWeight: AppFontWeight.bold,
                                 color: Colors.black87,
                               ),
                               onChanged: _onAmountChanged,
@@ -233,7 +239,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                                 ),
                                 focusedBorder: UnderlineInputBorder(
                                   borderSide: BorderSide(
-                                    color: Color(0xFF2196F3),
+                                    color: AppColors.accentBlue,
                                     width: 2,
                                   ),
                                 ),
@@ -244,8 +250,8 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                           Text(
                             _food.servingUnit,
                             style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w500,
+                              fontSize: AppFontSize.headline,
+                              fontWeight: AppFontWeight.semibold,
                               color: Colors.black54,
                             ),
                           ),
@@ -263,7 +269,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                         child: Text(
                           '${_formatAmount(_servingCount!)}개',
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppFontSize.small,
                             color: Colors.black45,
                           ),
                         ),
@@ -278,8 +284,8 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                         vertical: 20,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8F8F8),
-                        borderRadius: BorderRadius.circular(16),
+                        color: AppColors.bgSubtle,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,8 +293,8 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                           const Text(
                             '영양성분',
                             style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontSize: AppFontSize.small,
+                              fontWeight: AppFontWeight.semibold,
                               color: Colors.black45,
                             ),
                           ),
@@ -319,7 +325,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                             child: Text(
                               '식이섬유  ${_formatNutrient(fiber)}g',
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: AppFontSize.small,
                                 color: Colors.black38,
                               ),
                             ),
@@ -333,7 +339,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                             child: Text(
                               '순탄수화물  ${_formatNutrient(netCarb)}g',
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: AppFontSize.small,
                                 color: Colors.black38,
                               ),
                             ),
@@ -369,9 +375,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, _buttonBottomGap),
+                // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
                 child: SizedBox(
                   width: double.infinity,
+                  height: AppSizes.primaryButtonHeight,
                   child: ElevatedButton(
                     onPressed: _addRecord,
                     style: ElevatedButton.styleFrom(
@@ -379,15 +387,15 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      padding: EdgeInsets.zero,
                     ),
                     child: const Text(
                       '기록에 추가하기',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontSize: AppFontSize.body,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),
@@ -419,27 +427,30 @@ class _NutrientRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = isHighlight ? Colors.black87 : Colors.black87;
-    final valueSize = isHighlight ? 22.0 : 18.0;
-    final labelSize = isHighlight ? 15.0 : 14.0;
+    final valueSize = isHighlight ? AppFontSize.display : AppFontSize.title;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: labelSize,
-              fontWeight: isHighlight ? FontWeight.w600 : FontWeight.w400,
-              color: textColor,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: AppFontSize.body,
+                fontWeight: isHighlight
+                    ? AppFontWeight.semibold
+                    : AppFontWeight.regular,
+                color: textColor,
+              ),
             ),
           ),
           RichText(
             text: TextSpan(
               style: TextStyle(
                 fontSize: valueSize,
-                fontWeight: isHighlight ? FontWeight.w700 : FontWeight.w600,
+                fontWeight: isHighlight ? AppFontWeight.bold : AppFontWeight.semibold,
                 color: textColor,
               ),
               children: [
@@ -447,8 +458,8 @@ class _NutrientRow extends StatelessWidget {
                 TextSpan(
                   text: ' $unit',
                   style: TextStyle(
-                    fontSize: labelSize,
-                    fontWeight: FontWeight.w400,
+                    fontSize: AppFontSize.small,
+                    fontWeight: AppFontWeight.regular,
                     color: Colors.black54,
                   ),
                 ),
@@ -503,6 +514,6 @@ class _Divider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(height: 1, thickness: 1, color: Color(0xFFEEEEEE));
+    return const Divider(height: 1, thickness: 1, color: AppColors.borderSubtle);
   }
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -76,6 +77,7 @@ class _Harness {
 
   Widget build() {
     return MaterialApp(
+      theme: AppTheme.light(),
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(
@@ -105,8 +107,12 @@ class _Harness {
   }
 }
 
-Future<void> _open(WidgetTester tester, _Harness h) async {
-  tester.view.physicalSize = const Size(1200, 4200);
+Future<void> _open(
+  WidgetTester tester,
+  _Harness h, {
+  Size physicalSize = const Size(1200, 4200),
+}) async {
+  tester.view.physicalSize = physicalSize;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(h.build());
@@ -205,6 +211,29 @@ void main() {
       expect(_submitButton(), findsNothing);
       expect(find.textContaining('모두 지웠어요'), findsOneWidget);
       expect(find.textContaining('찾지 못했어요'), findsNothing);
+    });
+  });
+
+  // 가장 좁은 안드로이드 폭(360)에서 글자·버튼을 키운 뒤에도 넘치지 않는지 본다.
+  group('360폭', () {
+    const narrow = Size(1080, 2340);
+
+    testWidgets('분석 결과가 넘치지 않는다', (tester) async {
+      final h = _Harness(analyze: (_) async => _twoFoods);
+      await _open(tester, h, physicalSize: narrow);
+
+      expect(find.text('인식된 음식 2개'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('음식이 아닐 때 버튼 두 개가 넘치지 않는다', (tester) async {
+      final h = _Harness(
+        analyze: (_) async => const FoodPhotoAnalysis(isFood: false, foods: []),
+      );
+      await _open(tester, h, physicalSize: narrow);
+
+      expect(find.text('앨범에서 선택'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

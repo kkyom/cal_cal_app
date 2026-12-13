@@ -7,42 +7,29 @@ import 'auth_service.dart';
 import 'models.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
+import 'food_merge.dart';
 import 'food_search_screen.dart';
-import 'nutrition_calculator.dart';
+import 'goal_date.dart';
 import 'firestore_service.dart';
-import 'center_toast.dart';
-import 'app_date_picker.dart';
-import 'settings_screen.dart';
-import 'notification_settings_screen.dart';
+import 'flame_dashboard.dart';
+import 'flame_status.dart';
+import 'home_tab.dart';
+import 'record_method_sheet.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'reminder_permission_screen.dart';
 import 'food_photo_analysis_screen.dart';
-import 'home_widget_service.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 // --- 색상 상수 ---
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _remainColor = Color(0xFF5FE0A6);
-const Color _labelColor = Color(0xFFD9E2F2);
-const Color _carbColor = Color(0xFF34C759);
-const Color _proteinColor = Color(0xFF2196F3);
-const Color _fatColor = Color(0xFFF5A623);
-const Color _cardBgColor = Color(0xFF3F5F8B);
-const Color _overGoalColor = Color(0xFFFF6B6B);
 
 // --- 월별 캘린더 달성 여부 점 색상 ---
-const Color _achievementGoodColor = Color.fromARGB(255, 6, 229, 99);
-const Color _achievementWarnColor = Color.fromARGB(255, 255, 162, 0);
-const Color _achievementBadColor = Color.fromARGB(255, 255, 23, 2);
 
 // --- 목표일 캘린더 헤더 색상 ---
-const Color _goalCalendarHeaderColor = Color(0xFF5B8DD6);
-
-/// 날짜 네비 행에서 '캘린더' 슬롯과 동일 너비(왼쪽 여백) — 가운데 날짜가 화면 중앙에 맞도록 함
-const double _monthlyNavSlotWidth = 84;
 
 // --- 칼로리 환산 상수 ---
 const double _carbKcal = 4;
@@ -75,14 +62,26 @@ class MacroData {
 }
 
 // --- 메인 대시보드 페이지 ---
+///
+/// 하단 메뉴바 셸의 홈 탭. 보고 있는 날짜([selectedDate])는 셸이 갖고 캘린더
+/// 탭과 함께 쓰며, 셸은 [homeController]로 기록 시트 등을 연다. 둘 다 없으면
+/// 혼자서도 동작한다(날짜는 자체 보관).
 class CalorieDashboardPage extends StatefulWidget {
-  const CalorieDashboardPage({super.key});
+  const CalorieDashboardPage({
+    super.key,
+    this.selectedDate,
+    this.homeController,
+  });
+
+  final SelectedDateNotifier? selectedDate;
+  final HomeTabController? homeController;
 
   @override
   State<CalorieDashboardPage> createState() => _CalorieDashboardPageState();
 }
 
-class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
+class _CalorieDashboardPageState extends State<CalorieDashboardPage>
+    implements HomeTabActions {
   double carbGram = 0;
   double proteinGram = 0;
   double fatGram = 0;
@@ -105,84 +104,90 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
   /// (기본값을 실제 목표처럼 캘린더 달성 여부에 쓰지 않기 위함).
   double? get _goalKcalSnapshot => _hasGoal ? _totalKcal.toDouble() : null;
 
-  int _activeMacroIndex = 1;
-
   List<MealEntry> _meals = [];
 
   bool _reorderMode = false;
 
   DateTime? _goalDate;
 
-  /// 사진 AI 기록 안내 배너를 닫았거나 한 번 써봤는지. true면 배너 대신
-  /// 우하단 플로팅 버튼을 보여준다.
+  /// 사진 AI 기록 안내 배너를 닫았거나 한 번 써봤는지. true면 배너를 숨긴다
+  /// (사진 기록은 하단 메뉴바의 가운데 "기록" 칸에서 연다).
   bool _photoAiIntroDone = false;
 
-  /// 기기 로컬 날짜 기준으로 보고 있는 날 (식단·매크로는 이 날짜에만 묶임)
-  late DateTime _selectedDate;
+  SelectedDateNotifier? _ownDate;
+
+  /// 기기 로컬 날짜 기준으로 보고 있는 날 (식단·매크로는 이 날짜에만 묶임).
+  /// 셸이 있으면 셸의 것을 캘린더 탭과 함께 쓴다.
+  SelectedDateNotifier get _dateNotifier =>
+      widget.selectedDate ?? (_ownDate ??= SelectedDateNotifier(DateTime.now()));
+
+  DateTime get _selectedDate => _dateNotifier.value;
+
+  final ScrollController _scroll = ScrollController();
+
+  /// 말풍선 문구 순서. 탭을 오가도 이 State 는 남아 있어 앱이 켜져 있는 동안 이어진다.
+  final FlameBubbleRotation _bubbleRotation = FlameBubbleRotation();
 
   StreamSubscription<void>? _syncSub;
-  StreamSubscription<HomeWidgetAction>? _widgetSub;
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _selectedDate = DateTime(now.year, now.month, now.day);
+    _dateNotifier.addListener(_onSelectedDateChanged);
+    widget.homeController?.attach(this);
     _reloadDashboardFromCache();
     // 다른 기기에서 데이터가 바뀌면 실시간으로 반영한다.
     _syncSub = FirestoreService.changes.listen((_) {
       if (mounted) _reloadDashboardFromCache();
     });
-    // 홈 화면 위젯 탭: 앱이 실행 중이면 스트림으로, 위젯이 앱을 처음 띄웠으면
-    // 첫 프레임 뒤에 한 번 처리한다.
-    _widgetSub = HomeWidgetService.actions.listen(_handleWidgetAction);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    // 홈 화면 위젯 탭은 어느 탭에 있든 받도록 셸(MainTabShell)이 처리한다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // 게스트에서 다른 계정으로 넘어온 직후라면 기록이 어떻게 됐는지 알려준다.
       switch (FirestoreService.takeImportOutcome()) {
         case GuestImportOutcome.imported:
-          _showCenterToast('지금까지의 기록을 계정으로 옮겼어요');
+          _showToast('지금까지의 기록을 계정으로 옮겼어요', kind: AppToastKind.success);
         case GuestImportOutcome.keptExisting:
-          _showCenterToast('기존 계정의 기록을 불러왔어요');
+          _showToast('기존 계정의 기록을 불러왔어요', kind: AppToastKind.success);
         case null:
           break;
       }
-      final action = await HomeWidgetService.takeInitialAction();
-      if (action != null && mounted) _handleWidgetAction(action);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant CalorieDashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedDate != widget.selectedDate) {
+      (oldWidget.selectedDate ?? _ownDate)?.removeListener(
+        _onSelectedDateChanged,
+      );
+      _dateNotifier.addListener(_onSelectedDateChanged);
+      _onSelectedDateChanged();
+    }
+    if (oldWidget.homeController != widget.homeController) {
+      oldWidget.homeController?.detach(this);
+      widget.homeController?.attach(this);
+    }
   }
 
   @override
   void dispose() {
     _syncSub?.cancel();
-    _widgetSub?.cancel();
+    _dateNotifier.removeListener(_onSelectedDateChanged);
+    widget.homeController?.detach(this);
+    // 셸이 넘긴 날짜는 셸이 정리한다.
+    _ownDate?.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// 위젯에서 들어오면 오늘 화면으로 맞추고, 사진 버튼이었으면 사진 AI 기록을 연다.
-  /// 다른 화면(검색, 목표 편집, 시트 등)을 쓰는 중이면 입력을 잃지 않도록 건드리지 않는다.
-  void _handleWidgetAction(HomeWidgetAction action) {
-    unawaited(
-      AnalyticsService.logWidgetTap(
-        action: action == HomeWidgetAction.openPhoto ? 'photo' : 'today',
-      ),
-    );
+  /// 날짜가 바뀌면(머리줄 이동, 캘린더 탭, 홈 재탭, 위젯) 그 날의 식단을 읽는다.
+  void _onSelectedDateChanged() {
     if (!mounted) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
-    if (!_isSelectedToday()) _goToDay(DateTime.now());
-    if (action == HomeWidgetAction.openPhoto) unawaited(_openPhotoAi());
-  }
-
-  void _openSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SettingsScreen()),
-    );
-  }
-
-  void _openNotificationSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NotificationSettingsScreen()),
-    );
+    setState(() {
+      _meals = FirestoreService.loadMealsForDate(_selectedDate);
+    });
   }
 
   // void _openSubscription() {
@@ -225,12 +230,13 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     return _isSameCalendarDay(_selectedDate, n);
   }
 
+  /// 대시보드 카드 머리줄. 목표가 있든 없든 같은 문구를 쓴다.
+  String _intakeHeaderLabel() =>
+      _isSelectedToday() ? '오늘 먹은 칼로리' : '이날 먹은 칼로리';
+
+  /// 식단은 [_onSelectedDateChanged]가 다시 읽는다.
   void _goToDay(DateTime day) {
-    final d = DateTime(day.year, day.month, day.day);
-    setState(() {
-      _selectedDate = d;
-      _meals = FirestoreService.loadMealsForDate(d);
-    });
+    _dateNotifier.value = day;
   }
 
   void _goToPreviousDay() {
@@ -239,39 +245,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
 
   void _goToNextDay() {
     _goToDay(_selectedDate.add(const Duration(days: 1)));
-  }
-
-  static Color? _achievementDotColor(DateTime day) {
-    switch (FirestoreService.achievementForDate(day)) {
-      case GoalAchievement.good:
-        return _achievementGoodColor;
-      case GoalAchievement.warn:
-        return _achievementWarnColor;
-      case GoalAchievement.bad:
-        return _achievementBadColor;
-      case GoalAchievement.none:
-        return null;
-    }
-  }
-
-  Future<void> _pickDayFromCalendar() async {
-    final now = DateTime.now();
-    final picked = await showAppDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(now.year - 10),
-      lastDate: DateTime(now.year + 1, 12, 31),
-      helpText: '날짜 선택',
-      helpSubtitle: '달성 여부를 한눈에 확인할 수 있어요',
-      dayDotColorBuilder: _achievementDotColor,
-      dotLegend: const [
-        CalendarDotLegendItem(color: _achievementGoodColor, label: '목표 달성'),
-        CalendarDotLegendItem(color: _achievementWarnColor, label: '목표 근접'),
-        CalendarDotLegendItem(color: _achievementBadColor, label: '목표 벗어남'),
-      ],
-    );
-    if (!mounted || picked == null) return;
-    _goToDay(picked);
   }
 
   static const int _maxAddedMeals = 5;
@@ -293,58 +266,14 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     }).toList();
   }
 
-  /// 프로필로 매크로 목표를 계산할 수 있으면 반환한다. 필수 값이 없으면 null.
-  NutritionTargets? _macroGoalsFromProfile({required DateTime goalDate}) {
-    final gender = FirestoreService.loadGender();
-    final age = FirestoreService.loadAgeYears();
-    final height = FirestoreService.loadHeightCm();
-    final currentW = FirestoreService.loadCurrentWeightKg();
-    final goalW = FirestoreService.loadGoalWeightKg();
-    final activity = FirestoreService.loadActivity();
-    final purpose = FirestoreService.loadPurpose();
-
-    if (gender == null ||
-        age == null ||
-        height == null ||
-        currentW == null ||
-        goalW == null ||
-        activity == null ||
-        purpose == null) {
-      return null;
-    }
-
-    return NutritionCalculator.calculate(
-      gender: gender,
-      ageYears: age,
-      heightCm: height,
-      currentWeightKg: currentW,
-      goalWeightKg: goalW,
-      activityMultiplier: NutritionCalculator.activityMultiplierFrom(activity),
-      purpose: purpose,
-      goalDate: goalDate,
-      today: DateTime.now(),
-    );
-  }
-
   /// 목표가 자동 출처일 때만 프로필·목표일로 매크로를 다시 계산해 저장한다.
   /// 사용자가 목표 편집에서 직접 수정한 경우(`GoalsSource.manual`)는 건너뛴다.
+  /// 계산은 목표 수정 화면의 목표일 미리보기와 같은 함수(`goal_date.dart`)를 쓴다.
   void _refreshAutoMacroGoalsIfNeeded() {
     if (FirestoreService.loadGoalsSource() == GoalsSource.manual) return;
 
-    final currentW = FirestoreService.loadCurrentWeightKg();
-    final goalW = FirestoreService.loadGoalWeightKg();
-    final purpose = FirestoreService.loadPurpose();
-    final today = DateTime.now();
     final goalDate =
-        _goalDate ??
-        (currentW != null && goalW != null && purpose != null
-            ? NutritionCalculator.recommendedGoalDate(
-                today: today,
-                currentWeightKg: currentW,
-                goalWeightKg: goalW,
-                purpose: purpose,
-              )
-            : null);
+        _goalDate ?? recommendedGoalDateFromProfile(DateTime.now());
     if (goalDate == null) return;
 
     if (_goalDate == null) {
@@ -352,73 +281,26 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       setState(() => _goalDate = goalDate);
     }
 
-    final targets = _macroGoalsFromProfile(goalDate: goalDate);
-    if (targets == null) return;
-
-    final carb = targets.carbGrams.roundToDouble();
-    final protein = targets.proteinGrams.roundToDouble();
-    final fat = targets.fatGrams.roundToDouble();
+    final goals = autoMacroGoalsFor(goalDate);
+    if (goals == null) return;
 
     setState(() {
-      _carbGoal = carb;
-      _proteinGoal = protein;
-      _fatGoal = fat;
+      _carbGoal = goals.carb;
+      _proteinGoal = goals.protein;
+      _fatGoal = goals.fat;
     });
 
     FirestoreService.saveGoals(
-      carb: carb,
-      protein: protein,
-      fat: fat,
+      carb: goals.carb,
+      protein: goals.protein,
+      fat: goals.fat,
       source: GoalsSource.auto,
     );
   }
 
-  String _formatDate(DateTime d) =>
-      '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
-
-  Future<void> _pickGoalDate() async {
-    final currentW = FirestoreService.loadCurrentWeightKg();
-    final goalW = FirestoreService.loadGoalWeightKg();
-    final purpose = FirestoreService.loadPurpose();
-    final now = DateTime.now();
-    final firstDate = NutritionCalculator.dateOnly(now);
-    final rawInitial =
-        _goalDate ??
-        (currentW != null && goalW != null && purpose != null
-            ? NutritionCalculator.recommendedGoalDate(
-                today: now,
-                currentWeightKg: currentW,
-                goalWeightKg: goalW,
-                purpose: purpose,
-              )
-            : now.add(const Duration(days: 28)));
-    final initial = rawInitial.isBefore(firstDate) ? firstDate : rawInitial;
-
-    final picked = await showAppDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: firstDate,
-      lastDate: now.add(const Duration(days: 365 * 5)),
-      helpText: '목표 날짜 변경하기',
-      helpSubtitle: '변경한 날짜에 맞게 칼로리가 조정돼요',
-      headerColor: _goalCalendarHeaderColor,
-    );
-
-    if (!mounted || picked == null) return;
-    FirestoreService.saveGoalDate(picked);
-    setState(() => _goalDate = picked);
-    // 자동 목표일 때만 남은 일수 변화에 맞춰 매크로를 갱신한다.
-    _refreshAutoMacroGoalsIfNeeded();
-  }
-
-  static double _macroPercent(double value, double target) {
-    if (target == 0) return 0;
-    return (value / target).clamp(0.0, double.infinity) * 100;
-  }
-
   void _addMeal() {
     if (_countAddedMeals(_meals) >= _maxAddedMeals) {
-      _showCenterToast('간식 추가는 $_maxAddedMeals개까지 가능해요');
+      _showToast('간식은 $_maxAddedMeals개까지 추가할 수 있어요', kind: AppToastKind.error);
       return;
     }
     setState(() {
@@ -431,26 +313,30 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         goalKcal: _goalKcalSnapshot,
       );
     });
-    _showCenterToast('추가 완료!');
+    _showToast('간식 칸을 추가했어요', kind: AppToastKind.success);
   }
 
-  /// 홈의 배너·플로팅 버튼에서 여는 음식 사진 AI 기록.
-  /// 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을 한 번에 추가한다.
-  Future<void> _openPhotoAi() async {
-    NutritionScanQuotaStatus quota;
+  /// 홈의 안내 배너·첫 기록 카드·하단 메뉴바의 기록 시트·홈 화면 위젯에서 여는
+  /// 음식 사진 AI 기록. 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을
+  /// 한 번에 추가한다. [quota]는 기록 시트가 이미 조회를 시작한 남은 횟수.
+  Future<void> _openPhotoAi({Future<NutritionScanQuotaStatus>? quota}) async {
+    // 남은 횟수를 기다리는 동안은 메뉴바·캘린더를 누를 수 있다. 그 사이 홈의
+    // 날짜가 바뀌면 사용자가 고른 날과 다른 날에 기록되지 않도록 멈춘다.
+    final date = _selectedDate;
+    NutritionScanQuotaStatus status;
     try {
-      quota = await fetchNutritionScanQuotaStatus();
+      status = await (quota ?? fetchNutritionScanQuotaStatus());
     } catch (e) {
       // 남은 횟수 조회가 실패해도 기능은 쓸 수 있게 한다 — 실제 한도는 서버가 막는다.
       debugPrint('사진 AI 남은 횟수 조회 실패: $e');
-      quota = const NutritionScanQuotaStatus(
+      status = const NutritionScanQuotaStatus(
         isSubscribed: false,
         remaining: kFreeDailyScanLimit,
       );
     }
-    if (!mounted) return;
+    if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
 
-    final source = await showFoodPhotoSourceSheet(context, quota);
+    final source = await showFoodPhotoSourceSheet(context, status);
     if (source == null || !mounted) return;
 
     final result = await Navigator.push<FoodPhotoLogResult>(
@@ -466,7 +352,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
 
     final index = _meals.indexWhere((m) => m.id == result.mealId);
     if (index < 0) {
-      _showCenterToast('기록할 식사를 찾지 못했어요');
+      _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
       return;
     }
     final meal = _meals[index];
@@ -486,7 +372,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       goalKcal: _goalKcalSnapshot,
     );
     FirestoreService.markPhotoAiIntroDone();
-    _showCenterToast('${meal.name}에 기록했어요');
+    _showToast('${meal.name}에 기록했어요', kind: AppToastKind.success);
     unawaited(_afterMealLogged());
   }
 
@@ -569,12 +455,86 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     FirestoreService.markPhotoAiIntroDone();
   }
 
-  void _showCenterToast(String message) {
-    showCenterToast(context, message);
+  /// 하단 메뉴바 위에 뜬다(셸의 AppToastScope). 이 화면에는 하단 고정 버튼이 없다.
+  void _showToast(String message, {AppToastKind kind = AppToastKind.info}) {
+    showAppToast(context, message, kind: kind);
+  }
+
+  // --- 셸(하단 메뉴바)이 시키는 일. 기록은 모두 지금 보고 있는 날짜에 들어간다. ---
+
+  @override
+  Future<void> openRecordSheet() async {
+    final date = _selectedDate;
+    final quota = fetchNutritionScanQuotaStatus();
+    final choice = await showRecordMethodSheet(
+      context,
+      date: date,
+      meals: List.of(_meals),
+      quota: quota,
+    );
+    if (!mounted || choice == null) return;
+    if (!_isSameCalendarDay(_selectedDate, date)) return;
+    switch (choice) {
+      case RecordWithPhoto():
+        await _openPhotoAi(quota: quota);
+      case RecordWithSearch(:final mealId):
+        final index = _meals.indexWhere((m) => m.id == mealId);
+        if (index < 0) {
+          _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
+          return;
+        }
+        await _openFoodSearch(index);
+    }
+  }
+
+  @override
+  Future<void> openPhotoRecord() => _openPhotoAi();
+
+  @override
+  Future<void> recordFood(FoodRecord record, {required String method}) async {
+    final date = _selectedDate;
+    final mealId = await showMealPickerSheet(
+      context,
+      date: date,
+      meals: List.of(_meals),
+    );
+    if (!mounted || mealId == null) return;
+    if (!_isSameCalendarDay(_selectedDate, date)) return;
+    final index = _meals.indexWhere((m) => m.id == mealId);
+    if (index < 0) {
+      _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
+      return;
+    }
+    final meal = _meals[index];
+    // 같은 식품이 이미 있으면 섭취량을 합친다(음식 검색 화면과 같은 규칙).
+    final merged = addOrMergeFood(meal.foods, record);
+    setState(() {
+      _meals[index] = meal.copyWith(foods: merged.foods);
+    });
+    unawaited(AnalyticsService.logMealLogged(method: method, foodCount: 1));
+    FirestoreService.saveMealsForDate(
+      _selectedDate,
+      _meals,
+      goalKcal: _goalKcalSnapshot,
+    );
+    _showToast('${meal.name}에 기록했어요', kind: AppToastKind.success);
+    unawaited(_afterMealLogged());
+  }
+
+  @override
+  void scrollToTop() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _openGoalEdit() async {
-    final result = await Navigator.push<GoalData>(
+    final isMaintain =
+        FirestoreService.loadPurpose() == OnboardingPurpose.maintain;
+    final result = await Navigator.push<GoalEditResult>(
       context,
       MaterialPageRoute(
         builder: (_) => GoalEditScreen(
@@ -583,20 +543,41 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
             protein: _proteinGoal,
             fat: _fatGoal,
           ),
+          // 체중 유지 목표에는 목표일이 없다(예전 대시보드 줄도 숨겼다).
+          showGoalDate: !isMaintain,
+          goalDate: _goalDate,
+          suggestedGoalDate: recommendedGoalDateFromProfile(DateTime.now()),
+          autoGoals:
+              FirestoreService.loadGoalsSource() != GoalsSource.manual,
+          recalculate: autoMacroGoalsFor,
         ),
       ),
     );
-    if (!mounted || result == null) return;
+    // 바뀐 것이 없으면 아무것도 쓰지 않는다(자동 목표가 manual 로 바뀌지 않고,
+    // saveGoals 가 부르는 홈 화면 위젯 갱신도 돌지 않는다).
+    if (!mounted || result == null || !result.hasChanges) return;
+    final pickedDate = result.goalDate;
+    if (result.goalDateChanged && pickedDate != null) {
+      FirestoreService.saveGoalDate(pickedDate);
+      setState(() => _goalDate = pickedDate);
+    }
+    if (result.goalDateChanged && !result.macrosEdited) {
+      // 목표일만 바꿨다: 예전 대시보드 "목표일" 버튼과 같다. 자동 목표면
+      // 새 목표일로 다시 계산해 자동으로 저장하고, 직접 입력한 목표는 그대로 둔다.
+      _refreshAutoMacroGoalsIfNeeded();
+      return;
+    }
+    final goals = result.goals;
     setState(() {
-      _carbGoal = result.carb;
-      _proteinGoal = result.protein;
-      _fatGoal = result.fat;
+      _carbGoal = goals.carb;
+      _proteinGoal = goals.protein;
+      _fatGoal = goals.fat;
     });
     // 직접 수정한 값은 이후 동기화/로드에서 자동 재계산으로 덮지 않는다.
     FirestoreService.saveGoals(
-      carb: result.carb,
-      protein: result.protein,
-      fat: result.fat,
+      carb: goals.carb,
+      protein: goals.protein,
+      fat: goals.fat,
       source: GoalsSource.manual,
     );
   }
@@ -625,6 +606,90 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     if (result.isNotEmpty) unawaited(_afterMealLogged());
   }
 
+  /// 카드 위 "이번 주" 줄. 보고 있는 날이 든 주(일~토)를 보여주고, 연속 기록은
+  /// 보고 있는 날과 관계없이 오늘 기준으로 센다. 모두 캐시에서 읽는다(로그인 때
+  /// 식사 기록 전체를 읽어 두므로 Firestore 를 더 읽지 않는다).
+  Widget _buildWeekStrip() {
+    final today = DateTime.now();
+    return WeekFlameStrip(
+      days: sundayWeekOf(_selectedDate),
+      today: today,
+      selected: _selectedDate,
+      markFor: (day) => flameMarkKindFor(
+        achievement: FirestoreService.achievementForDate(day),
+        hasRecord: FirestoreService.hasRecordForDate(day),
+        day: day,
+        today: today,
+      ),
+      streak: recordStreak(
+        today: today,
+        hasRecord: FirestoreService.hasRecordForDate,
+      ),
+      onDayTap: _goToDay,
+    );
+  }
+
+  /// 확정 대시보드 카드. 불꽃이 상태는 음식별 kcal 합(식사 목록·캘린더 달성
+  /// 판정과 같은 기준)으로 고르고, 큰 숫자는 지금처럼 탄단지로 계산한 값을 둔다.
+  Widget _buildFlameCard(
+    MacroData data,
+    double carb,
+    double protein,
+    double fat,
+  ) {
+    final goal = _totalKcal.toDouble();
+    final intakeByFood = _meals.fold<double>(0, (sum, m) => sum + m.kcal);
+    final yesterday = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day - 1,
+    );
+    final state = flameStateFor(
+      hasRecord: _meals.any((m) => m.foods.isNotEmpty),
+      intakeKcal: intakeByFood,
+      goalKcal: goal,
+      yesterdayHasRecord: FirestoreService.hasRecordForDate(yesterday),
+    );
+    final day = _selectedDate;
+    // 문구는 이 watcher 의 builder 안에서 골라야 돌아옴 표시가 같은 빌드에 반영된다.
+    return HomeReturnWatcher(
+      onReturn: _bubbleRotation.markReturned,
+      builder: (_) => FlameDashboardCard(
+        headerLabel: _intakeHeaderLabel(),
+        state: state,
+        bubbleText: _bubbleRotation.copyFor(
+          day: day,
+          state: state,
+          priorRunLength: () =>
+              flamePriorRunLengthFromCache(day, state, goalKcal: goal),
+        ),
+        intakeKcal: data.intakeKcal,
+        goalKcal: _totalKcal,
+        macros: [
+          MacroProgress(
+            label: '탄수화물',
+            grams: carb,
+            goalGrams: _carbGoal,
+            color: AppColors.macroCarbOnDark,
+          ),
+          MacroProgress(
+            label: '단백질',
+            grams: protein,
+            goalGrams: _proteinGoal,
+            color: AppColors.macroProteinOnDark,
+          ),
+          MacroProgress(
+            label: '지방',
+            grams: fat,
+            goalGrams: _fatGoal,
+            color: AppColors.macroFatOnDark,
+          ),
+        ],
+        onEditGoal: _openGoalEdit,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 모든 식사에서 합산한 매크로
@@ -647,11 +712,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
       fat: totalFat,
       totalKcal: _totalKcal,
     );
-    final isMaintain =
-        FirestoreService.loadPurpose() == OnboardingPurpose.maintain;
-
-    final showPhotoFab = _photoAiIntroDone && !_reorderMode;
-
     // 목표도 기록도 없는 첫 진입: 대시보드 카드 자리에 "첫 기록" 카드를 둔다.
     final showFirstRecord = !_hasGoal && !FirestoreService.hasAnyRecord();
     // 안내 배너는 한 번에 하나만: 사진 AI 배너가 끝난 뒤에 백업 배너를 보여준다.
@@ -666,249 +726,89 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         );
 
     return Scaffold(
-      backgroundColor: _bgColor,
-      floatingActionButton: showPhotoFab
-          ? FloatingActionButton.extended(
-              onPressed: _openPhotoAi,
-              backgroundColor: _cardBgColor,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text(
-                '사진으로 기록',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-            )
-          : null,
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          // 플로팅 버튼이 마지막 식사 카드를 가리지 않도록 그만큼 더 띄운다.
+          controller: _scroll,
+          // 셸 안에서는 하단 메뉴바가 안전 영역을 맡아 padding.bottom 이 0 이다.
           padding: EdgeInsets.fromLTRB(
             20,
             20,
             20,
-            20 + MediaQuery.paddingOf(context).bottom + (showPhotoFab ? 80 : 0),
+            20 + MediaQuery.paddingOf(context).bottom,
           ),
           child: ResponsiveContent(
             maxWidth: 420,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                  // 날짜 이동만 둔다. 설정·알림은 설정 탭, 달력은 캘린더 탭으로 옮겼다.
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
-                        width: _monthlyNavSlotWidth,
-                        child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            onPressed: _openSettings,
-                            icon: const Icon(
-                              Icons.settings_outlined,
-                              size: 20,
-                            ),
-                            color: Colors.black45,
-                            tooltip: '설정',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            onPressed: _openNotificationSettings,
-                            icon: const Icon(
-                              Icons.notifications_outlined,
-                              size: 20,
-                            ),
-                            color: Colors.black45,
-                            tooltip: '알림 설정',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
-                            ),
-                          ),
-                          // 결제 비활성화로 Pro 배지 버튼 임시 제거
-                          // TextButton(
-                          //   onPressed: _openSubscription,
-                          //   style: TextButton.styleFrom(
-                          //     foregroundColor: const Color(0xFF3F5F8B),
-                          //     backgroundColor: const Color(
-                          //       0xFF3F5F8B,
-                          //     ).withValues(alpha: 0.10),
-                          //     shape: const StadiumBorder(),
-                          //     padding: const EdgeInsets.symmetric(
-                          //       horizontal: 12,
-                          //       vertical: 6,
-                          //     ),
-                          //     minimumSize: const Size(0, 32),
-                          //     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          //     textStyle: const TextStyle(
-                          //       fontWeight: FontWeight.w700,
-                          //       fontSize: 13,
-                          //     ),
-                          //   ),
-                          //   child: const Text('Pro'),
-                          // ),
-                        ],
-                        ),
+                      IconButton(
+                        onPressed: _goToPreviousDay,
+                        icon: const Icon(Icons.chevron_left),
+                        color: AppColors.textPrimary,
+                        tooltip: '이전 날',
                       ),
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            IconButton(
-                              onPressed: _goToPreviousDay,
-                              icon: const Icon(Icons.chevron_left),
-                              color: Colors.black87,
-                              style: IconButton.styleFrom(
-                                padding: const EdgeInsets.all(2),
-                                visualDensity: VisualDensity.compact,
+                      // 큰 글자에서 날짜 묶음이 넘치지 않도록 탭 대상이 아닌 이
+                      // 묶음만 줄인다.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${_selectedDate.month}.${_selectedDate.day}',
+                                style: AppTextStyles.headline.copyWith(
+                                  color: AppColors.textStrong,
+                                ),
                               ),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${_selectedDate.month}.${_selectedDate.day}',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.black87,
+                              const SizedBox(width: AppSpacing.xs),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _isSelectedToday()
+                                      ? AppColors.brandPrimary
+                                      : AppColors.textDisabled,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.pill),
+                                ),
+                                child: Text(
+                                  _isSelectedToday()
+                                      ? '오늘'
+                                      : _weekdayShortKo[
+                                          _selectedDate.weekday - 1],
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.textOnDark,
+                                    fontWeight: AppFontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _isSelectedToday()
-                                        ? Colors.black87
-                                        : Colors.black26,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    _isSelectedToday()
-                                        ? '오늘'
-                                        : _weekdayShortKo[_selectedDate
-                                                  .weekday -
-                                              1],
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            IconButton(
-                              onPressed: _goToNextDay,
-                              icon: const Icon(Icons.chevron_right),
-                              color: Colors.black87,
-                              style: IconButton.styleFrom(
-                                padding: const EdgeInsets.all(2),
-                                visualDensity: VisualDensity.compact,
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(
-                        width: _monthlyNavSlotWidth,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _pickDayFromCalendar,
-                            icon: const Icon(
-                              Icons.calendar_month_outlined,
-                              size: 15,
-                            ),
-                            label: const Text('캘린더'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF3F5F8B),
-                              backgroundColor: const Color(
-                                0xFF3F5F8B,
-                              ).withValues(alpha: 0.10),
-                              shape: const StadiumBorder(),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              textStyle: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
+                            ],
                           ),
                         ),
+                      ),
+                      IconButton(
+                        onPressed: _goToNextDay,
+                        icon: const Icon(Icons.chevron_right),
+                        color: AppColors.textPrimary,
+                        tooltip: '다음 날',
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  if (!_hasGoal)
-                    const SizedBox.shrink()
-                  else if (isMaintain)
-                    Text(
-                      '체중 유지를 위해 힘내봐요!',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black.withValues(alpha: 0.55),
-                      ),
-                    )
-                  else
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _goalDate == null
-                                ? '목표 날짜를 설정해 주세요'
-                                : '목표 날짜: ${_formatDate(_goalDate!)}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black.withValues(alpha: 0.55),
-                            ),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: _pickGoalDate,
-                          icon: const Icon(Icons.flag_outlined, size: 15),
-                          label: const Text('목표일'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF3F5F8B),
-                            backgroundColor: const Color(
-                              0xFF3F5F8B,
-                            ).withValues(alpha: 0.10),
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            minimumSize: const Size(0, 32),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            textStyle: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 10),
+                  if (!showFirstRecord) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    _buildWeekStrip(),
+                  ],
+                  // 시안 79:3248: 주간 줄과 카드 사이 12. 목표일 줄은 목표 수정
+                  // 화면으로 옮겼다.
+                  const SizedBox(height: AppSpacing.sm),
                   if (showFirstRecord)
                     _FirstRecordCard(
                       onPhoto: _openPhotoAi,
@@ -916,6 +816,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                     )
                   else if (!_hasGoal)
                     _NoGoalCard(
+                      headerLabel: _intakeHeaderLabel(),
                       intakeKcal: data.intakeKcal,
                       carbGram: totalCarb,
                       proteinGram: totalProtein,
@@ -923,20 +824,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                       onSetGoal: _openGoalSetup,
                     )
                   else
-                  _DashboardCard(
-                    data: data,
-                    totalKcal: _totalKcal,
-                    carbGram: totalCarb,
-                    proteinGram: totalProtein,
-                    fatGram: totalFat,
-                    carbGoal: _carbGoal,
-                    proteinGoal: _proteinGoal,
-                    fatGoal: _fatGoal,
-                    activeMacroIndex: _activeMacroIndex,
-                    onMacroTap: (i) => setState(() => _activeMacroIndex = i),
-                    macroPercent: _macroPercent,
-                    onEditGoal: _openGoalEdit,
-                  ),
+                    _buildFlameCard(data, totalCarb, totalProtein, totalFat),
 
                   if (!_photoAiIntroDone && !showFirstRecord) ...[
                     const SizedBox(height: 16),
@@ -955,44 +843,35 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                     ),
                   ],
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
 
+                  // Figma Meal Section Header v2: 빨강은 삭제·초과에만 남기고
+                  // "추가"는 옅은 네이비 알약으로 둔다.
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        '식단 기록',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black,
+                      Expanded(
+                        child: Text(
+                          '식단 기록',
+                          style: AppTextStyles.title.copyWith(
+                            color: AppColors.textStrong,
+                          ),
                         ),
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _reorderMode ? null : _addMeal,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('추가'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.red,
-                              textStyle: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () =>
-                                setState(() => _reorderMode = !_reorderMode),
-                            icon: Icon(
-                              _reorderMode ? Icons.check : Icons.swap_vert,
-                            ),
-                            color: _cardBgColor,
-                            tooltip: _reorderMode ? '완료' : '순서 변경',
-                          ),
-                        ],
+                      TextButton.icon(
+                        onPressed: _reorderMode ? null : _addMeal,
+                        icon: const Icon(Icons.add, size: AppSizes.iconSm),
+                        label: const Text('추가'),
+                        style: AppButtonStyles.pillTonal,
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
+                      IconButton(
+                        onPressed: () =>
+                            setState(() => _reorderMode = !_reorderMode),
+                        icon: Icon(
+                          _reorderMode ? Icons.check : Icons.swap_vert,
+                        ),
+                        color: AppColors.textPrimary,
+                        tooltip: _reorderMode ? '완료' : '순서 변경',
                       ),
                     ],
                   ),
@@ -1019,7 +898,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                 index: index,
                                 child: const Icon(
                                   Icons.drag_handle,
-                                  color: Colors.black38,
+                                  color: AppColors.textMuted,
                                 ),
                               )
                             : null,
@@ -1042,7 +921,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                         onDelete: _meals[index].isFixed
                             ? null
                             : () {
-                                final deletedName = _meals[index].name;
                                 setState(() {
                                   _meals.removeAt(index);
                                   _meals = _renumberAddedMeals(_meals);
@@ -1052,7 +930,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
                                   _meals,
                                   goalKcal: _goalKcalSnapshot,
                                 );
-                                _showCenterToast('$deletedName 삭제 완료!');
+                                _showToast('식사를 삭제했어요');
                               },
                       ),
                     ),
@@ -1080,177 +958,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
   }
 }
 
-
-// --- 대시보드 카드 위젯 ---
-class _DashboardCard extends StatelessWidget {
-  final MacroData data;
-  final int totalKcal;
-  final double carbGram;
-  final double proteinGram;
-  final double fatGram;
-  final double carbGoal;
-  final double proteinGoal;
-  final double fatGoal;
-  final int activeMacroIndex;
-  final ValueChanged<int> onMacroTap;
-  final double Function(double, double) macroPercent;
-  final VoidCallback onEditGoal;
-
-  const _DashboardCard({
-    required this.data,
-    required this.totalKcal,
-    required this.carbGram,
-    required this.proteinGram,
-    required this.fatGram,
-    required this.carbGoal,
-    required this.proteinGoal,
-    required this.fatGoal,
-    required this.activeMacroIndex,
-    required this.onMacroTap,
-    required this.macroPercent,
-    required this.onEditGoal,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 12, 16, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.black12, width: 1.5),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0x33FFFFFF), Color(0x26000000)],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black45,
-            blurRadius: 24,
-            offset: Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: onEditGoal,
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white70,
-                textStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.tune, size: 16),
-                  SizedBox(width: 4),
-                  Text('목표 수정'),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 4),
-
-          RichText(
-            text: TextSpan(
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
-              children: [
-                TextSpan(
-                  text: data.intakeKcal.toStringAsFixed(0),
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const TextSpan(text: " / "),
-                TextSpan(
-                  text: "$totalKcal kcal",
-                  style: const TextStyle(fontSize: 20, color: Colors.white70),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _MacroBadge(
-                label: "탄",
-                percent: macroPercent(carbGram, carbGoal),
-                active: true,
-              ),
-              const SizedBox(width: 8),
-              _MacroBadge(
-                label: "단",
-                percent: macroPercent(proteinGram, proteinGoal),
-                active: true,
-              ),
-              const SizedBox(width: 8),
-              _MacroBadge(
-                label: "지",
-                percent: macroPercent(fatGram, fatGoal),
-                active: true,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          Center(
-            child: Text(
-              data.isOverGoal
-                  ? "${data.overKcal.toStringAsFixed(0)}kcal 더 먹었어요"
-                  : "${data.remainKcal.toStringAsFixed(0)}kcal 더 먹을 수 있어요",
-              style: const TextStyle(
-                color: _remainColor,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          _MacroRow(
-            title: "탄수화물",
-            value: carbGram,
-            target: carbGoal,
-            color: _carbColor,
-          ),
-          const SizedBox(height: 12),
-          _MacroRow(
-            title: "단백질",
-            value: proteinGram,
-            target: proteinGoal,
-            color: _proteinColor,
-          ),
-          const SizedBox(height: 12),
-          _MacroRow(
-            title: "지방",
-            value: fatGram,
-            target: fatGoal,
-            color: _fatColor,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // --- 첫 기록 안내 ---
 /// 목표도 기록도 없는 첫 진입에서 대시보드 카드 자리에 두는 안내.
 /// 카드 없이 제목만 두고, 사진·검색 두 가지 시작 방법을 나란히 보여준다.
@@ -1269,10 +976,10 @@ class _FirstRecordCard extends StatelessWidget {
         const Text(
           '오늘 먹은 음식을\n기록해 보세요',
           style: TextStyle(
-            color: Color(0xFF1F2A3A),
-            fontSize: 26,
+            color: AppColors.textInk,
+            fontSize: AppFontSize.display,
             height: 1.25,
-            fontWeight: FontWeight.w800,
+            fontWeight: AppFontWeight.heavy,
           ),
         ),
         const SizedBox(height: 20),
@@ -1322,26 +1029,30 @@ class _FirstRecordTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color fg = filled ? Colors.white : const Color(0xFF1F2A3A);
+    final Color fg = filled ? AppColors.textOnDark : AppColors.textInk;
     return Material(
-      color: filled ? _cardBgColor : Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      color: filled ? AppColors.brandPrimary : AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 26, color: filled ? Colors.white : _cardBgColor),
+              Icon(
+                icon,
+                size: AppSizes.iconLg,
+                color: filled ? AppColors.textOnDark : AppColors.brandPrimary,
+              ),
               const SizedBox(height: 22),
               Text(
                 label,
                 style: TextStyle(
                   color: fg,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontSize: AppFontSize.body,
+                  fontWeight: AppFontWeight.heavy,
                 ),
               ),
               const SizedBox(height: 3),
@@ -1349,7 +1060,7 @@ class _FirstRecordTile extends StatelessWidget {
                 caption,
                 style: TextStyle(
                   color: fg.withValues(alpha: 0.6),
-                  fontSize: 12.5,
+                  fontSize: AppFontSize.caption,
                 ),
               ),
             ],
@@ -1364,6 +1075,7 @@ class _FirstRecordTile extends StatelessWidget {
 /// 기록은 있지만 아직 목표를 정하지 않았을 때의 대시보드 카드.
 /// 목표 대비 달성률 없이 섭취량만 보여주고, 목표 계산(온보딩)을 권한다.
 class _NoGoalCard extends StatelessWidget {
+  final String headerLabel;
   final double intakeKcal;
   final double carbGram;
   final double proteinGram;
@@ -1371,6 +1083,7 @@ class _NoGoalCard extends StatelessWidget {
   final VoidCallback onSetGoal;
 
   const _NoGoalCard({
+    required this.headerLabel,
     required this.intakeKcal,
     required this.carbGram,
     required this.proteinGram,
@@ -1381,33 +1094,34 @@ class _NoGoalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      // 목표가 있을 때의 대시보드 카드와 같은 밤색 면.
       decoration: BoxDecoration(
-        color: _cardBgColor,
-        borderRadius: BorderRadius.circular(24),
+        color: AppColors.flameNight,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '이 날 먹은 칼로리',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+          Text(
+            headerLabel,
+            style: const TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.caption),
           ),
           const SizedBox(height: 4),
           RichText(
             text: TextSpan(
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.textOnDark),
               children: [
                 TextSpan(
                   text: intakeKcal.toStringAsFixed(0),
                   style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
+                    fontSize: AppFontSize.hero,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
                 const TextSpan(
                   text: ' kcal',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.semibold),
                 ),
               ],
             ),
@@ -1417,43 +1131,35 @@ class _NoGoalCard extends StatelessWidget {
             '탄수화물 ${carbGram.toStringAsFixed(0)}g · '
             '단백질 ${proteinGram.toStringAsFixed(0)}g · '
             '지방 ${fatGram.toStringAsFixed(0)}g',
-            style: const TextStyle(color: _labelColor, fontSize: 13),
+            style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 18),
-          Container(height: 1, color: Colors.white24),
+          Container(height: 1, color: AppColors.dividerOnDark),
           const SizedBox(height: 16),
           const Text(
             '하루에 얼마나 먹어야 할까요?',
             style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+              color: AppColors.textOnDark,
+              fontSize: AppFontSize.body,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
           const SizedBox(height: 4),
           const Text(
             '몇 가지만 알려주시면 내 몸에 맞는 하루 목표를 계산해 드려요',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            height: 50,
-            child: ElevatedButton(
-              onPressed: onSetGoal,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _remainColor,
-                foregroundColor: const Color(0xFF1F2D3D),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
+          FilledButton(
+            onPressed: onSetGoal,
+            // 밤색 면 위에서 가장 먼저 눈에 띄도록 흰 면 + 밤색 글자로 둔다.
+            style: AppButtonStyles.primaryCta.merge(
+              FilledButton.styleFrom(
+                backgroundColor: AppColors.bgSurface,
+                foregroundColor: AppColors.flameNight,
               ),
-              child: const Text('내 목표 계산하기 · 1분'),
             ),
+            child: const Text('내 목표 계산하기 · 1분'),
           ),
         ],
       ),
@@ -1477,20 +1183,18 @@ class _BackupBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 식사 줄과 같은 흰 면. 테두리 없이 배경과의 명도 차로 구분한다.
     return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE0E0E0), width: 1.2),
-      ),
+      color: AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
           child: Row(
             children: [
-              const Icon(Icons.cloud_upload_outlined, color: _cardBgColor),
+              const Icon(Icons.cloud_upload_outlined, color: AppColors.brandPrimary),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -1498,24 +1202,22 @@ class _BackupBanner extends StatelessWidget {
                   children: [
                     Text(
                       '$recordedDays일치 기록이 이 기기에만 있어요',
-                      style: const TextStyle(
-                        color: Colors.black87,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                      style: AppTextStyles.bodyStrong.copyWith(
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     const Text(
                       '로그인하고 안전하게 백업하세요',
-                      style: TextStyle(color: Colors.black54, fontSize: 13),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.small),
                     ),
                   ],
                 ),
               ),
               IconButton(
                 onPressed: onDismiss,
-                icon: const Icon(Icons.close, size: 18),
-                color: Colors.black38,
+                icon: const Icon(Icons.close, size: AppSizes.iconSm),
+                color: AppColors.textMuted,
                 tooltip: '배너 닫기',
               ),
             ],
@@ -1528,7 +1230,8 @@ class _BackupBanner extends StatelessWidget {
 
 // --- 사진 AI 기록 안내 배너 ---
 /// 처음 쓰는 사람에게 사진 AI 기록을 알려주는 배너. 닫거나 한 번 쓰면
-/// 사라지고, 그 뒤로는 우하단 플로팅 버튼으로 같은 기능을 연다.
+/// 사라지고, 그 뒤로는 하단 메뉴바의 가운데 "기록"으로 같은 기능을 연다.
+/// 바로 위 밤색 카드와 남색 면이 겹치지 않도록 흰 면에 옅은 네이비 아이콘을 둔다.
 class _PhotoAiBanner extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDismiss;
@@ -1538,54 +1241,59 @@ class _PhotoAiBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: _cardBgColor,
-      borderRadius: BorderRadius.circular(16),
+      color: AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+          ),
           child: Row(
             children: [
               Container(
                 width: 44,
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
+                decoration: const BoxDecoration(
+                  color: AppColors.brandPrimaryTint,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.photo_camera_outlined,
-                  color: Colors.white,
-                  size: 22,
+                  color: AppColors.brandPrimary,
+                  size: AppSizes.iconMd,
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '사진으로 AI 기록',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                      style: AppTextStyles.bodyStrong.copyWith(
+                        color: AppColors.textStrong,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       '음식 사진 한 장이면 칼로리를 계산해요',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      style: AppTextStyles.small.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
               IconButton(
                 onPressed: onDismiss,
-                icon: const Icon(Icons.close, size: 18),
-                color: Colors.white70,
+                icon: const Icon(Icons.close, size: AppSizes.iconSm),
+                color: AppColors.textMuted,
                 tooltip: '배너 닫기',
               ),
             ],
@@ -1615,50 +1323,15 @@ class _MealItem extends StatelessWidget {
   });
 
   Future<void> _confirmDelete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '식사 삭제',
+      message: '이 식사를 삭제할까요?',
+      confirmLabel: '삭제',
+      destructive: true,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          '식사 삭제',
-          style: TextStyle(
-            color: Color(0xFF3F5F8B),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: const Text(
-          '삭제하시겠습니까?',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF767474).withValues(alpha: 0.8),
-              textStyle: const TextStyle(fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('아니오'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF3F5F8B).withValues(alpha: 0.8),
-              textStyle: const TextStyle(fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('예'),
-          ),
-        ],
-      ),
     );
-    if (context.mounted && (confirmed ?? false)) onDelete?.call();
+    if (context.mounted && confirmed) onDelete?.call();
   }
 
   Future<void> _editName(BuildContext context) async {
@@ -1674,33 +1347,32 @@ class _MealItem extends StatelessWidget {
   Future<void> _showMealActions(BuildContext context) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      // 이름 바꾸기·삭제 대화창만 여는 메뉴라 닫혀도 말풍선 문구를 넘기지 않는다.
+      routeSettings: const RouteSettings(name: homeQuietRouteName),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Color(0xFF3F5F8B)),
+              leading: const Icon(Icons.edit_outlined, color: AppColors.brandPrimary),
               title: const Text(
                 '이름 변경',
                 style: TextStyle(
-                  color: Color(0xFF3F5F8B),
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.brandPrimary,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
               onTap: () => Navigator.pop(ctx, 'rename'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: _overGoalColor),
+              // 흰 시트 위 글자라 대비 4.5:1 이상인 위험 색을 쓴다.
+              leading: const Icon(Icons.delete_outline, color: AppColors.textDanger),
               title: const Text(
                 '삭제',
                 style: TextStyle(
-                  color: _overGoalColor,
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDanger,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
               onTap: () => Navigator.pop(ctx, 'delete'),
@@ -1726,19 +1398,18 @@ class _MealItem extends StatelessWidget {
       onTap: reorderMode ? null : onTap,
       onLongPress:
           !reorderMode && canEdit ? () => _showMealActions(context) : null,
+      // Figma Meal Item v2: 흰 면만으로 배경과 구분(테두리·그림자 없음).
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.sm,
+          AppSpacing.sm,
+        ),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E0E0), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          color: AppColors.bgSurface,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: Row(
           children: [
@@ -1746,39 +1417,39 @@ class _MealItem extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0F4FA),
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.bgIconTile,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: const Icon(
                 Icons.restaurant_menu,
-                size: 20,
-                color: Colors.black,
+                size: AppSizes.iconSm,
+                color: AppColors.textStrong,
               ),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 meal.name,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black,
+                style: AppTextStyles.bodyStrong.copyWith(
+                  color: AppColors.textStrong,
                 ),
               ),
             ),
             Text(
               meal.kcal > 0 ? '${meal.kcal.toStringAsFixed(0)} kcal' : '- kcal',
-              style: const TextStyle(
-                fontSize: 13,
-                color: Colors.black45,
-                fontWeight: FontWeight.w500,
+              style: AppTextStyles.small.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xxs),
             if (dragHandle != null)
               dragHandle!
             else
-              const Icon(Icons.chevron_right, color: Colors.black38, size: 20),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.textTertiary,
+                size: AppSizes.iconSm,
+              ),
           ],
         ),
       ),
@@ -1821,151 +1492,22 @@ class _MealNameEditDialogState extends State<_MealNameEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        '이름 변경',
-        style: TextStyle(
-          color: Color(0xFF3F5F8B),
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      content: TextField(
+    return AppDialog(
+      title: '이름 변경',
+      content: AppTextField(
         controller: _controller,
         autofocus: true,
         maxLength: _maxNameLength,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _submit(),
-        decoration: const InputDecoration(counterText: ''),
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '취소',
+          variant: AppDialogActionVariant.neutral,
           onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF767474).withValues(alpha: 0.8),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Text('취소'),
         ),
-        TextButton(
-          onPressed: _submit,
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF3F5F8B).withValues(alpha: 0.8),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Text('저장'),
-        ),
-      ],
-    );
-  }
-}
-
-class _MacroBadge extends StatelessWidget {
-  final String label;
-  final double percent;
-  final bool active;
-
-  const _MacroBadge({
-    required this.label,
-    required this.percent,
-    required this.active,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: active
-            ? Colors.white.withValues(alpha: 0.18)
-            : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            "${percent.toStringAsFixed(0)}%",
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MacroRow extends StatelessWidget {
-  final String title;
-  final double value;
-  final double target;
-  final Color color;
-
-  const _MacroRow({
-    required this.title,
-    required this.value,
-    required this.target,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final double ratio = target == 0 ? 0 : (value / target).clamp(0.0, 1.0);
-    final bool isOverGoal = target > 0 && value > target;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-            ),
-            RichText(
-              text: TextSpan(
-                style: const TextStyle(color: _labelColor, fontSize: 13),
-                children: [
-                  TextSpan(
-                    text: value.toStringAsFixed(0),
-                    style: TextStyle(
-                      color: isOverGoal ? _overGoalColor : _labelColor,
-                      fontWeight: isOverGoal
-                          ? FontWeight.w700
-                          : FontWeight.normal,
-                    ),
-                  ),
-                  TextSpan(text: " / ${target.toStringAsFixed(0)}g"),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 8,
-            backgroundColor: Colors.white.withValues(alpha: 0.1),
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-        ),
+        AppDialogAction(label: '저장', onPressed: _submit),
       ],
     );
   }
