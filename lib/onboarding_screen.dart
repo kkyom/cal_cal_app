@@ -695,73 +695,70 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          AppTextFieldRow(
-            children: [
-              AppTextField(
-                label: '나이',
-                hint: '만 나이',
-                suffix: '세',
-                errorText: showAgeError ? _ageErrorText : null,
-                controller: _ageCtrl,
-                focusNode: _ageFocus,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.next,
-                onChanged: _updateAge,
-                onSubmitted: (_) => _heightFocus.requestFocus(),
-              ),
-              AppTextField(
-                label: '키',
-                suffix: 'cm',
-                errorText: showHeightError ? _heightErrorText : null,
-                controller: _heightCtrl,
-                focusNode: _heightFocus,
-                keyboardType: decimalKeyboard,
-                inputFormatters: decimalFormatters,
-                textInputAction: TextInputAction.next,
-                onChanged: _updateHeight,
-                onSubmitted: (_) => _startWeightFocus.requestFocus(),
-              ),
-            ],
+          // 입력칸은 한 줄에 하나씩: 눈이 위에서 아래로만 움직이고, 한 칸의 오류
+          // 문구가 옆 칸을 밀지 않는다. "다음"으로 넘어가는 순서도 보이는 순서와 같다.
+          AppTextField(
+            label: '나이',
+            hint: '만 나이',
+            suffix: '세',
+            errorText: showAgeError ? _ageErrorText : null,
+            controller: _ageCtrl,
+            focusNode: _ageFocus,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textInputAction: TextInputAction.next,
+            onChanged: _updateAge,
+            onSubmitted: (_) => _heightFocus.requestFocus(),
           ),
-          const SizedBox(height: 14),
-          AppTextFieldRow(
-            children: [
-              AppTextField(
-                label: '현재 체중',
-                suffix: 'kg',
-                errorText: showStartError ? _weightErrorText : null,
-                controller: _startWeightCtrl,
-                focusNode: _startWeightFocus,
-                keyboardType: decimalKeyboard,
-                inputFormatters: decimalFormatters,
-                textInputAction: isMaintain
-                    ? TextInputAction.done
-                    : TextInputAction.next,
-                onChanged: _updateStartWeight,
-                onSubmitted: (_) {
-                  if (!isMaintain) {
-                    _goalWeightFocus.requestFocus();
-                  } else if (_canProceed) {
-                    _goNext();
-                  }
-                },
-              ),
-              if (!isMaintain)
-                AppTextField(
-                  label: '목표 체중',
-                  suffix: 'kg',
-                  errorText: showGoalError ? _weightErrorText : null,
-                  controller: _goalWeightCtrl,
-                  focusNode: _goalWeightFocus,
-                  keyboardType: decimalKeyboard,
-                  inputFormatters: decimalFormatters,
-                  textInputAction: TextInputAction.done,
-                  onChanged: _updateGoalWeight,
-                  onSubmitted: (_) => _canProceed ? _goNext() : null,
-                ),
-            ],
+          const SizedBox(height: AppSpacing.md),
+          AppTextField(
+            label: '키',
+            suffix: 'cm',
+            errorText: showHeightError ? _heightErrorText : null,
+            controller: _heightCtrl,
+            focusNode: _heightFocus,
+            keyboardType: decimalKeyboard,
+            inputFormatters: decimalFormatters,
+            textInputAction: TextInputAction.next,
+            onChanged: _updateHeight,
+            onSubmitted: (_) => _startWeightFocus.requestFocus(),
           ),
+          const SizedBox(height: AppSpacing.md),
+          AppTextField(
+            label: '현재 체중',
+            suffix: 'kg',
+            errorText: showStartError ? _weightErrorText : null,
+            controller: _startWeightCtrl,
+            focusNode: _startWeightFocus,
+            keyboardType: decimalKeyboard,
+            inputFormatters: decimalFormatters,
+            textInputAction: isMaintain
+                ? TextInputAction.done
+                : TextInputAction.next,
+            onChanged: _updateStartWeight,
+            onSubmitted: (_) {
+              if (!isMaintain) {
+                _goalWeightFocus.requestFocus();
+              } else if (_canProceed) {
+                _goNext();
+              }
+            },
+          ),
+          if (!isMaintain) ...[
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: '목표 체중',
+              suffix: 'kg',
+              errorText: showGoalError ? _weightErrorText : null,
+              controller: _goalWeightCtrl,
+              focusNode: _goalWeightFocus,
+              keyboardType: decimalKeyboard,
+              inputFormatters: decimalFormatters,
+              textInputAction: TextInputAction.done,
+              onChanged: _updateGoalWeight,
+              onSubmitted: (_) => _canProceed ? _goNext() : null,
+            ),
+          ],
           const SizedBox(height: 22),
           _HintText('다음에서 목표를 확인하고 완료할 수 있어요'),
         ],

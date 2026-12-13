@@ -51,7 +51,7 @@ Finder _button(String label) => find.ancestor(
 void main() {
   tearDown(AppToaster.dismissCurrent);
 
-  testWidgets('온보딩 신체 정보: 360폭·글자 1.3배, 한쪽 오류에도 칸이 나란하다',
+  testWidgets('온보딩 신체 정보: 360폭·글자 1.3배, 입력칸은 한 줄에 하나씩 같은 폭',
       (tester) async {
     _useNarrowView(tester);
     await tester.pumpWidget(_app(const OnboardingScreen(), textScale: 1.3));
@@ -68,6 +68,19 @@ void main() {
     expect(find.text('cm'), findsOneWidget);
     expect(find.text('kg'), findsNWidgets(2));
 
+    // 위에서 아래로 한 칸씩, 모두 같은 왼쪽·같은 폭. 안쪽 TextField 폭은 단위
+    // 글자("세"/"cm") 너비만큼 달라지므로 칸 전체(AppTextField)로 잰다.
+    final labels = ['나이', '키', '현재 체중', '목표 체중'];
+    final rects = [
+      for (final l in labels)
+        tester.getRect(find.widgetWithText(AppTextField, l)),
+    ];
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].top, greaterThan(rects[i - 1].bottom), reason: labels[i]);
+      expect(rects[i].left, rects[0].left, reason: labels[i]);
+      expect(rects[i].width, rects[0].width, reason: labels[i]);
+    }
+
     await tester.enterText(_field('나이'), '30');
     await tester.enterText(_field('키'), '999');
     await tester.pump();
@@ -76,9 +89,10 @@ void main() {
       find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해 주세요')),
       findsWidgets,
     );
+    // 키 칸의 오류 문구는 위 칸을 움직이지 않는다.
     expect(
-      tester.getRect(_field('나이')).top,
-      tester.getRect(_field('키')).top,
+      tester.getRect(find.widgetWithText(AppTextField, '나이')).top,
+      rects[0].top,
     );
   });
 
