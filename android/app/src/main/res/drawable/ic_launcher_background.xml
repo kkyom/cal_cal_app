@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 적응형 아이콘 배경: 밝은 바탕 + 코랄 띠 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <path
+        android:fillColor="#F5F7FB"
+        android:pathData="M0,0 H1536 V1536 H0 Z" />
+    <path
+        android:fillColor="#FF6B81"
+        android:pathData="M0,0 H1536 V492 H0 Z" />
+</vector>
