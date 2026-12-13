@@ -49,6 +49,31 @@ const OUTPUT_FIELDS = [
   "AMT_NUM8", // 식이섬유
 ];
 
+// 사전으로 바꾸지 않고 항상 값 배열로 쓰는 열. 로더가 이 두 열을 통째로
+// 훑으므로, 고유값 비율이 어떻게 변하든 형식이 바뀌면 안 된다.
+const PLAIN_FIELDS = new Set(["FOOD_CD", "FOOD_NM_KR"]);
+
+// 천 단위 쉼표를 떼어 낼 수치 열. 원본은 1000 이상을 "1,056.000g"처럼
+// 쓰는데, 앱 파서는 쉼표를 소수점으로 읽어 1.056g으로 만든다(식품중량이
+// 1kg 넘는 약 6만 건의 열량이 천 분의 일로 표시되던 원인). 이미 설치된
+// 앱도 고쳐지도록 데이터에서 쉼표를 뗀다.
+const THOUSANDS_FIELDS = new Set([
+  "Z10500",
+  "AMT_NUM1",
+  "AMT_NUM3",
+  "AMT_NUM4",
+  "AMT_NUM6",
+  "AMT_NUM8",
+]);
+const THOUSANDS_PATTERN = /^\d{1,3}(?:,\d{3})+(?=$|[^\d,])/;
+
+// 식약처가 시험용으로 넣어 둔 행의 제조사명. 검색 결과에 나오면 안 된다.
+const TEST_MAKER_NAME = "테스트";
+
+// 이어받기를 허용하는 기간. 이보다 오래된 캐시에 새 페이지를 이어 붙이면
+// 그사이 바뀐 원본과 섞인다(건수가 같아도 내용이 바뀔 수 있다).
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const CACHE_DIR = path.join(__dirname, ".cache");
 const PAGES_DIR = path.join(CACHE_DIR, "pages");
@@ -147,12 +172,13 @@ async function requestPage(serviceKey, pageNo) {
 }
 
 /** 일시적 오류(타임아웃·5xx·깨진 응답)는 간격을 늘려 가며 재시도한다. */
-async function fetchPageWithRetry(serviceKey, pageNo) {
+async function fetchPageWithRetry(serviceKey, pageNo, { unauthorizedOk = false } = {}) {
   let lastErr;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       const page = await requestPage(serviceKey, pageNo);
       if (page.unauthorized) {
+        if (unauthorizedOk) return null;
         throw new FatalApiError("내려받는 도중 서비스키가 거부됐습니다.");
       }
       return page;
@@ -204,21 +230,21 @@ async function download(opts) {
   let serviceKey = null;
   let first = null;
   for (const candidate of keyVariants(rawKey)) {
-    const page = await requestPage(candidate, 1).catch((err) => {
-      if (err instanceof FatalApiError) throw err;
-      return null; // 일시 오류는 아래에서 재시도 경로로 다시 받는다
-    });
-    if (page && page.unauthorized) continue;
+    // 일시 오류는 재시도하고, 키가 거부됐을 때만 다음 변형으로 넘어간다.
+    const page = await fetchPageWithRetry(candidate, 1, { unauthorizedOk: true });
+    if (!page) continue;
     serviceKey = candidate;
-    first = page ?? (await fetchPageWithRetry(candidate, 1));
+    first = page;
     break;
   }
   if (!first) {
     throw new FatalApiError("인증 실패: 등록되지 않았거나 만료된 서비스키입니다.");
   }
   const totalCount = first.totalCount;
-  if (!totalCount || first.rows.length === 0) {
-    throw new FatalApiError("1페이지에서 totalCount 또는 행을 읽지 못했습니다.");
+  if (!totalCount || first.rows.length !== Math.min(ROWS_PER_PAGE, totalCount)) {
+    throw new FatalApiError(
+      `1페이지 응답이 이상합니다(totalCount=${totalCount}, 행 ${first.rows.length}건).`
+    );
   }
 
   // 받는 사이에 원본 DB가 갱신되면 페이지 경계가 밀려 누락·중복이 생긴다.
@@ -229,9 +255,22 @@ async function download(opts) {
         `원본 DB가 갱신된 것으로 보이니 ${path.relative(REPO_ROOT, CACHE_DIR)} 폴더를 지우고 처음부터 다시 받으세요.`
     );
   }
+  const cacheDirLabel = path.relative(REPO_ROOT, CACHE_DIR);
+  const startedAtMs = prev ? Date.parse(prev.startedAt ?? "") : Date.now();
+  if (!(Date.now() - startedAtMs < CACHE_MAX_AGE_MS)) {
+    throw new FatalApiError(
+      `캐시가 하루 넘게 지났거나 받은 시각을 알 수 없습니다. 그사이 원본이 ` +
+        `바뀌었을 수 있으니 ${cacheDirLabel} 폴더를 지우고 처음부터 다시 받으세요.`
+    );
+  }
   writeFileAtomic(
     META_PATH,
-    JSON.stringify({ totalCount, rowsPerPage: ROWS_PER_PAGE, source: BASE_URL })
+    JSON.stringify({
+      totalCount,
+      rowsPerPage: ROWS_PER_PAGE,
+      source: BASE_URL,
+      startedAt: new Date(startedAtMs).toISOString(),
+    })
   );
   savePage(1, first.rows);
 
@@ -291,6 +330,8 @@ function build({ totalCount, totalPages, lastPage }) {
   const seenCodes = new Set();
   let duplicates = 0;
   let missingCode = 0;
+  let excludedTest = 0;
+  let commaFixed = 0;
 
   for (let p = 1; p <= lastPage; p++) {
     if (!fs.existsSync(pagePath(p))) {
@@ -308,10 +349,20 @@ function build({ totalCount, totalPages, lastPage }) {
       } else {
         seenCodes.add(code);
       }
+      if (String(row.MAKER_NM ?? "").trim() === TEST_MAKER_NAME) {
+        excludedTest++;
+        continue;
+      }
       OUTPUT_FIELDS.forEach((field, i) => {
-        const v = row[field];
+        let v = row[field];
         const has = v != null && String(v).trim() !== "";
-        // 값은 원본 그대로 둔다(숫자 변환 없음). 앱 파서가 지금과 같은 입력을 받게 하기 위함.
+        // 값은 원본 문자열 그대로 둔다(숫자로 바꾸지 않음). 앱 파서가 API를
+        // 직접 받던 때와 같은 입력을 받게 하기 위함. 예외는 천 단위 쉼표뿐.
+        if (has && THOUSANDS_FIELDS.has(field) && typeof v === "string") {
+          const fixed = v.replace(THOUSANDS_PATTERN, (m) => m.replace(/,/g, ""));
+          if (fixed !== v) commaFixed++;
+          v = fixed;
+        }
         columns[i].push(has ? v : null);
         if (has) filled[i]++;
       });
@@ -320,12 +371,24 @@ function build({ totalCount, totalPages, lastPage }) {
 
   const rowCount = columns[0].length;
 
+  // 받는 도중 원본에 행이 끼어들거나 빠지면 페이지 경계가 밀려, 같은 행이
+  // 두 번 오고 다른 행이 빠진다. 건수 합은 그대로라 중복으로만 드러난다.
+  // 이런 파일로 배포용 데이터를 덮어쓰지 않는다.
+  const fetched = rowCount + duplicates + excludedTest;
+  if (!partial && (duplicates > 0 || fetched !== totalCount)) {
+    throw new Error(
+      `받은 데이터가 온전하지 않습니다(받은 행 ${fetched.toLocaleString()}건, ` +
+        `totalCount ${totalCount.toLocaleString()}건, 중복 ${duplicates.toLocaleString()}건). ` +
+        `배포용 파일은 그대로 뒀습니다. ${path.relative(REPO_ROOT, CACHE_DIR)} 폴더를 지우고 처음부터 다시 받으세요.`
+    );
+  }
+
   // 한 줄에 JSON 값 하나씩 쓴다. 적재할 때 열 하나씩만 파싱하고 버릴 수
   // 있어 메모리 최대치가 낮아진다. 값 종류가 적은 열(영양 수치·기준량·
   // 제조사)은 "사전 + 번호 배열"로 바꿔, 같은 문자열을 수십만 번 메모리에
   // 올리지 않게 한다.
   const lines = [];
-  const encodings = columns.map((col) => {
+  const encodings = columns.map((col, f) => {
     const dict = [];
     const indexOf = new Map();
     const idx = new Array(col.length);
@@ -338,7 +401,7 @@ function build({ totalCount, totalPages, lastPage }) {
       }
       idx[i] = n;
     }
-    if (dict.length > col.length / 2) {
+    if (PLAIN_FIELDS.has(OUTPUT_FIELDS[f]) || dict.length > col.length / 2) {
       lines.push(JSON.stringify(col));
       return "plain";
     }
@@ -351,6 +414,7 @@ function build({ totalCount, totalPages, lastPage }) {
     source: BASE_URL,
     totalCount,
     rowCount,
+    excludedTestRows: excludedTest,
     fields: OUTPUT_FIELDS,
     encodings,
   };
@@ -366,17 +430,14 @@ function build({ totalCount, totalPages, lastPage }) {
   console.log(`행 수     : ${rowCount.toLocaleString()}건 (API totalCount ${totalCount.toLocaleString()}건)`);
   console.log(`크기      : gzip ${mb(gz.length)} MB / 압축 전 ${mb(Buffer.byteLength(json))} MB`);
   console.log(`중복 제거 : ${duplicates.toLocaleString()}건 (같은 FOOD_CD)`);
+  console.log(`시험 행 제외 : ${excludedTest.toLocaleString()}건 (제조사 "${TEST_MAKER_NAME}")`);
+  console.log(`천 단위 쉼표 제거 : ${commaFixed.toLocaleString()}개 값`);
   if (missingCode) console.log(`FOOD_CD 없음 : ${missingCode.toLocaleString()}건`);
   console.log("필드 채움률:");
   OUTPUT_FIELDS.forEach((field, i) => {
     const pct = rowCount ? ((filled[i] / rowCount) * 100).toFixed(1) : "0.0";
     console.log(`  ${field.padEnd(22)} ${pct.padStart(5)}%`);
   });
-  if (!partial && rowCount + duplicates !== totalCount) {
-    console.log(
-      `\n주의: 받은 행(${(rowCount + duplicates).toLocaleString()})이 totalCount와 다릅니다. 캐시를 지우고 다시 받는 것을 권합니다.`
-    );
-  }
 }
 
 async function main() {
