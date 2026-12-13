@@ -78,14 +78,17 @@ class _MyDietScreenState extends State<MyDietScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 탭: 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
+    // 검색에서 push: 뒤로 가기가 있어야 하므로 고정 바를 둔다.
+    final titleRows = _inTab ? 1 : 0;
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        automaticallyImplyLeading: false,
-        leading: _inTab
-            ? null
-            : IconButton(
+      backgroundColor: AppColors.bgSurface,
+      appBar: _inTab
+          ? null
+          : AppBar(
+              backgroundColor: AppColors.bgSurface,
+              automaticallyImplyLeading: false,
+              leading: IconButton(
                 icon: const Icon(
                   Icons.arrow_back_ios,
                   color: AppColors.textPrimary,
@@ -93,100 +96,128 @@ class _MyDietScreenState extends State<MyDietScreen> {
                 ),
                 onPressed: () => Navigator.pop(context),
               ),
-        title: const Text(
-          '마이 식단',
-        ),
-        centerTitle: true,
-      ),
-      body: ResponsiveContent(
-        child: _items.isEmpty
-            ? const _MyDietEmptyState()
-            : ListView.separated(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
-                itemCount: _items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (ctx, index) {
-                  final item = _items[index];
-                  final food = item.food;
-                  final servingLabel = food.rawServingSize.isNotEmpty
-                      ? food.rawServingSize
-                      : '${food.servingAmount.toStringAsFixed(0)}${food.servingUnit}';
-                  final nutritionLine =
-                      '에너지 ${_fmt(food.kcal)}kcal · 탄 ${_fmt(food.carb)}g · 단 ${_fmt(food.protein)}g · 지 ${_fmt(food.fat)}g';
-
-                  return Container(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.bgSubtle,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(color: AppColors.borderSubtle),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+              title: const Text(
+                '마이 식단',
+              ),
+              centerTitle: true,
+            ),
+      body: SafeArea(
+        // 고정 바가 있으면 바가 상태 표시줄 자리를 맡는다.
+        top: _inTab,
+        bottom: false,
+        child: ResponsiveContent(
+          child: _items.isEmpty
+              ? (_inTab
+                  ? const Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => _openDetail(item),
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 2,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    food.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: AppFontSize.body,
-                                      fontWeight: AppFontWeight.semibold,
-                                      color: Colors.black87,
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            AppSpacing.screenHorizontal,
+                            AppSpacing.xxs,
+                            AppSpacing.screenHorizontal,
+                            0,
+                          ),
+                          child: AppPageTitle('마이 식단'),
+                        ),
+                        Expanded(child: _MyDietEmptyState()),
+                      ],
+                    )
+                  : const _MyDietEmptyState())
+              : ListView.separated(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    _inTab ? AppSpacing.xxs : AppSpacing.sm,
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.sm,
+                  ),
+                  itemCount: titleRows + _items.length,
+                  // 제목 줄 아래는 제목 상자(48) 안의 여백으로 충분하다.
+                  separatorBuilder: (_, index) =>
+                      SizedBox(height: index < titleRows ? 0 : AppSpacing.xs),
+                  itemBuilder: (ctx, index) {
+                    if (index < titleRows) {
+                      return const AppPageTitle('마이 식단');
+                    }
+                    final item = _items[index - titleRows];
+                    final food = item.food;
+                    final servingLabel = food.rawServingSize.isNotEmpty
+                        ? food.rawServingSize
+                        : '${food.servingAmount.toStringAsFixed(0)}${food.servingUnit}';
+                    final nutritionLine =
+                        '에너지 ${_fmt(food.kcal)}kcal · 탄 ${_fmt(food.carb)}g · 단 ${_fmt(food.protein)}g · 지 ${_fmt(food.fat)}g';
+
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.bgSubtle,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: Border.all(color: AppColors.borderSubtle),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => _openDetail(item),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      food.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.body,
+                                        fontWeight: AppFontWeight.semibold,
+                                        color: AppColors.textPrimary,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    servingLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: AppFontSize.small,
-                                      color: Colors.black45,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      servingLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.small,
+                                        color: AppColors.textTertiary,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    nutritionLine,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: AppFontSize.caption,
-                                      color: Colors.black38,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      nutritionLine,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: AppFontSize.caption,
+                                        color: AppColors.textMuted,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => _remove(item),
-                          icon: const Icon(
-                            Icons.star,
-                            color: AppColors.accentStar,
-                            size: 22,
+                          IconButton(
+                            onPressed: () => _remove(item),
+                            icon: const Icon(
+                              Icons.star,
+                              color: AppColors.accentStar,
+                              size: AppSizes.iconMd,
+                            ),
+                            tooltip: '마이 식단에서 삭제',
                           ),
-                          tooltip: '마이 식단에서 삭제',
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
       ),
     );
   }

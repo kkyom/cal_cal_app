@@ -120,7 +120,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `AppFontSize.small` | 14 | 보조 설명, 부제 |
 | `AppFontSize.body` | 16 | 본문, 목록 제목, 버튼 글자 |
 | `AppFontSize.title` | 18 | AppBar 제목, 섹션 제목 |
-| `AppFontSize.headline` | 20 | 카드 제목, 대화창 제목, 강조 수치 보조 |
+| `AppFontSize.headline` | 20 | 카드 제목, 대화창 제목, 강조 수치 보조, 탭 제목(`AppPageTitle`)·홈 날짜 |
 | `AppFontSize.display` | 24 | 큰 제목 |
 | `AppFontSize.hero` | 32 | 대표 수치(오늘 섭취 kcal 등) |
 
@@ -183,6 +183,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 토스트 | `showAppToast(context, message, kind: AppToastKind.info/success/error)` | 하단에 2초, 한 번에 하나. `await` 뒤에 띄울 때는 `final toaster = AppToaster.of(context);`를 미리 잡고 `toaster.show(...)` |
 | 토스트 위치 | `AppToastScope(bottomInset: h, child: ...)` / `extraBottomInset: h` / `extraBottomInsetWithKeyboard: k` | 토스트는 방금 누른 주요 버튼을 가리지 않고 그 위 12에 뜬다. 하단 메뉴바 셸(`MainTabShell`)은 탭 내용 전체를 `AppToastScope(bottomInset: AppTabBar.heightFor(글자 배율))`로 감싼다. 바와 토스트가 같은 함수를 쓰므로 글자를 키워도 어긋나지 않는다. 키보드가 있으면 메뉴바가 가려지므로 더하지 않는다. 탭 위로 push한 화면(검색·상세·목표 수정 등)은 루트 Navigator에 올라가 스코프 밖이라 메뉴바 높이를 더하지 않는다. 탭 화면에 Navigator를 따로 두지 않는다. **하단 고정 버튼·플로팅 버튼이 있는 화면은 반드시** `extraBottomInset`(버튼 높이 + 버튼 아래 여백)을 넘기고, 이 값은 키보드가 있을 때도 "키보드 + 완료 바" 위에 더해진다. 키보드가 올라오면 버튼이 키보드 밑에 가려지는 화면(`resizeToAvoidBottomInset: false`)은 `extraBottomInsetWithKeyboard: 0`을 같이 넘긴다. 값은 build 결과가 아니라 화면 상태와 상수에서 계산하고, 버튼 높이는 `AppSizes.primaryButtonHeight`로 고정해 쓴다(온보딩·음식 상세·음식 검색은 각 화면의 `_buttonBottomGap` + 버튼 높이. 홈에는 떠 있는 버튼이 없어 넘기지 않는다) |
 | 하단 메뉴바 | `AppTabBar(items: [AppTabBarItem(icon:, label:, isAction:)], selectedIndex:, onTap:)` | 셸(`lib/main_tab_shell.dart`)만 쓴다. 평면(위쪽 1px `divider`), 안전 영역은 바가 채운다. 선택 칸은 옅은 남색 알약(`brandPrimaryTint`) + 남색 굵은 글자, 동작 칸(`isAction`, 가운데 "기록")은 늘 채운 남색 알약이고 선택 칸이 되지 않는다. 레이블은 한 줄을 유지하고 칸보다 길면 줄여 맞춘다. 높이는 `AppTabBar.heightFor`가 정한다 |
+| 탭 제목 | `AppPageTitle('설정')` | 하단 메뉴바 탭 첫 화면(캘린더·마이 식단·설정)의 제목. `AppBar` 대신 스크롤 목록의 첫 줄에 두고 본문과 함께 올라간다. 홈 날짜 줄과 같은 상자(최소 높이 `AppSizes.minTouch` 48, 세로 가운데)에 `headline` + `textStrong`이라 탭을 오가도 첫 줄이 같은 자리다. 바깥 여백은 없다: 화면은 `SafeArea(bottom: false)` 안에서 위 `AppSpacing.xxs`, 좌우 `screenHorizontal`을 준다. 제목 아래 여백은 상자 안 여백(약 12)으로 충분해 따로 넣지 않는다. 읽기 도구에 제목(header)으로 알린다. 탭 위로 push한 화면(검색에서 연 마이 식단 등)은 뒤로 가기가 필요하니 `AppBar`를 쓴다 |
 | 확인 창 | `await showConfirmDialog(context, title:, message:, confirmLabel:, destructive:, barrierDismissible:)` → `bool` | 취소·바깥 탭은 false. `destructive: true`는 저장된 기록을 지우는 동작만(삭제·탈퇴). 본문에 링크 등을 더할 때 `body:` |
 | 대화창 겉모양 | `showDialog(builder: (ctx) => AppDialog(title:, message:, content:, actions: [AppDialogAction(...)]))` | 입력창이 든 창, 반환값이 `bool`이 아닌 창. 버튼은 왼쪽 취소(`AppDialogActionVariant.neutral`)부터 넣는다. `onPressed: null`이면 비활성: 주 동작(`primary`)은 화면 버튼과 같은 옅은 남색, 취소·삭제는 회색(`bgNeutralButton` + `textDisabled`) |
 | 고르기 칸(날짜 등) | `AppPickerField(label:, value:, placeholder:, helperText:, labelTrailing:, onTap:)` | `AppTextField`와 같은 레이블·56 칸·보조 안내 모양. 누르면 고르기 창을 열고 키보드는 뜨지 않는다. 목표 수정의 "목표일"(→ `pickGoalDate`, 일요일 시작 날짜 창) |
@@ -297,4 +298,4 @@ flutter test
 ### 권한·메뉴
 
 - 권한은 그 기능을 처음 쓰는 순간에 묻는다. 알림은 첫 기록 직후(`maybeShowReminderPrompt`), 카메라는 사진 버튼을 누를 때 묻는다. 앱 시작·온보딩에서 미리 묻지 않는다.
-- 하단 메뉴바는 5칸까지이고 스크롤해도 고정한다(7절 `AppTabBar`). 홈 날짜 줄(이전/날짜/다음)은 스크롤 밖에 고정한다. 숨기면 보고 있는 날짜를 잃는다. 위 여백은 상태 표시줄 아래 `AppSpacing.xxs`로 얇게 두고, 내용이 그 밑으로 들어갈 때만 1px `AppColors.divider` 선을 보인다. 주간 줄은 높이(약 84)가 커서 작은 폰에서 내용 자리를 너무 먹으므로 내용과 함께 스크롤한다.
+- 하단 메뉴바는 5칸까지이고 스크롤해도 고정한다(7절 `AppTabBar`). 홈 날짜 줄(이전/날짜/다음)은 스크롤 밖에 고정한다. 숨기면 보고 있는 날짜를 잃는다. 위 여백은 상태 표시줄 아래 `AppSpacing.xxs`로 얇게 두고, 내용이 그 밑으로 들어갈 때만 1px `AppColors.divider` 선을 보인다. 주간 줄은 높이(약 84)가 커서 작은 폰에서 내용 자리를 너무 먹으므로 내용과 함께 스크롤한다. 다른 탭은 고정 바 없이 제목(`AppPageTitle`, 7절)이 본문과 함께 올라간다. 탭 이름은 메뉴바가 늘 보여 주므로 제목이 가려져도 잃는 것이 없고, 조금 올릴 때마다 제목을 다시 꺼내는 방식(퀵 리턴)은 쓰지 않는다.

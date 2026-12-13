@@ -70,62 +70,56 @@ class CalendarTabScreen extends StatelessWidget {
     // 날짜 범위는 홈의 날짜 선택 대화창과 같다.
     final now = DateTime.now();
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text('캘린더'),
-      ),
-      body: ResponsiveContent(
-        maxWidth: 460,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenHorizontal,
-            AppSpacing.xxs,
-            AppSpacing.screenHorizontal,
-            AppSpacing.lg,
-          ),
-          children: [
-            Text(
-              '달성 여부를 한눈에 확인할 수 있어요',
-              style: AppTextStyles.small.copyWith(
-                color: AppColors.textSecondary,
-              ),
+      // 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
+      body: SafeArea(
+        bottom: false,
+        child: ResponsiveContent(
+          maxWidth: 460,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xxs,
+              AppSpacing.screenHorizontal,
+              AppSpacing.lg,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              // 7칸이 360폭에서도 칸마다 40 이상이 되도록 좌우 여백을 줄였다.
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.md,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: BorderRadius.circular(AppRadius.xl),
-              ),
-              child: ValueListenableBuilder<DateTime>(
-                valueListenable: selectedDate,
-                builder: (context, selected, _) => AppMonthCalendar(
-                  selected: selected,
-                  firstDate: DateTime(now.year - 10),
-                  lastDate: DateTime(now.year + 1, 12, 31),
-                  onSelect: onDaySelected,
-                  monthHeight: _monthHeight(MediaQuery.textScalerOf(context)),
-                  dayMarkerBuilder: markKindFor == null
-                      ? null
-                      : (day, isToday) => _isAfterToday(day, now)
-                          // 앞으로 올 날은 표시 없이 자리만 둔다.
-                          ? const SizedBox.square(
-                              dimension: AppSizes.flameMarkRing,
-                            )
-                          : FlameMarkRing(
-                              kind: markKindFor!(day),
-                              isToday: isToday,
-                            ),
-                  markerLegend:
-                      markKindFor == null ? null : achievementMarkLegend,
+            children: [
+              const AppPageTitle('캘린더'),
+              Container(
+                // 7칸이 360폭에서도 칸마다 40 이상이 되도록 좌우 여백을 줄였다.
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.bgSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                ),
+                child: ValueListenableBuilder<DateTime>(
+                  valueListenable: selectedDate,
+                  builder: (context, selected, _) => AppMonthCalendar(
+                    selected: selected,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 1, 12, 31),
+                    onSelect: onDaySelected,
+                    monthHeight: _monthHeight(MediaQuery.textScalerOf(context)),
+                    dayMarkerBuilder: markKindFor == null
+                        ? null
+                        : (day, isToday) => _isAfterToday(day, now)
+                            // 앞으로 올 날은 표시 없이 자리만 둔다.
+                            ? const SizedBox.square(
+                                dimension: AppSizes.flameMarkRing,
+                              )
+                            : FlameMarkRing(
+                                kind: markKindFor!(day),
+                                isToday: isToday,
+                              ),
+                    markerLegend:
+                        markKindFor == null ? null : achievementMarkLegend,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
