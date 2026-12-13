@@ -5,11 +5,16 @@
  * 데이터는 첫 검색 때 적재되므로 `require('./index.js')`만으로는 파일이
  * 빠졌거나 깨진 것을 알 수 없다. 그대로 배포되면 모든 검색이 실패한다.
  * CI와 firebase.json의 functions predeploy에서 이 스크립트를 돌린다.
+ *
+ * CI는 운영과 같은 Node 버전으로 돈다. 데이터 파일은 로컬 Node로 만들기
+ * 때문에, 버전 사이에 유니코드 처리가 달라 생기는 어긋남도 CI에서 잡힌다.
  */
 const path = require("path");
 
 const MIN_ROWS = 300000;
 const PROBES = ["김밥", "우유", "신라면"];
+// 검색 로직 대조에 쓸 표본 행 수. 행마다 검색어를 세 개씩 뽑는다.
+const SCAN_SAMPLES = 20;
 
 const dataset = require(path.resolve(
   __dirname,
@@ -40,8 +45,10 @@ if (loaded.rowCount < MIN_ROWS) {
 // 고치고 파일을 다시 만들지 않으면 검색어와 이름이 서로 다른 규칙으로
 // 정규화돼, 오류 없이 검색 결과만 빠진다.
 let staleNames = 0;
+const normNames = new Array(loaded.rowCount);
 for (let i = 0; i < loaded.rowCount; i++) {
-  if (dataset.stripForMatch(dataset.foodNameAt(i)) !== dataset.normNameAt(i)) {
+  normNames[i] = dataset.normNameAt(i);
+  if (dataset.stripForMatch(dataset.foodNameAt(i)) !== normNames[i]) {
     staleNames++;
   }
 }
@@ -55,6 +62,42 @@ for (const probe of PROBES) {
   if (dataset.findFoodsByName(probe).length === 0) {
     problems.push(`"${probe}" 검색 결과가 0건입니다`);
   }
+}
+
+// 검색은 이름을 이은 문자열 하나에서 위치를 찾아 행 번호로 바꾼다. 그 계산이
+// 어긋나면 오류 없이 일부 행만 빠지므로, 행마다 하나씩 비교하는 단순한
+// 방법과 걸리는 행이 같은지 이 파일의 실제 이름들로 확인한다.
+const matchedRows = (needles) => {
+  const rows = [];
+  dataset.forEachFoodNameMatch(needles, (i) => rows.push(i));
+  return rows.join(",");
+};
+const expectedRows = (needles) => {
+  const rows = [];
+  for (let i = 0; i < normNames.length; i++) {
+    if (needles.some((n) => normNames[i].includes(n))) rows.push(i);
+  }
+  return rows.join(",");
+};
+const last = loaded.rowCount - 1;
+const samples = [...PROBES.map(dataset.stripForMatch), normNames[0], normNames[last]];
+for (let k = 1; k <= SCAN_SAMPLES; k++) {
+  // 표본 행 이름의 앞·가운데·끝에서 두세 글자씩 떼어 검색어로 쓴다.
+  const name = normNames[Math.floor((last * k) / (SCAN_SAMPLES + 1))];
+  const mid = Math.floor(name.length / 2);
+  samples.push(name.slice(0, 2), name.slice(mid, mid + 3), name.slice(-2));
+}
+const needles = [...new Set(samples.filter(Boolean))];
+const mismatched = needles.filter((n) => matchedRows([n]) !== expectedRows([n]));
+for (let k = 0; k + 1 < needles.length; k += 7) {
+  const pair = [needles[k], needles[k + 1]];
+  if (matchedRows(pair) !== expectedRows(pair)) mismatched.push(pair.join("+"));
+}
+if (mismatched.length > 0) {
+  problems.push(
+    `검색어 ${mismatched.length}개에서 걸리는 행이 단순 비교와 다릅니다 ` +
+      `(예: "${mismatched[0]}"). functions/food-dataset.js의 검색 로직을 확인하세요`
+  );
 }
 if (problems.length > 0) {
   for (const p of problems) console.error(`✖ ${p}`);

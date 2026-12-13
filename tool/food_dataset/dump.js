@@ -334,7 +334,12 @@ async function download(opts) {
 function textSection(values, label) {
   const parts = new Array(values.length);
   for (let i = 0; i < values.length; i++) {
-    const v = values[i] == null ? "" : String(values[i]);
+    const v = values[i] == null ? "" : values[i];
+    // 글 구역은 값을 문자열로만 담는다. 숫자 등을 조용히 문자열로 바꾸면
+    // 앱이 받는 값의 형이 예전과 달라지므로, 그런 값이 오면 멈춘다.
+    if (typeof v !== "string") {
+      throw new Error(`${label} 값이 문자열이 아닙니다(${i}번째 행: ${typeof v}).`);
+    }
     if (v.includes(VALUE_SEPARATOR)) {
       throw new Error(`${label} 값에 구분 문자(NUL)가 들어 있습니다(${i}번째 행).`);
     }

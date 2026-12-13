@@ -140,7 +140,8 @@ firebase deploy --only functions:searchFood
 - 파일에는 검색용으로 정규화한 이름도 미리 계산해 넣습니다(인스턴스가 뜰 때
   걸리는 시간을 줄이려고). `functions/food-dataset.js`의 `stripForMatch`나 파일
   형식을 고치면 `--build-only`로 파일을 다시 만들어 함께 커밋합니다. 빠뜨리면
-  배포 전 점검이 실패합니다.
+  배포 전 점검이 실패합니다. `--build-only`는 캐시 폴더의 원본으로 만들기
+  때문에, 캐시가 없는 PC에서는 처음부터 다시 받아야 합니다.
 
 ## 커밋 메시지
 

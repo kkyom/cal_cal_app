@@ -107,10 +107,29 @@ function readIndexColumn(bytes, rowCount, dictLength, label) {
   return idx;
 }
 
+/**
+ * 제조사는 사전 항목마다 한 번만 정규화해 두고 번호로 찾는다.
+ *
+ * readDataset 안에서 만들지 않는 이유: 그 안의 함수들은 변수 묶음을 함께
+ * 붙잡는다. 적재가 끝난 뒤에도 남는 이 함수가 거기서 만들어지면, 압축을
+ * 푼 버퍼(약 30MB)까지 인스턴스가 사는 내내 해제되지 않는다.
+ */
+function makeNormMakerAt(column) {
+  if (!column) return () => "";
+  if (column.dict) {
+    const normMakers = column.dict.map(stripForMatch);
+    const idx = column.idx;
+    return (i) => normMakers[idx[i]];
+  }
+  return (i) => stripForMatch(textAt(column, i));
+}
+
 function readDataset(dataPath) {
   const started = Date.now();
-  const buf = zlib.gunzipSync(fs.readFileSync(dataPath));
-  const gunzipMs = Date.now() - started;
+  const compressed = fs.readFileSync(dataPath);
+  const readMs = Date.now() - started;
+  const buf = zlib.gunzipSync(compressed);
+  const gunzipMs = Date.now() - started - readMs;
 
   const headerEnd = buf.indexOf(10);
   if (headerEnd < 0) throw new Error("식품 데이터 파일에 머리말이 없습니다.");
@@ -157,7 +176,7 @@ function readDataset(dataPath) {
 
   const textColumn = (field) => {
     const column = columns[fields.indexOf(field)];
-    if (!column || !column.text) {
+    if (!column || typeof column.text !== "string") {
       throw new Error(`식품 데이터 파일에 ${field} 열이 없거나 형식이 다릅니다.`);
     }
     return column;
@@ -165,15 +184,7 @@ function readDataset(dataPath) {
   const names = textColumn(NAME_FIELD);
   const codes = textColumn(CODE_FIELD);
 
-  // 제조사는 사전 항목마다 한 번만 정규화해 두고 번호로 찾는다.
-  const makerColumn = columns[fields.indexOf(MAKER_FIELD)];
-  let normMakerAt = () => "";
-  if (makerColumn?.dict) {
-    const normMakers = makerColumn.dict.map(stripForMatch);
-    normMakerAt = (i) => normMakers[makerColumn.idx[i]];
-  } else if (makerColumn) {
-    normMakerAt = (i) => stripForMatch(textAt(makerColumn, i));
-  }
+  const normMakerAt = makeNormMakerAt(columns[fields.indexOf(MAKER_FIELD)]);
 
   const loaded = {
     dataPath,
@@ -190,8 +201,10 @@ function readDataset(dataPath) {
     rowCount,
     generatedAt: loaded.generatedAt,
     elapsedMs: Date.now() - started,
+    readMs,
     gunzipMs,
-    heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
+    // 큰 문자열과 번호 배열은 V8 힙 밖에 잡히므로 heapUsed로는 안 보인다.
+    rssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
   });
   return loaded;
 }
