@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'habit_reminder_edit_screen.dart';
 import 'models.dart';
+import 'notification_permission.dart';
 import 'notification_service.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -36,17 +36,22 @@ class _HabitReminderListScreenState extends State<HabitReminderListScreen> {
   bool _busy = false;
 
   /// 실제 OS 알림 예약을 현재 [_reminders] 상태에 맞추고 Firestore에 저장한다.
-  /// 권한이 거부되면 모든 항목을 꺼진 상태로 되돌린다(실제로 예약이 안 되므로).
+  /// 켜진 항목이 있으면 먼저 권한을 받는다. 못 받으면 모든 항목을 꺼진 상태로
+  /// 되돌린다(실제로 예약이 안 되므로).
   Future<void> _applyAndPersist() async {
     setState(() => _busy = true);
-    final applied = await NotificationService.syncHabitReminders(_reminders);
+    final anyEnabled =
+        _reminders.any((r) => r.enabled && r.weekdays.isNotEmpty);
+    final permitted = !anyEnabled ||
+        await NotificationPermission.ensureForUserAction(context);
     if (!mounted) return;
-    if (!applied) {
+    if (!permitted) {
       setState(() {
         _reminders = [for (final r in _reminders) r.copyWith(enabled: false)];
       });
-      showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요', kind: AppToastKind.error);
     }
+    await NotificationService.syncHabitReminders(_reminders);
+    if (!mounted) return;
     FirestoreService.saveHabitReminders(_reminders);
     setState(() => _busy = false);
   }

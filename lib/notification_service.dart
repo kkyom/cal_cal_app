@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'app_identity.dart';
 import 'models.dart';
+import 'notification_permission.dart';
 
 /// 로컬 알림을 담당한다. 두 가지 용도로 쓴다.
 /// - 나만의 습관 알림: 사용자가 이모지·이름·시간·요일을 정해 여러 개 추가(요일 반복 예약).
@@ -79,28 +80,6 @@ class NotificationService {
     _initialized = true;
   }
 
-  /// 알림 권한을 요청한다. 사용자가 거부하면 false.
-  static Future<bool> requestPermission() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (androidImpl != null) {
-      final granted = await androidImpl.requestNotificationsPermission();
-      return granted ?? false;
-    }
-
-    final iosImpl = _plugin.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin>();
-    if (iosImpl != null) {
-      final granted = await iosImpl.requestPermissions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      return granted ?? false;
-    }
-    return true;
-  }
-
   /// 포그라운드에서 도착한 FCM 메시지를 즉시 화면에 띄운다.
   /// (앱이 포그라운드일 땐 OS가 알림을 자동으로 보여주지 않는다.)
   static Future<void> showNow({required String title, required String body}) async {
@@ -150,22 +129,22 @@ class NotificationService {
     }
   }
 
-  /// 습관 알림 목록 전체를 저장된 값 기준으로 다시 예약한다.
-  /// 하나라도 켜져 있으면 권한을 요청하고, 거부되면 모두 취소 후 false.
+  /// 습관 알림 목록 전체를 저장된 값 기준으로 다시 예약한다. 권한 창은
+  /// 띄우지 않는다(사용자가 켤 때 [NotificationPermission.ensureForUserAction]이
+  /// 먼저 묻는다). 켜진 항목이 있는데 권한이 없으면 예약을 모두 지우고 false.
   static Future<bool> syncHabitReminders(List<HabitReminder> reminders) async {
     final anyEnabled =
         reminders.any((r) => r.enabled && r.weekdays.isNotEmpty);
-    if (anyEnabled) {
-      final granted = await requestPermission();
-      if (!granted) {
-        for (final r in reminders) {
-          await cancelHabitReminder(r.id);
-        }
-        if (kDebugMode) {
-          debugPrint('알림 권한이 거부되어 습관 알림을 예약하지 않음');
-        }
-        return false;
+    if (anyEnabled &&
+        await NotificationPermission.check() !=
+            NotificationPermissionState.granted) {
+      for (final r in reminders) {
+        await cancelHabitReminder(r.id);
       }
+      if (kDebugMode) {
+        debugPrint('알림 권한이 없어 습관 알림을 예약하지 않음');
+      }
+      return false;
     }
     for (final r in reminders) {
       await scheduleHabitReminder(r);
