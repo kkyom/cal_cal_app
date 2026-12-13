@@ -225,7 +225,10 @@ class _RecordSheetState extends State<_RecordSheet> {
         _SheetOption(
           icon: Icons.restaurant,
           title: widget.meals[i].name,
-          subtitle: '${widget.meals[i].kcal.round()} kcal',
+          // 홈 식사 목록과 같은 표기: 음식이 없는 식사는 "- kcal".
+          subtitle: widget.meals[i].kcal > 0
+              ? '${widget.meals[i].kcal.toStringAsFixed(0)} kcal'
+              : '- kcal',
           onTap: () =>
               Navigator.pop(context, RecordWithSearch(widget.meals[i].id)),
         ),

@@ -78,8 +78,8 @@ Future<DateTime?> pickGoalDate(
     initialDate: initial,
     firstDate: firstDate,
     lastDate: now.add(const Duration(days: 365 * 5)),
-    helpText: '목표 날짜 변경하기',
-    helpSubtitle: '변경한 날짜에 맞게 칼로리가 조정돼요',
+    // 칼로리가 바뀌는지는 목표 수정 화면의 칸 아래 안내가 상황에 맞게 말한다.
+    helpText: '목표일 바꾸기',
     headerColor: AppColors.brandGoalCalendar,
   );
 }

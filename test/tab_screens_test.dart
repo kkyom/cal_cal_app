@@ -115,7 +115,7 @@ void main() {
       await tester.tap(find.text('검색해서 기록'));
       await tester.pumpAndSettle();
       expect(find.text('어느 식사에 기록할까요?'), findsOneWidget);
-      expect(find.text('0 kcal'), findsNWidgets(3));
+      expect(find.text('- kcal'), findsNWidgets(3));
 
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();

@@ -229,7 +229,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                 AppPickerField(
                   label: '목표일',
                   value: _goalDate == null ? null : formatGoalDate(_goalDate!),
-                  placeholder: '목표 날짜를 설정해 주세요',
+                  placeholder: '목표일을 정해 주세요',
                   labelTrailing: _goalDateChanged ? '저장 전' : null,
                   helperText: _goalDateHelper,
                   onTap: _pickGoalDate,

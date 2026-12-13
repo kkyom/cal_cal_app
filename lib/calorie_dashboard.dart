@@ -230,6 +230,10 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     return _isSameCalendarDay(_selectedDate, n);
   }
 
+  /// 대시보드 카드 머리줄. 목표가 있든 없든 같은 문구를 쓴다.
+  String _intakeHeaderLabel() =>
+      _isSelectedToday() ? '오늘 먹은 칼로리' : '이날 먹은 칼로리';
+
   /// 식단은 [_onSelectedDateChanged]가 다시 읽는다.
   void _goToDay(DateTime day) {
     _dateNotifier.value = day;
@@ -651,7 +655,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     return HomeReturnWatcher(
       onReturn: _bubbleRotation.markReturned,
       builder: (_) => FlameDashboardCard(
-        headerLabel: _isSelectedToday() ? '오늘 먹은 칼로리' : '이 날 먹은 칼로리',
+        headerLabel: _intakeHeaderLabel(),
         state: state,
         bubbleText: _bubbleRotation.copyFor(
           day: day,
@@ -812,6 +816,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                     )
                   else if (!_hasGoal)
                     _NoGoalCard(
+                      headerLabel: _intakeHeaderLabel(),
                       intakeKcal: data.intakeKcal,
                       carbGram: totalCarb,
                       proteinGram: totalProtein,
@@ -1071,6 +1076,7 @@ class _FirstRecordTile extends StatelessWidget {
 /// 기록은 있지만 아직 목표를 정하지 않았을 때의 대시보드 카드.
 /// 목표 대비 달성률 없이 섭취량만 보여주고, 목표 계산(온보딩)을 권한다.
 class _NoGoalCard extends StatelessWidget {
+  final String headerLabel;
   final double intakeKcal;
   final double carbGram;
   final double proteinGram;
@@ -1078,6 +1084,7 @@ class _NoGoalCard extends StatelessWidget {
   final VoidCallback onSetGoal;
 
   const _NoGoalCard({
+    required this.headerLabel,
     required this.intakeKcal,
     required this.carbGram,
     required this.proteinGram,
@@ -1097,9 +1104,9 @@ class _NoGoalCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '이 날 먹은 칼로리',
-            style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.caption),
+          Text(
+            headerLabel,
+            style: const TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.caption),
           ),
           const SizedBox(height: 4),
           RichText(
