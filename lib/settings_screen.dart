@@ -8,7 +8,6 @@ import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
-import 'help_tutorial_screen.dart';
 import 'legal_policy_screen.dart';
 import 'notification_settings_screen.dart';
 import 'responsive_content.dart';
@@ -168,16 +167,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _openHelpTutorial() {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Center(
-        child: HelpTutorialScreen(onFinish: () => Navigator.of(ctx).pop()),
-      ),
-    );
-  }
-
   /// 회원 탈퇴 확인 다이얼로그: 확인 시 계정·데이터를 삭제한다.
   Future<void> _confirmDeleteAccount() async {
     if (_busy) return;
@@ -291,19 +280,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _openNotificationSettings,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.school_outlined,
-                    color: AppColors.brandPrimary,
-                  ),
-                  title: const Text(
-                    '사용법 다시 보기',
-                    style: TextStyle(color: Colors.black),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _openHelpTutorial,
                 ),
                 const Divider(height: 1),
                 ListTile(
