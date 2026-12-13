@@ -194,6 +194,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다 |
 | 달력 칸 표시 | `AppMonthCalendar(dayMarkerBuilder:, markerLegend: [CalendarMarkerLegendItem(...)])` | 날짜 아래에 위젯을 둔다(캘린더 탭). 달성 여부는 불꽃 표시로만 보인다. 옛 색 점 모드(`dayDotColorBuilder`·`dotLegend`)와 `achievement*` 색은 지웠다 |
 | 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈된다. 컴포넌트는 이미 적용했다 |
+| 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 1초(`revealDelay`) 안에는 `bgApp` 빈 면이고, 넘으면 불꽃이와 "불러오는 중이에요"가 나타난다. 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
 
 공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`), 직접 기록 시트의 조밀한 매크로 칸, 여러 줄 메모, 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 권한 안내 창(`reminder_permission_screen.dart`), 날짜 선택·시간 입력·사진 출처 대화창.
 
@@ -279,6 +280,8 @@ flutter test
 - 목록·카드 내용을 불러올 때: 스피너 대신 스켈레톤(최종 모양의 틀, `bgSubtle`). 예: 음식 검색 결과.
 - 버튼을 눌러 처리 중일 때: 버튼 안 스피너(위 "버튼 상태").
 - 몇 초 걸리는 작업(사진 분석, 영양성분표 스캔): 가짜 진행 막대 대신 단계 문구를 바꿔 보인다("사진 읽는 중" → "영양 계산 중").
+- 1초 안에 끝나는 기다림에는 아무것도 띄우지 않는다. 스피너가 잠깐 깜빡이면 오히려 느려 보인다.
+- 앱을 켤 때: 런치 화면(iOS `LaunchScreen.storyboard`, Android `values/colors.xml` `app_background`)은 로고 없이 `bgApp`과 같은 색이고, 이어지는 게이트는 `AppLoadingScreen`(7절)이다. 그래서 짧게 끝나면 빈 면 한 장 뒤에 바로 홈이 나온다. 첫 화면을 막는 일에는 네트워크를 기다리지 않는다: 강제 업데이트는 기기에 받아 둔 값으로 먼저 판단하고(`ForceUpdateService.checkCached`), 알림 재등록은 기다리지 않으며, 내 정보 읽기는 한꺼번에 보낸다(`FirestoreService.init`).
 
 ### 그래프(만들 때)
 

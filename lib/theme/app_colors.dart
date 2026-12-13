@@ -12,6 +12,8 @@ abstract final class AppColors {
   // --- 배경 ---
 
   /// `bg/app`(= `navy/50`) 화면 바탕. 아주 옅은 남색 회색.
+  /// 런치 화면 색(iOS `LaunchScreen.storyboard`, Android `values/colors.xml`
+  /// `app_background`)과 같아야 앱을 켤 때 색이 바뀌지 않는다. 바꾸면 함께 바꾼다.
   static const Color bgApp = Color(0xFFF5F7FB);
 
   /// `bg/surface` 카드·시트·대화창 바탕.

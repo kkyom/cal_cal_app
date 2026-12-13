@@ -22,6 +22,7 @@ import 'notification_service.dart';
 import 'push_notification_service.dart';
 import 'theme/theme.dart';
 import 'welcome_screen.dart';
+import 'widgets/widgets.dart';
 // import 'subscription_service.dart'; // 결제 비활성화
 
 /// Kakao Developers 콘솔에서 발급받은 Native App Key
@@ -84,7 +85,7 @@ class AuthGate extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const _LoadingScreen();
+          return const AppLoadingScreen();
         }
         final user = snapshot.data;
         if (user == null) {
@@ -184,7 +185,7 @@ class _SignedInGateState extends State<_SignedInGate> {
       future: _initFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _LoadingScreen();
+          return const AppLoadingScreen();
         }
         // 초기화가 끝내 실패했으면 빈 대시보드로 흘려보내지 말고 재시도 화면을 띄운다.
         if (snapshot.hasError) {
@@ -200,19 +201,6 @@ class _SignedInGateState extends State<_SignedInGate> {
         // 목록 등)를 새로 만든다.
         return MainTabShell(key: ValueKey(widget.uid));
       },
-    );
-  }
-}
-
-class _LoadingScreen extends StatelessWidget {
-  const _LoadingScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: CircularProgressIndicator(color: AppColors.brandPrimary),
-      ),
     );
   }
 }

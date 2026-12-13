@@ -213,11 +213,7 @@ class _ForceUpdateGateState extends State<ForceUpdateGate>
 
   @override
   Widget build(BuildContext context) {
-    if (_checking) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppColors.brandPrimary)),
-      );
-    }
+    if (_checking) return const AppLoadingScreen();
     final update = _update;
     if (update != null) return ForceUpdateScreen(info: update);
     return widget.child;

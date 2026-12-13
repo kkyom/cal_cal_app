@@ -702,6 +702,45 @@ void main() {
     });
   });
 
+  group('앱 시작 로딩 화면', () {
+    double opacityOf(WidgetTester tester) =>
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+
+    testWidgets('1초 안에는 빈 면, 넘으면 불꽃이와 문구', (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      expect(opacityOf(tester), 0);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(opacityOf(tester), 0);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacityOf(tester), 1);
+      expect(find.text('불러오는 중이에요'), findsOneWidget);
+    });
+
+    testWidgets('다음 게이트가 넘겨받아도 1초를 처음부터 다시 세지 않는다',
+        (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      await tester.pump(const Duration(milliseconds: 600));
+      // 다른 자리의 새 로딩 화면(게이트가 바뀐 것과 같다).
+      await tester.pumpWidget(
+        _app(
+          const KeyedSubtree(key: ValueKey('next'), child: AppLoadingScreen()),
+        ),
+      );
+      expect(opacityOf(tester), 0);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(opacityOf(tester), 1);
+    });
+
+    testWidgets('기다림이 끝난 뒤 다시 뜨면 처음부터 센다', (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      await tester.pump(AppLoadingScreen.revealDelay);
+      expect(opacityOf(tester), 1);
+      await tester.pumpWidget(_app(const SizedBox()));
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      expect(opacityOf(tester), 0);
+    });
+  });
+
   group('비활성 버튼', () {
     // 대화창 버튼 문구는 keepAll 로 바뀌므로 읽기 레이블로 찾는다.
     Material materialOf(WidgetTester tester, String label) =>

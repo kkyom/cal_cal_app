@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 네트워크 연결이 없으면 앱 본문 대신 오프라인 차단 화면을 보여 준다.
 class ConnectivityGate extends StatefulWidget {
@@ -63,13 +64,7 @@ class _ConnectivityGateState extends State<ConnectivityGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.brandPrimary),
-        ),
-      );
-    }
+    if (!_ready) return const AppLoadingScreen();
     if (!_online) {
       return const OfflineScreen();
     }
