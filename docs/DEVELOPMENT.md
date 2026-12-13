@@ -113,7 +113,7 @@ firebase deploy --only functions
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-`functions/data/foods.json.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
+`functions/data/foods.bin.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
 없거나 깨져 있으면 음식 검색이 전부 `unavailable` 오류를 내므로, 함수 배포 전에
 `tool/food_dataset/check.js`가 자동으로 돌아 파일을 점검합니다(CI에서도 같은 점검).
 이 파일을 Git LFS로 옮기면 포인터 파일이 배포되어 같은 장애가 납니다.
@@ -137,6 +137,10 @@ firebase deploy --only functions:searchFood
   건드리지 않습니다. 캐시 폴더를 지우고 처음부터 받습니다.
 - 파일을 만들 때 손보는 것은 두 가지뿐입니다: 제조사가 "테스트"인 시험 행 제외,
   수치의 천 단위 쉼표 제거("1,056.000g" → "1056.000g"). 나머지 값은 원본 그대로입니다.
+- 파일에는 검색용으로 정규화한 이름도 미리 계산해 넣습니다(인스턴스가 뜰 때
+  걸리는 시간을 줄이려고). `functions/food-dataset.js`의 `stripForMatch`나 파일
+  형식을 고치면 `--build-only`로 파일을 다시 만들어 함께 커밋합니다. 빠뜨리면
+  배포 전 점검이 실패합니다.
 
 ## 커밋 메시지
 
