@@ -1,9 +1,11 @@
+import 'package:cal_cal_app/login_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 로그인 버튼. 버튼을 누르지 않으면 Firebase 를 쓰지 않는다.
+/// 웰컴·로그인 화면과 로그인 버튼. 버튼을 누르지 않으면 Firebase 를 쓰지 않는다.
 
 void _useView(
   WidgetTester tester, {
@@ -130,5 +132,65 @@ void main() {
         AppColors.bgSurface,
       );
     });
+  });
+
+  group('웰컴 화면', () {
+    testWidgets('불꽃이가 앱 시작 로딩 화면과 같은 자리·크기', (tester) async {
+      _useView(tester, height: 844, bottomPadding: 34);
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      final loading = tester.getRect(find.byType(FlameMascot));
+
+      await tester.pumpWidget(_app(const WelcomeScreen()));
+      expect(tester.getRect(find.byType(FlameMascot)), loading);
+    });
+
+    testWidgets('로그인하기는 채운 버튼 하나, 버튼은 홈 표시줄 위 16', (tester) async {
+      _useView(tester, height: 844, bottomPadding: 34);
+      await tester.pumpWidget(_app(const WelcomeScreen()));
+
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.text('로그인하기'),
+        ),
+        findsOneWidget,
+      );
+      final later = tester.getRect(
+        find.widgetWithText(TextButton, '로그인 없이 사용하기'),
+      );
+      expect(later.height, greaterThanOrEqualTo(AppSizes.primaryButtonHeight));
+      expect(later.bottom, moreOrLessEquals(844 - 34 - AppSpacing.md));
+    });
+
+    for (final (w, h, scale) in [
+      (320.0, 568.0, 1.0),
+      (375.0, 667.0, 1.3),
+      (375.0, 667.0, 2.0),
+    ]) {
+      testWidgets('$w×$h·글자 $scale배에서 넘치지 않는다', (tester) async {
+        _useView(tester, width: w, height: h);
+        await tester.pumpWidget(_app(const WelcomeScreen(), textScale: scale));
+        expect(tester.takeException(), isNull);
+        // 아래 칸이 모자라면 스크롤해 버튼까지 닿는다.
+        await tester.scrollUntilVisible(
+          find.text('로그인 없이 사용하기'),
+          100,
+          scrollable: find.byType(Scrollable),
+        );
+        expect(find.text('로그인 없이 사용하기').hitTestable(), findsOneWidget);
+      });
+    }
+  });
+
+  group('로그인 화면', () {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('360폭·글자 $scale배: 넘치지 않고 버튼 셋', (tester) async {
+        _useView(tester, height: 740);
+        await tester.pumpWidget(_app(const LoginScreen(), textScale: scale));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(SocialLoginButton), findsNWidgets(3));
+      });
+    }
   });
 }

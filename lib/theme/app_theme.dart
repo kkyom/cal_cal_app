@@ -141,6 +141,13 @@ abstract final class AppButtonStyles {
     ),
   );
 
+  /// [secondaryCta]의 처리 중 모양. [primaryCtaBusy]와 같은 까닭으로 면·글자
+  /// 색을 그대로 둔다(TextButton은 꺼지면 면이 사라진다).
+  static final ButtonStyle secondaryCtaBusy = secondaryCta.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.brandPrimaryTint),
+    foregroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
+  );
+
   /// 연한 네이비 알약 버튼(대시보드 캘린더·목표일). 보이는 높이 40, 탭 영역 48.
   static final ButtonStyle pillTonal = TextButton.styleFrom(
     foregroundColor: AppColors.brandPrimary,

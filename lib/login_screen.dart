@@ -3,14 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'analytics_service.dart';
-import 'app_identity.dart';
 import 'auth_service.dart';
 import 'service_consent.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 이미 계정이 있는 사람이 웰컴 화면에서 들어오는 로그인 화면.
-/// Google / Apple / Kakao 중 하나로 로그인해 기존 기록을 불러온다.
+/// 웰컴 화면의 "로그인하기"로 들어오는 로그인 화면. Google / Apple / Kakao 중
+/// 하나로 로그인한다. 처음이면 계정이 새로 생기고, 쓰던 계정이면 기록을 불러온다.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -43,12 +42,12 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } on TimeoutException {
       if (!mounted) return;
-      setState(() => _error = '로그인 시간이 초과되었습니다. 다시 시도해 주세요.');
+      setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해 주세요.');
       debugPrint('로그인 타임아웃');
     } catch (e) {
       if (!mounted) return;
       if (!AuthService.isCanceled(e)) {
-        setState(() => _error = '로그인에 실패했습니다. 다시 시도해 주세요.');
+        setState(() => _error = '로그인하지 못했어요. 다시 시도해 주세요.');
         debugPrint('로그인 실패: $e');
       }
     } finally {
@@ -89,7 +88,9 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screenHorizontal,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -98,38 +99,39 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(
-                          Icons.local_fire_department_rounded,
-                          size: 64,
-                          color: AppColors.brandPrimary,
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          '$appName\n$appTagline',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: AppFontSize.display,
-                            fontWeight: AppFontWeight.heavy,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          '로그인하면 이전에 쓰던 기록을\n그대로 불러와요',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
-                        ),
-                        const SizedBox(height: 40),
-                        if (_error != null) ...[
-                          Text(
-                            _error!,
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            keepAll('어떤 계정으로 로그인할까요?'),
+                            semanticsLabel: '어떤 계정으로 로그인할까요?',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: AppFontSize.small,
+                            style: AppTextStyles.display.copyWith(
+                              fontWeight: AppFontWeight.heavy,
+                              color: AppColors.textStrong,
+                              height: AppLineHeight.tight,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          keepAll('쓰던 계정이면 기록을 그대로 불러와요'),
+                          semanticsLabel: '쓰던 계정이면 기록을 그대로 불러와요',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.body.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        if (_error != null) ...[
+                          Text(
+                            keepAll(_error!),
+                            semanticsLabel: _error,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.small.copyWith(
+                              color: AppColors.textDanger,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
                         ],
                         _button(
                           SocialLoginProvider.google,
@@ -147,10 +149,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 16, top: 12),
-                    child: LegalLinksFooter(prefix: '로그인 전 '),
                   ),
                 ],
               ),

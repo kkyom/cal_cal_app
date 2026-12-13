@@ -56,7 +56,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 옅은 브랜드 면(알약·선택·아이콘 바탕) | `AppColors.brandPrimaryTint` |
 | 흐린 브랜드 테두리·아이콘 | `AppColors.brandPrimary45` |
 | 아직 못 누르는 버튼(조건 미충족) | `onPressed: null`만. 색은 테마가 정한다(`brandPrimary40` 면 + `textOnDark` 글자, 6절). 화면에서 `disabled*Color`를 쓰지 않는다 |
-| 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy` + 버튼 안 스피너(색 유지, 11절) |
+| 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy` + 버튼 안 스피너(색 유지, 11절). 보조 버튼은 `secondaryCtaBusy` |
 | 처리 중 화면 덮개 | `AppColors.scrimLight` |
 | 달력 일요일 / 토요일 글자 | `AppColors.calendarSunday` / `AppColors.calendarSaturday` |
 | Google·Apple·카카오 로그인 버튼 | `SocialLoginButton`(7절). 브랜드 색(`kakaoYellow`·`appleBlack`·`google*`)은 그 버튼과 `GoogleLogo` 안에서만 |
@@ -280,7 +280,7 @@ flutter test
 | 아직 못 누름(입력이 비었음, 고르지 않음) | `onPressed: null`. 색은 지정하지 않는다 | 같은 버튼을 옅게: `brandPrimary40` 면 + 흰 글자(테마). 대화창 주 동작도 같고, 취소·글자 버튼은 회색 |
 | 처리 중(눌러서 기다리는 중) | `onPressed: null` + `primaryCtaBusy` + 버튼 안 스피너 | 색 유지. 옅게 바꾸면 "안 눌렸나" 하고 다시 누른다 |
 
-- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 웰컴 "시작하기"는 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다. 로그인 버튼(`SocialLoginButton`)은 서비스 가이드 색이라 컴포넌트 안에서 꺼진 색을 원래 면·글자 색으로 둔다.
+- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 예외: 로그인 버튼(`SocialLoginButton`)은 서비스 가이드 색이라 컴포넌트 안에서 꺼진 색을 원래 면·글자 색으로 둔다.
 - Figma Button v2에는 비활성 변형이 없다. 이 표가 기준이다.
 
 ### 강조는 하나만
