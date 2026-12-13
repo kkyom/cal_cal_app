@@ -437,6 +437,43 @@ void main() {
       expect(a, isNot(c));
     });
 
+    test('기록 전 Zzz 는 기본이 흰색, 밝은 바탕용은 잉크색', () async {
+      // 가운데 Z 의 윗줄 한가운데(시안 좌표 96.3, 44). 몸통 가운데(60)를 폭
+      // 가운데(68)에 두므로 x 는 8 만큼 밀리고, 4배로 그려 칸 안쪽을 읽는다.
+      const scale = 4;
+      const x = (96 + 8) * scale + 1, y = 44 * scale;
+      Future<Color> zzzColor({required bool onLightSurface}) async {
+        final recorder = PictureRecorder();
+        FlameMascotPainter(
+          FlameState.beforeRecord,
+          onLightSurface: onLightSurface,
+        ).paint(Canvas(recorder), const Size(136.0 * scale, 120.0 * scale));
+        final image = await recorder.endRecording().toImage(
+          136 * scale,
+          120 * scale,
+        );
+        final data = (await image.toByteData())!;
+        final i = (y * image.width + x) * 4;
+        return Color.fromARGB(
+          data.getUint8(i + 3),
+          data.getUint8(i),
+          data.getUint8(i + 1),
+          data.getUint8(i + 2),
+        );
+      }
+
+      expect(await zzzColor(onLightSurface: false), AppColors.flameProp);
+      expect(await zzzColor(onLightSurface: true), AppColors.flameInk);
+      // 값이 바뀌면 다시 그린다.
+      expect(
+        FlameMascotPainter(
+          FlameState.beforeRecord,
+          onLightSurface: true,
+        ).shouldRepaint(FlameMascotPainter(FlameState.beforeRecord)),
+        isTrue,
+      );
+    });
+
     test('앱이 켜져 있는 동안 넘음 모양은 한 번만 정해진다', () {
       FlameOverPose.debugSession = null;
       addTearDown(() => FlameOverPose.debugSession = null);
