@@ -65,7 +65,8 @@ class NotificationService {
 
     await _plugin.initialize(
       const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // 작은 아이콘은 알파만 쓰이므로 꽉 찬 앱 아이콘 대신 흰 실루엣을 쓴다.
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
         // 기본값은 초기화하자마자(= 앱을 켜자마자) 알림 권한을 묻는다.
         // 권한은 사용자가 리마인더를 켜는 시점에만 묻도록 여기서는 끈다.
         iOS: DarwinInitializationSettings(

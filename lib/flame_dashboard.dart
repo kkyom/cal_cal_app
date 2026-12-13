@@ -254,7 +254,8 @@ class _MacroBarRow extends StatelessWidget {
             )!,
           )
         : macro;
-    // 넘어도 막대는 100% 에서 멈추고 색도 그대로 둔다(꾸짖지 않는다).
+    // 넘어도 막대는 100% 에서 멈추고 색도 그대로 둔다. 넘음은 불꽃이 모양과
+    // 말풍선이 보여 준다(DESIGN_RULES 8절 "불꽃이 말투").
     final ratio = (shown.percent / 100).clamp(0.0, 1.0);
     const radius = BorderRadius.all(
       Radius.circular(AppSizes.macroBarHeight / 2),
