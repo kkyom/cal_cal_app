@@ -150,6 +150,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `statusOver` | 목표 초과·삭제를 나타내는 면: 진행 막대, 어두운 면 위 수치, 흰 아이콘만 얹는 밀어서 삭제 바탕. 글자를 얹지 않고 밝은 면 위 글자·아이콘에도 쓰지 않는다(흰색과 대비 약 3:1) |
 | `bgInverse`, `onInverseSuccess` / `onInverseDanger` | 토스트 면과 그 위 종류 아이콘만 |
 | `bgNeutralButton` | 확인 창 취소처럼 중립 버튼 면 |
+| `bgBubbleLight` | 흰 대화창 위 불꽃이 말풍선 면만(`navy/100`). `bgApp`은 흰 면 위에서 너무 옅다 |
 | `statusRemain` | 남은 칼로리 |
 | `accentStar` | 즐겨찾기 별만 |
 | `calendarSunday` / `calendarSaturday` | 달력 요일 글자만 |
@@ -185,7 +186,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 하단 메뉴바 | `AppTabBar(items: [AppTabBarItem(icon:, label:, isAction:)], selectedIndex:, onTap:)` | 셸(`lib/main_tab_shell.dart`)만 쓴다. 평면(위쪽 1px `divider`), 안전 영역은 바가 채운다. 선택 칸은 옅은 남색 알약(`brandPrimaryTint`) + 남색 굵은 글자, 동작 칸(`isAction`, 가운데 "기록")은 늘 채운 남색 알약이고 선택 칸이 되지 않는다. 레이블은 한 줄을 유지하고 칸보다 길면 줄여 맞춘다. 높이는 `AppTabBar.heightFor`가 정한다 |
 | 탭 제목 | `AppPageTitle('설정')` | 하단 메뉴바 탭 첫 화면(캘린더·마이 식단·설정)의 제목. `AppBar` 대신 스크롤 목록의 첫 줄에 두고 본문과 함께 올라간다. 홈 날짜 줄과 같은 상자(최소 높이 `AppSizes.minTouch` 48, 세로 가운데)에 `headline` + `textStrong`이라 탭을 오가도 첫 줄이 같은 자리다. 바깥 여백은 없다: 화면은 `SafeArea(bottom: false)` 안에서 위 `AppSpacing.xxs`, 좌우 `screenHorizontal`을 준다. 제목 아래 여백은 상자 안 여백(약 12)으로 충분해 따로 넣지 않는다. 읽기 도구에 제목(header)으로 알린다. 탭 위로 push한 화면(검색에서 연 마이 식단 등)은 뒤로 가기가 필요하니 `AppBar`를 쓴다 |
 | 확인 창 | `await showConfirmDialog(context, title:, message:, confirmLabel:, destructive:, barrierDismissible:)` → `bool` | 취소·바깥 탭은 false. `destructive: true`는 저장된 기록을 지우는 동작만(삭제·탈퇴). 본문에 링크 등을 더할 때 `body:` |
-| 대화창 겉모양 | `showDialog(builder: (ctx) => AppDialog(title:, message:, content:, actions: [AppDialogAction(...)]))` | 입력창이 든 창, 반환값이 `bool`이 아닌 창. 버튼은 왼쪽 취소(`AppDialogActionVariant.neutral`)부터 넣는다. `onPressed: null`이면 비활성: 주 동작(`primary`)은 화면 버튼과 같은 옅은 남색, 취소·삭제는 회색(`bgNeutralButton` + `textDisabled`) |
+| 대화창 겉모양 | `showDialog(builder: (ctx) => AppDialog(header:, title:, message:, content:, actions: [AppDialogAction(...)]))` | 입력창이 든 창, 반환값이 `bool`이 아닌 창. `header`는 제목 위 그림이다(알림 안내의 불꽃이·말풍선, `lib/reminder_permission_screen.dart`). 흰 대화창 위 말풍선은 대시보드 `FlameBubble`(남색 카드 전용 `navyRaised`)이 아니라 `bgBubbleLight` 면을 쓰고, 불꽃이는 흰 소품이 없는 상태(`started`/`growing`)를 `AppSizes.dialogMascotHeight`로 둔다. 버튼은 왼쪽 취소(`AppDialogActionVariant.neutral`)부터 넣는다. `onPressed: null`이면 비활성: 주 동작(`primary`)은 화면 버튼과 같은 옅은 남색, 취소·삭제는 회색(`bgNeutralButton` + `textDisabled`) |
 | 고르기 칸(날짜 등) | `AppPickerField(label:, value:, placeholder:, helperText:, labelTrailing:, onTap:)` | `AppTextField`와 같은 레이블·56 칸·보조 안내 모양. 누르면 고르기 창을 열고 키보드는 뜨지 않는다. 목표 수정의 "목표일"(→ `pickGoalDate`, 일요일 시작 날짜 창) |
 | 입력창 | `AppTextField(label:, suffix:, hint:, errorText:, helperText:, controller:, focusNode:, ...)` | 칸 위 고정 레이블, 칸 안 단위. `keyboard_actions` 화면은 같은 `FocusNode`를 넘긴다. 긴 안내는 `hint`가 아니라 `helperText` |
 | 반폭 두 칸 | `AppTextFieldRow(children: [AppTextField(...), AppTextField(...)])` | 짝으로 읽어야 뜻이 되는 칸에만 쓴다(11절 "입력칸"). 한쪽 오류에도 다른 칸이 움직이지 않는다. 직접 `Row`를 쓰면 `crossAxisAlignment: CrossAxisAlignment.start` |
@@ -197,7 +198,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈되고, 같이 읽히는 낱말 사이에서는 갈리지 않는다(8절 "줄바꿈"). 대화창·입력창·고르기 칸은 이미 적용했다. 두 줄 이상이 될 수 있는 새 글자 자리에는 이것을 쓴다 |
 | 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 불꽃이(`AppLoadingScreen.mascotState` = 쿠션에서 자는 기록 전 모양, 높이 `AppSizes.launchMascotHeight` 180, `onLightSurface: true`)는 처음부터 화면 한가운데 보이고, "불러오는 중이에요"는 1초(`revealDelay`)를 넘을 때만 그 아래에 나타난다. 불꽃이의 자리·크기·모양은 iOS 런치 화면의 그림과 같아야 한다(11절 "앱을 켤 때"). 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
 
-공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`), 직접 기록 시트의 조밀한 매크로 칸, 여러 줄 메모, 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 권한 안내 창(`reminder_permission_screen.dart`), 날짜 선택·시간 입력·사진 출처 대화창.
+공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`), 직접 기록 시트의 조밀한 매크로 칸, 여러 줄 메모, 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 날짜 선택·시간 입력·사진 출처 대화창.
 
 목표 수정 `_MacroField`는 `AppTextField`로 옮겼다(라벨 앞 색 점 `labelLeading`, 라벨 오른쪽 `labelTrailing`).
 
@@ -276,7 +277,7 @@ flutter test
 | 아직 못 누름(입력이 비었음, 고르지 않음) | `onPressed: null`. 색은 지정하지 않는다 | 같은 버튼을 옅게: `brandPrimary40` 면 + 흰 글자(테마). 대화창 주 동작도 같고, 취소·글자 버튼은 회색 |
 | 처리 중(눌러서 기다리는 중) | `onPressed: null` + `primaryCtaBusy` + 버튼 안 스피너 | 색 유지. 옅게 바꾸면 "안 눌렸나" 하고 다시 누른다 |
 
-- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 기존 버튼(웰컴 "시작하기", 로그인, 알림 권한 창)은 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다.
+- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 기존 버튼(웰컴 "시작하기", 로그인)은 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다.
 - Figma Button v2에는 비활성 변형이 없다. 이 표가 기준이다.
 
 ### 강조는 하나만
@@ -310,5 +311,17 @@ flutter test
 
 ### 권한·메뉴
 
-- 권한은 그 기능을 처음 쓰는 순간에 묻는다. 알림은 첫 기록 직후(`maybeShowReminderPrompt`), 카메라는 사진 버튼을 누를 때 묻는다. 앱 시작·온보딩에서 미리 묻지 않는다.
+- 권한은 그 기능을 처음 쓰는 순간에 묻는다. 카메라는 사진 버튼을 누를 때 묻는다. 앱 시작·온보딩에서 미리 묻지 않는다.
+- 알림 권한은 `NotificationPermission`(`lib/notification_permission.dart`)으로만 확인·요청한다. 하루 기록 리마인더(FCM)와 습관 알림(로컬)이 같은 권한을 쓴다. OS 권한 창(`request`)은 사용자가 알림을 받겠다고 고른 직후에만 띄우고, 사용자가 아무것도 고르지 않은 경로(앱 시작 재등록, 로그인 처리, 앱으로 돌아옴)는 `check`만 해서 이미 허용된 기기만 맞춘다. 띄울지는 계정에 저장된 값이 아니라 이 기기의 권한 상태로 정한다(권한은 기기에 붙는다).
+
+  | 순간 | 아직 안 물음 | 허용됨 | 거부됨 |
+  | --- | --- | --- | --- |
+  | 기록 직후, 안내를 본 적 없는 계정 | 안내 창 → "알림 받기" → OS 창 | 안내 창 → "알림 받기"면 바로 켬 | 안내 창 → "알림 받기"면 "설정 열기" 확인 창 |
+  | 기록 직후, 첫 안내에서 "나중에"를 고르고 7일 지남(계정당 한 번) | 같음 | 같음 | 띄우지 않음 |
+  | 기록 직후, 리마인더를 켠 계정인데 이 기기는 안 물음(재설치·새 기기, 기기당 한 번) | "이 기기에서도" 안내 창 → OS 창 | 띄우지 않음 | 띄우지 않음 |
+  | 알림 설정의 리마인더·습관 알림을 켤 때 | 안내 없이 OS 창 | 바로 켬 | "설정 열기" 확인 창 |
+  | 앱 시작 | 띄우지 않음 | 토큰·습관 알림 예약을 맞춤 | 띄우지 않음 |
+  | 로그인 처리, 앱으로 돌아옴(기기 설정·OS 창에서) | 띄우지 않음 | 토큰만 등록(습관 알림 예약은 습관 알림 화면이 맞춘다) | 띄우지 않음 |
+
+  거부된 기기에도 처음 묻기는 계정당 한 번 띄운다. 예전 버전이 앱 시작 때 맥락 없이 OS 창을 띄워, 그때 거부한 사람은 이 기능을 모르기 때문이다. 그 뒤(7일 뒤 다시 묻기, 이 기기에서도)로는 거부된 기기에 기록 직후 아무것도 띄우지 않는다. 거부 상태는 알림 설정 화면 맨 위 "기기 알림이 꺼져 있어요 · 설정 열기" 줄이 알린다. "설정 열기" 확인 창(`showNotificationSettingsGuide`)은 기기 설정에서 허용하고 돌아오면 그대로 켜서, 사용자가 같은 스위치를 다시 누르지 않게 한다. 돌아옴은 앱이 실제로 뒤로 갔다가 앞으로 온 것(`AppReturnWatcher`: hide 뒤 resume)으로 판단한다. 기록 직후 판단은 `reminderPromptKindFor`(`lib/reminder_permission_screen.dart`)가 한다.
 - 하단 메뉴바는 5칸까지이고 스크롤해도 고정한다(7절 `AppTabBar`). 홈 날짜 줄(이전/날짜/다음)은 스크롤 밖에 고정한다. 숨기면 보고 있는 날짜를 잃는다. 위 여백은 상태 표시줄 아래 `AppSpacing.xxs`로 얇게 두고, 내용이 그 밑으로 들어갈 때만 1px `AppColors.divider` 선을 보인다. 주간 줄은 높이(약 84)가 커서 작은 폰에서 내용 자리를 너무 먹으므로 내용과 함께 스크롤한다. 다른 탭은 고정 바 없이 제목(`AppPageTitle`, 7절)이 본문과 함께 올라간다. 탭 이름은 메뉴바가 늘 보여 주므로 제목이 가려져도 잃는 것이 없고, 조금 올릴 때마다 제목을 다시 꺼내는 방식(퀵 리턴)은 쓰지 않는다. 대신 지금 탭의 메뉴바 칸을 다시 누르면 맨 위로 올라간다(홈은 오늘로도 간다). 셸이 탭마다 `PrimaryScrollController`를 내려 주므로, 탭 화면의 세로 목록은 `controller`를 지정하지 않는다(지정하면 다시 눌러도 올라가지 않는다). 한 탭에 controller 없는 세로 목록을 둘 두지 않는다.
