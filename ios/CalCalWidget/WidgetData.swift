@@ -20,6 +20,10 @@ enum CalCalShared {
     static let carbGoal = "cc_carb_goal"
     static let proteinGoal = "cc_protein_goal"
     static let fatGoal = "cc_fat_goal"
+    static let hasRecord = "cc_has_record"
+    /// Dart `FlameState.name`. [FlameMood] 의 rawValue 와 같다.
+    static let flameState = "cc_flame_state"
+    static let flameLine = "cc_flame_line"
   }
 
   /// `homeWidget` 쿼리가 있어야 home_widget 플러그인이 링크를 앱(Dart)으로 넘긴다.
@@ -49,6 +53,71 @@ enum CalCalType {
   static let maxDynamicType = DynamicTypeSize.xLarge
 }
 
+/// 불꽃이 상태. rawValue 는 Dart `FlameState` 이름(lib/flame_status.dart)과 같다.
+enum FlameMood: String {
+  case beforeRecord, started, growing, reached, over, missedYesterday
+
+  /// 앱이 상태를 아직 안 넘긴 옛 데이터용. Dart `flameStateFor` 와 같은 경계지만,
+  /// 음식별 kcal 합 대신 탄단지로 계산한 섭취를 쓴다.
+  static func estimate(hasRecord: Bool, intakeKcal: Int, goalKcal: Int) -> FlameMood {
+    guard hasRecord else { return .beforeRecord }
+    let intake = Double(intakeKcal)
+    let goal = Double(goalKcal)
+    if intake > goal + 100 { return .over }
+    if intake >= goal - 100 { return .reached }
+    if intake < goal * 0.4 { return .started }
+    return .growing
+  }
+}
+
+/// 기록 없는 날의 시간대 장면. 시간이 갈수록 불꽃이가 세게 조른다(DESIGN_RULES 8절 "불꽃이 말투").
+/// 경계 시각은 [DayProvider] 가 타임라인 항목으로 미리 넘긴다.
+enum NoRecordScene {
+  /// ~11시. 첫 기록을 기다린다.
+  case waiting
+  /// 11~17시. 외알 안경으로 지켜본다.
+  case watching
+  /// 17시~. 꺼져 간다.
+  case fading
+
+  static let watchingHour = 11
+  static let fadingHour = 17
+
+  init(at date: Date) {
+    let hour = Calendar.current.component(.hour, from: date)
+    if hour >= Self.fadingHour {
+      self = .fading
+    } else if hour >= Self.watchingHour {
+      self = .watching
+    } else {
+      self = .waiting
+    }
+  }
+
+  /// 작은 위젯 그림과 한마디. 좁은 폭에서 낱말 중간에 끊기지 않게 줄을 직접 나눈다.
+  var smallPose: FlamePose {
+    switch self {
+    case .waiting: return .beforeRecord
+    case .watching: return .watch
+    case .fading: return .fading
+    }
+  }
+
+  var smallLine: String {
+    switch self {
+    case .waiting: return "기록해서 불 좀\n붙여줘..."
+    case .watching: return "흠... 점심은\n어디 갔지?"
+    case .fading: return "나 꺼질 것 같아..."
+    }
+  }
+
+  /// 중간 위젯은 옆에 "사진으로 기록" 버튼이 있어 점심때는 카메라를 든다.
+  var mediumPose: FlamePose { self == .watching ? .camera : smallPose }
+  var mediumLine: String { self == .watching ? "점심 찍어서 보여줘" : smallLine }
+
+  static let footnote = "아직 기록 없음"
+}
+
 /// 위젯에 그릴 하루 요약.
 struct DaySummary {
   var signedIn: Bool
@@ -62,6 +131,12 @@ struct DaySummary {
   var carbGoal: Double
   var proteinGoal: Double
   var fatGoal: Double
+  /// 음식이 하나라도 기록됐는지. 없으면 시간대 장면([NoRecordScene])을 그린다.
+  var hasRecord: Bool
+  /// 앱 대시보드와 같은 기준(음식별 kcal 합)으로 고른 상태.
+  var flame: FlameMood
+  /// 중간 위젯 한마디(Dart `flameBubbleCopies` 후보 1). 옛 데이터면 빈 문자열.
+  var flameLine: String
 
   var isOver: Bool { overKcal > 0 }
 
@@ -73,12 +148,14 @@ struct DaySummary {
 
   static let signedOut = DaySummary(
     signedIn: false, goalKcal: 0, intakeKcal: 0, remainKcal: 0, overKcal: 0,
-    carb: 0, protein: 0, fat: 0, carbGoal: 0, proteinGoal: 0, fatGoal: 0)
+    carb: 0, protein: 0, fat: 0, carbGoal: 0, proteinGoal: 0, fatGoal: 0,
+    hasRecord: false, flame: .beforeRecord, flameLine: "")
 
   /// 위젯 갤러리 미리보기용 예시 값.
   static let placeholder = DaySummary(
     signedIn: true, goalKcal: 2000, intakeKcal: 1240, remainKcal: 760, overKcal: 0,
-    carb: 150, protein: 80, fat: 40, carbGoal: 250, proteinGoal: 120, fatGoal: 60)
+    carb: 150, protein: 80, fat: 40, carbGoal: 250, proteinGoal: 120, fatGoal: 60,
+    hasRecord: true, flame: .growing, flameLine: "나 쑥쑥 크는 중이야")
 
   /// 새 날이 시작됐을 때: 목표는 그대로, 섭취는 0.
   func startingNewDay() -> DaySummary {
@@ -89,6 +166,9 @@ struct DaySummary {
     s.carb = 0
     s.protein = 0
     s.fat = 0
+    s.hasRecord = false
+    s.flame = .beforeRecord
+    s.flameLine = ""
     return s
   }
 
@@ -99,10 +179,18 @@ struct DaySummary {
       d.bool(forKey: CalCalShared.Keys.signedIn)
     else { return .signedOut }
 
+    let goalKcal = d.integer(forKey: CalCalShared.Keys.goalKcal)
+    let intakeKcal = d.integer(forKey: CalCalShared.Keys.intakeKcal)
+    // 키가 없는 옛 데이터(앱 업데이트 뒤 아직 안 연 경우)는 숫자로 짐작한다.
+    let hasRecord = d.object(forKey: CalCalShared.Keys.hasRecord) as? Bool ?? (intakeKcal > 0)
+    let flame =
+      d.string(forKey: CalCalShared.Keys.flameState).flatMap(FlameMood.init(rawValue:))
+      ?? FlameMood.estimate(hasRecord: hasRecord, intakeKcal: intakeKcal, goalKcal: goalKcal)
+
     let summary = DaySummary(
       signedIn: true,
-      goalKcal: d.integer(forKey: CalCalShared.Keys.goalKcal),
-      intakeKcal: d.integer(forKey: CalCalShared.Keys.intakeKcal),
+      goalKcal: goalKcal,
+      intakeKcal: intakeKcal,
       remainKcal: d.integer(forKey: CalCalShared.Keys.remainKcal),
       overKcal: d.integer(forKey: CalCalShared.Keys.overKcal),
       carb: d.double(forKey: CalCalShared.Keys.carb),
@@ -110,7 +198,10 @@ struct DaySummary {
       fat: d.double(forKey: CalCalShared.Keys.fat),
       carbGoal: d.double(forKey: CalCalShared.Keys.carbGoal),
       proteinGoal: d.double(forKey: CalCalShared.Keys.proteinGoal),
-      fatGoal: d.double(forKey: CalCalShared.Keys.fatGoal))
+      fatGoal: d.double(forKey: CalCalShared.Keys.fatGoal),
+      hasRecord: hasRecord,
+      flame: flame,
+      flameLine: d.string(forKey: CalCalShared.Keys.flameLine) ?? "")
 
     let stored = d.string(forKey: CalCalShared.Keys.dateKey)
     return stored == dateKey(day) ? summary : summary.startingNewDay()
@@ -128,7 +219,7 @@ struct DayEntry: TimelineEntry {
   let summary: DaySummary
 }
 
-/// 지금 값 하나와, 다음 자정에 섭취가 0으로 바뀐 값 하나를 미리 넘긴다.
+/// 지금 값과, 오늘 남은 장면 경계(11시·17시)와, 다음 자정에 섭취가 0으로 바뀐 값을 미리 넘긴다.
 /// 앱이 새로 저장하면 `WidgetCenter.reloadTimelines` 로 다시 불린다.
 struct DayProvider: TimelineProvider {
   func placeholder(in context: Context) -> DayEntry {
@@ -148,10 +239,11 @@ struct DayProvider: TimelineProvider {
     let nextMidnight =
       calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
       ?? now.addingTimeInterval(60 * 60)
-    let entries = [
-      DayEntry(date: now, summary: .load(for: now)),
-      DayEntry(date: nextMidnight, summary: .load(for: nextMidnight)),
-    ]
+    let sceneChanges = [NoRecordScene.watchingHour, NoRecordScene.fadingHour].compactMap {
+      calendar.date(bySettingHour: $0, minute: 0, second: 0, of: now)
+    }
+    let dates = [now] + sceneChanges.filter { $0 > now } + [nextMidnight]
+    let entries = dates.map { DayEntry(date: $0, summary: .load(for: $0)) }
     completion(Timeline(entries: entries, policy: .after(nextMidnight)))
   }
 }

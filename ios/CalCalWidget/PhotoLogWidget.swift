@@ -13,6 +13,8 @@ struct PhotoLogWidget: Widget {
     .configurationDisplayName("사진으로 기록")
     .description("탭하면 바로 음식 사진 AI 기록을 시작해요.")
     .supportedFamilies([.systemSmall, .accessoryCircular])
+    // 카메라 든 불꽃이를 위젯 기준으로 놓으려고 여백을 직접 둔다.
+    .contentMarginsDisabled()
   }
 }
 
@@ -34,6 +36,7 @@ struct StaticProvider: TimelineProvider {
 
 struct PhotoLogEntryView: View {
   @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetContentMargins) private var margins
 
   var body: some View {
     content
@@ -53,21 +56,24 @@ struct PhotoLogEntryView: View {
           .font(.title3)
           .widgetAccentable()
       }
+      .padding(margins)
     } else {
-      VStack(alignment: .leading, spacing: 4) {
-        Image(systemName: "camera.fill")
-          .font(.system(size: 26, weight: .semibold))
-          .foregroundStyle(.white)
-          .widgetAccentable()
-        Spacer(minLength: 0)
-        Text("사진으로 기록")
-          .font(.headline)
-          .foregroundStyle(.white)
-        Text("찍으면 AI가\n칼로리를 계산해요")
-          .font(.footnote)
-          .foregroundStyle(CalCalColor.muted)
+      GeometryReader { geo in
+        ZStack(alignment: .bottomLeading) {
+          // 158pt 위젯에서 상자 (34, −1)·0.7배. 글 묶음과의 간격을 지키려고 아래쪽 기준으로 둔다.
+          FlameImage(pose: .camera, scale: 0.7)
+            .position(x: geo.size.width / 2 + 2.6, y: geo.size.height - 117)
+          VStack(alignment: .leading, spacing: 4) {
+            Text("사진으로 기록")
+              .font(.headline)
+              .foregroundStyle(.white)
+            Text("찍으면 AI가\n칼로리를 계산해요")
+              .font(.footnote)
+              .foregroundStyle(CalCalColor.muted)
+          }
+          .padding(margins)
+        }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
   }
 }
