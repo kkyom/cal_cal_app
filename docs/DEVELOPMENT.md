@@ -113,9 +113,11 @@ firebase deploy --only functions
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-## 커밋 메시지
+## 커밋·브랜치·PR
 
 커밋 메시지는 Conventional Commits 형식으로 씁니다. 자세한 규칙은 [COMMIT_CONVENTION.md](COMMIT_CONVENTION.md)를 참고하세요.
+
+브랜치와 PR은 주제 하나에 하나씩 만들고 merge commit으로 병합합니다. 자세한 규칙은 [BRANCH_PR_RULES.md](BRANCH_PR_RULES.md)를 참고하세요.
 
 ## 보안 메모
 
