@@ -1,0 +1,133 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'app_date_picker.dart';
+import 'firestore_service.dart';
+import 'flame_dashboard.dart';
+import 'flame_status.dart';
+import 'responsive_content.dart';
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
+
+/// 캐시에 있는 그날 기록으로 고른 Flame Mark. 주간 줄과 같은 기준이다.
+FlameMarkKind achievementMarkKind(DateTime day) => flameMarkKindFor(
+  achievement: FirestoreService.achievementForDate(day),
+  hasRecord: FirestoreService.hasRecordForDate(day),
+  day: day,
+  today: DateTime.now(),
+);
+
+const List<CalendarMarkerLegendItem> achievementMarkLegend = [
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.big, size: AppSizes.flameMarkSmall),
+    label: '달성',
+  ),
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.small, size: AppSizes.flameMarkSmall),
+    label: '근접',
+  ),
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.ember, size: AppSizes.flameMarkSmall),
+    label: '기록만',
+  ),
+  CalendarMarkerLegendItem(
+    marker: FlameMark(kind: FlameMarkKind.empty, size: AppSizes.flameMarkSmall),
+    label: '기록 없음',
+  ),
+];
+
+/// 하단 메뉴바의 캘린더 탭. 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
+/// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]).
+class CalendarTabScreen extends StatelessWidget {
+  const CalendarTabScreen({
+    super.key,
+    required this.selectedDate,
+    required this.onDaySelected,
+    this.markKindFor,
+  });
+
+  /// 홈과 함께 보는 날짜. 달력에 동그라미로 표시하고, 바뀌면 그 달을 보여준다.
+  final ValueListenable<DateTime> selectedDate;
+  final ValueChanged<DateTime> onDaySelected;
+  /// 날짜별 Flame Mark. null 이면 표시 없이 날짜만 보여준다.
+  final FlameMarkKind Function(DateTime day)? markKindFor;
+
+  static bool _isAfterToday(DateTime day, DateTime now) =>
+      DateTime(day.year, day.month, day.day)
+          .isAfter(DateTime(now.year, now.month, now.day));
+
+  /// 요일 줄 + 6주. 한 주 칸은 숫자 줄 + 2 + 링(34) + 여백이고 최소 58(시안).
+  static double _monthHeight(TextScaler scaler) {
+    final label = scaler.scale(AppFontSize.caption) * 1.4;
+    final week = math.max(58.0, label + 2 + AppSizes.flameMarkRing + 6);
+    return label + 4 + 6 * week;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 날짜 범위는 홈의 날짜 선택 대화창과 같다.
+    final now = DateTime.now();
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('캘린더'),
+      ),
+      body: ResponsiveContent(
+        maxWidth: 460,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenHorizontal,
+            AppSpacing.xxs,
+            AppSpacing.screenHorizontal,
+            AppSpacing.lg,
+          ),
+          children: [
+            Text(
+              '달성 여부를 한눈에 확인할 수 있어요',
+              style: AppTextStyles.small.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              // 7칸이 360폭에서도 칸마다 40 이상이 되도록 좌우 여백을 줄였다.
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.md,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.bgSurface,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+              ),
+              child: ValueListenableBuilder<DateTime>(
+                valueListenable: selectedDate,
+                builder: (context, selected, _) => AppMonthCalendar(
+                  selected: selected,
+                  firstDate: DateTime(now.year - 10),
+                  lastDate: DateTime(now.year + 1, 12, 31),
+                  onSelect: onDaySelected,
+                  monthHeight: _monthHeight(MediaQuery.textScalerOf(context)),
+                  dayMarkerBuilder: markKindFor == null
+                      ? null
+                      : (day, isToday) => _isAfterToday(day, now)
+                          // 앞으로 올 날은 표시 없이 자리만 둔다.
+                          ? const SizedBox.square(
+                              dimension: AppSizes.flameMarkRing,
+                            )
+                          : FlameMarkRing(
+                              kind: markKindFor!(day),
+                              isToday: isToday,
+                            ),
+                  markerLegend:
+                      markKindFor == null ? null : achievementMarkLegend,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

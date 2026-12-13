@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'push_notification_service.dart';
-
-const _primary = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 /// 식단을 기록한 직후 1회(보통 첫 기록 때), 하루 기록 리마인더 푸시를 받을지 묻는다.
 /// 이미 물어봤으면 아무것도 하지 않는다. "예"를 선택하면 그 자리에서 OS 알림
@@ -27,7 +26,7 @@ Future<void> maybeShowReminderPrompt(BuildContext context) async {
             await PushNotificationService.requestPermissionAndRegister();
         FirestoreService.saveDailyReminderEnabled(granted);
         if (!granted && context.mounted) {
-          showCenterToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요.');
+          showAppToast(context, '알림 권한이 꺼져 있어요. 나중에 설정에서 켤 수 있어요');
         }
       },
     ),
@@ -62,7 +61,7 @@ class _ReminderPermissionDialogState
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
@@ -72,15 +71,15 @@ class _ReminderPermissionDialogState
             const Icon(
               Icons.notifications_active_outlined,
               size: 48,
-              color: _primary,
+              color: AppColors.brandPrimary,
             ),
             const SizedBox(height: 16),
             const Text(
               '기록 완료!\n내일도 잊지 않게 알려드릴까요?',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontSize: AppFontSize.title,
+                fontWeight: AppFontWeight.heavy,
                 height: 1.4,
               ),
             ),
@@ -88,7 +87,7 @@ class _ReminderPermissionDialogState
             const Text(
               '그날 기록이 없으면 저녁에 알림으로 살짝 알려드려요\n설정에서 다른 알림을 추가하거나 끌 수 있어요',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.5),
+              style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 24),
             SizedBox(
@@ -96,11 +95,16 @@ class _ReminderPermissionDialogState
               child: ElevatedButton(
                 onPressed: _busy ? null : () => _tap(true),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _primary,
+                  backgroundColor: AppColors.brandPrimary,
                   foregroundColor: Colors.white,
+                  // 비활성은 처리 중일 때뿐이라 색을 유지한다(안에 스피너).
+                  disabledBackgroundColor: AppColors.brandPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
+                  minimumSize: const Size.fromHeight(
+                    AppSizes.primaryButtonHeight,
+                  ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   elevation: 0,
                 ),
@@ -115,7 +119,7 @@ class _ReminderPermissionDialogState
                       )
                     : const Text(
                         '예, 알림 받을게요',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                        style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.heavy),
                       ),
               ),
             ),
@@ -127,9 +131,9 @@ class _ReminderPermissionDialogState
                 child: const Text(
                   '아니요, 나중에 할게요',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     color: Colors.black54,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppFontWeight.semibold,
                   ),
                 ),
               ),

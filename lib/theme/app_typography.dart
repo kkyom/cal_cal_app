@@ -1,0 +1,98 @@
+import 'package:flutter/widgets.dart';
+
+/// 글자 크기 스케일(7단계). 화면 코드에서 `fontSize:` 숫자 대신 이 값을 쓴다.
+///
+/// 13 미만은 두지 않는다. 모바일에서 읽기 어렵다는 피드백 때문이다.
+abstract final class AppFontSize {
+  /// 13 — 배지·단위·범례 같은 캡션 전용.
+  static const double caption = 13;
+
+  /// 14 — 보조 설명, 부제.
+  static const double small = 14;
+
+  /// 16 — 본문, 목록 제목, 버튼 글자.
+  static const double body = 16;
+
+  /// 18 — 화면 제목(AppBar), 섹션 제목.
+  static const double title = 18;
+
+  /// 20 — 카드 제목, 강조 수치 보조.
+  static const double headline = 20;
+
+  /// 24 — 큰 제목, 대화창 제목.
+  static const double display = 24;
+
+  /// 32 — 대표 수치(오늘 섭취 kcal 등).
+  static const double hero = 32;
+}
+
+/// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다.
+abstract final class AppFontWeight {
+  /// 본문.
+  static const FontWeight regular = FontWeight.w400;
+
+  /// 목록 제목, 버튼, 약한 강조.
+  static const FontWeight semibold = FontWeight.w600;
+
+  /// 제목, 강한 강조.
+  static const FontWeight bold = FontWeight.w700;
+
+  /// 대표 제목·수치.
+  static const FontWeight heavy = FontWeight.w800;
+}
+
+/// 줄 높이(글자 크기 대비 배수). 여러 줄 문단에만 지정하고, 한 줄 라벨은
+/// 기본값(글꼴 고유 높이)을 둔다.
+abstract final class AppLineHeight {
+  /// 1.25 — 두 줄짜리 큰 제목.
+  static const double tight = 1.25;
+
+  /// 1.4 — 보조 설명 문단.
+  static const double normal = 1.4;
+
+  /// 1.5 — 본문 문단·안내문.
+  static const double relaxed = 1.5;
+}
+
+/// 자주 쓰는 글자 스타일 조합. 색은 필요할 때 `copyWith(color: ...)` 로 덧입힌다.
+///
+/// 모두 `const` 라서 `const Text(..., style: AppTextStyles.body)` 처럼 쓴다.
+abstract final class AppTextStyles {
+  static const TextStyle caption = TextStyle(fontSize: AppFontSize.caption);
+  static const TextStyle small = TextStyle(fontSize: AppFontSize.small);
+  static const TextStyle body = TextStyle(fontSize: AppFontSize.body);
+
+  /// 목록 행 제목.
+  static const TextStyle bodyStrong = TextStyle(
+    fontSize: AppFontSize.body,
+    fontWeight: AppFontWeight.semibold,
+  );
+
+  /// 버튼 글자.
+  static const TextStyle button = TextStyle(
+    fontSize: AppFontSize.body,
+    fontWeight: AppFontWeight.semibold,
+  );
+
+  /// AppBar·섹션 제목.
+  static const TextStyle title = TextStyle(
+    fontSize: AppFontSize.title,
+    fontWeight: AppFontWeight.bold,
+  );
+
+  static const TextStyle headline = TextStyle(
+    fontSize: AppFontSize.headline,
+    fontWeight: AppFontWeight.bold,
+  );
+
+  static const TextStyle display = TextStyle(
+    fontSize: AppFontSize.display,
+    fontWeight: AppFontWeight.heavy,
+  );
+
+  /// 큰 글자일수록 가볍게 보이지 않도록 [display] 와 같은 굵기를 쓴다.
+  static const TextStyle hero = TextStyle(
+    fontSize: AppFontSize.hero,
+    fontWeight: AppFontWeight.heavy,
+  );
+}

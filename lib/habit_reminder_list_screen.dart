@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'habit_reminder_edit_screen.dart';
 import 'models.dart';
 import 'notification_service.dart';
 import 'responsive_content.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
-const Color _cardBgColor = Color(0xFFEDEDED);
+import 'theme/theme.dart';
 
 const List<String> _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -48,7 +45,7 @@ class _HabitReminderListScreenState extends State<HabitReminderListScreen> {
       setState(() {
         _reminders = [for (final r in _reminders) r.copyWith(enabled: false)];
       });
-      showCenterToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.');
+      showAppToast(context, '알림 권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요', kind: AppToastKind.error);
     }
     FirestoreService.saveHabitReminders(_reminders);
     setState(() => _busy = false);
@@ -91,25 +88,20 @@ class _HabitReminderListScreenState extends State<HabitReminderListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
-      appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
-      ),
+      appBar: AppBar(),
       body: ResponsiveContent(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
             const Text(
               '직접 알림 설정하기',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
+              style: TextStyle(fontWeight: AppFontWeight.heavy, fontSize: AppFontSize.display),
             ),
             const SizedBox(height: 8),
             const Text(
               '식단 기록, 영양제 먹기, 운동 등\n내 습관에 맞는 알림을 직접 설정해요',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 color: Colors.black45,
                 height: 1.4,
               ),
@@ -127,12 +119,12 @@ class _HabitReminderListScreenState extends State<HabitReminderListScreen> {
             Center(
               child: TextButton.icon(
                 onPressed: _busy ? null : _addReminder,
-                icon: const Icon(Icons.add, color: _primaryColor),
+                icon: const Icon(Icons.add, color: AppColors.brandPrimary),
                 label: const Text(
                   '알림 추가',
                   style: TextStyle(
-                    color: _primaryColor,
-                    fontWeight: FontWeight.w700,
+                    color: AppColors.brandPrimary,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
               ),
@@ -160,10 +152,10 @@ class _HabitReminderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: _cardBgColor,
-      borderRadius: BorderRadius.circular(16),
+      color: AppColors.bgField,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -174,7 +166,7 @@ class _HabitReminderCard extends StatelessWidget {
                 backgroundColor: Colors.white,
                 child: Icon(
                   Icons.notifications_outlined,
-                  color: _primaryColor,
+                  color: AppColors.brandPrimary,
                   size: 22,
                 ),
               ),
@@ -186,8 +178,8 @@ class _HabitReminderCard extends StatelessWidget {
                     Text(
                       reminder.name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                        fontWeight: AppFontWeight.bold,
+                        fontSize: AppFontSize.body,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -196,7 +188,7 @@ class _HabitReminderCard extends StatelessWidget {
                     Text(
                       _formatSchedule(reminder),
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.small,
                         color: Colors.black45,
                       ),
                     ),

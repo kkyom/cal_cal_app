@@ -26,7 +26,6 @@ lib/                  # Flutter 앱 소스
 functions/            # Cloud Functions
   index.js            # 함수 정의 (아래 표 참고)
   certs/              # Apple 루트 인증서(공개 인증서)
-assets/help/          # 도움말 튜토리얼 이미지
 docs/                 # 개인정보처리방침, 이용약관, 운영 로그
 firestore.rules       # Firestore 보안 규칙
 ```

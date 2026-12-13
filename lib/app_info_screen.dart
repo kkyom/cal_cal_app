@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'responsive_content.dart';
-
-const Color _bgColor = Color(0xFFF2F2F2);
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
 
 const String _appName = '칼캘';
 
@@ -39,21 +37,16 @@ class _AppInfoScreenState extends State<AppInfoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
-        elevation: 0,
-        foregroundColor: Colors.black87,
         title: const Text(
           '앱 정보',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
       ),
       body: ResponsiveContent(
         child: ListView(
           children: [
             ListTile(
-              leading: const Icon(Icons.info_outline, color: _primaryColor),
+              leading: const Icon(Icons.info_outline, color: AppColors.brandPrimary),
               title: const Text('버전', style: TextStyle(color: Colors.black)),
               trailing: Text(
                 _version,
@@ -64,7 +57,7 @@ class _AppInfoScreenState extends State<AppInfoScreen> {
             ListTile(
               leading: const Icon(
                 Icons.description_outlined,
-                color: _primaryColor,
+                color: AppColors.brandPrimary,
               ),
               title: const Text(
                 '오픈소스 라이선스',

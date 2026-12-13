@@ -10,16 +10,19 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
 import 'analytics_service.dart';
 import 'auth_service.dart';
-import 'calorie_dashboard.dart';
 import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
 import 'force_update_gate.dart';
+import 'home_tab.dart';
 import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
+import 'main_tab_shell.dart';
 import 'notification_service.dart';
 import 'push_notification_service.dart';
+import 'theme/theme.dart';
 import 'welcome_screen.dart';
+import 'widgets/widgets.dart';
 // import 'subscription_service.dart'; // 결제 비활성화
 
 /// Kakao Developers 콘솔에서 발급받은 Native App Key
@@ -60,11 +63,12 @@ class MyApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F5F8B)),
-      ),
-      // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다.
+      theme: AppTheme.light(),
+      // 홈 말풍선이 "돌아옴"을 셀 때 대화창과 화면을 가를 수 있도록 route 쌓임을 본다.
+      navigatorObservers: [appRouteStack],
+      // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다. 서버 값은
+      // 최대 1.5초 기다리고, 넘으면 받아 둔 값으로 들여보낸 뒤 서버 값이 오는 대로
+      // 다시 판단한다(ForceUpdateGate.startWait).
       home: const ConnectivityGate(child: ForceUpdateGate(child: AuthGate())),
     );
   }
@@ -83,7 +87,7 @@ class AuthGate extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const _LoadingScreen();
+          return const AppLoadingScreen();
         }
         final user = snapshot.data;
         if (user == null) {
@@ -95,7 +99,8 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-/// 로그인된(게스트 포함) 사용자의 Firestore 데이터를 초기화한 뒤 대시보드를 띄운다.
+/// 로그인된(게스트 포함) 사용자의 Firestore 데이터를 초기화한 뒤 하단 메뉴바 셸(홈·캘린더·
+/// 마이 식단·설정)을 띄운다.
 class _SignedInGate extends StatefulWidget {
   final String uid;
 
@@ -139,12 +144,22 @@ class _SignedInGateState extends State<_SignedInGate> {
 
     // SubscriptionService.start(); // 결제 비활성화
 
-    // 알림 재등록은 실패해도 앱 진입을 막지 않는다.
+    // 알림 재등록은 기다리지 않는다. iOS 는 APNs 토큰을 최대 5초 기다리므로
+    // await 하면 그동안 첫 화면이 막힌다. 실패해도 진입과 상관없다.
+    unawaited(_resyncNotifications(uid));
+  }
+
+  Future<void> _resyncNotifications(String uid) async {
     try {
       // 하루 기록 리마인더가 켜져 있으면, 재설치 등으로 토큰이 비어 있을 수 있으니
       // 이 기기의 FCM 토큰을 다시 등록해둔다(서버가 그날 기록 여부를 판단해 발송).
       if (FirestoreService.loadDailyReminderEnabled()) {
-        await PushNotificationService.requestPermissionAndRegister();
+        await PushNotificationService.requestPermissionAndRegister(
+          // 기다리는 사이 다른 계정으로 바뀌었거나 리마인더를 껐으면 다시 쓰지 않는다.
+          stillWanted: () =>
+              FirestoreService.currentUid == uid &&
+              FirestoreService.loadDailyReminderEnabled(),
+        );
       }
       // 습관 알림은 기기 로컬 예약이라, 재설치 등으로 비어 있을 수 있는 경우를
       // 대비해 저장된 값 기준으로 실제 예약 상태를 다시 맞춘다.
@@ -177,7 +192,7 @@ class _SignedInGateState extends State<_SignedInGate> {
       future: _initFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _LoadingScreen();
+          return const AppLoadingScreen();
         }
         // 초기화가 끝내 실패했으면 빈 대시보드로 흘려보내지 말고 재시도 화면을 띄운다.
         if (snapshot.hasError) {
@@ -189,21 +204,10 @@ class _SignedInGateState extends State<_SignedInGate> {
         }
         // AuthGate를 Navigator 스택에서 제거하지 않는다.
         // (제거하면 로그아웃 시 웰컴 화면으로 전환되지 않는다.)
-        // uid 가 바뀌면(게스트 → 카카오 등) 대시보드 상태도 새로 만든다.
-        return CalorieDashboardPage(key: ValueKey(widget.uid));
+        // uid 가 바뀌면(게스트 → 카카오 등) 모든 탭의 상태(보던 날짜, 마이 식단
+        // 목록 등)를 새로 만든다.
+        return MainTabShell(key: ValueKey(widget.uid));
       },
-    );
-  }
-}
-
-class _LoadingScreen extends StatelessWidget {
-  const _LoadingScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFFF2F2F2),
-      body: Center(child: CircularProgressIndicator(color: Color(0xFF3F5F8B))),
     );
   }
 }
@@ -218,7 +222,6 @@ class _BootstrapErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F2),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -228,7 +231,11 @@ class _BootstrapErrorScreen extends StatelessWidget {
               const Text(
                 '내 정보를 불러오지 못했어요.\n네트워크 상태를 확인하고 다시 시도해 주세요.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, height: 1.5, color: Colors.black54),
+                style: TextStyle(
+                  fontSize: AppFontSize.body,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 20),
               FilledButton(

@@ -7,9 +7,10 @@ import 'analytics_service.dart';
 import 'models.dart';
 import 'firestore_service.dart';
 import 'food_item.dart';
+import 'food_merge.dart';
 import 'food_detail_screen.dart';
 import 'keyboard_actions_config.dart';
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
@@ -17,6 +18,7 @@ import 'scan_source_widgets.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
 import 'support_service.dart';
+import 'theme/theme.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'dart:async';
 import 'dart:convert' show jsonDecode;
@@ -276,6 +278,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   bool _hasQuery = false;
   bool _isSearchFocused = false;
 
+  /// 하단 "기록 완료" 버튼 아래 여백(안전 영역 위). 토스트가 이 버튼을 비킬 때도
+  /// 같은 값을 쓴다.
+  static const double _buttonBottomGap = AppSpacing.lg;
+
   late final List<FoodRecord> _recordedFoods;
 
   /// 이 화면에서 새로 추가한 음식 → 추가 경로(`AnalyticsService.logMethod*`).
@@ -297,11 +303,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     final record = await showModalBottomSheet<FoodRecord>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       constraints: const BoxConstraints(maxWidth: 560),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => _DirectMemoSheet(tryParseGram: _tryParseGram),
     );
 
@@ -318,11 +320,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     final extraContent = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       constraints: const BoxConstraints(maxWidth: 560),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => _SearchFeedbackSheet(query: query),
     );
 
@@ -385,10 +383,11 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 18, 14, 22),
+          // 닫기 버튼 탭 영역(48)만큼 위 여백을 줄여 제목 위치를 유지한다.
+          padding: const EdgeInsets.fromLTRB(22, 6, 14, 22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,8 +398,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                     child: Text(
                       '이미지로 간편 기록하기',
                       style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontSize: AppFontSize.title,
+                        fontWeight: AppFontWeight.heavy,
                         color: Colors.black87,
                       ),
                     ),
@@ -410,8 +409,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                     icon: const Icon(Icons.close, size: 20),
                     color: Colors.black38,
                     tooltip: '닫기',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
                   ),
                 ],
               ),
@@ -467,27 +464,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return (macroKcal / _totalKcal * 100).clamp(0, 100);
   }
 
-  /// 검색/API 기반 동일 식품인지 — 이름·단위·단위당 영양으로 판별.
-  bool _sameSourceFood(FoodRecord a, FoodRecord b) {
-    final aj = a.sourceFoodItemJson;
-    final bj = b.sourceFoodItemJson;
-    if (aj == null || bj == null || aj.isEmpty || bj.isEmpty) return false;
-
-    bool numEq(dynamic x, dynamic y) {
-      final dx = (x as num?)?.toDouble();
-      final dy = (y as num?)?.toDouble();
-      if (dx == null || dy == null) return dx == dy;
-      return (dx - dy).abs() < 1e-9;
-    }
-
-    return aj['name'] == bj['name'] &&
-        aj['servingUnit'] == bj['servingUnit'] &&
-        numEq(aj['kcalPerUnit'], bj['kcalPerUnit']) &&
-        numEq(aj['carbPerUnit'], bj['carbPerUnit']) &&
-        numEq(aj['proteinPerUnit'], bj['proteinPerUnit']) &&
-        numEq(aj['fatPerUnit'], bj['fatPerUnit']);
-  }
-
   /// [method] 기본값은 검색 결과에서 추가한 경우(검색 결과 위젯이
   /// [OnFoodRecordAdd] 로 이 함수를 그대로 받아 쓴다).
   void _addFood(
@@ -496,33 +472,32 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     String method = AnalyticsService.logMethodSearch,
   }) {
     setState(() {
-      final canMerge = food.sourceFoodItemJson != null &&
-          food.sourceFoodItemJson!.isNotEmpty;
-      final mergeIndex = canMerge
-          ? _recordedFoods.indexWhere((e) => _sameSourceFood(e, food))
-          : -1;
-
-      if (mergeIndex >= 0) {
-        final existing = _recordedFoods[mergeIndex];
-        final totalAmount = (existing.sourceLoggedAmount ?? 0) +
-            (food.sourceLoggedAmount ?? 0);
-        final item = FoodItem.fromJson(existing.sourceFoodItemJson!);
-        final merged = item.toRecord(totalAmount);
-        _recordedFoods[mergeIndex] = merged;
-        // 같은 음식을 더 먹은 것도 이번 추가로 센다(마지막 추가 경로 기준).
-        _addMethods.remove(existing);
-        _addMethods[merged] = method;
-      } else {
-        _recordedFoods.add(food);
-        _addMethods[food] = method;
-      }
+      // 같은 식품은 섭취량을 합친다(마이 식단 탭 기록과 같은 규칙).
+      final result = addOrMergeFood(_recordedFoods, food);
+      _recordedFoods
+        ..clear()
+        ..addAll(result.foods);
+      // 같은 음식을 더 먹은 것도 이번 추가로 센다(마지막 추가 경로 기준).
+      if (result.replaced case final old?) _addMethods.remove(old);
+      _addMethods[result.added] = method;
 
       if (clearSearch) {
         _searchCtrl.clear();
         _searchFocus.unfocus();
       }
     });
-    showCenterToast(context, '음식 추가 완료!');
+    showAppToast(
+      context,
+      '음식을 추가했어요',
+      kind: AppToastKind.success,
+      // 검색어를 지우면 하단 "기록 완료" 버튼이 다시 나타나므로 그 위로 띄운다.
+      // 위 setState 안의 clear() 가 리스너로 _hasQuery 를 바로 갱신해 지금 값이
+      // 맞다. 키보드가 있으면 이 화면은 줄어들지 않아 버튼이 키보드 밑에
+      // 가려지므로 더하지 않는다(키보드가 내려가면 토스트가 버튼 위로 내려온다).
+      extraBottomInset:
+          _hasQuery ? 0 : _buttonBottomGap + AppSizes.primaryButtonHeight,
+      extraBottomInsetWithKeyboard: 0,
+    );
   }
 
   void _removeFood(int index) {
@@ -554,50 +529,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       if (mounted) Navigator.pop(context);
       return;
     }
-    final discard = await showDialog<bool>(
-      context: context,
+    final discard = await showConfirmDialog(
+      context,
+      title: '저장하지 않고 나갈까요?',
+      message: '변경한 내용은 저장되지 않아요.',
+      confirmLabel: '나가기',
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          '저장하지 않고 나갈까요?',
-          style: TextStyle(
-            color: Color(0xFF3F5F8B),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: const Text(
-          '변경한 내용이 저장되지 않습니다.',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF767474).withValues(alpha: 0.8),
-              textStyle: const TextStyle(fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF3F5F8B).withValues(alpha: 0.8),
-              textStyle: const TextStyle(fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('나가기'),
-          ),
-        ],
-      ),
     );
-    if (discard == true && mounted) Navigator.pop(context);
+    if (discard && mounted) Navigator.pop(context);
   }
 
   void _completeAndLeave() {
@@ -660,7 +599,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios,
@@ -671,11 +609,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         ),
         title: Text(
           widget.mealName,
-          style: const TextStyle(
-            color: Colors.black87,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
         ),
         centerTitle: true,
         actions: [
@@ -703,7 +636,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                 children: [
                   // 검색바 + 액션 버튼
                   Container(
-                    color: const Color(0xFFF2F2F2),
+                    color: AppColors.bgApp,
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -711,22 +644,22 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                         Container(
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFFE0E0E0)),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.all(color: AppColors.borderDefault),
                           ),
                           child: TextField(
                             controller: _searchCtrl,
                             focusNode: _searchFocus,
                             textInputAction: TextInputAction.search,
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: AppFontSize.body,
                               color: Colors.black87,
                             ),
                             decoration: InputDecoration(
                               hintText: '음식명을 검색하세요',
                               hintStyle: const TextStyle(
                                 color: Colors.black38,
-                                fontSize: 15,
+                                fontSize: AppFontSize.body,
                               ),
                               prefixIcon: const Icon(
                                 Icons.search,
@@ -816,9 +749,12 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                     SafeArea(
                       top: false,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                        padding: const EdgeInsets.fromLTRB(
+                            20, 12, 20, _buttonBottomGap),
+                        // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
                         child: SizedBox(
                           width: double.infinity,
+                          height: AppSizes.primaryButtonHeight,
                           child: ElevatedButton(
                             onPressed: _completeAndLeave,
                             style: ElevatedButton.styleFrom(
@@ -826,16 +762,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
                               ),
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 18),
+                              padding: EdgeInsets.zero,
                             ),
                             child: const Text(
                               '기록 완료',
                               style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                                fontSize: AppFontSize.body,
+                                fontWeight: AppFontWeight.bold,
                               ),
                             ),
                           ),
@@ -867,22 +802,19 @@ class _SearchActionButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2196F3),
+        backgroundColor: AppColors.accentBlue,
         foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 10,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontSize: AppFontSize.small,
+          fontWeight: AppFontWeight.semibold,
         ),
       ),
     );
@@ -902,23 +834,23 @@ class _MyDietButton extends StatelessWidget {
       icon: const Icon(
         Icons.star_border_rounded,
         size: 18,
-        color: Color(0xFFFFC107),
+        color: AppColors.accentStar,
       ),
       label: const Text(
         '마이 식단',
         style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontSize: AppFontSize.small,
+          fontWeight: AppFontWeight.semibold,
           color: Colors.black87,
         ),
       ),
       style: OutlinedButton.styleFrom(
         backgroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFFE0E0E0)),
+        side: const BorderSide(color: AppColors.borderDefault),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
       ),
     );
   }
@@ -928,7 +860,8 @@ class _MyDietButton extends StatelessWidget {
 class _FavoriteStarButton extends StatefulWidget {
   final FoodItem food;
 
-  /// 삭제(−) 아이콘 등 옆에 바로 붙여야 할 때 탭 영역을 좁혀 간격을 줄인다.
+  /// 삭제(−) 아이콘 등 옆에 붙을 때 아이콘을 조금 작게 그린다. 탭 영역은
+  /// 그대로 48 이다.
   final bool compact;
 
   const _FavoriteStarButton({required this.food, this.compact = false});
@@ -964,24 +897,22 @@ class _FavoriteStarButtonState extends State<_FavoriteStarButton> {
         _saved = true;
       }
     });
-    showCenterToast(
+    showAppToast(
       context,
       _saved ? '마이 식단에 저장했어요' : '마이 식단에서 삭제했어요',
+      kind: _saved ? AppToastKind.success : AppToastKind.info,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final boxSize = widget.compact ? 28.0 : 36.0;
     return IconButton(
       onPressed: _toggle,
       icon: Icon(
         _saved ? Icons.star_rounded : Icons.star_border_rounded,
-        color: const Color(0xFFFFC107),
+        color: AppColors.accentStar,
         size: widget.compact ? 20 : 22,
       ),
-      padding: EdgeInsets.zero,
-      constraints: BoxConstraints(minWidth: boxSize, minHeight: boxSize),
       tooltip: _saved ? '마이 식단에서 삭제' : '마이 식단에 저장',
     );
   }
@@ -1012,8 +943,8 @@ class _NutritionSummary extends StatelessWidget {
           Text(
             '총 ${totalKcal.toStringAsFixed(0)}kcal',
             style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+              fontSize: AppFontSize.body,
+              fontWeight: AppFontWeight.bold,
               color: Colors.black87,
             ),
           ),
@@ -1021,19 +952,19 @@ class _NutritionSummary extends StatelessWidget {
           _MacroBar(
             label: '탄수화물',
             percent: carbPercent,
-            color: const Color(0xFF34C759),
+            color: AppColors.macroCarbOnLight,
           ),
           const SizedBox(height: 6),
           _MacroBar(
             label: '단백질',
             percent: proteinPercent,
-            color: const Color(0xFF2196F3),
+            color: AppColors.macroProteinOnLight,
           ),
           const SizedBox(height: 6),
           _MacroBar(
             label: '지방',
             percent: fatPercent,
-            color: const Color(0xFFF5A623),
+            color: AppColors.macroFatOnLight,
           ),
         ],
       ),
@@ -1065,11 +996,11 @@ class _MacroBar extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
             ),
             Text(
               '${percent.toStringAsFixed(0)}%',
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -1079,8 +1010,8 @@ class _MacroBar extends StatelessWidget {
             Container(
               height: 14,
               decoration: BoxDecoration(
-                color: const Color(0xFFEEEEEE),
-                borderRadius: BorderRadius.circular(999),
+                color: AppColors.borderSubtle,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),
             FractionallySizedBox(
@@ -1089,7 +1020,7 @@ class _MacroBar extends StatelessWidget {
                 height: 14,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
             ),
@@ -1238,8 +1169,8 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE2E5EA),
-                    borderRadius: BorderRadius.circular(999),
+                    color: AppColors.fillPlaceholder,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
               ),
@@ -1253,8 +1184,8 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                         Text(
                           '직접 기록',
                           style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
+                            fontSize: AppFontSize.headline,
+                            fontWeight: AppFontWeight.heavy,
                             color: Colors.black87,
                             letterSpacing: -0.3,
                           ),
@@ -1263,26 +1194,32 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                         Text(
                           '음식명과 영양 정보를 입력해 주세요',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: AppFontSize.small,
                             color: Colors.black45,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  // 보이는 원(30)은 그대로 두고 탭 영역만 44 로 넓힌다.
                   InkWell(
                     onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF2F2F2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close,
-                        size: 18,
-                        color: Colors.black54,
+                    customBorder: const CircleBorder(),
+                    child: SizedBox.square(
+                      dimension: AppSizes.minTouchCompact,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: const BoxDecoration(
+                            color: AppColors.bgApp,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1301,7 +1238,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                 controller: _amountCtrl,
                 focusNode: _amountFocus,
                 label: '먹은양',
-                color: const Color(0xFF757575),
+                color: AppColors.textNeutral,
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 12),
@@ -1313,7 +1250,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                       controller: _carbCtrl,
                       focusNode: _carbFocus,
                       label: '탄수화물',
-                      color: const Color(0xFF34C759),
+                      color: AppColors.macroCarbOnLight,
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1323,7 +1260,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                       controller: _proteinCtrl,
                       focusNode: _proteinFocus,
                       label: '단백질',
-                      color: const Color(0xFF2196F3),
+                      color: AppColors.macroProteinOnLight,
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1333,7 +1270,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                       controller: _fatCtrl,
                       focusNode: _fatFocus,
                       label: '지방',
-                      color: const Color(0xFFF5A623),
+                      color: AppColors.macroFatOnLight,
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1344,7 +1281,7 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                 controller: _fiberCtrl,
                 focusNode: _fiberFocus,
                 label: '식이섬유',
-                color: const Color(0xFF8D6E63),
+                color: AppColors.macroFiber,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submit(),
               ),
@@ -1359,14 +1296,14 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                   ),
                   child: const Text(
                     '기록 완료',
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppFontSize.body,
+                      fontWeight: AppFontWeight.bold,
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -1439,14 +1376,14 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE2E5EA),
-                    borderRadius: BorderRadius.circular(999),
+                    color: AppColors.fillPlaceholder,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
               ),
               const Text(
                 '검색 결과가 이상하신가요',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.bold),
               ),
               const SizedBox(height: 16),
               for (final category in _categories)
@@ -1469,7 +1406,7 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
                 ),
               ),
               const SizedBox(height: 20),
-              ElevatedButton(
+              FilledButton(
                 onPressed: _selectedCategory == null ? null : _submit,
                 child: const Text('문의 보내기'),
               ),
@@ -1497,17 +1434,17 @@ class _SearchFeedbackCategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEAF0FB) : const Color(0xFFF8F8F8),
-          borderRadius: BorderRadius.circular(14),
+          color: selected ? AppColors.bgSelected : AppColors.bgSubtle,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
             color: selected
-                ? const Color(0xFF3F5F8B)
-                : const Color(0xFFEEEEEE),
+                ? AppColors.brandPrimary
+                : AppColors.borderSubtle,
           ),
         ),
         child: Row(
@@ -1516,16 +1453,16 @@ class _SearchFeedbackCategoryRow extends StatelessWidget {
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: AppFontSize.body,
                   color: Colors.black87,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: selected ? AppFontWeight.semibold : AppFontWeight.regular,
                 ),
               ),
             ),
             Icon(
               selected ? Icons.check_circle : Icons.radio_button_unchecked,
               size: 20,
-              color: selected ? const Color(0xFF3F5F8B) : Colors.black26,
+              color: selected ? AppColors.brandPrimary : AppColors.textDisabled,
             ),
           ],
         ),
@@ -1556,27 +1493,27 @@ class _DirectMemoField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       textInputAction: textInputAction,
-      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      style: const TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.semibold),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontSize: 15),
+        labelStyle: const TextStyle(fontSize: AppFontSize.body),
         prefixIcon: Icon(icon, size: 21, color: Colors.black45),
         filled: true,
-        fillColor: const Color(0xFFF6F8FB),
+        fillColor: AppColors.bgFieldTint,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: const BorderSide(color: Colors.black87, width: 1.4),
         ),
       ),
@@ -1608,7 +1545,7 @@ class _MacroField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1621,12 +1558,18 @@ class _MacroField extends StatelessWidget {
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: color,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  // 흰 면용 탄수화물 색은 글자 대비(4.06:1)가 부족해 글자는
+                  // 본문 색으로 두고 색은 점에만 쓴다.
+                  style: const TextStyle(
+                    fontSize: AppFontSize.small,
+                    fontWeight: AppFontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -1641,8 +1584,8 @@ class _MacroField extends StatelessWidget {
             textInputAction: textInputAction,
             onSubmitted: onSubmitted,
             style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontSize: AppFontSize.title,
+              fontWeight: AppFontWeight.bold,
               color: Colors.black87,
             ),
             decoration: const InputDecoration(
@@ -1650,15 +1593,15 @@ class _MacroField extends StatelessWidget {
               border: InputBorder.none,
               hintText: '0',
               hintStyle: TextStyle(
-                fontSize: 18,
+                fontSize: AppFontSize.title,
                 color: Colors.black26,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppFontWeight.semibold,
               ),
               suffixText: 'g',
               suffixStyle: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.caption,
                 color: Colors.black38,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppFontWeight.semibold,
               ),
               contentPadding: EdgeInsets.zero,
             ),
@@ -1699,16 +1642,16 @@ class _RecordedFoodList extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8F8F8),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFEEEEEE)),
+            color: AppColors.bgSubtle,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: AppColors.borderSubtle),
           ),
           child: Row(
             children: [
               Expanded(
                 child: InkWell(
                   onTap: () => onTapFood(index),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(
@@ -1717,15 +1660,15 @@ class _RecordedFoodList extends StatelessWidget {
                         Text(
                           food.name,
                           style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                            fontSize: AppFontSize.body,
+                            fontWeight: AppFontWeight.semibold,
                             color: Colors.black87,
                           ),
                         ),
                         Text(
                           nutritionLine,
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: AppFontSize.caption,
                             color: Colors.black38,
                           ),
                         ),
@@ -1745,8 +1688,6 @@ class _RecordedFoodList extends StatelessWidget {
                   color: Colors.redAccent,
                   size: 20,
                 ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 tooltip: '삭제',
               ),
             ],
@@ -1767,11 +1708,18 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.search, size: 56, color: Color(0xFFDDDDDD)),
+          Icon(Icons.search, size: 56, color: AppColors.iconEmptyState),
           SizedBox(height: 14),
-          Text(
-            '찾고있는 음식명을 검색해보세요!',
-            style: TextStyle(color: Color(0xFFBBBBBB), fontSize: 15),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              '찾고있는 음식명을 검색해보세요!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textPlaceholder,
+                fontSize: AppFontSize.body,
+              ),
+            ),
           ),
         ],
       ),
@@ -1943,9 +1891,9 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8F8F8),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFEEEEEE)),
+            color: AppColors.bgSubtle,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.borderSubtle),
           ),
           child: Row(
             children: [
@@ -1962,7 +1910,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
                       widget.onAdd(record, clearSearch: true);
                     }
                   },
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(
@@ -1974,8 +1922,8 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                              fontSize: AppFontSize.caption,
+                              fontWeight: AppFontWeight.semibold,
                               color: Colors.black45,
                             ),
                           ),
@@ -1986,8 +1934,8 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                            fontSize: AppFontSize.body,
+                            fontWeight: AppFontWeight.semibold,
                             color: Colors.black87,
                           ),
                         ),
@@ -1997,17 +1945,17 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: AppFontSize.small,
                             color: Colors.black45,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           nutritionLine,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: AppFontSize.caption,
                             color: Colors.black38,
                           ),
                         ),
@@ -2024,13 +1972,8 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
                 ),
                 icon: const Icon(
                   Icons.add_circle_outline,
-                  color: Color(0xFF2196F3),
+                  color: AppColors.accentBlue,
                   size: 22,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
                 ),
                 tooltip: '바로 추가',
               ),

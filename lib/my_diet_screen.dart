@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'center_toast.dart';
+import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'models.dart';
 import 'responsive_content.dart';
+import 'theme/theme.dart';
 
 String _fmt(double v) {
   if (v.isNaN || v.isInfinite) return '0';
@@ -14,8 +17,15 @@ String _fmt(double v) {
 
 /// 자주 먹는 음식을 별 아이콘으로 저장해두고 다시 꺼내 쓰는 화면.
 /// 항목을 누르면 [FoodDetailScreen]에서 그램수를 조정해 현재 식사 기록에 추가한다.
+///
+/// 두 곳에서 연다.
+/// - 음식 검색 안에서 push: 고른 기록을 `Navigator.pop` 으로 검색 화면에 돌려준다.
+/// - 하단 메뉴바의 탭: [onRecord]로 넘긴다(셸이 식사를 고르게 해 홈의 날짜에 기록).
+///   탭은 셸의 첫 화면이라 pop 하면 앱 화면이 닫히므로 뒤로 가기 버튼도 없다.
 class MyDietScreen extends StatefulWidget {
-  const MyDietScreen({super.key});
+  const MyDietScreen({super.key, this.onRecord});
+
+  final Future<void> Function(FoodRecord record)? onRecord;
 
   @override
   State<MyDietScreen> createState() => _MyDietScreenState();
@@ -23,11 +33,25 @@ class MyDietScreen extends StatefulWidget {
 
 class _MyDietScreenState extends State<MyDietScreen> {
   late List<MyDietItem> _items;
+  StreamSubscription<void>? _changesSub;
+
+  bool get _inTab => widget.onRecord != null;
 
   @override
   void initState() {
     super.initState();
     _items = FirestoreService.loadMyDiet();
+    // 탭은 계속 살아 있으므로, 검색 화면에서 별을 누르는 등 다른 곳에서 바뀐
+    // 목록을 다시 읽는다(로컬 저장도 실시간 리스너를 거쳐 알려 온다).
+    _changesSub = FirestoreService.changes.listen((_) {
+      if (mounted) setState(() => _items = FirestoreService.loadMyDiet());
+    });
+  }
+
+  @override
+  void dispose() {
+    _changesSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _openDetail(MyDietItem item) async {
@@ -35,8 +59,13 @@ class _MyDietScreenState extends State<MyDietScreen> {
       context,
       MaterialPageRoute(builder: (_) => FoodDetailScreen(food: item.food)),
     );
-    if (!mounted) return;
-    if (record != null) Navigator.pop(context, record);
+    if (!mounted || record == null) return;
+    final onRecord = widget.onRecord;
+    if (onRecord != null) {
+      await onRecord(record);
+    } else {
+      Navigator.pop(context, record);
+    }
   }
 
   void _remove(MyDietItem item) {
@@ -44,7 +73,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
       FirestoreService.removeFromMyDietById(item.id);
       _items = FirestoreService.loadMyDiet();
     });
-    showCenterToast(context, '마이 식단에서 삭제했어요');
+    showAppToast(context, '마이 식단에서 삭제했어요');
   }
 
   @override
@@ -53,22 +82,19 @@ class _MyDietScreenState extends State<MyDietScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios,
-            color: Colors.black87,
-            size: 20,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: false,
+        leading: _inTab
+            ? null
+            : IconButton(
+                icon: const Icon(
+                  Icons.arrow_back_ios,
+                  color: AppColors.textPrimary,
+                  size: 20,
+                ),
+                onPressed: () => Navigator.pop(context),
+              ),
         title: const Text(
           '마이 식단',
-          style: TextStyle(
-            color: Colors.black87,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
         ),
         centerTitle: true,
       ),
@@ -94,9 +120,9 @@ class _MyDietScreenState extends State<MyDietScreen> {
                   return Container(
                     padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8F8F8),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFEEEEEE)),
+                      color: AppColors.bgSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.borderSubtle),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -104,7 +130,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
                         Expanded(
                           child: InkWell(
                             onTap: () => _openDetail(item),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 2,
@@ -117,8 +143,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
+                                      fontSize: AppFontSize.body,
+                                      fontWeight: AppFontWeight.semibold,
                                       color: Colors.black87,
                                     ),
                                   ),
@@ -128,17 +154,17 @@ class _MyDietScreenState extends State<MyDietScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppFontSize.small,
                                       color: Colors.black45,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     nutritionLine,
-                                    maxLines: 1,
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: AppFontSize.caption,
                                       color: Colors.black38,
                                     ),
                                   ),
@@ -151,13 +177,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
                           onPressed: () => _remove(item),
                           icon: const Icon(
                             Icons.star,
-                            color: Color(0xFFFFC107),
+                            color: AppColors.accentStar,
                             size: 22,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
                           ),
                           tooltip: '마이 식단에서 삭제',
                         ),
@@ -180,11 +201,18 @@ class _MyDietEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.star_border, size: 56, color: Color(0xFFDDDDDD)),
+          Icon(Icons.star_border, size: 56, color: AppColors.iconEmptyState),
           SizedBox(height: 14),
-          Text(
-            '자주 먹는 음식에 별을 눌러 저장해보세요!',
-            style: TextStyle(color: Color(0xFFBBBBBB), fontSize: 15),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              '자주 먹는 음식에 별을 눌러 저장해보세요!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textPlaceholder,
+                fontSize: AppFontSize.body,
+              ),
+            ),
           ),
         ],
       ),

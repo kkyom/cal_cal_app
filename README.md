@@ -6,10 +6,10 @@
 
 <table>
   <tr>
-    <td align="center"><img src="assets/help/help_1.png" width="200" alt="오늘의 칼로리와 영양 균형"></td>
-    <td align="center"><img src="assets/help/help_3.png" width="200" alt="날짜별 목표 달성 현황"></td>
-    <td align="center"><img src="assets/help/help_6.png" width="200" alt="음식 검색과 마이 식단"></td>
-    <td align="center"><img src="assets/help/help_7.png" width="200" alt="영양성분표 사진 인식"></td>
+    <td align="center"><img src="docs/screens/readme_help_1.png" width="200" alt="오늘의 칼로리와 영양 균형"></td>
+    <td align="center"><img src="docs/screens/readme_help_3.png" width="200" alt="날짜별 목표 달성 현황"></td>
+    <td align="center"><img src="docs/screens/readme_help_6.png" width="200" alt="음식 검색과 마이 식단"></td>
+    <td align="center"><img src="docs/screens/readme_help_7.png" width="200" alt="영양성분표 사진 인식"></td>
   </tr>
   <tr>
     <td align="center">오늘의 칼로리와<br>영양 균형</td>

@@ -40,7 +40,13 @@ class PushNotificationService {
 
   /// 알림 권한을 요청하고, 허용되면 토큰을 발급받아 Firestore에 저장한다.
   /// 거부되면 false.
-  static Future<bool> requestPermissionAndRegister() async {
+  ///
+  /// [stillWanted]를 주면 토큰을 저장하기 직전에 다시 묻고, false 면 저장하지
+  /// 않는다. 기다리지 않고 뒤에서 부르는 곳(앱 시작 재등록)에서, APNs 토큰을
+  /// 기다리는 몇 초 사이 사용자가 리마인더를 끄거나 계정을 바꾼 경우를 거른다.
+  static Future<bool> requestPermissionAndRegister({
+    bool Function()? stillWanted,
+  }) async {
     final settings = await FirebaseMessaging.instance.requestPermission(
       alert: true,
       badge: true,
@@ -75,6 +81,7 @@ class PushNotificationService {
     final token = await FirebaseMessaging.instance.getToken();
     if (token == null) return false;
     _lastToken = token;
+    if (stillWanted != null && !stillWanted()) return false;
     FirestoreService.addFcmToken(token);
     return true;
   }

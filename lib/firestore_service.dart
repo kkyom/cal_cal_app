@@ -110,6 +110,10 @@ class FirestoreService {
 
   static bool get isReady => _uid != null;
 
+  /// 지금 불러와 있는 사용자. 기다렸다가 쓰는 작업이 그사이 계정이 바뀌었는지
+  /// 확인할 때 쓴다.
+  static String? get currentUid => _uid;
+
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
 
   static DocumentReference<Map<String, dynamic>> _userRef(String uid) =>
@@ -179,6 +183,14 @@ class FirestoreService {
     final hasAuthNickname =
         authNickname != null && authNickname.isNotEmpty;
 
+    // 식사 기록·구독 정보는 사용자 문서를 기다릴 필요가 없다(보안 규칙은 uid 만
+    // 본다). 차례로 읽으면 서버 왕복이 세 번 쌓여 첫 화면이 그만큼 늦어지므로,
+    // 먼저 보내 두고 사용자 문서를 처리한 뒤 결과를 받는다. ignore() 는 사용자
+    // 문서 단계가 먼저 실패해 아래 await 까지 못 갈 때 이 둘의 오류가 "처리 안 된
+    // 오류"로 따로 보고되지 않게 할 뿐, 아래 await 은 오류를 그대로 받는다.
+    final mealsRead = ref.collection('meals').get()..ignore();
+    final subRead = _subscriptionRef(uid).get()..ignore();
+
     final snap = await _getUserDocResilient(ref);
     if (!snap.exists) {
       final created = <String, dynamic>{
@@ -210,14 +222,22 @@ class FirestoreService {
       }
     }
 
-    final mealsSnap = await ref.collection('meals').get();
+    // 먼저 보낸 두 읽기는 콜드 스타트 직후 App Check 토큰이 준비되기 전에 나가
+    // 실패할 수 있다(사용자 문서 읽기가 재시도하는 이유와 같다). 사용자 문서를
+    // 읽어 낸 지금은 토큰이 준비됐을 것이므로 실패했으면 한 번 더 읽는다. 그래도
+    // 실패하면 init 이 실패하고 호출부(부트스트랩)가 처음부터 다시 시도한다.
+    final mealsSnap = await mealsRead.catchError(
+      (Object _) => ref.collection('meals').get(),
+    );
     for (final doc in mealsSnap.docs) {
       _mealsCache[doc.id] = _decodeMeals(doc.data());
       final goalKcal = _decodeGoalKcal(doc.data());
       if (goalKcal != null) _goalKcalCache[doc.id] = goalKcal;
     }
 
-    final subSnap = await _subscriptionRef(uid).get();
+    final subSnap = await subRead.catchError(
+      (Object _) => _subscriptionRef(uid).get(),
+    );
     _subscriptionDoc = subSnap.data() ?? {};
 
     await _applyPendingImport(uid, ref);
@@ -482,6 +502,14 @@ class FirestoreService {
       (total, m) => total + m.foods.fold(0.0, (s, f) => s + f.kcal),
     );
   }
+
+  /// 그날 음식별 kcal 합. 달성 판정([achievementForDate])과 같은 기준이다.
+  static double intakeKcalForDate(DateTime date) =>
+      _intakeKcalForKey(dateStorageKey(date));
+
+  /// 그날 저장할 때 남긴 목표 kcal 스냅샷. 없으면 null.
+  static double? goalKcalSnapshotForDate(DateTime date) =>
+      _goalKcalCache[dateStorageKey(date)];
 
   static bool hasRecordForDate(DateTime date) {
     final meals = _mealsCache[dateStorageKey(date)];

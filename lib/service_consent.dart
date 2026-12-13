@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'legal_links.dart';
-
-const Color _primaryColor = Color(0xFF3F5F8B);
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 Future<void> _openLegal(
   BuildContext context,
@@ -10,72 +10,46 @@ Future<void> _openLegal(
 ) async {
   final ok = await open();
   if (!ok && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('문서를 열 수 없어요. 잠시 후 다시 시도해 주세요.')),
+    showAppToast(
+      context,
+      '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요',
+      kind: AppToastKind.error,
     );
   }
 }
 
 /// 앱을 시작(게스트)하거나 로그인하기 직전에 이용약관·개인정보 처리방침 동의를
 /// 명시적으로 받는다. "동의하고 계속하기"를 눌러야만 true, 취소는 false.
-Future<bool> showServiceConsentDialog(BuildContext context) async {
-  final agreed = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) {
-      return AlertDialog(
-        title: const Text('서비스 이용 동의'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '칼캘을 이용하려면 아래 약관 및 방침에 동의해야 해요.',
-              style: TextStyle(fontSize: 14, color: Colors.black87),
-            ),
-            const SizedBox(height: 16),
-            GestureDetector(
-              onTap: () =>
-                  _openLegal(dialogContext, LegalLinks.openTermsOfService),
-              child: const Text(
-                '이용약관 보기',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: _primaryColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () =>
-                  _openLegal(dialogContext, LegalLinks.openPrivacyPolicy),
-              child: const Text(
-                '개인정보 처리방침 보기',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: _primaryColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+Future<bool> showServiceConsentDialog(BuildContext context) {
+  return showConfirmDialog(
+    context,
+    title: '서비스 이용 동의',
+    message: '칼캘을 이용하려면 아래 약관 및 방침에 동의해야 해요.',
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TapTarget(
+          onTap: () => _openLegal(context, LegalLinks.openTermsOfService),
+          alignment: Alignment.centerLeft,
+          child: const Text('이용약관 보기', style: _linkStyle),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('동의하고 계속하기'),
-          ),
-        ],
-      );
-    },
+        _TapTarget(
+          onTap: () => _openLegal(context, LegalLinks.openPrivacyPolicy),
+          alignment: Alignment.centerLeft,
+          child: const Text('개인정보 처리방침 보기', style: _linkStyle),
+        ),
+      ],
+    ),
+    confirmLabel: '동의하고 계속하기',
+    barrierDismissible: false,
   );
-  return agreed ?? false;
 }
+
+const TextStyle _linkStyle = TextStyle(
+  fontSize: AppFontSize.body,
+  color: AppColors.brandPrimary,
+  fontWeight: AppFontWeight.semibold,
+);
 
 /// 화면 하단에 두는 "이용약관 및 개인정보 처리방침" 링크 한 줄.
 class LegalLinksFooter extends StatelessWidget {
@@ -86,28 +60,56 @@ class LegalLinksFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const plain = TextStyle(fontSize: 12, color: Colors.black45);
+    const plain = TextStyle(fontSize: AppFontSize.caption, color: AppColors.textTertiary);
     const link = TextStyle(
-      fontSize: 12,
-      color: _primaryColor,
-      fontWeight: FontWeight.w600,
+      fontSize: AppFontSize.caption,
+      color: AppColors.brandPrimary,
+      fontWeight: AppFontWeight.semibold,
     );
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(prefix, style: plain),
-        GestureDetector(
+        _TapTarget(
           onTap: () => _openLegal(context, LegalLinks.openTermsOfService),
           child: const Text('이용약관', style: link),
         ),
         const Text(' 및 ', style: plain),
-        GestureDetector(
+        _TapTarget(
           onTap: () => _openLegal(context, LegalLinks.openPrivacyPolicy),
           child: const Text('개인정보 처리방침', style: link),
         ),
         const Text('을 미리 확인할 수 있어요.', style: plain),
       ],
+    );
+  }
+}
+
+/// 글자 링크의 탭 영역을 최소 높이까지 넓힌다. 글자만 감싸면 손가락으로
+/// 누르기 어려울 만큼 작아서, 보이는 모양은 그대로 두고 탭 영역만 키운다.
+class _TapTarget extends StatelessWidget {
+  const _TapTarget({
+    required this.onTap,
+    required this.child,
+    this.alignment = Alignment.center,
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppSizes.minTouchCompact,
+        ),
+        child: Align(alignment: alignment, widthFactor: 1, child: child),
+      ),
     );
   }
 }
