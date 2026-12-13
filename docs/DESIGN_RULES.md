@@ -63,7 +63,8 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 면과 면을 가르는 1px 선(하단 메뉴바 윗선) | `AppColors.divider` (Figma `v2/divider`) |
 | 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만) |
 | 어두운 면 위 글자 / 흐린 수치 글자 | `AppColors.textOnDark` / `AppColors.textMacroLabel` |
-| 어두운 면 위 한 단계 밝은 면(말풍선·막대 바탕·카드 안 버튼) | `AppColors.navyRaised` (어두운 면 전용. 흰 글자 대비 4.85:1) |
+| 어두운 면 위 한 단계 밝은 면(말풍선·카드 안 버튼) | `AppColors.navyRaised` (어두운 면 전용, `navy/500`. 흰 글자 대비 4.83:1) |
+| 어두운 면 위 매크로 막대 바탕 | `AppColors.macroTrack` (어두운 면 전용, `navy/700`. 글자를 얹지 않는다) |
 | 어두운 면 위 1px 구분선 | `AppColors.dividerOnDark` |
 | 불꽃이·불꽃 표시 그림 | `FlameMascot` / `FlameMark`(7절). `flame*` 색을 화면에서 직접 쓰지 않는다 |
 | 간격 | `AppSpacing.xxs`(4) `xs`(8) `sm`(12) `md`(16) `lg`(20) `xl`(24) `xxl`(32), 화면 좌우 `AppSpacing.screenHorizontal` |
@@ -134,7 +135,7 @@ Container(decoration: BoxDecoration(color: AppColors.bgSurface, borderRadius: Bo
 | `brandPrimary`, `brandPrimaryTint` | 주요 버튼, 강조, 대시보드 카드. 강조색은 이것 하나 |
 | `macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight` | 흰·회색 면 위 탄수화물 / 단백질 / 지방 그래픽(막대·점). 다른 용도 금지. `macroCarbOnLight`는 글자에 쓰지 않는다(규칙 7). 단백질·지방은 글자에 써도 4.5:1 이상 |
 | `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark` | **어두운 면 전용**. `flameNight` 카드 위 탄단지 막대. 흰 면에 쓰지 않는다 |
-| `flameNight`, `navyRaised`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`) |
+| `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`) |
 | `flameBody`, `flameInk`, `flameProp`, `flameCushion`, `flameEmptyDot`, `flameEmptyTile` | 불꽃이·Flame Mark 그림 안에서만(`lib/widgets/flame_mascot.dart`) |
 | `textDanger` | 밝은 면(흰색·회색 바탕) 위 글자·아이콘·선: 오류 문구, 입력창 오류 테두리·레이블, 삭제 글자·아이콘 |
 | `dangerFill` | 삭제·탈퇴처럼 되돌릴 수 없는 동작의 버튼 면(흰 글자 대비 4.55:1). 글자색으로 쓰지 않는다(앱 배경 #F2F2F2 위 13 글자 대비 약 4.1:1) |
@@ -229,7 +230,7 @@ flutter test
 - [ ] 탭 영역 48(최소 44), 하단 주요 버튼 `primaryCta`(0절 4, 4절)
 - [ ] 그림자·그라데이션·블러·`ElevatedButton`이 없다(0절 5)
 - [ ] 색을 5절의 의미대로 썼고 탄단지는 바탕에 맞는 `macro*OnLight`/`macro*OnDark`다. `macroCarbOnLight`를 글자색으로 쓰지 않았다
-- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다
+- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다
 - [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
 - [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`다(7·8절)
 - [ ] 9절 명령 1)~5)의 기대 결과를 확인했다

@@ -73,8 +73,9 @@ abstract final class AppColors {
   /// `text/on-dark-muted` 어두운 바탕 위 흐린 글자(흰색 70%).
   static const Color textOnDarkMuted = Color(0xB3FFFFFF);
 
-  /// `text/macro-label` 대시보드 카드의 매크로 수치 글자.
-  static const Color textMacroLabel = Color(0xFFD9E2F2);
+  /// `text/macro-label`(= `navy/300`) 어두운 면 전용: 대시보드 카드의 머리줄·
+  /// "/ 목표 kcal"·매크로 수치처럼 흐린 글자. [flameNight] 대비 6.5:1.
+  static const Color textMacroLabel = Color(0xFFB5BDD8);
 
   /// `text/danger` 밝은 면(흰색·회색 바탕) 위의 오류 문구와 파괴적 동작(삭제
   /// 글자·삭제 아이콘). 흰 바탕 대비 약 10:1 로 글자에 쓸 수 있다.
@@ -134,7 +135,8 @@ abstract final class AppColors {
   // --- 불꽃이(마스코트)·대시보드 카드 ---
 
   /// `flame/night` 대시보드 카드 바탕(밤색). 이 위에 얹는 색은 "어두운 면 전용"
-  /// 토큰([textOnDark], [textMacroLabel], [navyRaised], `macro*OnDark`)만 쓴다.
+  /// 토큰([textOnDark], [textMacroLabel], [navyRaised], [macroTrack],
+  /// `macro*OnDark`)만 쓴다.
   static const Color flameNight = Color(0xFF26335F);
 
   /// `flame/body` 불꽃이 몸통·Flame Mark 불꽃. 다른 용도로 쓰지 않는다.
@@ -155,9 +157,13 @@ abstract final class AppColors {
   /// Flame Mark "기록 없음"·"앞으로 올 날" 원 바탕. Figma 변수 없음(시안 값 #EAEEF3).
   static const Color flameEmptyTile = Color(0xFFEAEEF3);
 
-  /// `v2/navy-raised` 어두운 면 전용 한 단계 밝은 면: 카드의 말풍선·목표 수정
-  /// 알약·매크로 막대 트랙. 흰 글자 대비 4.85:1.
-  static const Color navyRaised = Color(0xFF56739C);
+  /// `v2/navy-raised`(= `navy/500`) 어두운 면 전용 한 단계 밝은 면: 카드의
+  /// 말풍선·목표 수정 알약. 흰 글자 대비 4.83:1.
+  static const Color navyRaised = Color(0xFF65709C);
+
+  /// `v3/macro-track`(= `navy/700`) 어두운 면 전용: 카드의 매크로 막대 바탕.
+  /// 글자를 얹지 않는다. 그 위 `macro*OnDark` 막대 대비 3.5:1 이상.
+  static const Color macroTrack = Color(0xFF48537C);
 
   // --- 상태 ---
 

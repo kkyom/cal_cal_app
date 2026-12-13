@@ -160,7 +160,7 @@ class _MacroBarRow extends StatelessWidget {
         Container(
           height: AppSizes.macroBarHeight,
           decoration: const BoxDecoration(
-            color: AppColors.navyRaised,
+            color: AppColors.macroTrack,
             borderRadius: radius,
           ),
           alignment: Alignment.centerLeft,
