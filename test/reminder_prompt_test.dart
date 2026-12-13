@@ -204,7 +204,7 @@ void main() {
     testWidgets('이 기기용 안내는 문구가 다르다', (tester) async {
       await pumpDialog(tester, ReminderPromptKind.thisDevice, (_) {});
       expect(tester.takeException(), isNull);
-      expect(find.bySemanticsLabel('이 기기에서도 알림을 받을까요?'), findsOneWidget);
+      expect(find.bySemanticsLabel('이 기기도 알림받기'), findsOneWidget);
       expect(
         find.bySemanticsLabel(ReminderPromptDialog.bubbleText),
         findsOneWidget,

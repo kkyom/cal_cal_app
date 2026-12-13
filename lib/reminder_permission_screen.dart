@@ -186,12 +186,11 @@ class ReminderPromptDialog extends StatelessWidget {
     final onlyThisDevice = kind == ReminderPromptKind.thisDevice;
     return AppDialog(
       header: const _FlameSays(bubbleText),
-      title: onlyThisDevice
-          ? '이 기기에서도 알림을 받을까요?'
-          : '하루 기록 리마인더를 켤까요?',
+      // 설명은 짧은 두 문장을 한 줄에 하나씩 보인다(DESIGN_RULES 8절 줄바꿈 예외).
+      title: onlyThisDevice ? '이 기기도 알림받기' : '하루 기록 리마인더를 켤까요?',
       message: onlyThisDevice
-          ? '하루 기록 리마인더가 켜져 있어요. 이 기기에서 받으려면 알림을 허용해 주세요.'
-          : '그날 기록이 없으면 저녁 8시에 알려 드려요. 알림 설정에서 언제든 끌 수 있어요.',
+          ? '다른 기기에서는 알림을 받아요.\n이 기기에서도 받을까요?'
+          : '저녁 8시에 알려드려요.\n알림 설정에서 언제든 끌 수 있어요.',
       actions: [
         AppDialogAction(
           label: '나중에',
@@ -234,7 +233,7 @@ class _FlameSays extends StatelessWidget {
 }
 
 /// 흰 면 위 말풍선. 꼬리가 왼쪽(불꽃이)을 가리킨다. 대시보드의 `FlameBubble`은
-/// 남색 카드 전용 색이라 흰 대화창에는 이것을 쓴다(바탕 `bgApp`, 명도 차이로 구분).
+/// 남색 카드 전용 색이라 흰 대화창에는 이것을 쓴다(바탕 `bgBubbleLight`).
 class _LightBubble extends StatelessWidget {
   const _LightBubble(this.text);
 
@@ -285,7 +284,7 @@ class _LightBubblePainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       Path.combine(PathOperation.union, body, tail),
-      Paint()..color = AppColors.bgApp,
+      Paint()..color = AppColors.bgBubbleLight,
     );
   }
 
