@@ -15,6 +15,10 @@ const {
 } = require("./raw-food-overrides");
 const { brandDisplayNameOf } = require("./brand-overrides");
 const {
+  DAILY_REMINDER_TITLE,
+  dailyReminderBodyFor,
+} = require("./reminder-copy");
+const {
   loadDataset,
   stripForMatch,
   forEachFoodNameMatch,
@@ -1449,6 +1453,8 @@ exports.sendDailyReminderPush = functions
   .onRun(async () => {
     const db = admin.firestore();
     const todayKey = seoulDateKey(new Date());
+    // 문구는 불꽃이 말투로 날마다 다음 줄을 쓴다(reminder-copy.js).
+    const body = dailyReminderBodyFor(todayKey);
 
     const usersSnap = await db
       .collection("users")
@@ -1477,8 +1483,8 @@ exports.sendDailyReminderPush = functions
           messages.push({
             token,
             notification: {
-              title: "먹든말든",
-              body: "오늘 식사 기록하셨나요?",
+              title: DAILY_REMINDER_TITLE,
+              body,
             },
           });
         }

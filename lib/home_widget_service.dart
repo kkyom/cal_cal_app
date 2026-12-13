@@ -5,12 +5,14 @@ import 'package:home_widget/home_widget.dart';
 
 import 'calorie_dashboard.dart' show MacroData;
 import 'firestore_service.dart';
+import 'flame_status.dart';
 import 'models.dart';
 
 /// 홈 화면·잠금 화면 위젯(iOS WidgetKit)에 넘기는 "오늘" 요약.
 ///
 /// 대시보드 카드와 같은 숫자가 보이도록 [MacroData] 로 계산한다
 /// (탄·단·지 g → kcal 환산, `kcalOverride` 는 쓰지 않음).
+/// 불꽃이 상태는 대시보드처럼 음식별 kcal 합으로 고른다.
 @immutable
 class HomeWidgetSnapshot {
   const HomeWidgetSnapshot({
@@ -25,6 +27,9 @@ class HomeWidgetSnapshot {
     required this.carbGoal,
     required this.proteinGoal,
     required this.fatGoal,
+    required this.hasRecord,
+    required this.flameState,
+    required this.flameLine,
   });
 
   /// [FirestoreService.dateStorageKey] 형식(`yyyy-MM-dd`, 기기 로컬 날짜).
@@ -40,6 +45,15 @@ class HomeWidgetSnapshot {
   final double carbGoal;
   final double proteinGoal;
   final double fatGoal;
+
+  /// 음식이 하나라도 기록됐는지. 없으면 위젯은 시간대별 장면(기다림·관찰·꺼져 감)을 그린다.
+  final bool hasRecord;
+
+  /// 대시보드 카드와 같은 기준([flameStateFor])으로 고른 불꽃이 상태.
+  final FlameState flameState;
+
+  /// 중간 위젯 불꽃이 한마디. 상태의 후보 1(반말)이다.
+  final String flameLine;
 
   /// [date] 하루의 식사와 현재 목표로 요약을 만든다.
   factory HomeWidgetSnapshot.fromMeals({
@@ -64,6 +78,14 @@ class HomeWidgetSnapshot {
       fat: fat,
       totalKcal: goalKcal,
     );
+    final hasRecord = meals.any((m) => m.foods.isNotEmpty);
+    // 위젯은 기록 없는 날을 시간대 장면으로 그려 "어제도 없음"을 따로 보지 않는다.
+    final flameState = flameStateFor(
+      hasRecord: hasRecord,
+      intakeKcal: meals.fold<double>(0, (total, m) => total + m.kcal),
+      goalKcal: goalKcal.toDouble(),
+      yesterdayHasRecord: true,
+    );
     return HomeWidgetSnapshot(
       dateKey: FirestoreService.dateStorageKey(date),
       goalKcal: goalKcal,
@@ -76,6 +98,9 @@ class HomeWidgetSnapshot {
       carbGoal: carbGoal,
       proteinGoal: proteinGoal,
       fatGoal: fatGoal,
+      hasRecord: hasRecord,
+      flameState: flameState,
+      flameLine: flameBubbleCopies[flameState]!.first,
     );
   }
 
@@ -94,6 +119,9 @@ class HomeWidgetSnapshot {
     HomeWidgetKeys.carbGoal: carbGoal,
     HomeWidgetKeys.proteinGoal: proteinGoal,
     HomeWidgetKeys.fatGoal: fatGoal,
+    HomeWidgetKeys.hasRecord: hasRecord,
+    HomeWidgetKeys.flameState: flameState.name,
+    HomeWidgetKeys.flameLine: flameLine,
   };
 }
 
@@ -111,6 +139,11 @@ abstract final class HomeWidgetKeys {
   static const carbGoal = 'cc_carb_goal';
   static const proteinGoal = 'cc_protein_goal';
   static const fatGoal = 'cc_fat_goal';
+  static const hasRecord = 'cc_has_record';
+
+  /// [FlameState.name] (`started`, `over` 등).
+  static const flameState = 'cc_flame_state';
+  static const flameLine = 'cc_flame_line';
 }
 
 /// 위젯을 눌러 앱이 열렸을 때 할 일.
@@ -138,6 +171,10 @@ class HomeWidgetService {
 
   /// Swift `Widget.kind` 와 같아야 한다.
   static const remainingWidgetKind = 'CalCalRemainingWidget';
+  static const macroWidgetKind = 'CalCalMacroWidget';
+
+  /// 오늘 요약을 읽는 위젯. 저장할 때마다 모두 다시 그린다.
+  static const _dataWidgetKinds = [remainingWidgetKind, macroWidgetKind];
 
   static bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -196,7 +233,9 @@ class HomeWidgetService {
       for (final entry in data.entries) {
         await HomeWidget.saveWidgetData<Object>(entry.key, entry.value);
       }
-      await HomeWidget.updateWidget(iOSName: remainingWidgetKind);
+      for (final kind in _dataWidgetKinds) {
+        await HomeWidget.updateWidget(iOSName: kind);
+      }
     } catch (e) {
       debugPrint('HomeWidget: 위젯 갱신 실패(무시): $e');
     }

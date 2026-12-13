@@ -706,7 +706,7 @@ void main() {
     double opacityOf(WidgetTester tester) =>
         tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
 
-    testWidgets('1초 안에는 빈 면, 넘으면 불꽃이와 문구', (tester) async {
+    testWidgets('문구는 1초 안에는 안 보이고, 넘으면 보인다', (tester) async {
       await tester.pumpWidget(_app(const AppLoadingScreen()));
       expect(opacityOf(tester), 0);
       await tester.pump(const Duration(milliseconds: 900));
@@ -714,6 +714,46 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(opacityOf(tester), 1);
       expect(find.text('불러오는 중이에요'), findsOneWidget);
+    });
+
+    // iOS 런치 화면이 같은 크기의 불꽃이 그림을 화면 한가운데 둔다. 여기서
+    // 자리나 크기가 달라지면 런치 화면에서 넘어올 때 불꽃이가 튄다.
+    testWidgets('불꽃이는 처음부터 화면 한가운데, 런치 화면과 같은 크기', (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      final mascot = find.byType(FlameMascot);
+      final screen = tester.getSize(find.byType(Scaffold));
+      expect(
+        tester.getCenter(mascot),
+        Offset(screen.width / 2, screen.height / 2),
+      );
+      expect(
+        tester.getSize(mascot),
+        const Size(
+          AppSizes.launchMascotHeight * FlameMascot.aspectRatio,
+          AppSizes.launchMascotHeight,
+        ),
+      );
+      // 불꽃이는 문구처럼 서서히 나타나지 않는다(투명도 조절 밖에 있다).
+      expect(
+        find.ancestor(of: mascot, matching: find.byType(AnimatedOpacity)),
+        findsNothing,
+      );
+      final widget = tester.widget<FlameMascot>(mascot);
+      expect(widget.state, AppLoadingScreen.mascotState);
+      // 바탕이 밝아 Zzz 를 잉크색으로 그린다(런치 화면 그림과 같은 설정).
+      expect(widget.onLightSurface, isTrue);
+    });
+
+    testWidgets('문구가 나타나도, 글자를 키워도 불꽃이는 움직이지 않는다', (tester) async {
+      await tester.pumpWidget(_app(const AppLoadingScreen()));
+      final before = tester.getRect(find.byType(FlameMascot));
+      await tester.pump(AppLoadingScreen.revealDelay);
+      await tester.pump(AppLoadingScreen.fadeDuration);
+      expect(tester.getRect(find.byType(FlameMascot)), before);
+
+      await tester.pumpWidget(_app(const SizedBox()));
+      await tester.pumpWidget(_app(const AppLoadingScreen(), textScale: 2));
+      expect(tester.getRect(find.byType(FlameMascot)), before);
     });
 
     testWidgets('다음 게이트가 넘겨받아도 1초를 처음부터 다시 세지 않는다',
