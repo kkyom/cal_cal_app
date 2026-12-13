@@ -233,6 +233,10 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.text('2026년 12월'), findsOneWidget);
+      // 고정 바 없이 제목을 본문 첫 줄에 둔다. 부제는 범례와 겹쳐 뺐다.
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.widgetWithText(AppPageTitle, '캘린더'), findsOneWidget);
+      expect(find.text('달성 여부를 한눈에 확인할 수 있어요'), findsNothing);
       // 범례 4개(달성·근접·기록만·기록 없음)는 Flame Mark 로 그린다.
       for (final label in ['달성', '근접', '기록만', '기록 없음']) {
         expect(find.text(label), findsOneWidget);
@@ -297,7 +301,8 @@ void main() {
       await tester.pumpWidget(
         _app(MyDietScreen(onRecord: (_) async {})),
       );
-      expect(find.text('마이 식단'), findsOneWidget);
+      expect(find.widgetWithText(AppPageTitle, '마이 식단'), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
       expect(find.byIcon(Icons.arrow_back_ios), findsNothing);
       expect(find.byType(BackButton), findsNothing);
       expect(find.text('자주 먹는 음식에 별을 눌러 저장해보세요!'), findsOneWidget);
@@ -317,6 +322,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
+      expect(find.byType(AppPageTitle), findsNothing);
       await tester.tap(find.byIcon(Icons.arrow_back_ios));
       await tester.pumpAndSettle();
       expect(find.byType(MyDietScreen), findsNothing);
