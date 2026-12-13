@@ -14,7 +14,15 @@ const {
   RAW_VARIANT_SYNONYMS,
 } = require("./raw-food-overrides");
 const { brandDisplayNameOf } = require("./brand-overrides");
-const { stripForMatch, findFoodsByName } = require("./food-dataset");
+const {
+  stripForMatch,
+  forEachFoodNameMatch,
+  findFoodsByName,
+  foodAt,
+  foodNameAt,
+  foodCodeAt,
+  normMakerAt,
+} = require("./food-dataset");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -30,12 +38,18 @@ const MIN_TOKEN_LEN = 2;
 // 한 검색에서 이름으로 조회할 검색어 수: 전체 문장 + 가장 긴 토큰.
 const MAX_NAME_QUERIES = 2;
 const MAX_RESULT_ITEMS = 20;
-// 음식(D)·원재료(R) 항목에 주는 랭킹 가점. 전체 35만 건 중 32만 건이
-// 가공식품이라, 가점이 없으면 "밥"을 쳤을 때 김밥·찰밥보다 "밥꽃…" 같은
-// 제품명이 먼저 나온다. 크기는 "이름에 포함된 음식(1000+4500)"이 "이름이
-// 검색어로 시작하는 제품(5000)"보다 위, "이름이 정확히 같은 제품(10000)"
-// 보다는 아래가 되도록 잡았다.
+// 검색어 길이 상한. 누구나 부를 수 있는 함수라, 수만 자짜리 검색어로 CPU를
+// 붙잡아 두지 못하게 한다(정상 검색어는 길어야 수십 자).
+const MAX_QUERY_LENGTH = 100;
+// 대표 항목(제조사 없는 음식·원재료)에 주는 랭킹 가점. 전체 35만 건 중
+// 32만 건이 가공식품이라, 가점이 없으면 "밥"을 쳤을 때 김밥·찰밥보다
+// "밥꽃…" 같은 제품명이 먼저 나온다. 크기는 "이름에 포함된 대표 항목
+// (1000+4500)"이 "이름이 검색어로 시작하는 제품(5000)"보다 위, "이름이
+// 정확히 같은 제품(10000)"보다는 아래가 되도록 잡았다.
 const GENERIC_FOOD_BONUS = 4500;
+// 이름을 단어로 나누는 구분자. 가점을 줄 때 일치 위치가 단어 경계에
+// 닿는지 볼 때 쓴다.
+const WORD_SEPARATORS = /[\s_,()/]+/;
 
 function foodNameOf(row) {
   return String(
@@ -47,9 +61,44 @@ function foodNameOf(row) {
   ).trim();
 }
 
-/** 식품코드 첫 글자로 구분: D=음식, R=원재료성, P=가공식품. */
-function isGenericFood(row) {
-  return /^[DR]/.test(String(row?.FOOD_CD ?? ""));
+/** 식품코드 첫 글자: D=음식, R=원재료성, P=가공식품. */
+function isRawIngredient(row) {
+  return String(row?.FOOD_CD ?? "").startsWith("R");
+}
+
+/**
+ * 제조사 없는 음식·원재료인가. 음식(D)이라도 약 8할은 프랜차이즈 메뉴라
+ * 제조사가 붙어 있으므로, 코드만 보지 않고 제조사가 비었는지도 본다.
+ */
+function isGenericFoodAt(index) {
+  return /^[DR]/.test(foodCodeAt(index)) && normMakerAt(index) === "";
+}
+
+/** 원본 이름의 단어 경계가 비교용 이름(특수문자 제거)에서 몇 번째 글자인지. */
+function wordEdgeOffsets(rawName) {
+  const edges = new Set([0]);
+  let pos = 0;
+  for (const part of String(rawName ?? "").split(WORD_SEPARATORS)) {
+    pos += stripForMatch(part).length;
+    edges.add(pos);
+  }
+  return edges;
+}
+
+/**
+ * needle이 단어의 처음이나 끝에 닿게 들어 있는가. "김밥"의 "밥", "배추전"의
+ * "배"는 닿지만, "채소 주스"의 "소주"처럼 두 단어에 걸친 우연한 일치는
+ * 닿지 않는다.
+ */
+function touchesWordEdge(nNorm, edges, needle) {
+  for (
+    let at = nNorm.indexOf(needle);
+    at >= 0;
+    at = nNorm.indexOf(needle, at + 1)
+  ) {
+    if (edges.has(at) || edges.has(at + needle.length)) return true;
+  }
+  return false;
 }
 
 function makerNameOf(row) {
@@ -113,35 +162,53 @@ function buildSearchQueryCandidates(query) {
   return queries;
 }
 
+/** 점수 내림차순으로 limit개만 유지한다. 동점이면 먼저 넣은 쪽(DB 등록순)이 앞. */
+function insertTopScore(top, index, score, limit) {
+  if (top.length === limit && score <= top[top.length - 1].score) return;
+  let at = top.length;
+  while (at > 0 && top[at - 1].score < score) at--;
+  top.splice(at, 0, { index, score });
+  if (top.length > limit) top.pop();
+}
+
 /**
- * 후보를 특수문자 무시 기준으로 엄격 필터·정렬.
+ * 이름으로 찾아 특수문자 무시 기준으로 엄격 필터·정렬한 상위 limit건.
  * - 노출: 정규화 전체 검색어가 이름에 포함, 또는 모든 토큰이 이름에 포함
  * - 부분 토큰만 맞는 항목은 제외
  * - 정렬: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
- *   음식·원재료(제조사 제품이 아닌 대표 항목)는 한 단계 위 제품과 겨룰
- *   만큼 가점을 준다(GENERIC_FOOD_BONUS).
+ *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
+ *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
+ *
+ * 조회는 "전체 문장 + 가장 긴 토큰" 둘로 충분하다: 통과하는 항목은 전체
+ * 문장을 포함하거나 모든 토큰을 포함하는데, 후자는 반드시 가장 긴 토큰도
+ * 포함한다. 건수 제한 없이 전체를 훑으므로 둘의 합집합이 통과 가능한 전부다.
  */
-function filterAndRankItems(items, query) {
+function rankFoodsByName(query, limit) {
   const qNorm = stripForMatch(query);
-  const tokens = query
-    .trim()
-    .split(/\s+/)
-    .map(stripForMatch)
-    .filter((t) => t.length >= MIN_TOKEN_LEN);
+  const tokens = [
+    ...new Set(
+      query
+        .trim()
+        .split(/\s+/)
+        .map(stripForMatch)
+        .filter((t) => t.length >= MIN_TOKEN_LEN)
+    ),
+  ];
+  const nameQueries = buildSearchQueryCandidates(query).slice(
+    0,
+    MAX_NAME_QUERIES
+  );
 
-  const scored = [];
-  for (const item of items) {
-    const nNorm = stripForMatch(foodNameOf(item));
-    if (!nNorm) continue;
-
+  const top = [];
+  forEachFoodNameMatch(nameQueries, (index, nNorm) => {
     const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
     const allTokens =
       tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
-    if (!fullHit && !allTokens) continue;
+    if (!fullHit && !allTokens) return;
 
     const exact = qNorm.length > 0 && nNorm === qNorm;
     const prefix = !exact && qNorm.length > 0 && nNorm.startsWith(qNorm);
-    const makerNorm = stripForMatch(makerNameOf(item));
+    const makerNorm = normMakerAt(index);
     const makerFullHit = qNorm.length > 0 && makerNorm.includes(qNorm);
     const makerTokenHits = tokens.filter((t) => makerNorm.includes(t)).length;
 
@@ -152,14 +219,19 @@ function filterAndRankItems(items, query) {
     if (allTokens) score += 100;
     if (makerFullHit) score += 50;
     score += makerTokenHits * 15;
-    if (isGenericFood(item)) score += GENERIC_FOOD_BONUS;
+    if (isGenericFoodAt(index)) {
+      const edges = wordEdgeOffsets(foodNameAt(index));
+      const onWordEdge = fullHit
+        ? touchesWordEdge(nNorm, edges, qNorm)
+        : tokens.every((t) => touchesWordEdge(nNorm, edges, t));
+      if (onWordEdge) score += GENERIC_FOOD_BONUS;
+    }
     // 동점이면 짧은 이름이 위로
     score -= Math.min(nNorm.length, 200) * 0.01;
-    scored.push({ item, score });
-  }
+    insertTopScore(top, index, score, limit);
+  });
 
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, MAX_RESULT_ITEMS).map((s) => s.item);
+  return top.map((entry) => foodAt(entry.index));
 }
 
 // 검색어에 "삶은/구운/찐/볶은/튀김" 같은 상태 표현이 있으면, DB는 그
@@ -208,7 +280,7 @@ function findRawFoodOverrideItem(override, originalQuery) {
   const { apiName, displayName } = override;
   const want = stripForMatch(apiName);
   const match = findFoodsByName(apiName).find(
-    (it) => stripForMatch(foodNameOf(it)) === want
+    (it) => isRawIngredient(it) && stripForMatch(foodNameOf(it)) === want
   );
   if (!match) return null;
   const name =
@@ -277,7 +349,10 @@ const MAX_VARIETY_CANDIDATES = 3;
 function findRawVariantCandidates(rawVariant, originalQuery) {
   if (!rawVariant) return [];
   const { apiQuery, canonical, acceptSuffixes } = rawVariant;
-  const items = findFoodsByName(apiQuery);
+  // 원재료 표제어만 고정 대상이다. 특수문자를 떼고 비교하다 보니 이름이
+  // 우연히 같은 가공식품("야채튀김" 제품 등)도 걸리는데, 그런 행을 최상단에
+  // 올리고 이름까지 바꿔 보여주면 안 된다.
+  const items = findFoodsByName(apiQuery).filter(isRawIngredient);
   const displayPrefix = originalQuery.trim().replace(/\s+/g, " ");
 
   const acceptableNorms = acceptSuffixes.map((suffix) =>
@@ -332,42 +407,24 @@ function wrapItemsAsClientBody(items) {
   };
 }
 
-/**
- * 전체 문장 + 가장 긴 토큰으로 후보를 모은 뒤 중복 제거 → 엄격 필터/정렬.
- *
- * 두 조회로 충분한 이유: filterAndRankItems가 통과시키는 항목은 "전체
- * 문장을 포함"하거나 "모든 토큰을 포함"하는 것뿐인데, 후자는 반드시 가장
- * 긴 토큰도 포함한다. 로컬 조회는 건수 제한이 없으므로 이 둘의 합집합이
- * 곧 통과 가능한 항목 전부다.
- */
 function searchFoodItems(query) {
-  const nameQueries = buildSearchQueryCandidates(query).slice(
-    0,
-    MAX_NAME_QUERIES
-  );
   const override = findRawFoodOverride(query);
   // 예외 표제어가 있으면 "{검색어}_생것" 추정 조회는 생략한다.
   const rawVariant = override ? null : buildRawVariantQuery(query);
 
-  const merged = [];
-  for (const q of nameQueries) {
-    merged.push(...findFoodsByName(q));
-  }
-  const ranked = filterAndRankItems(dedupeItems(merged), query);
-
   // 예외 표제어 → 상태 변형 정확 매치/품종 후보 순으로 최상단에 고정한다.
-  return pinItemsFirst(
-    [
-      findRawFoodOverrideItem(override, query),
-      ...findRawVariantCandidates(rawVariant, query),
-    ],
-    ranked
-  );
+  const pinned = [
+    findRawFoodOverrideItem(override, query),
+    ...findRawVariantCandidates(rawVariant, query),
+  ].filter(Boolean);
+  // 고정 항목이 순위 결과와 겹쳐 빠질 수 있으니 그만큼 넉넉히 뽑는다.
+  const ranked = rankFoodsByName(query, MAX_RESULT_ITEMS + pinned.length);
+  return pinItemsFirst(pinned, ranked);
 }
 
 /** pinned 항목을 ranked 앞에 두고, 같은 식품은 한 번만 남긴다. */
 function pinItemsFirst(pinned, ranked) {
-  return dedupeItems([...pinned.filter(Boolean), ...ranked]).slice(
+  return dedupeItems([...pinned, ...ranked]).slice(
     0,
     MAX_RESULT_ITEMS
   );
@@ -386,7 +443,8 @@ exports.searchFood = functions
     ""
   )
     .toString()
-    .trim();
+    .trim()
+    .slice(0, MAX_QUERY_LENGTH);
   if (!query) {
     throw new functions.https.HttpsError(
       "invalid-argument",
@@ -406,10 +464,11 @@ exports.searchFood = functions
   } catch (error) {
     // 데이터 파일이 없거나 깨진 경우뿐이다(배포 누락 등). 클라이언트는
     // "결과 없음"이 아니라 "불러오지 못했어요 / 다시 시도"를 띄운다.
+    // 원인(서버 파일 경로 등)은 로그에만 남기고 응답에는 싣지 않는다.
     console.error("[search] 식품 데이터 검색 실패:", error);
     throw new functions.https.HttpsError(
       "unavailable",
-      `식품 정보를 불러오지 못했습니다: ${error?.message ?? "unknown"}`
+      "식품 정보를 불러오지 못했습니다."
     );
   }
 });
