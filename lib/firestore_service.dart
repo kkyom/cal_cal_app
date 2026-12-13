@@ -110,6 +110,10 @@ class FirestoreService {
 
   static bool get isReady => _uid != null;
 
+  /// 지금 불러와 있는 사용자. 기다렸다가 쓰는 작업이 그사이 계정이 바뀌었는지
+  /// 확인할 때 쓴다.
+  static String? get currentUid => _uid;
+
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
 
   static DocumentReference<Map<String, dynamic>> _userRef(String uid) =>
@@ -218,14 +222,22 @@ class FirestoreService {
       }
     }
 
-    final mealsSnap = await mealsRead;
+    // 먼저 보낸 두 읽기는 콜드 스타트 직후 App Check 토큰이 준비되기 전에 나가
+    // 실패할 수 있다(사용자 문서 읽기가 재시도하는 이유와 같다). 사용자 문서를
+    // 읽어 낸 지금은 토큰이 준비됐을 것이므로 실패했으면 한 번 더 읽는다. 그래도
+    // 실패하면 init 이 실패하고 호출부(부트스트랩)가 처음부터 다시 시도한다.
+    final mealsSnap = await mealsRead.catchError(
+      (Object _) => ref.collection('meals').get(),
+    );
     for (final doc in mealsSnap.docs) {
       _mealsCache[doc.id] = _decodeMeals(doc.data());
       final goalKcal = _decodeGoalKcal(doc.data());
       if (goalKcal != null) _goalKcalCache[doc.id] = goalKcal;
     }
 
-    final subSnap = await subRead;
+    final subSnap = await subRead.catchError(
+      (Object _) => _subscriptionRef(uid).get(),
+    );
     _subscriptionDoc = subSnap.data() ?? {};
 
     await _applyPendingImport(uid, ref);

@@ -149,14 +149,33 @@ bool isVersionLower(String current, String minimum) {
 
 /// 최소 버전보다 낮은 앱이면 본문 대신 업데이트 화면을 보여 준다.
 ///
-/// 앱을 켤 때는 기기에 받아 둔 값으로 바로 판단해 들여보내고(첫 화면을
-/// 네트워크로 막지 않는다), 이어서 서버 값을 받아 다시 판단한다. 최소 버전을
-/// 막 올린 직후라면 그때 업데이트 화면으로 바뀐다. 백그라운드에서 돌아올
-/// 때마다 서버 값으로 다시 확인한다.
+/// 앱을 켤 때는 서버 값을 [startWait]까지만 기다린다. 보통 그 안에 와서
+/// 업데이트가 필요한 빌드는 본문(AuthGate·Firestore)보다 먼저 막힌다. 넘으면
+/// 기기에 받아 둔 값으로 들여보내고, 서버 값이 오는 대로 다시 판단한다.
+/// 백그라운드에서 돌아올 때마다 서버 값으로 다시 확인한다.
+///
+/// 본문을 보여 준 뒤에 업데이트가 필요해지면, 그사이 연 화면·대화창 밑에
+/// 업데이트 화면이 깔리지 않도록 첫 화면까지 닫는다.
 class ForceUpdateGate extends StatefulWidget {
-  const ForceUpdateGate({super.key, required this.child});
+  const ForceUpdateGate({
+    super.key,
+    required this.child,
+    this.checkFresh,
+    this.checkCached,
+  });
 
   final Widget child;
+
+  /// 테스트에서 서버 확인 대신 쓸 함수. null 이면 [ForceUpdateService.check].
+  final Future<ForceUpdateInfo?> Function()? checkFresh;
+
+  /// 테스트에서 받아 둔 값 확인 대신 쓸 함수. null 이면
+  /// [ForceUpdateService.checkCached].
+  final Future<ForceUpdateInfo?> Function()? checkCached;
+
+  /// 앱을 켤 때 서버 값을 기다리는 최대 시간. 원래는 최대 6초를 다 기다려 첫
+  /// 화면이 늦었고, 안 기다리면 막아야 할 빌드가 Firestore 를 먼저 쓴다.
+  static const Duration startWait = Duration(milliseconds: 1500);
 
   @override
   State<ForceUpdateGate> createState() => _ForceUpdateGateState();
@@ -165,8 +184,17 @@ class ForceUpdateGate extends StatefulWidget {
 class _ForceUpdateGateState extends State<ForceUpdateGate>
     with WidgetsBindingObserver {
   bool _checking = true;
+
+  /// 서버 확인이 진행 중이면 true. 시작 확인은 끝까지(늦은 서버 값까지) 잡고
+  /// 있어서, 그사이 복귀 확인이 겹쳐 결과 순서가 뒤섞이지 않는다.
   bool _inFlight = false;
   ForceUpdateInfo? _update;
+
+  Future<ForceUpdateInfo?> _fresh() =>
+      (widget.checkFresh ?? ForceUpdateService.check)();
+
+  Future<ForceUpdateInfo?> _cached() =>
+      (widget.checkCached ?? ForceUpdateService.checkCached)();
 
   @override
   void initState() {
@@ -176,13 +204,21 @@ class _ForceUpdateGateState extends State<ForceUpdateGate>
   }
 
   Future<void> _start() async {
-    final cached = await ForceUpdateService.checkCached();
-    if (!mounted) return;
-    setState(() {
-      _update = cached;
-      _checking = false;
-    });
-    await _check();
+    _inFlight = true;
+    try {
+      final fresh = _fresh();
+      try {
+        _apply(await fresh.timeout(ForceUpdateGate.startWait));
+        return;
+      } on TimeoutException {
+        _apply(await _cached());
+      }
+      // 받아 둔 값을 읽는 사이 서버 값이 이미 왔다면 이 await 은 바로 이어져,
+      // 옛 값은 한 프레임도 그려지지 않고 서버 값으로 바뀐다.
+      _apply(await fresh);
+    } finally {
+      _inFlight = false;
+    }
   }
 
   @override
@@ -200,14 +236,21 @@ class _ForceUpdateGateState extends State<ForceUpdateGate>
     if (_inFlight) return;
     _inFlight = true;
     try {
-      final update = await ForceUpdateService.check();
-      if (!mounted) return;
-      setState(() {
-        _update = update;
-        _checking = false;
-      });
+      _apply(await _fresh());
     } finally {
       _inFlight = false;
+    }
+  }
+
+  void _apply(ForceUpdateInfo? update) {
+    if (!mounted) return;
+    final showingChild = !_checking && _update == null;
+    setState(() {
+      _update = update;
+      _checking = false;
+    });
+    if (update != null && showingChild) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 

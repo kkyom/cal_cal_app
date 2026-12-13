@@ -281,7 +281,7 @@ flutter test
 - 버튼을 눌러 처리 중일 때: 버튼 안 스피너(위 "버튼 상태").
 - 몇 초 걸리는 작업(사진 분석, 영양성분표 스캔): 가짜 진행 막대 대신 단계 문구를 바꿔 보인다("사진 읽는 중" → "영양 계산 중").
 - 1초 안에 끝나는 기다림에는 아무것도 띄우지 않는다. 스피너가 잠깐 깜빡이면 오히려 느려 보인다.
-- 앱을 켤 때: 런치 화면(iOS `LaunchScreen.storyboard`, Android `values/colors.xml` `app_background`)은 로고 없이 `bgApp`과 같은 색이고, 이어지는 게이트는 `AppLoadingScreen`(7절)이다. 그래서 짧게 끝나면 빈 면 한 장 뒤에 바로 홈이 나온다. 첫 화면을 막는 일에는 네트워크를 기다리지 않는다: 강제 업데이트는 기기에 받아 둔 값으로 먼저 판단하고(`ForceUpdateService.checkCached`), 알림 재등록은 기다리지 않으며, 내 정보 읽기는 한꺼번에 보낸다(`FirestoreService.init`).
+- 앱을 켤 때: 런치 화면(iOS `LaunchScreen.storyboard`, Android `values/colors.xml` `app_background`)은 로고 없이 `bgApp`과 같은 색이고, 이어지는 게이트는 `AppLoadingScreen`(7절)이다. 그래서 짧게 끝나면 빈 면 한 장 뒤에 바로 홈이 나온다. 첫 화면 앞의 네트워크 대기는 줄이되, 그 기다림이 지키던 순서는 남긴다: 강제 업데이트는 서버 값을 최대 1.5초(`ForceUpdateGate.startWait`) 기다려 Firestore보다 먼저 막고, 넘으면 받아 둔 값으로 들여보낸 뒤 서버 값이 오는 대로 다시 판단한다(쓰는 중에 막히면 연 화면을 닫는다). 알림 재등록은 기다리지 않되 토큰을 쓰기 직전 같은 계정·리마인더 켜짐을 다시 확인한다. 내 정보 읽기는 한꺼번에 보내고, 먼저 보낸 읽기가 App Check 준비 전에 실패하면 한 번 더 읽는다(`FirestoreService.init`).
 
 ### 그래프(만들 때)
 

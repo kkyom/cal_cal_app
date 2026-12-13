@@ -66,7 +66,9 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light(),
       // 홈 말풍선이 "돌아옴"을 셀 때 대화창과 화면을 가를 수 있도록 route 쌓임을 본다.
       navigatorObservers: [appRouteStack],
-      // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다.
+      // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다. 서버 값은
+      // 최대 1.5초 기다리고, 넘으면 받아 둔 값으로 들여보낸 뒤 서버 값이 오는 대로
+      // 다시 판단한다(ForceUpdateGate.startWait).
       home: const ConnectivityGate(child: ForceUpdateGate(child: AuthGate())),
     );
   }
@@ -144,15 +146,20 @@ class _SignedInGateState extends State<_SignedInGate> {
 
     // 알림 재등록은 기다리지 않는다. iOS 는 APNs 토큰을 최대 5초 기다리므로
     // await 하면 그동안 첫 화면이 막힌다. 실패해도 진입과 상관없다.
-    unawaited(_resyncNotifications());
+    unawaited(_resyncNotifications(uid));
   }
 
-  Future<void> _resyncNotifications() async {
+  Future<void> _resyncNotifications(String uid) async {
     try {
       // 하루 기록 리마인더가 켜져 있으면, 재설치 등으로 토큰이 비어 있을 수 있으니
       // 이 기기의 FCM 토큰을 다시 등록해둔다(서버가 그날 기록 여부를 판단해 발송).
       if (FirestoreService.loadDailyReminderEnabled()) {
-        await PushNotificationService.requestPermissionAndRegister();
+        await PushNotificationService.requestPermissionAndRegister(
+          // 기다리는 사이 다른 계정으로 바뀌었거나 리마인더를 껐으면 다시 쓰지 않는다.
+          stillWanted: () =>
+              FirestoreService.currentUid == uid &&
+              FirestoreService.loadDailyReminderEnabled(),
+        );
       }
       // 습관 알림은 기기 로컬 예약이라, 재설치 등으로 비어 있을 수 있는 경우를
       // 대비해 저장된 값 기준으로 실제 예약 상태를 다시 맞춘다.
