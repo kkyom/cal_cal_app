@@ -65,3 +65,5 @@ ios/.symlinks/
 **/ios/xcuserdata/
 *.xcworkspace/xcuserdata/
 *.xcodeproj/xcuserdata/
+# 식품 DB 내려받기 캐시 (원본 전체 필드, 수백 MB)
+/tool/food_dataset/.cache/
