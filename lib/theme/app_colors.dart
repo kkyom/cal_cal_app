@@ -168,6 +168,9 @@ abstract final class AppColors {
   /// 아주 옅은 테두리·손잡이(검정 12%). Figma 변수 없음.
   static const Color borderFaint = Color(0x1F000000);
 
+  /// `v2/divider` 하단 메뉴바 윗선처럼 면과 면을 가르는 1px 선.
+  static const Color divider = Color(0xFFE3E7ED);
+
   /// 어두운 면 위 구분선(흰색 24%). Figma 변수 없음.
   static const Color dividerOnDark = Color(0x3DFFFFFF);
 

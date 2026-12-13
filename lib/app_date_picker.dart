@@ -73,39 +73,10 @@ class _AppDatePickerDialog extends StatefulWidget {
 }
 
 class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
-  static DateTime _monthOnly(DateTime d) => DateTime(d.year, d.month);
-
-  late final DateTime _firstMonth = _monthOnly(widget.firstDate);
-  late final int _pageCount =
-      (_monthOnly(widget.lastDate).year - _firstMonth.year) * 12 +
-      (_monthOnly(widget.lastDate).month - _firstMonth.month) +
-      1;
-
-  late int _page = _monthIndex(widget.initialDate);
-  late final PageController _pageController = PageController(
-    initialPage: _page,
-  );
-
-  int _monthIndex(DateTime d) =>
-      (d.year - _firstMonth.year) * 12 + (d.month - _firstMonth.month);
-
-  DateTime _monthForPage(int page) =>
-      DateTime(_firstMonth.year, _firstMonth.month + page);
-
-  void _changeMonth(int delta) {
-    final target = (_page + delta).clamp(0, _pageCount - 1);
-    _pageController.animateToPage(
-      target,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   void _selectDay(DateTime day) => Navigator.of(context).pop(day);
 
   @override
   Widget build(BuildContext context) {
-    final displayedMonth = _monthForPage(_page);
     // 대시보드 콘텐츠 폭(좌우 패딩 20 + ResponsiveContent maxWidth: 420)과
     // 동일한 기준으로 계산해, 뒤에 보이는 화면과 좌우 폭이 정확히 맞도록 한다.
     final dialogWidth = (MediaQuery.sizeOf(context).width - 40).clamp(
@@ -185,88 +156,187 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 16, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        '${displayedMonth.year}년 ${displayedMonth.month}월',
-                        style: const TextStyle(
-                          fontSize: AppFontSize.title,
-                          fontWeight: AppFontWeight.heavy,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const Spacer(),
-                      _NavButton(
-                        icon: Icons.chevron_left,
-                        onTap: _page > 0 ? () => _changeMonth(-1) : null,
-                      ),
-                      _NavButton(
-                        icon: Icons.chevron_right,
-                        onTap: _page < _pageCount - 1
-                            ? () => _changeMonth(1)
-                            : null,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 320,
-                    child: PageView.builder(
-                      controller: _pageController,
-                      itemCount: _pageCount,
-                      onPageChanged: (page) => setState(() => _page = page),
-                      itemBuilder: (context, page) => _MonthView(
-                        month: _monthForPage(page),
-                        selected: widget.initialDate,
-                        today: DateTime.now(),
-                        firstDate: widget.firstDate,
-                        lastDate: widget.lastDate,
-                        onSelect: _selectDay,
-                        dotColorBuilder: widget.dayDotColorBuilder,
-                      ),
-                    ),
-                  ),
-                  if (widget.dotLegend != null && widget.dotLegend!.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 14,
-                      runSpacing: 6,
-                      children: [
-                        for (final item in widget.dotLegend!)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: item.color,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                item.label,
-                                style: const TextStyle(
-                                  fontSize: AppFontSize.caption,
-                                  fontWeight: AppFontWeight.semibold,
-                                  color: Colors.black45,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
+              child: AppMonthCalendar(
+                selected: widget.initialDate,
+                firstDate: widget.firstDate,
+                lastDate: widget.lastDate,
+                onSelect: _selectDay,
+                dayDotColorBuilder: widget.dayDotColorBuilder,
+                dotLegend: widget.dotLegend,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 월 이름·이전/다음 버튼·좌우로 넘기는 월 달력·점 범례. 날짜 선택 대화창과
+/// 캘린더 탭이 함께 쓴다. 주는 일요일부터 시작한다.
+class AppMonthCalendar extends StatefulWidget {
+  const AppMonthCalendar({
+    super.key,
+    required this.selected,
+    required this.firstDate,
+    required this.lastDate,
+    required this.onSelect,
+    this.dayDotColorBuilder,
+    this.dotLegend,
+    this.monthHeight = 320,
+  });
+
+  /// 동그라미로 표시할 날. 바뀌면 그 달로 넘어간다.
+  final DateTime selected;
+  final DateTime firstDate;
+  final DateTime lastDate;
+  final ValueChanged<DateTime> onSelect;
+
+  /// 날짜별로 숫자 아래에 표시할 작은 점 색상. null을 반환하면 점을 표시하지 않는다.
+  final Color? Function(DateTime day)? dayDotColorBuilder;
+
+  /// 달력 아래 점 색상 범례.
+  final List<CalendarDotLegendItem>? dotLegend;
+
+  /// 요일 줄을 포함한 월 달력 높이.
+  final double monthHeight;
+
+  @override
+  State<AppMonthCalendar> createState() => _AppMonthCalendarState();
+}
+
+class _AppMonthCalendarState extends State<AppMonthCalendar> {
+  static DateTime _monthOnly(DateTime d) => DateTime(d.year, d.month);
+
+  DateTime get _firstMonth => _monthOnly(widget.firstDate);
+
+  int get _pageCount =>
+      (_monthOnly(widget.lastDate).year - _firstMonth.year) * 12 +
+      (_monthOnly(widget.lastDate).month - _firstMonth.month) +
+      1;
+
+  late int _page = _monthIndex(widget.selected);
+  late final PageController _pageController = PageController(
+    initialPage: _page,
+  );
+
+  int _monthIndex(DateTime d) =>
+      (d.year - _firstMonth.year) * 12 + (d.month - _firstMonth.month);
+
+  DateTime _monthForPage(int page) =>
+      DateTime(_firstMonth.year, _firstMonth.month + page);
+
+  @override
+  void didUpdateWidget(covariant AppMonthCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 캘린더 탭: 홈에서 날짜를 옮기고 오면 그 날짜가 든 달을 보여준다.
+    if (!_MonthView._sameDay(oldWidget.selected, widget.selected)) {
+      _page = _monthIndex(widget.selected).clamp(0, _pageCount - 1);
+      if (_pageController.hasClients) _pageController.jumpToPage(_page);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _changeMonth(int delta) {
+    final target = (_page + delta).clamp(0, _pageCount - 1);
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final displayedMonth = _monthForPage(_page);
+    final legend = widget.dotLegend;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            // 360폭에서 글자를 키우면 이전/다음 버튼과 겹치므로 월 이름만 줄인다.
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${displayedMonth.year}년 ${displayedMonth.month}월',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: AppFontSize.title,
+                    fontWeight: AppFontWeight.heavy,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            _NavButton(
+              icon: Icons.chevron_left,
+              onTap: _page > 0 ? () => _changeMonth(-1) : null,
+            ),
+            _NavButton(
+              icon: Icons.chevron_right,
+              onTap: _page < _pageCount - 1 ? () => _changeMonth(1) : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SizedBox(
+          height: widget.monthHeight,
+          child: PageView.builder(
+            controller: _pageController,
+            itemCount: _pageCount,
+            onPageChanged: (page) => setState(() => _page = page),
+            itemBuilder: (context, page) => _MonthView(
+              month: _monthForPage(page),
+              selected: widget.selected,
+              today: DateTime.now(),
+              firstDate: widget.firstDate,
+              lastDate: widget.lastDate,
+              onSelect: widget.onSelect,
+              dotColorBuilder: widget.dayDotColorBuilder,
+            ),
+          ),
+        ),
+        if (legend != null && legend.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              for (final item in legend)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: item.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      item.label,
+                      style: const TextStyle(
+                        fontSize: AppFontSize.caption,
+                        fontWeight: AppFontWeight.semibold,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

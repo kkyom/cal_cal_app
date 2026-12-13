@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'widgets/widgets.dart';
 import 'firestore_service.dart';
@@ -15,8 +17,15 @@ String _fmt(double v) {
 
 /// 자주 먹는 음식을 별 아이콘으로 저장해두고 다시 꺼내 쓰는 화면.
 /// 항목을 누르면 [FoodDetailScreen]에서 그램수를 조정해 현재 식사 기록에 추가한다.
+///
+/// 두 곳에서 연다.
+/// - 음식 검색 안에서 push: 고른 기록을 `Navigator.pop` 으로 검색 화면에 돌려준다.
+/// - 하단 메뉴바의 탭: [onRecord]로 넘긴다(셸이 식사를 고르게 해 홈의 날짜에 기록).
+///   탭은 셸의 첫 화면이라 pop 하면 앱 화면이 닫히므로 뒤로 가기 버튼도 없다.
 class MyDietScreen extends StatefulWidget {
-  const MyDietScreen({super.key});
+  const MyDietScreen({super.key, this.onRecord});
+
+  final Future<void> Function(FoodRecord record)? onRecord;
 
   @override
   State<MyDietScreen> createState() => _MyDietScreenState();
@@ -24,11 +33,25 @@ class MyDietScreen extends StatefulWidget {
 
 class _MyDietScreenState extends State<MyDietScreen> {
   late List<MyDietItem> _items;
+  StreamSubscription<void>? _changesSub;
+
+  bool get _inTab => widget.onRecord != null;
 
   @override
   void initState() {
     super.initState();
     _items = FirestoreService.loadMyDiet();
+    // 탭은 계속 살아 있으므로, 검색 화면에서 별을 누르는 등 다른 곳에서 바뀐
+    // 목록을 다시 읽는다(로컬 저장도 실시간 리스너를 거쳐 알려 온다).
+    _changesSub = FirestoreService.changes.listen((_) {
+      if (mounted) setState(() => _items = FirestoreService.loadMyDiet());
+    });
+  }
+
+  @override
+  void dispose() {
+    _changesSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _openDetail(MyDietItem item) async {
@@ -36,8 +59,13 @@ class _MyDietScreenState extends State<MyDietScreen> {
       context,
       MaterialPageRoute(builder: (_) => FoodDetailScreen(food: item.food)),
     );
-    if (!mounted) return;
-    if (record != null) Navigator.pop(context, record);
+    if (!mounted || record == null) return;
+    final onRecord = widget.onRecord;
+    if (onRecord != null) {
+      await onRecord(record);
+    } else {
+      Navigator.pop(context, record);
+    }
   }
 
   void _remove(MyDietItem item) {
@@ -54,14 +82,17 @@ class _MyDietScreenState extends State<MyDietScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios,
-            color: Colors.black87,
-            size: 20,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: false,
+        leading: _inTab
+            ? null
+            : IconButton(
+                icon: const Icon(
+                  Icons.arrow_back_ios,
+                  color: AppColors.textPrimary,
+                  size: 20,
+                ),
+                onPressed: () => Navigator.pop(context),
+              ),
         title: const Text(
           '마이 식단',
         ),

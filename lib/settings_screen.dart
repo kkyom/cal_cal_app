@@ -217,7 +217,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Stack(
       children: [
         Scaffold(
+          // 하단 메뉴바의 설정 탭으로만 열리므로 뒤로 가기 버튼을 두지 않는다.
           appBar: AppBar(
+            automaticallyImplyLeading: false,
             title: const Text(
               '설정',
             ),

@@ -11,14 +11,13 @@ import 'food_search_screen.dart';
 import 'nutrition_calculator.dart';
 import 'firestore_service.dart';
 import 'app_date_picker.dart';
-import 'settings_screen.dart';
-import 'notification_settings_screen.dart';
+import 'home_tab.dart';
+import 'record_method_sheet.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'reminder_permission_screen.dart';
 import 'food_photo_analysis_screen.dart';
-import 'home_widget_service.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -29,9 +28,6 @@ import 'widgets/widgets.dart';
 // --- 월별 캘린더 달성 여부 점 색상 ---
 
 // --- 목표일 캘린더 헤더 색상 ---
-
-/// 날짜 네비 행에서 '캘린더' 슬롯과 동일 너비(왼쪽 여백) — 가운데 날짜가 화면 중앙에 맞도록 함
-const double _monthlyNavSlotWidth = 84;
 
 // --- 칼로리 환산 상수 ---
 const double _carbKcal = 4;
@@ -64,14 +60,26 @@ class MacroData {
 }
 
 // --- 메인 대시보드 페이지 ---
+///
+/// 하단 메뉴바 셸의 홈 탭. 보고 있는 날짜([selectedDate])는 셸이 갖고 캘린더
+/// 탭과 함께 쓰며, 셸은 [homeController]로 기록 시트 등을 연다. 둘 다 없으면
+/// 혼자서도 동작한다(날짜는 자체 보관).
 class CalorieDashboardPage extends StatefulWidget {
-  const CalorieDashboardPage({super.key});
+  const CalorieDashboardPage({
+    super.key,
+    this.selectedDate,
+    this.homeController,
+  });
+
+  final SelectedDateNotifier? selectedDate;
+  final HomeTabController? homeController;
 
   @override
   State<CalorieDashboardPage> createState() => _CalorieDashboardPageState();
 }
 
-class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
+class _CalorieDashboardPageState extends State<CalorieDashboardPage>
+    implements HomeTabActions {
   double carbGram = 0;
   double proteinGram = 0;
   double fatGram = 0;
@@ -102,30 +110,35 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
 
   DateTime? _goalDate;
 
-  /// 사진 AI 기록 안내 배너를 닫았거나 한 번 써봤는지. true면 배너 대신
-  /// 우하단 플로팅 버튼을 보여준다.
+  /// 사진 AI 기록 안내 배너를 닫았거나 한 번 써봤는지. true면 배너를 숨긴다
+  /// (사진 기록은 하단 메뉴바의 가운데 "기록" 칸에서 연다).
   bool _photoAiIntroDone = false;
 
-  /// 기기 로컬 날짜 기준으로 보고 있는 날 (식단·매크로는 이 날짜에만 묶임)
-  late DateTime _selectedDate;
+  SelectedDateNotifier? _ownDate;
+
+  /// 기기 로컬 날짜 기준으로 보고 있는 날 (식단·매크로는 이 날짜에만 묶임).
+  /// 셸이 있으면 셸의 것을 캘린더 탭과 함께 쓴다.
+  SelectedDateNotifier get _dateNotifier =>
+      widget.selectedDate ?? (_ownDate ??= SelectedDateNotifier(DateTime.now()));
+
+  DateTime get _selectedDate => _dateNotifier.value;
+
+  final ScrollController _scroll = ScrollController();
 
   StreamSubscription<void>? _syncSub;
-  StreamSubscription<HomeWidgetAction>? _widgetSub;
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _selectedDate = DateTime(now.year, now.month, now.day);
+    _dateNotifier.addListener(_onSelectedDateChanged);
+    widget.homeController?.attach(this);
     _reloadDashboardFromCache();
     // 다른 기기에서 데이터가 바뀌면 실시간으로 반영한다.
     _syncSub = FirestoreService.changes.listen((_) {
       if (mounted) _reloadDashboardFromCache();
     });
-    // 홈 화면 위젯 탭: 앱이 실행 중이면 스트림으로, 위젯이 앱을 처음 띄웠으면
-    // 첫 프레임 뒤에 한 번 처리한다.
-    _widgetSub = HomeWidgetService.actions.listen(_handleWidgetAction);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    // 홈 화면 위젯 탭은 어느 탭에 있든 받도록 셸(MainTabShell)이 처리한다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // 게스트에서 다른 계정으로 넘어온 직후라면 기록이 어떻게 됐는지 알려준다.
       switch (FirestoreService.takeImportOutcome()) {
@@ -136,42 +149,42 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         case null:
           break;
       }
-      final action = await HomeWidgetService.takeInitialAction();
-      if (action != null && mounted) _handleWidgetAction(action);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant CalorieDashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedDate != widget.selectedDate) {
+      (oldWidget.selectedDate ?? _ownDate)?.removeListener(
+        _onSelectedDateChanged,
+      );
+      _dateNotifier.addListener(_onSelectedDateChanged);
+      _onSelectedDateChanged();
+    }
+    if (oldWidget.homeController != widget.homeController) {
+      oldWidget.homeController?.detach(this);
+      widget.homeController?.attach(this);
+    }
   }
 
   @override
   void dispose() {
     _syncSub?.cancel();
-    _widgetSub?.cancel();
+    _dateNotifier.removeListener(_onSelectedDateChanged);
+    widget.homeController?.detach(this);
+    // 셸이 넘긴 날짜는 셸이 정리한다.
+    _ownDate?.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// 위젯에서 들어오면 오늘 화면으로 맞추고, 사진 버튼이었으면 사진 AI 기록을 연다.
-  /// 다른 화면(검색, 목표 편집, 시트 등)을 쓰는 중이면 입력을 잃지 않도록 건드리지 않는다.
-  void _handleWidgetAction(HomeWidgetAction action) {
-    unawaited(
-      AnalyticsService.logWidgetTap(
-        action: action == HomeWidgetAction.openPhoto ? 'photo' : 'today',
-      ),
-    );
+  /// 날짜가 바뀌면(머리줄 이동, 캘린더 탭, 홈 재탭, 위젯) 그 날의 식단을 읽는다.
+  void _onSelectedDateChanged() {
     if (!mounted) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
-    if (!_isSelectedToday()) _goToDay(DateTime.now());
-    if (action == HomeWidgetAction.openPhoto) unawaited(_openPhotoAi());
-  }
-
-  void _openSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SettingsScreen()),
-    );
-  }
-
-  void _openNotificationSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NotificationSettingsScreen()),
-    );
+    setState(() {
+      _meals = FirestoreService.loadMealsForDate(_selectedDate);
+    });
   }
 
   // void _openSubscription() {
@@ -214,12 +227,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     return _isSameCalendarDay(_selectedDate, n);
   }
 
+  /// 식단은 [_onSelectedDateChanged]가 다시 읽는다.
   void _goToDay(DateTime day) {
-    final d = DateTime(day.year, day.month, day.day);
-    setState(() {
-      _selectedDate = d;
-      _meals = FirestoreService.loadMealsForDate(d);
-    });
+    _dateNotifier.value = day;
   }
 
   void _goToPreviousDay() {
@@ -228,39 +238,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
 
   void _goToNextDay() {
     _goToDay(_selectedDate.add(const Duration(days: 1)));
-  }
-
-  static Color? _achievementDotColor(DateTime day) {
-    switch (FirestoreService.achievementForDate(day)) {
-      case GoalAchievement.good:
-        return AppColors.achievementGood;
-      case GoalAchievement.warn:
-        return AppColors.achievementWarn;
-      case GoalAchievement.bad:
-        return AppColors.achievementBad;
-      case GoalAchievement.none:
-        return null;
-    }
-  }
-
-  Future<void> _pickDayFromCalendar() async {
-    final now = DateTime.now();
-    final picked = await showAppDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(now.year - 10),
-      lastDate: DateTime(now.year + 1, 12, 31),
-      helpText: '날짜 선택',
-      helpSubtitle: '달성 여부를 한눈에 확인할 수 있어요',
-      dayDotColorBuilder: _achievementDotColor,
-      dotLegend: const [
-        CalendarDotLegendItem(color: AppColors.achievementGood, label: '목표 달성'),
-        CalendarDotLegendItem(color: AppColors.achievementWarn, label: '목표 근접'),
-        CalendarDotLegendItem(color: AppColors.achievementBad, label: '목표 벗어남'),
-      ],
-    );
-    if (!mounted || picked == null) return;
-    _goToDay(picked);
   }
 
   static const int _maxAddedMeals = 5;
@@ -423,23 +400,27 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     _showToast('추가 완료!', kind: AppToastKind.success);
   }
 
-  /// 홈의 배너·플로팅 버튼에서 여는 음식 사진 AI 기록.
-  /// 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을 한 번에 추가한다.
-  Future<void> _openPhotoAi() async {
-    NutritionScanQuotaStatus quota;
+  /// 홈의 안내 배너·첫 기록 카드·하단 메뉴바의 기록 시트·홈 화면 위젯에서 여는
+  /// 음식 사진 AI 기록. 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을
+  /// 한 번에 추가한다. [quota]는 기록 시트가 이미 조회를 시작한 남은 횟수.
+  Future<void> _openPhotoAi({Future<NutritionScanQuotaStatus>? quota}) async {
+    // 남은 횟수를 기다리는 동안은 메뉴바·캘린더를 누를 수 있다. 그 사이 홈의
+    // 날짜가 바뀌면 사용자가 고른 날과 다른 날에 기록되지 않도록 멈춘다.
+    final date = _selectedDate;
+    NutritionScanQuotaStatus status;
     try {
-      quota = await fetchNutritionScanQuotaStatus();
+      status = await (quota ?? fetchNutritionScanQuotaStatus());
     } catch (e) {
       // 남은 횟수 조회가 실패해도 기능은 쓸 수 있게 한다 — 실제 한도는 서버가 막는다.
       debugPrint('사진 AI 남은 횟수 조회 실패: $e');
-      quota = const NutritionScanQuotaStatus(
+      status = const NutritionScanQuotaStatus(
         isSubscribed: false,
         remaining: kFreeDailyScanLimit,
       );
     }
-    if (!mounted) return;
+    if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
 
-    final source = await showFoodPhotoSourceSheet(context, quota);
+    final source = await showFoodPhotoSourceSheet(context, status);
     if (source == null || !mounted) return;
 
     final result = await Navigator.push<FoodPhotoLogResult>(
@@ -558,21 +539,77 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     FirestoreService.markPhotoAiIntroDone();
   }
 
-  /// "사진으로 기록" 플로팅 버튼 높이(확장형 FAB 기본값).
-  static const double _photoFabHeight = 56;
-
-  bool get _showPhotoFab => _photoAiIntroDone && !_reorderMode;
-
+  /// 하단 메뉴바 위에 뜬다(셸의 AppToastScope). 이 화면에는 하단 고정 버튼이 없다.
   void _showToast(String message, {AppToastKind kind = AppToastKind.info}) {
-    // 플로팅 버튼이 보이면 그 위 12 에 뜨게 버튼(여백 16 + 높이)만큼 더 띄운다.
-    // setState 직후에 불러도 맞도록 build 결과가 아니라 상태에서 바로 계산한다.
-    showAppToast(
+    showAppToast(context, message, kind: kind);
+  }
+
+  // --- 셸(하단 메뉴바)이 시키는 일. 기록은 모두 지금 보고 있는 날짜에 들어간다. ---
+
+  @override
+  Future<void> openRecordSheet() async {
+    final date = _selectedDate;
+    final quota = fetchNutritionScanQuotaStatus();
+    final choice = await showRecordMethodSheet(
       context,
-      message,
-      kind: kind,
-      extraBottomInset: _showPhotoFab
-          ? kFloatingActionButtonMargin + _photoFabHeight
-          : 0,
+      date: date,
+      meals: List.of(_meals),
+      quota: quota,
+    );
+    if (!mounted || choice == null) return;
+    if (!_isSameCalendarDay(_selectedDate, date)) return;
+    switch (choice) {
+      case RecordWithPhoto():
+        await _openPhotoAi(quota: quota);
+      case RecordWithSearch(:final mealId):
+        final index = _meals.indexWhere((m) => m.id == mealId);
+        if (index < 0) {
+          _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
+          return;
+        }
+        await _openFoodSearch(index);
+    }
+  }
+
+  @override
+  Future<void> openPhotoRecord() => _openPhotoAi();
+
+  @override
+  Future<void> recordFood(FoodRecord record, {required String method}) async {
+    final date = _selectedDate;
+    final mealId = await showMealPickerSheet(
+      context,
+      date: date,
+      meals: List.of(_meals),
+    );
+    if (!mounted || mealId == null) return;
+    if (!_isSameCalendarDay(_selectedDate, date)) return;
+    final index = _meals.indexWhere((m) => m.id == mealId);
+    if (index < 0) {
+      _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
+      return;
+    }
+    final meal = _meals[index];
+    setState(() {
+      _meals[index] = meal.copyWith(foods: [...meal.foods, record]);
+    });
+    unawaited(AnalyticsService.logMealLogged(method: method, foodCount: 1));
+    FirestoreService.saveMealsForDate(
+      _selectedDate,
+      _meals,
+      goalKcal: _goalKcalSnapshot,
+    );
+    _showToast('${meal.name}에 기록했어요', kind: AppToastKind.success);
+    unawaited(_afterMealLogged());
+  }
+
+  @override
+  void scrollToTop() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
     );
   }
 
@@ -653,8 +690,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
     final isMaintain =
         FirestoreService.loadPurpose() == OnboardingPurpose.maintain;
 
-    final showPhotoFab = _showPhotoFab;
-
     // 목표도 기록도 없는 첫 진입: 대시보드 카드 자리에 "첫 기록" 카드를 둔다.
     final showFirstRecord = !_hasGoal && !FirestoreService.hasAnyRecord();
     // 안내 배너는 한 번에 하나만: 사진 AI 배너가 끝난 뒤에 백업 배너를 보여준다.
@@ -669,197 +704,82 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage> {
         );
 
     return Scaffold(
-      floatingActionButton: showPhotoFab
-          ? FloatingActionButton.extended(
-              onPressed: _openPhotoAi,
-              backgroundColor: AppColors.brandPrimary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text(
-                '사진으로 기록',
-                style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.semibold),
-              ),
-            )
-          : null,
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          // 플로팅 버튼이 마지막 식사 카드를 가리지 않도록 그만큼 더 띄운다.
+          controller: _scroll,
+          // 셸 안에서는 하단 메뉴바가 안전 영역을 맡아 padding.bottom 이 0 이다.
           padding: EdgeInsets.fromLTRB(
             20,
             20,
             20,
-            20 + MediaQuery.paddingOf(context).bottom + (showPhotoFab ? 80 : 0),
+            20 + MediaQuery.paddingOf(context).bottom,
           ),
           child: ResponsiveContent(
             maxWidth: 420,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                  // 날짜 이동만 둔다. 설정·알림은 설정 탭, 달력은 캘린더 탭으로 옮겼다.
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
-                        width: _monthlyNavSlotWidth,
-                        child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            onPressed: _openSettings,
-                            icon: const Icon(
-                              Icons.settings_outlined,
-                              size: 20,
-                            ),
-                            color: Colors.black45,
-                            tooltip: '설정',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            onPressed: _openNotificationSettings,
-                            icon: const Icon(
-                              Icons.notifications_outlined,
-                              size: 20,
-                            ),
-                            color: Colors.black45,
-                            tooltip: '알림 설정',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
-                            ),
-                          ),
-                          // 결제 비활성화로 Pro 배지 버튼 임시 제거
-                          // TextButton(
-                          //   onPressed: _openSubscription,
-                          //   style: TextButton.styleFrom(
-                          //     foregroundColor: AppColors.brandPrimary,
-                          //     backgroundColor: const Color(
-                          //       0xFF3F5F8B,
-                          //     ).withValues(alpha: 0.10),
-                          //     shape: const StadiumBorder(),
-                          //     padding: const EdgeInsets.symmetric(
-                          //       horizontal: 12,
-                          //       vertical: 6,
-                          //     ),
-                          //     minimumSize: const Size(0, 32),
-                          //     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          //     textStyle: const TextStyle(
-                          //       fontWeight: FontWeight.w700,
-                          //       fontSize: 13,
-                          //     ),
-                          //   ),
-                          //   child: const Text('Pro'),
-                          // ),
-                        ],
-                        ),
+                      IconButton(
+                        onPressed: _goToPreviousDay,
+                        icon: const Icon(Icons.chevron_left),
+                        color: AppColors.textPrimary,
+                        tooltip: '이전 날',
                       ),
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            IconButton(
-                              onPressed: _goToPreviousDay,
-                              icon: const Icon(Icons.chevron_left),
-                              color: Colors.black87,
-                              style: IconButton.styleFrom(
-                                padding: const EdgeInsets.all(2),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ),
-                            // 양옆 버튼 슬롯이 고정 폭이라 360폭에서 두 자리 월
-                            // 날짜가 넘칠 수 있다. 탭 대상이 아닌 날짜 묶음만 줄인다.
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '${_selectedDate.month}.${_selectedDate.day}',
-                                      style: const TextStyle(
-                                        fontSize: AppFontSize.title,
-                                        fontWeight: AppFontWeight.heavy,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _isSelectedToday()
-                                            ? AppColors.textPrimary
-                                            : AppColors.textDisabled,
-                                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                                      ),
-                                      child: Text(
-                                        _isSelectedToday()
-                                            ? '오늘'
-                                            : _weekdayShortKo[_selectedDate
-                                                      .weekday -
-                                                  1],
-                                        style: const TextStyle(
-                                          color: AppColors.textOnDark,
-                                          fontSize: AppFontSize.caption,
-                                          fontWeight: AppFontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                      // 큰 글자에서 날짜 묶음이 넘치지 않도록 탭 대상이 아닌 이
+                      // 묶음만 줄인다.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${_selectedDate.month}.${_selectedDate.day}',
+                                style: const TextStyle(
+                                  fontSize: AppFontSize.title,
+                                  fontWeight: AppFontWeight.heavy,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              onPressed: _goToNextDay,
-                              icon: const Icon(Icons.chevron_right),
-                              color: Colors.black87,
-                              style: IconButton.styleFrom(
-                                padding: const EdgeInsets.all(2),
-                                visualDensity: VisualDensity.compact,
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _isSelectedToday()
+                                      ? AppColors.textPrimary
+                                      : AppColors.textDisabled,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.pill),
+                                ),
+                                child: Text(
+                                  _isSelectedToday()
+                                      ? '오늘'
+                                      : _weekdayShortKo[
+                                          _selectedDate.weekday - 1],
+                                  style: const TextStyle(
+                                    color: AppColors.textOnDark,
+                                    fontSize: AppFontSize.caption,
+                                    fontWeight: AppFontWeight.bold,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(
-                        width: _monthlyNavSlotWidth,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _pickDayFromCalendar,
-                            icon: const Icon(
-                              Icons.calendar_month_outlined,
-                              size: 15,
-                            ),
-                            label: const Text('캘린더'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.brandPrimary,
-                              backgroundColor: AppColors.brandPrimaryTint,
-                              shape: const StadiumBorder(),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              textStyle: const TextStyle(
-                                fontWeight: AppFontWeight.bold,
-                                fontSize: AppFontSize.caption,
-                              ),
-                            ),
+                            ],
                           ),
                         ),
+                      ),
+                      IconButton(
+                        onPressed: _goToNextDay,
+                        icon: const Icon(Icons.chevron_right),
+                        color: AppColors.textPrimary,
+                        tooltip: '다음 날',
                       ),
                     ],
                   ),

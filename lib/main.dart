@@ -10,13 +10,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
 import 'analytics_service.dart';
 import 'auth_service.dart';
-import 'calorie_dashboard.dart';
 import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
 import 'force_update_gate.dart';
 import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
+import 'main_tab_shell.dart';
 import 'notification_service.dart';
 import 'push_notification_service.dart';
 import 'theme/theme.dart';
@@ -93,7 +93,8 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-/// 로그인된(게스트 포함) 사용자의 Firestore 데이터를 초기화한 뒤 대시보드를 띄운다.
+/// 로그인된(게스트 포함) 사용자의 Firestore 데이터를 초기화한 뒤 하단 메뉴바 셸(홈·캘린더·
+/// 마이 식단·설정)을 띄운다.
 class _SignedInGate extends StatefulWidget {
   final String uid;
 
@@ -187,8 +188,9 @@ class _SignedInGateState extends State<_SignedInGate> {
         }
         // AuthGate를 Navigator 스택에서 제거하지 않는다.
         // (제거하면 로그아웃 시 웰컴 화면으로 전환되지 않는다.)
-        // uid 가 바뀌면(게스트 → 카카오 등) 대시보드 상태도 새로 만든다.
-        return CalorieDashboardPage(key: ValueKey(widget.uid));
+        // uid 가 바뀌면(게스트 → 카카오 등) 모든 탭의 상태(보던 날짜, 마이 식단
+        // 목록 등)를 새로 만든다.
+        return MainTabShell(key: ValueKey(widget.uid));
       },
     );
   }

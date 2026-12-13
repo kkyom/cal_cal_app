@@ -59,9 +59,10 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 달력 일요일 / 토요일 글자 | `AppColors.calendarSunday` / `AppColors.calendarSaturday` |
 | 카카오 / Google 로그인 버튼 | `AppColors.kakaoYellow` / `AppColors.googleBlue` (그 버튼에만) |
 | 테두리 / 옅은 구분선 | `AppColors.borderDefault` / `AppColors.borderSubtle` |
+| 면과 면을 가르는 1px 선(하단 메뉴바 윗선) | `AppColors.divider` (Figma `v2/divider`) |
 | 간격 | `AppSpacing.xxs`(4) `xs`(8) `sm`(12) `md`(16) `lg`(20) `xl`(24) `xxl`(32), 화면 좌우 `AppSpacing.screenHorizontal` |
 | 모서리 | `AppRadius.xs`(막대) `sm`(썸네일·태그) `md`(입력창·칩·대화창 버튼) `lg`(카드·목록 행·주요 버튼) `xl`(큰 카드·대화창·시트) `pill` |
-| 아이콘 크기 | `AppSizes.iconXs`(16) / `iconSm`(18) / `iconMd`(22) / `iconLg`(26). `size:`에 숫자를 쓰지 않는다 |
+| 아이콘 크기 | `AppSizes.iconXs`(16) / `iconSm`(18) / `iconMd`(22) / `iconLg`(26) / `iconNav`(24, 메뉴바·시트의 Material 기본 크기). `size:`에 숫자를 쓰지 않는다 |
 
 색을 덧입힐 때: `AppTextStyles.small.copyWith(color: AppColors.textSecondary)`. `const`가 필요하면 `const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary)`.
 
@@ -111,7 +112,8 @@ Container(decoration: BoxDecoration(color: AppColors.bgSurface, borderRadius: Bo
 - 탭 영역 최소 `AppSizes.minTouch`(48). 공간이 없을 때만 `AppSizes.minTouchCompact`(44)까지. `GestureDetector`/`InkWell`의 자식이 작으면 `ConstrainedBox`로 48을 채운다.
 - 화면 하단 주요 버튼 높이 `AppSizes.primaryButtonHeight`(52) 이상. `AppButtonStyles.primaryCta`가 지킨다.
 - 입력 칸 높이 `AppSizes.inputHeight`(56), 대화창 버튼 높이 48, 토스트 최소 높이 `AppSizes.toastMinHeight`(52). 공용 컴포넌트가 지킨다.
-- 알려진 예외(본뜨지 않는다): `lib/calorie_dashboard.dart` 헤더의 설정·알림 버튼 36×36, 캘린더 알약 탭 영역 32, 날짜 묶음 `FittedBox`. 하단 메뉴바 단계에서 헤더를 다시 짤 때까지 둔다.
+- 하단 메뉴바 칸 높이 `AppSizes.tabBarItemMinHeight`(64, 글자를 키우면 늘어난다). 홈 머리줄에는 날짜 이동(이전/다음)만 두고 설정·알림·달력은 메뉴바 탭으로 간다. 머리줄에 아이콘 버튼을 다시 넣지 않는다.
+- 알려진 예외(본뜨지 않는다): `lib/calorie_dashboard.dart` 머리줄의 날짜 묶음 `FittedBox`(탭 대상이 아닌 날짜 글자만 큰 글자에서 줄인다).
 
 ## 5. 색의 의미
 
@@ -158,7 +160,8 @@ Container(decoration: BoxDecoration(color: AppColors.bgSurface, borderRadius: Bo
 | 종류 | 쓸 것 | 쓰는 법 |
 | --- | --- | --- |
 | 토스트 | `showAppToast(context, message, kind: AppToastKind.info/success/error)` | 하단에 2초, 한 번에 하나. `await` 뒤에 띄울 때는 `final toaster = AppToaster.of(context);`를 미리 잡고 `toaster.show(...)` |
-| 토스트 위치 | `AppToastScope(bottomInset: h, child: ...)` / `extraBottomInset: h` / `extraBottomInsetWithKeyboard: k` | 토스트는 방금 누른 주요 버튼을 가리지 않고 그 위 12에 뜬다. 하단 메뉴바 셸은 본문을 `AppToastScope`(메뉴바 높이, 안전 영역 제외)로 감싼다(키보드가 있으면 메뉴바가 가려지므로 더하지 않는다). **하단 고정 버튼·플로팅 버튼이 있는 화면은 반드시** `extraBottomInset`(버튼 높이 + 버튼 아래 여백)을 넘기고, 이 값은 키보드가 있을 때도 "키보드 + 완료 바" 위에 더해진다. 키보드가 올라오면 버튼이 키보드 밑에 가려지는 화면(`resizeToAvoidBottomInset: false`)은 `extraBottomInsetWithKeyboard: 0`을 같이 넘긴다. 값은 build 결과가 아니라 화면 상태와 상수에서 계산하고, 버튼 높이는 `AppSizes.primaryButtonHeight`로 고정해 쓴다(대시보드: `kFloatingActionButtonMargin + 56`, 온보딩·음식 상세·음식 검색은 각 화면의 `_buttonBottomGap` + 버튼 높이) |
+| 토스트 위치 | `AppToastScope(bottomInset: h, child: ...)` / `extraBottomInset: h` / `extraBottomInsetWithKeyboard: k` | 토스트는 방금 누른 주요 버튼을 가리지 않고 그 위 12에 뜬다. 하단 메뉴바 셸(`MainTabShell`)은 탭 내용 전체를 `AppToastScope(bottomInset: AppTabBar.heightFor(글자 배율))`로 감싼다. 바와 토스트가 같은 함수를 쓰므로 글자를 키워도 어긋나지 않는다. 키보드가 있으면 메뉴바가 가려지므로 더하지 않는다. 탭 위로 push한 화면(검색·상세·목표 수정 등)은 루트 Navigator에 올라가 스코프 밖이라 메뉴바 높이를 더하지 않는다. 탭 화면에 Navigator를 따로 두지 않는다. **하단 고정 버튼·플로팅 버튼이 있는 화면은 반드시** `extraBottomInset`(버튼 높이 + 버튼 아래 여백)을 넘기고, 이 값은 키보드가 있을 때도 "키보드 + 완료 바" 위에 더해진다. 키보드가 올라오면 버튼이 키보드 밑에 가려지는 화면(`resizeToAvoidBottomInset: false`)은 `extraBottomInsetWithKeyboard: 0`을 같이 넘긴다. 값은 build 결과가 아니라 화면 상태와 상수에서 계산하고, 버튼 높이는 `AppSizes.primaryButtonHeight`로 고정해 쓴다(온보딩·음식 상세·음식 검색은 각 화면의 `_buttonBottomGap` + 버튼 높이. 홈에는 떠 있는 버튼이 없어 넘기지 않는다) |
+| 하단 메뉴바 | `AppTabBar(items: [AppTabBarItem(icon:, label:, isAction:)], selectedIndex:, onTap:)` | 셸(`lib/main_tab_shell.dart`)만 쓴다. 평면(위쪽 1px `divider`), 안전 영역은 바가 채운다. 선택 칸은 옅은 남색 알약(`brandPrimaryTint`) + 남색 굵은 글자, 동작 칸(`isAction`, 가운데 "기록")은 늘 채운 남색 알약이고 선택 칸이 되지 않는다. 레이블은 한 줄을 유지하고 칸보다 길면 줄여 맞춘다. 높이는 `AppTabBar.heightFor`가 정한다 |
 | 확인 창 | `await showConfirmDialog(context, title:, message:, confirmLabel:, destructive:, barrierDismissible:)` → `bool` | 취소·바깥 탭은 false. `destructive: true`는 저장된 기록을 지우는 동작만(삭제·탈퇴). 본문에 링크 등을 더할 때 `body:` |
 | 대화창 겉모양 | `showDialog(builder: (ctx) => AppDialog(title:, message:, content:, actions: [AppDialogAction(...)]))` | 입력창이 든 창, 반환값이 `bool`이 아닌 창. 버튼은 왼쪽 취소(`AppDialogActionVariant.neutral`)부터 넣는다. `onPressed: null`이면 비활성 |
 | 입력창 | `AppTextField(label:, suffix:, hint:, errorText:, helperText:, controller:, focusNode:, ...)` | 칸 위 고정 레이블, 칸 안 단위. `keyboard_actions` 화면은 같은 `FocusNode`를 넘긴다. 긴 안내는 `hint`가 아니라 `helperText` |
