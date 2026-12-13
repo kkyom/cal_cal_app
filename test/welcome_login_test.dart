@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/login_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
@@ -135,13 +138,32 @@ void main() {
   });
 
   group('웰컴 화면', () {
-    testWidgets('불꽃이가 앱 시작 로딩 화면과 같은 자리·크기', (tester) async {
-      _useView(tester, height: 844, bottomPadding: 34);
-      await tester.pumpWidget(_app(const AppLoadingScreen()));
-      final loading = tester.getRect(find.byType(FlameMascot));
+    testWidgets('불꽃이 왕국은 화면 폭(최대 420)에 시안 비율, 제목 바로 위', (tester) async {
+      for (final width in [360.0, 430.0]) {
+        _useView(tester, width: width, height: 844, bottomPadding: 34);
+        await tester.pumpWidget(_app(const WelcomeScreen()));
+        expect(tester.takeException(), isNull);
 
-      await tester.pumpWidget(_app(const WelcomeScreen()));
-      expect(tester.getRect(find.byType(FlameMascot)), loading);
+        final kingdom = tester.getRect(find.byType(FlameKingdom));
+        final drawn = math.min(width, 420.0);
+        expect(kingdom.width, moreOrLessEquals(drawn));
+        expect(kingdom.left, moreOrLessEquals((width - drawn) / 2));
+        expect(
+          kingdom.height,
+          moreOrLessEquals(drawn / FlameKingdom.aspectRatio),
+        );
+        expect(
+          tester.getRect(find.text('먹든말든')).top,
+          moreOrLessEquals(kingdom.bottom + AppSpacing.md),
+        );
+        // 그림·제목 위 빈칸이 버튼 앞 빈칸보다 넓다.
+        final subtitle = tester.getRect(find.text(keepAll(appSubtitle)));
+        final login = tester.getRect(
+          find.widgetWithText(FilledButton, '로그인하기'),
+        );
+        expect(kingdom.top, greaterThan(login.top - subtitle.bottom));
+        expect(find.byType(FlameMascot), findsNothing);
+      }
     });
 
     testWidgets('로그인하기는 채운 버튼 하나, 버튼은 홈 표시줄 위 16', (tester) async {

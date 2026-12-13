@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -17,9 +16,8 @@ import 'widgets/widgets.dart';
 /// 동의 뒤 조용히 익명 로그인한다. 게스트도 나중에 설정·백업 안내에서 계정을
 /// 연결할 수 있다.
 ///
-/// 불꽃이는 앱 시작 로딩 화면([AppLoadingScreen])과 같은 자리·크기·모양으로
-/// 그린다. 런치 화면 → 로딩 화면 → 이 화면으로 넘어가도 불꽃이는 제자리에
-/// 있고 글자와 버튼만 나타난다.
+/// 맨 위 그림은 성 앞에 모인 불꽃이들([FlameKingdom])이다. 화면 폭(최대 420)에
+/// 맞춰 그리고, 그림·제목 묶음과 버튼 사이 빈칸은 위 빈칸의 절반이다.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -63,59 +61,60 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 로딩 화면은 맨 아래에 불꽃이를 올리는 거리의 두 배를 비워 둔다. 버튼이
-    // 홈 표시줄에 붙지 않을 만큼만 아래 칸 안에서 더 띄운다.
-    final bottomGap = math.max(
-      0.0,
-      MediaQuery.paddingOf(context).bottom +
-          AppSpacing.md -
-          AppLoadingScreen.mascotLift * 2,
-    );
+    final safe = MediaQuery.paddingOf(context);
     return Scaffold(
-      // 위아래 빈 칸 비율·불꽃이·맨 아래 여백이 [AppLoadingScreen]과 같아야
-      // 불꽃이가 같은 자리에 온다.
-      body: Column(
-        children: [
-          const Spacer(),
-          const FlameMascot(
-            state: AppLoadingScreen.mascotState,
-            height: AppSizes.launchMascotHeight,
-            onLightSurface: true,
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              // 글자를 크게 키운 작은 폰에서는 아래 칸이 모자라 스크롤된다.
-              builder: (context, constraints) => SingleChildScrollView(
+      body: LayoutBuilder(
+        // 글자를 크게 키운 작은 폰에서는 칸이 모자라 스크롤된다.
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Center(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: IntrinsicHeight(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            AppSpacing.screenHorizontal,
-                            AppSpacing.sm,
-                            AppSpacing.screenHorizontal,
-                            bottomGap,
-                          ),
-                          child: _content(),
-                        ),
-                      ),
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: safe.top + AppSpacing.md,
+                      bottom: safe.bottom + AppSpacing.md,
                     ),
+                    child: _content(),
                   ),
                 ),
               ),
             ),
           ),
-          SizedBox(height: AppLoadingScreen.mascotLift * 2),
-        ],
+        ),
       ),
     );
   }
 
   Widget _content() {
     final error = _error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Spacer(flex: 2),
+        const FlameKingdom(),
+        const SizedBox(height: AppSpacing.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+          ),
+          child: _title(),
+        ),
+        const Spacer(),
+        const SizedBox(height: AppSpacing.xl),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+          ),
+          child: _actions(error),
+        ),
+      ],
+    );
+  }
+
+  Widget _title() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -138,8 +137,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           textAlign: TextAlign.center,
           style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
         ),
-        const Spacer(),
-        const SizedBox(height: AppSpacing.xl),
+      ],
+    );
+  }
+
+  Widget _actions(String? error) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (error != null) ...[
           Text(
             keepAll(error),
