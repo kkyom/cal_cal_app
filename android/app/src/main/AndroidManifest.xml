@@ -51,6 +51,11 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />
+        <!-- 앱이 백그라운드일 때 FCM이 직접 띄우는 알림(하루 기록 리마인더)의 작은 아이콘.
+             지정하지 않으면 앱 아이콘을 써서, 알파만 보는 상태 표시줄에서 네모로 보인다. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
         <!-- 알림 설정 > 하루 기록 리마인더 예약/재부팅 후 재예약용 (flutter_local_notifications) -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
