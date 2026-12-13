@@ -7,6 +7,7 @@ import WidgetKit
 struct CalCalWidgets: WidgetBundle {
   var body: some Widget {
     RemainingKcalWidget()
+    MacroWidget()
     PhotoLogWidget()
   }
 }

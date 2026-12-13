@@ -17,10 +17,16 @@ class FlameMascot extends StatelessWidget {
     required this.state,
     required this.height,
     this.overPose,
+    this.onLightSurface = false,
   });
 
   final FlameState state;
   final double height;
+
+  /// 밝은 바탕(런치 화면·앱 시작 로딩 화면)에 놓일 때 켠다. 기록 전 불꽃이의
+  /// Zzz를 흰색 대신 얼굴과 같은 잉크색으로 그린다. 흰 Zzz는 남색 카드 위를
+  /// 전제로 한 색이라 밝은 바탕에서는 보이지 않는다.
+  final bool onLightSurface;
 
   /// 목표 넘음 모양. 비우면 [FlameOverPose.session](앱을 켤 때 정한 모양)을 쓴다.
   final FlameOverPose? overPose;
@@ -36,6 +42,7 @@ class FlameMascot extends StatelessWidget {
         painter: FlameMascotPainter(
           state,
           overPose: overPose ?? FlameOverPose.session,
+          onLightSurface: onLightSurface,
         ),
       ),
     );
@@ -381,9 +388,15 @@ void _drawFace(Canvas canvas, _Face face, _Pens p) {
 void _drawCushion(Canvas canvas, _Pens p) =>
     canvas.drawPath(_cushion, p.fill(AppColors.flameCushion));
 
-/// [scatter] 0 이면 제자리, 1 이면 위로 흩어진 자리.
-void _drawZzz(Canvas canvas, _Pens p, {double scatter = 0}) {
-  final prop = p.fill(AppColors.flameProp);
+/// [scatter] 0 이면 제자리, 1 이면 위로 흩어진 자리. [onLight]면 밝은 바탕용으로
+/// 흰색 대신 잉크색으로 그린다(런치 화면·앱 시작 로딩 화면).
+void _drawZzz(
+  Canvas canvas,
+  _Pens p, {
+  double scatter = 0,
+  bool onLight = false,
+}) {
+  final prop = onLight ? p.ink : p.fill(AppColors.flameProp);
   for (var i = 0; i < _zzz.length; i++) {
     if (scatter == 0) {
       canvas.drawPath(_zzz[i], prop);
@@ -422,12 +435,19 @@ void _drawCalendar(Canvas canvas, _Pens p) {
 }
 
 class FlameMascotPainter extends CustomPainter {
-  FlameMascotPainter(this.state, {this.overPose = FlameOverPose.tilted});
+  FlameMascotPainter(
+    this.state, {
+    this.overPose = FlameOverPose.tilted,
+    this.onLightSurface = false,
+  });
 
   final FlameState state;
 
   /// [state]가 [FlameState.over]일 때만 쓴다.
   final FlameOverPose overPose;
+
+  /// 밝은 바탕용. [FlameState.beforeRecord]의 Zzz를 잉크색으로 그린다.
+  final bool onLightSurface;
 
   // 넘음 세 모양. 시안에서 "헐" 글자 소품과 놀람 선은 빼고 몸통·얼굴만 옮겼다.
   void _paintOver(Canvas canvas, Paint body, _Pens pens) {
@@ -482,7 +502,7 @@ class FlameMascotPainter extends CustomPainter {
 
     switch (state) {
       case FlameState.beforeRecord:
-        _drawZzz(canvas, pens);
+        _drawZzz(canvas, pens, onLight: onLightSurface);
       case FlameState.reached:
         _drawFlag(canvas, pens);
       case FlameState.missedYesterday:
@@ -495,7 +515,9 @@ class FlameMascotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FlameMascotPainter oldDelegate) =>
-      oldDelegate.state != state || oldDelegate.overPose != overPose;
+      oldDelegate.state != state ||
+      oldDelegate.overPose != overPose ||
+      oldDelegate.onLightSurface != onLightSurface;
 }
 
 // --- 기록 직후 연출: 상태 사이 보간 ---

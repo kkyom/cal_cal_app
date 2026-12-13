@@ -70,6 +70,12 @@ abstract final class AppSizes {
   /// 상자 안 불꽃이 높이(136×120 시안 상자의 0.495배).
   static const double flameMascotHeight = 59.4;
 
+  /// 런치 화면과 앱 시작 로딩 화면의 불꽃이 높이(시안 상자의 1.5배, 폭 204).
+  /// iOS 런치 화면 그림(`LaunchFlame`)이 이 크기로 만들어져 있다. 바꾸면
+  /// `tool/launch_flame/render.dart`로 그림을 다시 만든다. 15의 배수로 두면
+  /// 폭이 정수로 떨어진다.
+  static const double launchMascotHeight = 180;
+
   /// 말풍선 최소 폭(짧은 문구에서도 꼬리가 둥근 모서리에 걸리지 않게).
   static const double bubbleMinWidth = 88;
 

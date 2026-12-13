@@ -6,6 +6,7 @@ import 'analytics_service.dart';
 import 'calendar_tab_screen.dart';
 import 'calorie_dashboard.dart';
 import 'firestore_service.dart';
+import 'food_search_warmup.dart';
 import 'home_tab.dart';
 import 'home_widget_service.dart';
 import 'my_diet_screen.dart';
@@ -135,6 +136,9 @@ class MainTabShellState extends State<MainTabShell> {
     // 첫 프레임 뒤에 한 번 처리한다.
     _widgetSub = (widget.widgetActions ?? HomeWidgetService.actions)
         .listen(_handleWidgetAction);
+    // 검색 함수가 내려가 있으면 첫 검색이 느리다. 앱이 뜰 때와 백그라운드에서
+    // 돌아올 때 미리 깨워 둔다.
+    FoodSearchWarmup.attach();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final take =
@@ -146,6 +150,7 @@ class MainTabShellState extends State<MainTabShell> {
 
   @override
   void dispose() {
+    FoodSearchWarmup.detach();
     _widgetSub?.cancel();
     _date.dispose();
     super.dispose();

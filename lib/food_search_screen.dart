@@ -8,6 +8,7 @@ import 'models.dart';
 import 'firestore_service.dart';
 import 'food_item.dart';
 import 'food_merge.dart';
+import 'food_search_warmup.dart';
 import 'food_detail_screen.dart';
 import 'keyboard_actions_config.dart';
 import 'widgets/widgets.dart';
@@ -572,6 +573,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   @override
   void initState() {
     super.initState();
+    // 앱을 켠 지 오래됐으면 검색 함수가 다시 내려가 있을 수 있다.
+    FoodSearchWarmup.trigger();
     _recordedFoods = List.from(widget.initialFoods);
     _searchCtrl.addListener(() {
       setState(() => _hasQuery = _searchCtrl.text.trim().isNotEmpty);
@@ -1801,6 +1804,10 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
     });
 
     try {
+      // 깨우기가 아직 진행 중이면 끝난 뒤에 보낸다. 지금 보내면 준비 안 된
+      // 다른 인스턴스로 가서 더 오래 걸린다.
+      await FoodSearchWarmup.whenSettled();
+      if (!mounted) return;
       final fn = _firebaseFunctionsForSearch();
       final callable = fn.httpsCallable(
         'searchFood',

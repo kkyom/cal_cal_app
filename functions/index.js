@@ -19,6 +19,7 @@ const {
   dailyReminderBodyFor,
 } = require("./reminder-copy");
 const {
+  loadDataset,
   stripForMatch,
   forEachFoodNameMatch,
   findFoodsByName,
@@ -42,6 +43,9 @@ const MIN_TOKEN_LEN = 2;
 // 한 검색에서 이름으로 조회할 검색어 수: 전체 문장 + 가장 긴 토큰.
 const MAX_NAME_QUERIES = 2;
 const MAX_RESULT_ITEMS = 20;
+// 순위를 매길 때 결과 수의 몇 배를 뽑을지. 같은 제품이 제조사마다 여러
+// 행으로 들어 있어서, 합친 뒤에도 결과 수를 채우려면 더 뽑아야 한다.
+const RANK_OVERFETCH = 3;
 // 검색어 길이 상한. 누구나 부를 수 있는 함수라, 수만 자짜리 검색어로 CPU를
 // 붙잡아 두지 못하게 한다(정상 검색어는 길어야 수십 자).
 const MAX_QUERY_LENGTH = 100;
@@ -127,10 +131,7 @@ function sanitizeItemForDisplay(item) {
       sanitized[key] = cleanDisplayText(sanitized[key]);
     }
   }
-  sanitized.BRAND_DISPLAY = brandDisplayNameOf({
-    foodName: foodNameOf(item),
-    makerNm: makerNameOf(item),
-  });
+  sanitized.BRAND_DISPLAY = brandDisplayOf(item);
   return sanitized;
 }
 
@@ -140,6 +141,36 @@ function itemDedupeKey(row) {
   return `nm:${stripForMatch(foodNameOf(row))}::${stripForMatch(
     makerNameOf(row)
   )}`;
+}
+
+// 내용으로 같은 식품인지 볼 때 빼는 필드. 이름은 따로 정리해서 비교한다.
+const PRODUCT_KEY_SKIPPED_FIELDS = new Set(["FOOD_CD", "MAKER_NM", "FOOD_NM_KR"]);
+
+/**
+ * 제조사만 다르고 내용이 같은 행(같은 제품을 여러 공장이 위탁 생산해
+ * 제조사마다 따로 등록된 경우 등)을 묶는 기준.
+ * - 식품코드·제조사를 뺀 모든 필드가 같아야 한다. 그러면 앱에서는 브랜드
+ *   말고는 구별되지 않는 같은 음식이다.
+ * - 이름은 앱이 보여 주는 표시 이름(cleanDisplayText)을 그대로 비교한다.
+ *   마이 식단이 같은 음식을 가리는 기준(MyDietItem.sameFood)도 표시
+ *   이름 완전 일치라서, 이보다 느슨하게(특수문자·대소문자 무시) 묶으면
+ *   별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
+ * - 빈 값과 없는 필드는 같게 본다.
+ */
+function productDedupeKey(row) {
+  const fields = Object.keys(row)
+    .filter((key) => !PRODUCT_KEY_SKIPPED_FIELDS.has(key))
+    .map((key) => [key, String(row[key] ?? "").trim()])
+    .filter(([, value]) => value !== "")
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return JSON.stringify([cleanDisplayText(foodNameOf(row)), fields]);
+}
+
+function brandDisplayOf(row) {
+  return brandDisplayNameOf({
+    foodName: foodNameOf(row),
+    makerNm: makerNameOf(row),
+  });
 }
 
 /**
@@ -388,16 +419,37 @@ function findRawVariantCandidates(rawVariant, originalQuery) {
   return varieties;
 }
 
-function dedupeItems(items) {
-  const out = [];
-  const seen = new Set();
-  for (const item of items) {
-    const key = itemDedupeKey(item);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(item);
-  }
-  return out;
+/**
+ * 같은 식품을 한 번만 남긴다. 아래 둘 중 하나라도 겹치면 같은 식품이다.
+ * - 식품코드: 고정 항목은 이름을 검색어로 바꿔 보여 주므로 내용으로는
+ *   원래 행과 겹치지 않는다. 같은 행이 순위 결과에 또 나오면 코드로 거른다.
+ * - 내용(productDedupeKey): 제조사만 다른 같은 제품.
+ * 묶음은 먼저 나온 행의 자리에 남는다. 그 행이 브랜드를 보여 주지 않는
+ * 행(공장·위탁 제조사)이면, 묶음 안에서 브랜드를 보여 주는 첫 행으로
+ * 바꾼다. 앞쪽 pinnedCount개(고정 항목)는 바꾸지 않는다.
+ */
+function dedupeItems(items, pinnedCount = 0) {
+  const kept = [];
+  const slotByKey = new Map();
+  items.forEach((item, i) => {
+    const keys = [itemDedupeKey(item), `pd:${productDedupeKey(item)}`];
+    const slot = keys
+      .map((key) => slotByKey.get(key))
+      .find((s) => s !== undefined);
+    if (slot === undefined) {
+      for (const key of keys) slotByKey.set(key, kept.length);
+      kept.push({ item, pinned: i < pinnedCount, brand: null });
+      return;
+    }
+    for (const key of keys) if (!slotByKey.has(key)) slotByKey.set(key, slot);
+    const entry = kept[slot];
+    if (entry.pinned) return;
+    entry.brand ??= brandDisplayOf(entry.item);
+    if (entry.brand) return;
+    const brand = brandDisplayOf(item);
+    if (brand) Object.assign(entry, { item, brand });
+  });
+  return kept.map((entry) => entry.item);
 }
 
 
@@ -421,17 +473,17 @@ function searchFoodItems(query) {
     findRawFoodOverrideItem(override, query),
     ...findRawVariantCandidates(rawVariant, query),
   ].filter(Boolean);
-  // 고정 항목이 순위 결과와 겹쳐 빠질 수 있으니 그만큼 넉넉히 뽑는다.
-  const ranked = rankFoodsByName(query, MAX_RESULT_ITEMS + pinned.length);
-  return pinItemsFirst(pinned, ranked);
-}
-
-/** pinned 항목을 ranked 앞에 두고, 같은 식품은 한 번만 남긴다. */
-function pinItemsFirst(pinned, ranked) {
-  return dedupeItems([...pinned, ...ranked]).slice(
-    0,
-    MAX_RESULT_ITEMS
-  );
+  // 같은 식품을 합치면 수가 줄어드니, 합친 뒤에도 결과 수를 채우도록
+  // 넉넉히 뽑는다. 그래도 모자라면 더 크게 다시 뽑는다. 뽑힌 수가 limit보다
+  // 적으면 맞는 행을 다 본 것이다.
+  const wanted = MAX_RESULT_ITEMS + pinned.length;
+  for (let limit = wanted * RANK_OVERFETCH; ; limit *= 4) {
+    const ranked = rankFoodsByName(query, limit);
+    const items = dedupeItems([...pinned, ...ranked], pinned.length);
+    if (items.length >= MAX_RESULT_ITEMS || ranked.length < limit) {
+      return items.slice(0, MAX_RESULT_ITEMS);
+    }
+  }
 }
 
 exports.searchFood = functions
@@ -439,6 +491,26 @@ exports.searchFood = functions
   // 식품 데이터 전체(약 35만 건)를 메모리에 올리므로 기본 256MB로는 부족하다.
   .runWith({ memory: "512MB" })
   .https.onCall(async (data) => {
+  // 미리 깨우기: 앱이 켜질 때와 검색 화면에 들어올 때 앱이 보낸다. 검색은
+  // 하지 않고 데이터만 메모리에 올려, 뒤이은 첫 검색이 적재를 기다리지
+  // 않게 한다. 이미 올라와 있으면 바로 끝난다.
+  if (data?.warmup === true) {
+    const warmupStart = Date.now();
+    try {
+      loadDataset();
+    } catch (error) {
+      console.error("[search] 식품 데이터 적재 실패(미리 깨우기):", error);
+      throw new functions.https.HttpsError(
+        "unavailable",
+        "식품 정보를 불러오지 못했습니다."
+      );
+    }
+    console.log("[timing] searchFood 미리 깨우기", {
+      totalMs: Date.now() - warmupStart,
+    });
+    return { warmed: true };
+  }
+
   const query = (
     data?.query ??
     data?.searchQuery ??
