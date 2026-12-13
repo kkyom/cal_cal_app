@@ -141,7 +141,12 @@ class _SignedInGateState extends State<_SignedInGate> {
 
     // SubscriptionService.start(); // 결제 비활성화
 
-    // 알림 재등록은 실패해도 앱 진입을 막지 않는다.
+    // 알림 재등록은 기다리지 않는다. iOS 는 APNs 토큰을 최대 5초 기다리므로
+    // await 하면 그동안 첫 화면이 막힌다. 실패해도 진입과 상관없다.
+    unawaited(_resyncNotifications());
+  }
+
+  Future<void> _resyncNotifications() async {
     try {
       // 하루 기록 리마인더가 켜져 있으면, 재설치 등으로 토큰이 비어 있을 수 있으니
       // 이 기기의 FCM 토큰을 다시 등록해둔다(서버가 그날 기록 여부를 판단해 발송).

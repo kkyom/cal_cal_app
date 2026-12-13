@@ -179,6 +179,14 @@ class FirestoreService {
     final hasAuthNickname =
         authNickname != null && authNickname.isNotEmpty;
 
+    // 식사 기록·구독 정보는 사용자 문서를 기다릴 필요가 없다(보안 규칙은 uid 만
+    // 본다). 차례로 읽으면 서버 왕복이 세 번 쌓여 첫 화면이 그만큼 늦어지므로,
+    // 먼저 보내 두고 사용자 문서를 처리한 뒤 결과를 받는다. ignore() 는 사용자
+    // 문서 단계가 먼저 실패해 아래 await 까지 못 갈 때 이 둘의 오류가 "처리 안 된
+    // 오류"로 따로 보고되지 않게 할 뿐, 아래 await 은 오류를 그대로 받는다.
+    final mealsRead = ref.collection('meals').get()..ignore();
+    final subRead = _subscriptionRef(uid).get()..ignore();
+
     final snap = await _getUserDocResilient(ref);
     if (!snap.exists) {
       final created = <String, dynamic>{
@@ -210,14 +218,14 @@ class FirestoreService {
       }
     }
 
-    final mealsSnap = await ref.collection('meals').get();
+    final mealsSnap = await mealsRead;
     for (final doc in mealsSnap.docs) {
       _mealsCache[doc.id] = _decodeMeals(doc.data());
       final goalKcal = _decodeGoalKcal(doc.data());
       if (goalKcal != null) _goalKcalCache[doc.id] = goalKcal;
     }
 
-    final subSnap = await _subscriptionRef(uid).get();
+    final subSnap = await subRead;
     _subscriptionDoc = subSnap.data() ?? {};
 
     await _applyPendingImport(uid, ref);

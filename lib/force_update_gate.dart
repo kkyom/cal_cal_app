@@ -63,11 +63,18 @@ class ForceUpdateService {
     }();
   }
 
-  /// 업데이트가 필요하면 정보를, 아니면 null 을 돌려준다.
+  /// 서버에서 새 값을 받아(최대 6초) 판단한다. 업데이트가 필요하면 정보를,
+  /// 아니면 null 을 돌려준다.
   ///
   /// 가져오기에 실패하면 마지막으로 받아 둔 값으로 판단하고, 그것도 없으면
   /// 앱을 막지 않는다(Remote Config 장애로 모든 사용자가 갇히지 않게).
-  static Future<ForceUpdateInfo?> check() async {
+  static Future<ForceUpdateInfo?> check() => _check(fetch: true);
+
+  /// 네트워크를 기다리지 않고, 기기에 받아 둔 값만으로 바로 판단한다. 앱을 켤
+  /// 때 첫 화면을 막지 않으려고 쓴다. 새 값은 [check]가 뒤에서 받는다.
+  static Future<ForceUpdateInfo?> checkCached() => _check(fetch: false);
+
+  static Future<ForceUpdateInfo?> _check({required bool fetch}) async {
     if (kIsWeb) return null;
     final String minKey;
     final String urlKey;
@@ -86,10 +93,15 @@ class ForceUpdateService {
       final rc = FirebaseRemoteConfig.instance;
       try {
         await _ensureSetup(rc);
-        await rc.fetchAndActivate().timeout(const Duration(seconds: 6));
+        if (fetch) {
+          await rc.fetchAndActivate().timeout(const Duration(seconds: 6));
+        } else {
+          // 지난번에 받아 두고 아직 적용하지 않은 값이 있으면 적용한다(기기 안 작업).
+          await rc.activate();
+        }
       } catch (e) {
         _setup = null;
-        debugPrint('강제 업데이트: Remote Config 가져오기 실패(저장된 값 사용): $e');
+        debugPrint('강제 업데이트: Remote Config 준비 실패(저장된 값 사용): $e');
       }
 
       final minVersion = rc.getString(minKey).trim();
@@ -137,7 +149,10 @@ bool isVersionLower(String current, String minimum) {
 
 /// 최소 버전보다 낮은 앱이면 본문 대신 업데이트 화면을 보여 준다.
 ///
-/// 앱을 켤 때와 백그라운드에서 돌아올 때마다 확인한다.
+/// 앱을 켤 때는 기기에 받아 둔 값으로 바로 판단해 들여보내고(첫 화면을
+/// 네트워크로 막지 않는다), 이어서 서버 값을 받아 다시 판단한다. 최소 버전을
+/// 막 올린 직후라면 그때 업데이트 화면으로 바뀐다. 백그라운드에서 돌아올
+/// 때마다 서버 값으로 다시 확인한다.
 class ForceUpdateGate extends StatefulWidget {
   const ForceUpdateGate({super.key, required this.child});
 
@@ -157,7 +172,17 @@ class _ForceUpdateGateState extends State<ForceUpdateGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _check();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final cached = await ForceUpdateService.checkCached();
+    if (!mounted) return;
+    setState(() {
+      _update = cached;
+      _checking = false;
+    });
+    await _check();
   }
 
   @override
