@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 식약처 식품영양성분DB 전체를 API로 내려받아 searchFood가 번들로 쓰는
- * 데이터 파일(functions/data/foods.json.gz)을 만든다. 의존성 없음(Node 18+).
+ * 데이터 파일(functions/data/foods.bin.gz)을 만든다. 의존성 없음(Node 18+).
  *
  * 사용법 (저장소 루트에서):
  *   FOOD_API_KEY=... node tool/food_dataset/dump.js
@@ -9,7 +9,7 @@
  * 옵션:
  *   --concurrency=N   동시 요청 수 (기본 4)
  *   --max-pages=N     앞 N페이지만 받아 보는 시험 실행. 결과는 캐시 폴더의
- *                     partial-foods.json.gz에만 쓰고 배포용 파일은 건드리지 않는다.
+ *                     partial-foods.bin.gz에만 쓰고 배포용 파일은 건드리지 않는다.
  *   --build-only      내려받기 없이 캐시에 있는 페이지로 출력 파일만 다시 만든다.
  *
  * 동작:
@@ -26,13 +26,21 @@ const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
 
+// 형식 번호·구분 문자·이름 정규화는 읽는 쪽(서버)과 반드시 같아야 하므로
+// 로더에서 가져다 쓴다. 로더는 Node 내장 모듈만 쓴다.
+const {
+  DATA_PATH: OUTPUT_PATH,
+  FORMAT_VERSION,
+  VALUE_SEPARATOR,
+  stripForMatch,
+} = require("../../functions/food-dataset.js");
+
 const BASE_URL =
   process.env.FOOD_API_BASE_URL ||
   "https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02";
 const ROWS_PER_PAGE = 100;
 const TIMEOUT_MS = 30000;
 const MAX_ATTEMPTS = 5;
-const FORMAT_VERSION = 2;
 
 // FoodItem.fromApiRow(앱)와 랭킹·중복 제거(서버)가 실제로 읽는 필드.
 const OUTPUT_FIELDS = [
@@ -49,9 +57,9 @@ const OUTPUT_FIELDS = [
   "AMT_NUM8", // 식이섬유
 ];
 
-// 사전으로 바꾸지 않고 항상 값 배열로 쓰는 열. 로더가 이 두 열을 통째로
-// 훑으므로, 고유값 비율이 어떻게 변하든 형식이 바뀌면 안 된다.
-const PLAIN_FIELDS = new Set(["FOOD_CD", "FOOD_NM_KR"]);
+// 사전으로 바꾸지 않고 항상 글 한 덩어리로 쓰는 열. 로더가 이 두 열을
+// 글 열로 읽으므로, 고유값 비율이 어떻게 변하든 형식이 바뀌면 안 된다.
+const TEXT_FIELDS = new Set(["FOOD_CD", "FOOD_NM_KR"]);
 
 // 천 단위 쉼표를 떼어 낼 수치 열. 원본은 1000 이상을 "1,056.000g"처럼
 // 쓰는데, 앱 파서는 쉼표를 소수점으로 읽어 1.056g으로 만든다(식품중량이
@@ -78,8 +86,7 @@ const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const CACHE_DIR = path.join(__dirname, ".cache");
 const PAGES_DIR = path.join(CACHE_DIR, "pages");
 const META_PATH = path.join(CACHE_DIR, "meta.json");
-const OUTPUT_PATH = path.join(REPO_ROOT, "functions", "data", "foods.json.gz");
-const PARTIAL_OUTPUT_PATH = path.join(CACHE_DIR, "partial-foods.json.gz");
+const PARTIAL_OUTPUT_PATH = path.join(CACHE_DIR, "partial-foods.bin.gz");
 
 /** 일일 한도 초과처럼 재시도해도 소용없는 오류. 받은 페이지는 캐시에 남는다. */
 class FatalApiError extends Error {}
@@ -323,6 +330,36 @@ async function download(opts) {
   return { totalCount, totalPages, lastPage };
 }
 
+/** 값들을 구분 문자로 이어 글 구역 하나로 만든다. 빈 값은 빈 문자열. */
+function textSection(values, label) {
+  const parts = new Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i] == null ? "" : values[i];
+    // 글 구역은 값을 문자열로만 담는다. 숫자 등을 조용히 문자열로 바꾸면
+    // 앱이 받는 값의 형이 예전과 달라지므로, 그런 값이 오면 멈춘다.
+    if (typeof v !== "string") {
+      throw new Error(`${label} 값이 문자열이 아닙니다(${i}번째 행: ${typeof v}).`);
+    }
+    if (v.includes(VALUE_SEPARATOR)) {
+      throw new Error(`${label} 값에 구분 문자(NUL)가 들어 있습니다(${i}번째 행).`);
+    }
+    parts[i] = v;
+  }
+  return Buffer.from(parts.join(VALUE_SEPARATOR), "utf8");
+}
+
+/** 사전 번호를 담을 수 있는 가장 좁은 폭(1·2·4바이트, 리틀 엔디언)으로 쓴다. */
+function indexSection(idx, dictLength) {
+  const width = dictLength <= 0x100 ? 1 : dictLength <= 0x10000 ? 2 : 4;
+  const buf = Buffer.alloc(idx.length * width);
+  for (let i = 0; i < idx.length; i++) {
+    if (width === 1) buf[i] = idx[i];
+    else if (width === 2) buf.writeUInt16LE(idx[i], i * 2);
+    else buf.writeUInt32LE(idx[i], i * 4);
+  }
+  return buf;
+}
+
 function build({ totalCount, totalPages, lastPage }) {
   const partial = lastPage < totalPages;
   const columns = OUTPUT_FIELDS.map(() => []);
@@ -383,11 +420,14 @@ function build({ totalCount, totalPages, lastPage }) {
     );
   }
 
-  // 한 줄에 JSON 값 하나씩 쓴다. 적재할 때 열 하나씩만 파싱하고 버릴 수
-  // 있어 메모리 최대치가 낮아진다. 값 종류가 적은 열(영양 수치·기준량·
-  // 제조사)은 "사전 + 번호 배열"로 바꿔, 같은 문자열을 수십만 번 메모리에
-  // 올리지 않게 한다.
-  const lines = [];
+  if (rowCount === 0) throw new Error("쓸 행이 없습니다.");
+
+  // 머리말 한 줄 뒤에 열별 구역을 이어 붙인다(형식 설명은 로더 상단).
+  // 값 종류가 적은 열(영양 수치·기준량·제조사)은 "사전 + 번호"로 바꿔,
+  // 같은 문자열을 수십만 번 메모리에 올리지 않게 한다. 나머지는 글 한
+  // 덩어리로 써서, 적재할 때 행마다 문자열을 만들지 않게 한다.
+  const sections = [];
+  const sizes = [];
   const encodings = columns.map((col, f) => {
     const dict = [];
     const indexOf = new Map();
@@ -401,13 +441,25 @@ function build({ totalCount, totalPages, lastPage }) {
       }
       idx[i] = n;
     }
-    if (PLAIN_FIELDS.has(OUTPUT_FIELDS[f]) || dict.length > col.length / 2) {
-      lines.push(JSON.stringify(col));
-      return "plain";
+    if (TEXT_FIELDS.has(OUTPUT_FIELDS[f]) || dict.length > col.length / 2) {
+      const text = textSection(col, OUTPUT_FIELDS[f]);
+      sections.push(text);
+      sizes.push([text.length]);
+      return "text";
     }
-    lines.push(JSON.stringify(dict), JSON.stringify(idx));
+    const dictJson = Buffer.from(JSON.stringify(dict), "utf8");
+    const idxBytes = indexSection(idx, dict.length);
+    sections.push(dictJson, idxBytes);
+    sizes.push([dictJson.length, idxBytes.length]);
     return "dict";
   });
+  // 검색은 정규화한 이름끼리 비교한다. 34만 건을 인스턴스가 뜰 때마다
+  // 정규화하지 않도록 여기서 한 번 계산해 파일에 넣는다.
+  const normNames = textSection(
+    columns[OUTPUT_FIELDS.indexOf("FOOD_NM_KR")].map(stripForMatch),
+    "비교용 이름"
+  );
+  sections.push(normNames);
   const header = {
     formatVersion: FORMAT_VERSION,
     generatedAt: new Date().toISOString(),
@@ -417,9 +469,14 @@ function build({ totalCount, totalPages, lastPage }) {
     excludedTestRows: excludedTest,
     fields: OUTPUT_FIELDS,
     encodings,
+    sizes,
+    normNameBytes: normNames.length,
   };
-  const json = [JSON.stringify(header), ...lines].join("\n") + "\n";
-  const gz = zlib.gzipSync(json, { level: 9 });
+  const raw = Buffer.concat([
+    Buffer.from(JSON.stringify(header) + "\n", "utf8"),
+    ...sections,
+  ]);
+  const gz = zlib.gzipSync(raw, { level: 9 });
   const outPath = partial ? PARTIAL_OUTPUT_PATH : OUTPUT_PATH;
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   writeFileAtomic(outPath, gz);
@@ -428,7 +485,7 @@ function build({ totalCount, totalPages, lastPage }) {
   console.log(`\n=== 데이터 파일 생성 ${partial ? "(시험 실행: 일부 페이지만)" : "완료"} ===`);
   console.log(`파일      : ${path.relative(REPO_ROOT, outPath)}`);
   console.log(`행 수     : ${rowCount.toLocaleString()}건 (API totalCount ${totalCount.toLocaleString()}건)`);
-  console.log(`크기      : gzip ${mb(gz.length)} MB / 압축 전 ${mb(Buffer.byteLength(json))} MB`);
+  console.log(`크기      : gzip ${mb(gz.length)} MB / 압축 전 ${mb(raw.length)} MB`);
   console.log(`중복 제거 : ${duplicates.toLocaleString()}건 (같은 FOOD_CD)`);
   console.log(`시험 행 제외 : ${excludedTest.toLocaleString()}건 (제조사 "${TEST_MAKER_NAME}")`);
   console.log(`천 단위 쉼표 제거 : ${commaFixed.toLocaleString()}개 값`);

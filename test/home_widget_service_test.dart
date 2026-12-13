@@ -1,3 +1,4 @@
+import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/home_widget_service.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +81,46 @@ void main() {
       expect(s.overKcal, 430);
     });
 
+    test('음식이 없는 끼니만 있으면 기록 전이고, 한마디는 그 상태의 후보 1이다', () {
+      final s = snapshot([MealEntry(name: '아침', isFixed: true)]);
+      expect(s.hasRecord, isFalse);
+      expect(s.flameState, FlameState.beforeRecord);
+      expect(s.flameLine, flameBubbleCopies[FlameState.beforeRecord]!.first);
+    });
+
+    test('불꽃이 상태는 대시보드처럼 음식별 kcal 합으로 고른다', () {
+      // 숫자(탄단지 환산)는 40kcal 이지만 kcalOverride 합 999kcal 은
+      // 목표 2020 의 40%(808) 이상이라 "자라는 중"이다.
+      final s = snapshot([
+        MealEntry(
+          name: '간식',
+          foods: const [
+            FoodRecord(
+              name: '열량만 있는 음식',
+              carb: 10,
+              protein: 0,
+              fat: 0,
+              kcalOverride: 999,
+            ),
+          ],
+        ),
+      ]);
+      expect(s.intakeKcal, 40);
+      expect(s.hasRecord, isTrue);
+      expect(s.flameState, FlameState.growing);
+    });
+
+    test('목표 +100 을 넘으면 넘음 상태다', () {
+      final s = snapshot([
+        MealEntry(
+          name: '저녁',
+          foods: const [FoodRecord(name: '뷔페', carb: 400, protein: 100, fat: 50)],
+        ),
+      ]);
+      expect(s.flameState, FlameState.over);
+      expect(s.flameLine, flameBubbleCopies[FlameState.over]!.first);
+    });
+
     test('위젯 데이터 키·값이 Swift 쪽에서 읽는 형태로 들어간다', () {
       final data = snapshot(const []).toWidgetData();
       expect(data[HomeWidgetKeys.signedIn], true);
@@ -87,6 +128,10 @@ void main() {
       expect(data[HomeWidgetKeys.goalKcal], isA<int>());
       expect(data[HomeWidgetKeys.remainKcal], isA<int>());
       expect(data[HomeWidgetKeys.carbGoal], isA<double>());
+      expect(data[HomeWidgetKeys.hasRecord], false);
+      // Swift `FlameMood(rawValue:)` 가 읽는 이름.
+      expect(data[HomeWidgetKeys.flameState], 'beforeRecord');
+      expect(data[HomeWidgetKeys.flameLine], isA<String>());
     });
   });
 
