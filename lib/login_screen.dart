@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'analytics_service.dart';
+import 'app_identity.dart';
 import 'auth_service.dart';
 import 'service_consent.dart';
 import 'theme/theme.dart';
@@ -86,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          '칼캘\n칼로리 캘린더',
+                          '$appName\n$appTagline',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: AppFontSize.display,

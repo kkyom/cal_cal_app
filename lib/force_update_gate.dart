@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_identity.dart';
 import 'widgets/widgets.dart';
 import 'theme/theme.dart';
 
@@ -283,7 +284,7 @@ class ForceUpdateScreen extends StatelessWidget {
       }
     }
     if (!opened && context.mounted) {
-      showAppToast(context, '스토어에서 \'칼캘\'을 검색해 업데이트해 주세요');
+      showAppToast(context, '스토어에서 \'$appName\'을 검색해 업데이트해 주세요');
     }
   }
 

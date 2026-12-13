@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'app_identity.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
-
-const String _appName = '칼캘';
 
 /// 설정 > 앱 정보. 버전 정보와 오픈소스 라이선스를 보여준다.
 class AppInfoScreen extends StatefulWidget {
@@ -66,7 +65,7 @@ class _AppInfoScreenState extends State<AppInfoScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => showLicensePage(
                 context: context,
-                applicationName: _appName,
+                applicationName: appName,
                 applicationVersion: _version,
               ),
             ),
