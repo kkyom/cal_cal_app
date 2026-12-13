@@ -114,7 +114,9 @@ firebase deploy --only firestore:rules,firestore:indexes
 ```
 
 `functions/data/foods.json.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
-없으면 음식 검색이 `unavailable` 오류를 냅니다.
+없거나 깨져 있으면 음식 검색이 전부 `unavailable` 오류를 내므로, 함수 배포 전에
+`tool/food_dataset/check.js`가 자동으로 돌아 파일을 점검합니다(CI에서도 같은 점검).
+이 파일을 Git LFS로 옮기면 포인터 파일이 배포되어 같은 장애가 납니다.
 
 ### 음식 데이터 갱신
 
@@ -126,11 +128,15 @@ FOOD_API_KEY=... node tool/food_dataset/dump.js
 firebase deploy --only functions:searchFood
 ```
 
-- 중간에 끊기면 같은 명령으로 이어받습니다.
+- 중간에 끊기면 같은 명령으로 이어받습니다. 단, 처음 받기 시작한 지 하루가
+  지나면 이어받지 않습니다(그사이 바뀐 원본과 섞이지 않게).
 - 받은 원본은 `tool/food_dataset/.cache/`(git 제외)에 남습니다. 응답에 넣을
   필드를 바꿀 때는 `dump.js`의 `OUTPUT_FIELDS`를 고치고 `--build-only`로
   파일만 다시 만들면 됩니다.
-- 원본 DB가 갱신돼 전체 건수가 달라졌으면 캐시 폴더를 지우고 처음부터 받습니다.
+- 전체 건수가 달라졌거나 중복 행이 나오면 스크립트가 멈추고 배포용 파일을
+  건드리지 않습니다. 캐시 폴더를 지우고 처음부터 받습니다.
+- 파일을 만들 때 손보는 것은 두 가지뿐입니다: 제조사가 "테스트"인 시험 행 제외,
+  수치의 천 단위 쉼표 제거("1,056.000g" → "1056.000g"). 나머지 값은 원본 그대로입니다.
 
 ## 커밋 메시지
 
