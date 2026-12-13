@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show PictureRecorder, Tristate;
 
 import 'package:cal_cal_app/firestore_service.dart';
@@ -512,6 +513,362 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(tester.getSize(find.byType(FlameMark).first), Size.square(size));
+      }
+    });
+  });
+
+  group('불꽃이 전환(기록 직후 연출)', () {
+    FlameMascotLook look(FlameState s, FlameOverPose pose) =>
+        FlameMascotLook.of(s, overPose: pose);
+
+    FlameMascotMorph morph(
+      FlameState a,
+      FlameState b,
+      FlameOverPose pose, {
+      FlameMascotMotion motion = FlameMascotMotion.grow,
+    }) => FlameMascotMorph(
+      from: look(a, pose),
+      to: look(b, pose),
+      // 상태가 그대로면 대시보드처럼 꿀꺽으로 둔다.
+      motion: a == b ? FlameMascotMotion.gulp : motion,
+    );
+
+    Future<Uint8List> pixels(CustomPainter painter, Size size) async {
+      final recorder = PictureRecorder();
+      painter.paint(Canvas(recorder), size);
+      final image = await recorder.endRecording().toImage(
+        size.width.ceil(),
+        size.height.ceil(),
+      );
+      final data = await image.toByteData();
+      return data!.buffer.asUint8List();
+    }
+
+    test('모든 상태 쌍 × 넘음 세 모양 × 세 움직임을 진행 0~1 내내 예외 없이 그린다', () {
+      for (final pose in FlameOverPose.values) {
+        for (final motion in FlameMascotMotion.values) {
+          for (final a in FlameState.values) {
+            for (final b in FlameState.values) {
+              final m = FlameMascotMorph(
+                from: look(a, pose),
+                to: look(b, pose),
+                motion: motion,
+              );
+              for (var i = 0; i <= 40; i++) {
+                final t = i / 40;
+                for (final size in const [Size(136, 120), Size(18, 16)]) {
+                  FlameMascotLookPainter(
+                    m.lookAt(t),
+                  ).paint(Canvas(PictureRecorder()), size);
+                  FlameSparksPainter(
+                    m.sparksAt(t),
+                  ).paint(Canvas(PictureRecorder()), size);
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    testWidgets('상태 쌍 × 세 모양 × 진행 0·¼·½·¾·1 × 여러 크기: 위젯으로도 예외 없이, 비율 그대로', (
+      tester,
+    ) async {
+      for (final pose in FlameOverPose.values) {
+        for (final h in const [16.0, 59.4, 120.0]) {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: Wrap(
+                  children: [
+                    for (final a in FlameState.values)
+                      for (final b in FlameState.values)
+                        for (final p in const [0.0, 0.25, 0.5, 0.75, 1.0])
+                          FlameMascotMorphView(
+                            morph: morph(a, b, pose),
+                            progress: p,
+                            height: h,
+                          ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final size = tester.getSize(find.byType(FlameMascotMorphView).first);
+          expect(size.height, closeTo(h, 0.01));
+          expect(size.width / size.height, closeTo(136 / 120, 0.001));
+        }
+      }
+    });
+
+    testWidgets('진행 0 은 이전 정지 그림, 다 닿으면 새 정지 그림 그대로', (tester) async {
+      for (final pose in FlameOverPose.values) {
+        for (final a in FlameState.values) {
+          for (final b in FlameState.values) {
+            for (final (p, expected) in [(0.0, a), (1.0, b)]) {
+              await tester.pumpWidget(
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Center(
+                    child: FlameMascotMorphView(
+                      morph: morph(a, b, pose),
+                      progress: p,
+                      height: 59.4,
+                    ),
+                  ),
+                ),
+              );
+              final paint = tester.widget<CustomPaint>(
+                find.descendant(
+                  of: find.byType(FlameMascotMorphView),
+                  matching: find.byType(CustomPaint),
+                ),
+              );
+              final painter = paint.painter! as FlameMascotPainter;
+              expect(painter.state, expected, reason: '$a → $b, $p');
+              if (expected == FlameState.over) {
+                expect(painter.overPose, pose);
+              }
+              expect(paint.foregroundPainter, isNull);
+            }
+          }
+        }
+      }
+    });
+
+    test('정지 장면을 보간 그림으로 그려도 정지 그림과 같은 픽셀', () async {
+      for (final pose in FlameOverPose.values) {
+        for (final s in FlameState.values) {
+          for (final size in const [Size(136, 120), Size(272, 240)]) {
+            final still = await pixels(
+              FlameMascotPainter(s, overPose: pose),
+              size,
+            );
+            final looked = await pixels(
+              FlameMascotLookPainter(look(s, pose)),
+              size,
+            );
+            expect(looked, still, reason: '$s / $pose / $size');
+          }
+        }
+      }
+    });
+
+    test('시작 직후와 끝 직전은 정지 그림과 거의 같다(튀지 않는다)', () async {
+      const size = Size(136, 120);
+      for (final pose in FlameOverPose.values) {
+        for (final a in FlameState.values) {
+          for (final b in FlameState.values) {
+            final m = morph(a, b, pose);
+            final settle =
+                m.settledAt.inMicroseconds / m.duration.inMicroseconds;
+            for (final (t, s) in [(0.002, a), (settle - 0.002, b)]) {
+              final moving = await pixels(
+                FlameMascotLookPainter(m.lookAt(t)),
+                size,
+              );
+              final still = await pixels(
+                FlameMascotPainter(s, overPose: pose),
+                size,
+              );
+              var differ = 0;
+              for (var i = 0; i < still.length; i += 4) {
+                var d = 0;
+                for (var c = 0; c < 4; c++) {
+                  d = math.max(d, (moving[i + c] - still[i + c]).abs());
+                }
+                if (d > 64) differ++;
+              }
+              // 136×120 중 1% 미만만 눈에 띄게 다르다.
+              expect(
+                differ,
+                lessThan(136 * 120 ~/ 100),
+                reason: '$a → $b / $pose / t=$t',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    group('불티', () {
+      // 깃발 꽂힘 850, 불티 550, 전체 1400.
+      double progressFor(double sparks) => (850 + 550 * sparks) / 1400;
+
+      test('달성이 되는 전체 연출만 불티가 있다', () {
+        for (final pose in FlameOverPose.values) {
+          for (final a in FlameState.values) {
+            for (final b in FlameState.values) {
+              for (final motion in FlameMascotMotion.values) {
+                final m = FlameMascotMorph(
+                  from: look(a, pose),
+                  to: look(b, pose),
+                  motion: motion,
+                );
+                final expected =
+                    motion == FlameMascotMotion.grow &&
+                    a != FlameState.reached &&
+                    b == FlameState.reached;
+                expect(m.sparks, expected, reason: '$a → $b / $motion');
+                if (!expected) {
+                  for (var i = 0; i <= 20; i++) {
+                    expect(m.sparksAt(i / 20), 0);
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      test('불티가 끝나는 때까지가 전환 길이다', () {
+        final m = morph(
+          FlameState.growing,
+          FlameState.reached,
+          FlameOverPose.tilted,
+        );
+        expect(m.settledAt, const Duration(milliseconds: 850));
+        expect(m.duration, const Duration(milliseconds: 1400));
+        expect(m.sparksAt(progressFor(0)), closeTo(0, 1e-9));
+        expect(m.sparksAt(progressFor(0.5)), closeTo(0.5, 1e-9));
+        expect(m.sparksAt(1), 1);
+      });
+
+      testWidgets('불티 0.1·0.5·0.9 를 예외 없이 그리고, 끝나면 불티 없는 정지 그림', (
+        tester,
+      ) async {
+        for (final from in [
+          FlameState.beforeRecord,
+          FlameState.missedYesterday,
+          FlameState.started,
+          FlameState.growing,
+          FlameState.over,
+        ]) {
+          final m = morph(from, FlameState.reached, FlameOverPose.tilted);
+          for (final s in const [0.1, 0.5, 0.9]) {
+            for (final h in const [16.0, 59.4, 120.0]) {
+              await tester.pumpWidget(
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Center(
+                    child: FlameMascotMorphView(
+                      morph: m,
+                      progress: progressFor(s),
+                      height: h,
+                    ),
+                  ),
+                ),
+              );
+              expect(tester.takeException(), isNull);
+              final paint = tester.widget<CustomPaint>(
+                find.descendant(
+                  of: find.byType(FlameMascotMorphView),
+                  matching: find.byType(CustomPaint),
+                ),
+              );
+              // 불꽃이는 이미 달성 정지 그림이고, 불티만 위에 얹힌다.
+              expect(
+                (paint.painter! as FlameMascotPainter).state,
+                FlameState.reached,
+              );
+              final sparks = paint.foregroundPainter! as FlameSparksPainter;
+              expect(sparks.progress, closeTo(s, 1e-9));
+              expect(
+                tester.getSize(find.byType(FlameMascotMorphView)).height,
+                closeTo(h, 0.01),
+              );
+            }
+          }
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: FlameMascotMorphView(
+                  morph: m,
+                  progress: 1,
+                  height: 59.4,
+                ),
+              ),
+            ),
+          );
+          final paint = tester.widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(FlameMascotMorphView),
+              matching: find.byType(CustomPaint),
+            ),
+          );
+          expect(paint.foregroundPainter, isNull);
+          expect(
+            (paint.painter! as FlameMascotPainter).state,
+            FlameState.reached,
+          );
+        }
+      });
+
+      test('불티는 상자 위로 넘쳐 그리고, 시작·끝에는 아무것도 그리지 않는다', () async {
+        // 상자(136×120) 위에 120 여백을 두고 그려, 상자 밖에 칠해진 곳을 센다.
+        Future<(int above, int total)> painted(double p) async {
+          final recorder = PictureRecorder();
+          final canvas = Canvas(recorder)..translate(0, 120);
+          FlameSparksPainter(p).paint(canvas, const Size(136, 120));
+          final image = await recorder.endRecording().toImage(136, 240);
+          final data = (await image.toByteData())!.buffer.asUint8List();
+          var above = 0;
+          var total = 0;
+          for (var i = 3; i < data.length; i += 4) {
+            if (data[i] == 0) continue;
+            total++;
+            if ((i ~/ 4) ~/ 136 < 120) above++;
+          }
+          return (above, total);
+        }
+
+        expect(await painted(0), (0, 0));
+        expect(await painted(1), (0, 0));
+        for (final p in const [0.1, 0.5, 0.9]) {
+          final (above, total) = await painted(p);
+          expect(total, greaterThan(0), reason: '$p');
+          if (p >= 0.5) expect(above, greaterThan(0), reason: '$p');
+        }
+      });
+    });
+
+    testWidgets('주간 칸 표시 전환 5×5 × 진행값(넘침 포함)을 예외 없이, 크기 그대로', (tester) async {
+      for (final pop in const [true, false]) {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: Wrap(
+                children: [
+                  for (final from in FlameMarkKind.values)
+                    for (final to in FlameMarkKind.values)
+                      for (final p in const [0.0, 0.3, 0.5, 0.8, 1.0])
+                        FlameMarkRing(
+                          kind: to,
+                          isToday: true,
+                          from: from,
+                          progress: p,
+                          pop: pop,
+                        ),
+                  for (final from in FlameMarkKind.values)
+                    for (final to in FlameMarkKind.values)
+                      // 넘쳤다 돌아오는 곡선의 1 넘는 값.
+                      FlameMark(kind: to, from: from, progress: 1.1),
+                ],
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        for (final e in find.byType(FlameMarkRing).evaluate()) {
+          expect(
+            tester.getSize(find.byWidget(e.widget)),
+            const Size.square(AppSizes.flameMarkRing),
+          );
+        }
       }
     });
   });

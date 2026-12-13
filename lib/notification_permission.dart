@@ -47,8 +47,14 @@ class NotificationPermission {
   static const MethodChannel _settingsChannel =
       MethodChannel('cal_cal_app/system_settings');
 
+  /// 테스트에서 [check]가 답할 기기 권한 상태. null 이면 실제 기기 상태를 읽는다.
+  @visibleForTesting
+  static NotificationPermissionState? debugState;
+
   /// 지금 상태만 읽는다. 권한 창을 띄우지 않는다.
   static Future<NotificationPermissionState> check() async {
+    final debug = debugState;
+    if (debug != null) return debug;
     final settings =
         await FirebaseMessaging.instance.getNotificationSettings();
     return notificationPermissionStateFrom(settings.authorizationStatus);

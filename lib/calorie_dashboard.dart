@@ -18,6 +18,7 @@ import 'record_method_sheet.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
+import 'record_reveal.dart';
 import 'reminder_permission_screen.dart';
 import 'food_photo_analysis_screen.dart';
 import 'nutrition_scan_quota.dart';
@@ -135,6 +136,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   /// 말풍선 문구 순서. 탭을 오가도 이 State 는 남아 있어 앱이 켜져 있는 동안 이어진다.
   final FlameBubbleRotation _bubbleRotation = FlameBubbleRotation();
+
+  /// 기록 직후 연출. 기록·수정·삭제 경로에서 [RecordRevealController.arm]만 부른다.
+  final RecordRevealController _reveal = RecordRevealController();
 
   StreamSubscription<void>? _syncSub;
 
@@ -366,6 +370,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       return;
     }
     final meal = _meals[index];
+    _reveal.arm();
     setState(() {
       _meals[index] = meal.copyWith(foods: [...meal.foods, ...result.foods]);
       _photoAiIntroDone = true;
@@ -387,7 +392,11 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   }
 
   /// 음식을 기록한 직후. 아직 묻지 않았다면 하루 기록 리마인더를 받을지 묻는다.
+  /// 홈이 보여 기록 직후 연출이 돌거나 곧 돌면 끝난 뒤에 묻는다(창이 불꽃이가
+  /// 바뀌는 장면을 가리지 않게). 홈이 안 보이거나 연출이 없으면 바로 묻는다.
   Future<void> _afterMealLogged() async {
+    if (!mounted) return;
+    await _reveal.whenSettled();
     if (!mounted) return;
     await maybeShowReminderPrompt(context);
   }
@@ -518,6 +527,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     final meal = _meals[index];
     // 같은 식품이 이미 있으면 섭취량을 합친다(음식 검색 화면과 같은 규칙).
     final merged = addOrMergeFood(meal.foods, record);
+    _reveal.arm();
     setState(() {
       _meals[index] = meal.copyWith(foods: merged.foods);
     });
@@ -605,6 +615,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     // 검색 화면 안의 기록(검색·직접 입력·마이 식단·영양성분표)은 경로별로
     // 그 화면이 저장 시점에 Analytics 에 남긴다.
     if (!mounted || result == null) return;
+    _reveal.arm();
     setState(() {
       _meals[index] = _meals[index].copyWith(foods: result);
     });
@@ -619,7 +630,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   /// 카드 위 "이번 주" 줄. 보고 있는 날이 든 주(일~토)를 보여주고, 연속 기록은
   /// 보고 있는 날과 관계없이 오늘 기준으로 센다. 모두 캐시에서 읽는다(로그인 때
   /// 식사 기록 전체를 읽어 두므로 Firestore 를 더 읽지 않는다).
-  Widget _buildWeekStrip() {
+  Widget _buildWeekStrip({FlameMarkTransition? markTransition}) {
     final today = DateTime.now();
     return WeekFlameStrip(
       days: sundayWeekOf(_selectedDate),
@@ -636,11 +647,13 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
         hasRecord: FirestoreService.hasRecordForDate,
       ),
       onDayTap: _goToDay,
+      markTransition: markTransition,
     );
   }
 
   /// 확정 대시보드 카드. 불꽃이 상태는 음식별 kcal 합(식사 목록·캘린더 달성
   /// 판정과 같은 기준)으로 고르고, 큰 숫자는 지금처럼 탄단지로 계산한 값을 둔다.
+  /// 위의 주간 줄과 함께 기록 직후 연출([RecordRevealHost])로 감싼다.
   Widget _buildFlameCard(
     MacroData data,
     double carb,
@@ -654,49 +667,83 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       _selectedDate.month,
       _selectedDate.day - 1,
     );
+    final hasRecord = _meals.any((m) => m.foods.isNotEmpty);
     final state = flameStateFor(
-      hasRecord: _meals.any((m) => m.foods.isNotEmpty),
+      hasRecord: hasRecord,
       intakeKcal: intakeByFood,
       goalKcal: goal,
       yesterdayHasRecord: FirestoreService.hasRecordForDate(yesterday),
     );
     final day = _selectedDate;
-    // 문구는 이 watcher 의 builder 안에서 골라야 돌아옴 표시가 같은 빌드에 반영된다.
+    final macros = [
+      MacroProgress(
+        label: '탄수화물',
+        grams: carb,
+        goalGrams: _carbGoal,
+        color: AppColors.macroCarbOnDark,
+      ),
+      MacroProgress(
+        label: '단백질',
+        grams: protein,
+        goalGrams: _proteinGoal,
+        color: AppColors.macroProteinOnDark,
+      ),
+      MacroProgress(
+        label: '지방',
+        grams: fat,
+        goalGrams: _fatGoal,
+        color: AppColors.macroFatOnDark,
+      ),
+    ];
+    // 문구는 이 watcher 의 builder 안에서 빌드마다 한 번만 골라야 돌아옴 표시가
+    // 같은 빌드에 반영된다(연출의 프레임마다 고르지 않는다).
     return HomeReturnWatcher(
       onReturn: _bubbleRotation.markReturned,
-      builder: (_) => FlameDashboardCard(
-        headerLabel: _intakeHeaderLabel(),
-        state: state,
-        bubbleText: _bubbleRotation.copyFor(
+      builder: (_) {
+        final bubbleText = _bubbleRotation.copyFor(
           day: day,
           state: state,
           priorRunLength: () =>
               flamePriorRunLengthFromCache(day, state, goalKcal: goal),
-        ),
-        intakeKcal: data.intakeKcal,
-        goalKcal: _totalKcal,
-        macros: [
-          MacroProgress(
-            label: '탄수화물',
-            grams: carb,
-            goalGrams: _carbGoal,
-            color: AppColors.macroCarbOnDark,
+        );
+        return RecordRevealHost(
+          controller: _reveal,
+          values: RecordRevealValues(
+            day: day,
+            headerLabel: _intakeHeaderLabel(),
+            intakeKcal: data.intakeKcal,
+            goalKcal: _totalKcal,
+            macros: macros,
+            state: state,
+            bubbleText: bubbleText,
+            weekMark: flameMarkKindFor(
+              achievement: FirestoreService.achievementForDate(day),
+              hasRecord: hasRecord,
+              day: day,
+              today: DateTime.now(),
+            ),
+            hasRecord: hasRecord,
           ),
-          MacroProgress(
-            label: '단백질',
-            grams: protein,
-            goalGrams: _proteinGoal,
-            color: AppColors.macroProteinOnDark,
+          builder: (context, frame) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildWeekStrip(markTransition: frame.weekMark),
+              // 시안 79:3248: 주간 줄과 카드 사이 12.
+              const SizedBox(height: AppSpacing.sm),
+              FlameDashboardCard(
+                headerLabel: _intakeHeaderLabel(),
+                state: state,
+                bubbleText: bubbleText,
+                intakeKcal: data.intakeKcal,
+                goalKcal: _totalKcal,
+                macros: macros,
+                onEditGoal: _openGoalEdit,
+                reveal: frame.card,
+              ),
+            ],
           ),
-          MacroProgress(
-            label: '지방',
-            grams: fat,
-            goalGrams: _fatGoal,
-            color: AppColors.macroFatOnDark,
-          ),
-        ],
-        onEditGoal: _openGoalEdit,
-      ),
+        );
+      },
     );
   }
 
@@ -835,10 +882,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!showFirstRecord) _buildWeekStrip(),
+                      // 목표가 있으면 주간 줄과 카드를 함께 그린다(기록 직후 연출).
+                      if (!showFirstRecord)
+                        if (_hasGoal)
+                          _buildFlameCard(
+                              data, totalCarb, totalProtein, totalFat)
+                        else
+                          _buildWeekStrip(),
                       // 시안 79:3248: 주간 줄과 카드 사이 12. 목표일 줄은 목표 수정
                       // 화면으로 옮겼다.
-                      const SizedBox(height: AppSpacing.sm),
+                      if (!_hasGoal) const SizedBox(height: AppSpacing.sm),
                       if (showFirstRecord)
                         _FirstRecordCard(
                           onPhoto: _openPhotoAi,
@@ -852,9 +905,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                           proteinGram: totalProtein,
                           fatGram: totalFat,
                           onSetGoal: _openGoalSetup,
-                        )
-                      else
-                        _buildFlameCard(data, totalCarb, totalProtein, totalFat),
+                        ),
 
                       if (!_photoAiIntroDone && !showFirstRecord) ...[
                         const SizedBox(height: 16),
@@ -951,6 +1002,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                             onDelete: _meals[index].isFixed
                                 ? null
                                 : () {
+                                    _reveal.arm();
                                     setState(() {
                                       _meals.removeAt(index);
                                       _meals = _renumberAddedMeals(_meals);

@@ -106,6 +106,8 @@ final AppRouteStack appRouteStack = AppRouteStack();
 /// 홈이 가려졌다가 다시 보이는 순간에 [onReturn]을 부르고, 이어서 [builder]로
 /// 다시 그린다. 다른 탭에 갔다가 홈 탭으로 돌아오거나, 홈 위에 연 화면·시트가
 /// 닫혔을 때다. 대화창처럼 [isHomeQuietRoute]인 창만 떴다 닫힌 것은 세지 않는다.
+/// [builder]가 만든 위젯 아래에서는 [HomeVisibility.maybeOf]로 지금 홈이
+/// 보이는지 읽을 수 있다(기록 직후 연출이 시작할 때를 고른다).
 ///
 /// 셸은 보이지 않는 탭을 [TickerMode]로 끄고, [AppRouteStack]은 홈 위에 쌓인
 /// route 를 안다. 보임 여부는 빌드 때만 계산하므로 다시 그려지기만 하거나 앱이
@@ -181,6 +183,26 @@ class _HomeReturnWatcherState extends State<HomeReturnWatcher> {
     final visible = TickerMode.valuesOf(context).enabled && !covered;
     if (_visible == false && visible) widget.onReturn();
     _visible = visible;
-    return widget.builder(context);
+    return HomeVisibility(visible: visible, child: widget.builder(context));
   }
+}
+
+/// [HomeReturnWatcher]가 계산한 "홈이 지금 보이는가"(탭이 켜져 있고 화면에
+/// 덮이지 않음, 대화창은 덮은 것으로 치지 않음). 빌드 때만 다시 계산한다.
+class HomeVisibility extends InheritedWidget {
+  const HomeVisibility({
+    super.key,
+    required this.visible,
+    required super.child,
+  });
+
+  final bool visible;
+
+  /// 위에 [HomeReturnWatcher]가 없으면 null.
+  static bool? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomeVisibility>()?.visible;
+
+  @override
+  bool updateShouldNotify(HomeVisibility oldWidget) =>
+      visible != oldWidget.visible;
 }

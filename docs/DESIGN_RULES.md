@@ -10,7 +10,7 @@
 2. 글자 크기는 `AppTextStyles.*` 또는 `AppFontSize.*`만 쓴다. `fontSize:`에 숫자를 쓰지 않는다. 13 미만은 없다. — 모바일 가독성 하한. 아이콘 크기도 숫자 대신 `AppSizes.icon*`을 쓴다.
 3. 굵기는 `AppFontWeight.*`(`regular`/`semibold`/`bold`/`heavy`)만 쓴다. `FontWeight.w500` 등을 직접 쓰지 않는다. 시안의 Medium(500)은 강조되는 글자(토스트 문구, 오류 문구)면 `semibold`, 보조 글자(단위, 부제)면 `regular`로 옮긴다.
 4. 탭 영역을 줄이지 않는다. `VisualDensity.compact`, `MaterialTapTargetSize.shrinkWrap`, `BoxConstraints()`(빈 생성자), 탭 위젯의 `minWidth`/`minHeight` < `AppSizes.minTouchCompact`(44) 금지. — 기본 탭 영역 48을 유지한다.
-5. 플랫. `LinearGradient`/`RadialGradient`/`SweepGradient`, `BoxShadow`, `BackdropFilter`, `ImageFilter.blur`, `elevation:` 1 이상, `ElevatedButton`을 쓰지 않는다. 겹치는 면은 배경 토큰의 명도 차이(`bgApp` 위 `bgSurface`)로 구분한다. — 사용자 취향.
+5. 플랫. `LinearGradient`/`RadialGradient`/`SweepGradient`, `BoxShadow`, `BackdropFilter`, `ImageFilter.blur`, `elevation:` 1 이상, `ElevatedButton`을 쓰지 않는다. 겹치는 면은 배경 토큰의 명도 차이(`bgApp` 위 `bgSurface`)로 구분한다. 움직임도 위치·크기·회전·불투명도·평면 색 보간만 쓴다(11절 "움직임"). — 사용자 취향.
 6. 브랜드 색은 `AppColors.brandPrimary`로 쓴다. `Theme.of(context).colorScheme.primary`는 시드 파생 색이라 브랜드 네이비와 다르다.
 7. 탄단지는 바탕에 따라 두 벌 중 하나만 쓴다. 흰·회색 면은 `AppColors.macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight`, 대시보드 밤색 카드(`flameNight`)는 `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark`. 같은 바탕이면 어느 화면이든 같다. **`macroCarbOnLight`는 글자색으로 쓰지 않는다**(흰 바탕 대비 4.06:1, 14 글자 기준 4.5 미달): 막대·점·테두리 같은 그래픽에만 쓰고, 옆 글자는 `textPrimary`/`textSecondary`로 둔다. `*OnDark`는 흰 면에 쓰지 않는다. — [SCREEN_SPEC 3장](SCREEN_SPEC.md#3-공통-규칙) "모든 진행 바에 같은 색".
 8. 필요한 토큰이 없으면 화면에 값을 쓰지 않고 `lib/theme/`에 토큰을 추가한다(6절).
@@ -71,6 +71,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 간격 | `AppSpacing.xxs`(4) `xs`(8) `sm`(12) `md`(16) `lg`(20) `xl`(24) `xxl`(32), 화면 좌우 `AppSpacing.screenHorizontal` |
 | 모서리 | `AppRadius.xs`(막대) `sm`(썸네일·태그) `md`(입력창·칩·대화창 버튼) `lg`(카드·목록 행·주요 버튼) `xl`(큰 카드·대화창·시트) `pill` |
 | 아이콘 크기 | `AppSizes.iconXs`(16) / `iconSm`(18) / `iconMd`(22) / `iconLg`(26) / `iconNav`(24, 메뉴바·시트의 Material 기본 크기). `size:`에 숫자를 쓰지 않는다 |
+| 움직임 시간·곡선 | `AppMotion.*`(`lib/theme/app_motion.dart`). 화면 코드에 `Duration`·`Curves` 숫자를 쓰지 않는다. 지금은 기록 직후 연출 토큰뿐이다(11절 "움직임") |
 
 색을 덧입힐 때: `AppTextStyles.small.copyWith(color: AppColors.textSecondary)`. `const`가 필요하면 `const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary)`.
 
@@ -129,7 +130,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - 입력 칸 높이 `AppSizes.inputHeight`(56), 대화창 버튼 높이 48, 토스트 최소 높이 `AppSizes.toastMinHeight`(52). 공용 컴포넌트가 지킨다.
 - 홈 대시보드: 머리줄 → 4 → 주간 줄 → 12 → 카드(시안 79:3248). 목표일 줄은 홈에 두지 않고 목표 수정 화면의 `AppPickerField`로 바꾼다(저장 전 미리보기, 저장 때 함께 반영).
 - 하단 메뉴바 칸 높이 `AppSizes.tabBarItemMinHeight`(64, 글자를 키우면 늘어난다). 홈 머리줄에는 날짜 이동(이전/다음)만 두고 설정·알림·달력은 메뉴바 탭으로 간다. 머리줄에 아이콘 버튼을 다시 넣지 않는다.
-- 대시보드 카드(`lib/flame_dashboard.dart`): 불꽃이 상자 `AppSizes.flameBoxWidth`×`flameBoxHeight`(72×66, 숫자와 간격 12), 상자 안 불꽃이 높이 `flameMascotHeight`(59.4), 말풍선 최소 폭 `bubbleMinWidth`(88)·꼬리 `bubbleTailWidth`×`bubbleTailHeight`(14×8), 매크로 막대 두께 `macroBarHeight`(10). 먹은 칼로리는 `hero`(32) 굵게, "/ 목표 kcal"은 `small`(14) 굵게 같은 줄에 두고, 한 줄에 안 들어갈 때만 목표를 다음 줄로 내린다. 먹은 칼로리 글자는 줄이지 않는다(칸보다 숫자만으로도 넓을 때만 `FittedBox`). 탄단지 줄도 같은 방식이다. 라벨 왼쪽·"g / 목표g %" 오른쪽을 한 줄에 두고, 모자라면 값 묶음을 다음 줄 오른쪽으로 내린다(그래도 넓으면 %·g 값이 띄어쓰기에서 더 접힌다). g 값은 말줄임하거나 글자를 줄이지 않는다.
+- 대시보드 카드(`lib/flame_dashboard.dart`): 불꽃이 상자 `AppSizes.flameBoxWidth`×`flameBoxHeight`(72×66, 숫자와 간격 12), 상자 안 불꽃이 높이 `flameMascotHeight`(59.4), 말풍선 최소 폭 `bubbleMinWidth`(88)·꼬리 `bubbleTailWidth`×`bubbleTailHeight`(14×8), 매크로 막대 두께 `macroBarHeight`(10). 먹은 칼로리는 `hero`(32) 굵게 고정폭 숫자(`FontFeature.tabularFigures()`, 셀 때 옆 글자가 떨리지 않게. 멈춰 있을 때도), "/ 목표 kcal"은 `small`(14) 굵게 같은 줄에 두고, 한 줄에 안 들어갈 때만 목표를 다음 줄로 내린다. 먹은 칼로리 글자는 줄이지 않는다(칸보다 숫자만으로도 넓을 때만 `FittedBox`). 탄단지 줄도 같은 방식이다. 라벨 왼쪽·"g / 목표g %" 오른쪽을 한 줄에 두고, 모자라면 값 묶음을 다음 줄 오른쪽으로 내린다(그래도 넓으면 %·g 값이 띄어쓰기에서 더 접힌다). g 값은 말줄임하거나 글자를 줄이지 않는다.
 - 불꽃 표시: 주간 줄·캘린더 칸 `AppSizes.flameMark`(28)와 오늘 링 `flameMarkRing`(34, 2px `brandPrimary`), 머리줄·범례 `flameMarkSmall`(20). 주간 줄 한 칸 최소 높이 `weekDayCellMinHeight`(60, 칸 폭은 7등분이라 360폭에서 약 46).
 - 목표 수정 구성 막대 `AppSizes.compositionBarHeight`(12), 범례 점 `legendDot`(8), 입력칸 라벨 앞 점 `labelDot`(10).
 - 알려진 예외(본뜨지 않는다): `lib/calorie_dashboard.dart` 머리줄의 날짜 묶음 `FittedBox`(탭 대상이 아닌 날짜 글자만 큰 글자에서 줄인다).
@@ -190,10 +191,10 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 고르기 칸(날짜 등) | `AppPickerField(label:, value:, placeholder:, helperText:, labelTrailing:, onTap:)` | `AppTextField`와 같은 레이블·56 칸·보조 안내 모양. 누르면 고르기 창을 열고 키보드는 뜨지 않는다. 목표 수정의 "목표일"(→ `pickGoalDate`, 일요일 시작 날짜 창) |
 | 입력창 | `AppTextField(label:, suffix:, hint:, errorText:, helperText:, controller:, focusNode:, ...)` | 칸 위 고정 레이블, 칸 안 단위. `keyboard_actions` 화면은 같은 `FocusNode`를 넘긴다. 긴 안내는 `hint`가 아니라 `helperText` |
 | 반폭 두 칸 | `AppTextFieldRow(children: [AppTextField(...), AppTextField(...)])` | 짝으로 읽어야 뜻이 되는 칸에만 쓴다(11절 "입력칸"). 한쪽 오류에도 다른 칸이 움직이지 않는다. 직접 `Row`를 쓰면 `crossAxisAlignment: CrossAxisAlignment.start` |
-| 불꽃이 | `FlameMascot(state: FlameState.x, height: h)` | 6상태(`beforeRecord`/`started`/`growing`/`reached`/`over`/`missedYesterday`). 폭은 높이의 136/120. 소품(Zzz·깃발·달력)은 남색 카드 위를 전제로 흰색이다. 밝은 바탕에 기록 전 불꽃이를 놓을 때는 `onLightSurface: true`로 Zzz를 잉크색으로 그린다(앱 시작 로딩 화면과 런치 화면 그림이 켜 두지만, 지금은 기록 전 모양을 쓰지 않아 달라지는 게 없다). 상태는 `flameStateFor`(`lib/flame_status.dart`)로만 정한다(달성 ±100은 `achievementForDate` good과 같은 기준). 장식 그림이라 읽기 도구에서 빠진다. 목표 넘음은 세 모양(`FlameOverPose.squashed`/`tilted`/`puffed`) 중 앱을 켤 때 고른 `FlameOverPose.session`을 앱이 꺼질 때까지 쓴다. 테스트에서는 `overPose:`로 정하거나 `FlameOverPose.debugSession`으로 바꾼다. 넘음 그림에는 글자 소품("헐")을 넣지 않고 글자는 말풍선에만 둔다. 이 바꿔 쓰기는 큰 불꽃이에만 적용하고 `FlameMark`에는 쓰지 않는다(작은 크기에서는 안 3이 달성과 구분되지 않는다) |
-| 불꽃 표시 | `FlameMark(kind: FlameMarkKind.x, size:)`, 오늘 링 `FlameMarkRing(kind:, isToday:)` | `big` 달성 / `small` 근접 / `ember` 벗어남·목표 스냅샷 없음 / `empty` 기록 없는 지난날 / `blank` 오늘·앞날 기록 전. 종류는 `flameMarkKindFor`로만 정한다 |
-| 대시보드 카드 | `FlameDashboardCard(headerLabel:, state:, bubbleText:, intakeKcal:, goalKcal:, macros: [MacroProgress(...)], onEditGoal:)` | 평면 밤색 카드. 말풍선은 숫자 없는 문구 한 줄이다. 문구는 `FlameBubbleRotation`으로 고르고 `HomeReturnWatcher`의 `builder` 안에서 읽는다. 앱을 켠 뒤 그날을 처음 볼 때는 며칠째인지로 고르고(`flameBubbleCopyFor`: 상태가 바뀐 날 후보 1), 그 뒤로는 홈으로 돌아올 때마다(다른 탭에서 홈 탭으로, 홈에서 연 화면·시트가 닫힐 때) 같은 상태의 다음 후보로 넘어간다. 대화창(`showConfirmDialog`·`AppDialog`·`showDialog`·날짜 고르는 창 등 `RawDialogRoute`)과 대화창만 여는 작은 시트(`routeSettings: RouteSettings(name: homeQuietRouteName)`, 예: 식사 메뉴)는 떴다 닫혀도 돌아옴으로 세지 않는다. 이를 위해 앱 `MaterialApp`에 `navigatorObservers: [appRouteStack]`을 둔다. 끝까지 가면 처음으로 돌아간다. 상태가 바뀌면 새 상태의 후보 1부터다. 다시 그리기, 날짜 바꾸기, 백그라운드에서 돌아오기로는 바뀌지 않는다. 넘음 외 상태는 후보 1만 반말이고 후보가 4개, 넘음은 모두 반말이고 후보가 11개다(짧은 감탄·되묻기와 넘쳐도 받아 주는 말, 시키는 반말은 넣지 않는다). 말풍선 글자는 가운데 정렬이라 최소 폭(88)보다 짧은 문구도 가운데에 온다. 막대 색은 `macro*OnDark` |
-| 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다 |
+| 불꽃이 | `FlameMascot(state: FlameState.x, height: h)` | 6상태(`beforeRecord`/`started`/`growing`/`reached`/`over`/`missedYesterday`). 폭은 높이의 136/120. 소품(Zzz·깃발·달력)은 남색 카드 위를 전제로 흰색이다. 밝은 바탕에 기록 전 불꽃이를 놓을 때는 `onLightSurface: true`로 Zzz를 잉크색으로 그린다(앱 시작 로딩 화면과 런치 화면 그림이 켜 두지만, 지금은 기록 전 모양을 쓰지 않아 달라지는 게 없다). 상태는 `flameStateFor`(`lib/flame_status.dart`)로만 정한다(달성 ±100은 `achievementForDate` good과 같은 기준). 장식 그림이라 읽기 도구에서 빠진다. 목표 넘음은 세 모양(`FlameOverPose.squashed`/`tilted`/`puffed`) 중 앱을 켤 때 고른 `FlameOverPose.session`을 앱이 꺼질 때까지 쓴다. 테스트에서는 `overPose:`로 정하거나 `FlameOverPose.debugSession`으로 바꾼다. 넘음 그림에는 글자 소품("헐")을 넣지 않고 글자는 말풍선에만 둔다. 이 바꿔 쓰기는 큰 불꽃이에만 적용하고 `FlameMark`에는 쓰지 않는다(작은 크기에서는 안 3이 달성과 구분되지 않는다). 상태 사이 전환은 `FlameMascotMorphView(morph: FlameMascotMorph(from: FlameMascotLook.of(..), to: .., motion:), progress:, height:)`이다. 진행 0과 다 닿은 뒤는 정지 그림(`FlameMascotPainter`)을 그대로 그려 전환 전후 모양이 같다. 달성이 되는 전체 연출(`motion: grow`)만 깃발이 꽂히는 순간 불티(`FlameSparksPainter`, 상자 밖으로 넘쳐 그리고 레이아웃은 그대로)가 튄다 |
+| 불꽃 표시 | `FlameMark(kind: FlameMarkKind.x, size:)`, 오늘 링 `FlameMarkRing(kind:, isToday:)` | `big` 달성 / `small` 근접 / `ember` 벗어남·목표 스냅샷 없음 / `empty` 기록 없는 지난날 / `blank` 오늘·앞날 기록 전. 종류는 `flameMarkKindFor`로만 정한다. 바뀌는 중에는 `from:`·`progress:`(타일 색·불꽃 높이 보간), 링은 `pop:`으로 링 안쪽(30)을 넘지 않게 한 번 커진다 |
+| 대시보드 카드 | `FlameDashboardCard(headerLabel:, state:, bubbleText:, intakeKcal:, goalKcal:, macros: [MacroProgress(...)], onEditGoal:)` | 평면 밤색 카드. 말풍선은 숫자 없는 문구 한 줄이다. 문구는 `FlameBubbleRotation`으로 고르고 `HomeReturnWatcher`의 `builder` 안에서 읽는다. 앱을 켠 뒤 그날을 처음 볼 때는 며칠째인지로 고르고(`flameBubbleCopyFor`: 상태가 바뀐 날 후보 1), 그 뒤로는 홈으로 돌아올 때마다(다른 탭에서 홈 탭으로, 홈에서 연 화면·시트가 닫힐 때) 같은 상태의 다음 후보로 넘어간다. 대화창(`showConfirmDialog`·`AppDialog`·`showDialog`·날짜 고르는 창 등 `RawDialogRoute`)과 대화창만 여는 작은 시트(`routeSettings: RouteSettings(name: homeQuietRouteName)`, 예: 식사 메뉴)는 떴다 닫혀도 돌아옴으로 세지 않는다. 이를 위해 앱 `MaterialApp`에 `navigatorObservers: [appRouteStack]`을 둔다. 끝까지 가면 처음으로 돌아간다. 상태가 바뀌면 새 상태의 후보 1부터다. 다시 그리기, 날짜 바꾸기, 백그라운드에서 돌아오기로는 바뀌지 않는다. 넘음 외 상태는 후보 1만 반말이고 후보가 4개, 넘음은 모두 반말이고 후보가 11개다(짧은 감탄·되묻기와 넘쳐도 받아 주는 말, 시키는 반말은 넣지 않는다). 말풍선 글자는 가운데 정렬이라 최소 폭(88)보다 짧은 문구도 가운데에 온다. 막대 색은 `macro*OnDark`. 주간 줄과 카드는 `RecordRevealHost`(`lib/record_reveal.dart`)로 함께 감싸고, `reveal:`(`FlameCardReveal`)·주간 줄 `markTransition:`은 호스트가 넘긴 프레임만 쓴다. 문구는 호스트 밖(`HomeReturnWatcher`의 `builder`)에서 빌드마다 한 번 골라 `RecordRevealValues`로 넘긴다(연출 프레임마다 고르지 않는다) |
+| 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:, markTransition:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다. `markTransition`은 기록 직후 연출의 그날 칸(위 대시보드 카드)이고, "연속 N일"은 바로 바뀐다 |
 | 달력 칸 표시 | `AppMonthCalendar(dayMarkerBuilder:, markerLegend: [CalendarMarkerLegendItem(...)])` | 날짜 아래에 위젯을 둔다(캘린더 탭). 달성 여부는 불꽃 표시로만 보인다. 옛 색 점 모드(`dayDotColorBuilder`·`dotLegend`)와 `achievement*` 색은 지웠다 |
 | 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈되고, 같이 읽히는 낱말 사이에서는 갈리지 않는다(8절 "줄바꿈"). 대화창·입력창·고르기 칸은 이미 적용했다. 두 줄 이상이 될 수 있는 새 글자 자리에는 이것을 쓴다 |
 | 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 불꽃이(`AppLoadingScreen.mascotState` = 소품 없이 웃는 `growing` 모양, 앱 아이콘과 같은 얼굴, 높이 `AppSizes.launchMascotHeight` 180, `onLightSurface: true`)는 처음부터 보이고, 소품을 뺀 몸통이 화면 한가운데 온다. 몸통이 상자 바닥에 붙어 있어 상자를 `AppLoadingScreen.mascotLift`(19.2, `FlameMascot.bodyCenterOffset`)만큼 올린다. 문구는 1초(`revealDelay`)를 넘을 때만 그 아래에 나타난다. 문구는 `AppLoadingScreen.copies`("불꽃이가 장작 챙기는 중이에요"·"불꽃이가 기록장 펼치는 중이에요")를 돌려 쓴다. 기다림마다 아무 문구에서 시작해 2.5초(`copyInterval`)마다 다음 문구로 서서히 바뀐다. 불꽃이의 자리·크기·모양은 iOS 런치 화면의 그림과 같아야 한다(11절 "앱을 켤 때"). 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
@@ -258,6 +259,7 @@ flutter test
 - [ ] 색 리터럴·`Colors.*`·`fontSize` 숫자·`FontWeight.*`·사설 색 상수가 없다(0절 1~3)
 - [ ] 탭 영역 48(최소 44), 하단 주요 버튼 `primaryCta`(0절 4, 4절)
 - [ ] 그림자·그라데이션·블러·`ElevatedButton`이 없다(0절 5)
+- [ ] 움직임은 `AppMotion` 토큰만 쓰고, 끝나지 않는 애니메이션·`Timer` 지연이 없고, 동작 줄이기에서 바로 최종 값이다(11절 "움직임")
 - [ ] 색을 5절의 의미대로 썼고 탄단지는 바탕에 맞는 `macro*OnLight`/`macro*OnDark`다. `macroCarbOnLight`를 글자색으로 쓰지 않았다
 - [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다
 - [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
@@ -308,6 +310,18 @@ flutter test
 - 최고·최저·목표선 값은 그래프 위에 글자로 띄운다.
 - 막대·점을 누르면 그날 내역을 보인다. 마우스를 올려야(hover) 보이는 정보를 두지 않는다. 폰에는 hover가 없다.
 - 탄단지 색은 5절을 따른다.
+
+### 움직임
+
+- 움직임은 기록 직후 연출 하나다. 이 기기에서 기록·수정·삭제한 직후(기록 경로가 `RecordRevealController.arm()`만 부른다), 홈이 보이는 순간부터 돈다. 처음 그림, 날짜 바꾸기, 앱 시작, 백그라운드에서 돌아오기, 다른 기기 동기화, 목표 수정은 움직이지 않고 바로 최종 값이다. 홈이 안 보일 때 기록하면 이전 값을 붙들었다가 홈에 돌아온 순간 시작하고, 도중에 홈을 떠나면 끝 값으로 두고 다시 재생하지 않는다.
+- 큰 숫자가 늘거나 기록이 0건에서 생기면 전체 연출(지연 300 → 숫자·탄단지 막대 → 불꽃이 → 말풍선 → 주간 칸), 줄면 조용한 연출(지연 없이 400에 한꺼번에, 팝·햅틱·알림 없음)이다. 시간표는 `AppMotion`이 정한다.
+- 위치·크기·회전·불투명도·평면 색 보간만 쓴다. 그라데이션·그림자·블러·빛 번짐은 움직임에도 쓰지 않는다. 달성 축하는 불꽃이에서 튀는 불티(평면 점, 불꽃이 색 두 가지)까지만 쓰고 화면 전체 색종이·폭죽은 쓰지 않는다.
+- 끝나지 않는 애니메이션(반복·숨쉬기·깜빡임)을 두지 않는다. 기다림은 `Timer`가 아니라 컨트롤러 시간표의 앞 구간으로 둔다. 레이아웃을 밀지 않는다(불티처럼 넘쳐 그리는 것도 상자 크기는 그대로).
+- 그림 안에서 사라지고 나타나는 부분(얼굴·소품·불티)의 불투명도는 `lib/widgets/flame_mascot.dart` 안의 레이어 도우미로만 다룬다. 화면 코드의 `.withValues(alpha:)` 금지(5절)는 그대로다.
+- 동작 줄이기(`MediaQuery.disableAnimationsOf`)가 켜져 있으면 컨트롤러를 돌리지 않고 최종 값을 바로 보인다. 햅틱 한 번과 읽기 도구 알림은 그대로 둔다.
+- 햅틱은 연출 한 번에 한 번, 세기만 다르다: 상태 변화 없는 기록은 숫자가 멈출 때 `selectionClick`, 상태가 올라가면(달성 제외) 몸이 다 커질 때 `lightImpact`, 달성이 되면 깃발이 꽂힐 때 `successNotification`(주간 칸 팝·불티와 같은 순간). 넘음이 되거나 값이 줄 때는 없다.
+- 움직이는 숫자의 읽기 라벨은 끝 값으로 고정하고, 전체 연출이 끝나면 한 번 알린다("오늘 먹은 칼로리 1240, 목표 2000 킬로칼로리. " + 그때의 말풍선 문구). 한 줄·두 줄 판정은 이전 값과 새 값 중 넓은 쪽으로 고정해 도중에 줄이 바뀌지 않게 한다. 글자 크기는 움직이지 않는다.
+- 기록 직후 띄우는 창(알림 권한 묻기 `maybeShowReminderPrompt`)은 `RecordRevealController.whenSettled()`를 기다린 뒤 띄운다. 연출이 없거나 홈이 안 보이면 바로 풀린다.
 
 ### 권한·메뉴
 
