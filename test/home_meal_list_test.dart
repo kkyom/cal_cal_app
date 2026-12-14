@@ -44,7 +44,7 @@ final _rows = [for (var i = 0; i < 4; i++) Rect.fromLTWH(0, i * 80.0, 300, 80)];
 void main() {
   group('mealFoodSummary', () {
     test('음식 수에 따라 줄인다', () {
-      expect(mealFoodSummary(_meal('아침')), '아직 기록 없어요');
+      expect(mealFoodSummary(_meal('아침')), '아직 기록이 없어요');
       expect(mealFoodSummary(_meal('아침', foods: ['현미밥'])), '현미밥');
       expect(mealFoodSummary(_meal('아침', foods: ['현미밥', '계란'])), '현미밥, 계란');
       expect(
@@ -259,6 +259,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('이름 바꾸기'), findsNothing);
       expect(await result, isNull);
+    });
+
+    testWidgets('메뉴 위 카드 글자에 기본 밑줄이 없다', (tester) async {
+      await openMenu(tester);
+      final name = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(MealCard),
+          matching: find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == '간식 1',
+          ),
+        ),
+      );
+      expect(name.text.style?.decoration, isNot(TextDecoration.underline));
     });
 
     testWidgets('아래에 자리가 모자라면 카드 위에 띄운다', (tester) async {

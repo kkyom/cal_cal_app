@@ -33,7 +33,7 @@ IconData mealIconFor(MealEntry meal) {
 String mealFoodSummary(MealEntry meal) {
   final foods = meal.foods;
   return switch (foods.length) {
-    0 => '아직 기록 없어요',
+    0 => '아직 기록이 없어요',
     1 => foods[0].name,
     2 => '${foods[0].name}, ${foods[1].name}',
     _ => '${foods[0].name} 외 ${foods.length - 1}개',
@@ -318,7 +318,7 @@ class _MealCardState extends State<MealCard>
 }
 
 /// 순서 바꾸기 중 식사 카드 오른쪽 끝의 손잡이 그림(48 누름 칸).
-/// 끌기는 감싸는 `ReorderableDragStartListener` 가 받는다.
+/// 끌기는 카드 전체를 감싼 `ReorderableDragStartListener` 가 받는다.
 class MealDragHandle extends StatelessWidget {
   const MealDragHandle({super.key});
 
@@ -459,56 +459,61 @@ class _MealMenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = CurvedAnimation(parent: animation, curve: AppMotion.settle);
-    return Stack(
-      children: [
-        Positioned.fromRect(
-          rect: anchor,
-          child: ExcludeSemantics(
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: MealCard(meal: meal),
+    // 대화창 경로에는 Material 이 없어, 감싸지 않으면 카드 글자가 기본 글자
+    // 모양(노란 두 줄 밑줄)으로 그려진다.
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fromRect(
+            rect: anchor,
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: MealCard(meal: meal),
+              ),
             ),
           ),
-        ),
-        Positioned.fill(
-          child: CustomSingleChildLayout(
-            delegate: _BesideAnchorLayout(
-              anchor: anchor,
-              padding: MediaQuery.paddingOf(context),
-            ),
-            child: FadeTransition(
-              opacity: shown,
-              child: ScaleTransition(
-                alignment: Alignment.topLeft,
-                scale: Tween<double>(
-                  begin: AppMotion.mealMenuFromScale,
-                  end: 1,
-                ).animate(shown),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MenuPill(
-                      icon: LucideIcons.pencil,
-                      label: '이름 바꾸기',
-                      onTap: () =>
-                          Navigator.pop(context, MealMenuAction.rename),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    MenuPill(
-                      icon: LucideIcons.trash2,
-                      label: '삭제',
-                      tone: MenuPillTone.danger,
-                      onTap: () =>
-                          Navigator.pop(context, MealMenuAction.delete),
-                    ),
-                  ],
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _BesideAnchorLayout(
+                anchor: anchor,
+                padding: MediaQuery.paddingOf(context),
+              ),
+              child: FadeTransition(
+                opacity: shown,
+                child: ScaleTransition(
+                  alignment: Alignment.topLeft,
+                  scale: Tween<double>(
+                    begin: AppMotion.mealMenuFromScale,
+                    end: 1,
+                  ).animate(shown),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MenuPill(
+                        icon: LucideIcons.pencil,
+                        label: '이름 바꾸기',
+                        onTap: () =>
+                            Navigator.pop(context, MealMenuAction.rename),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      MenuPill(
+                        icon: LucideIcons.trash2,
+                        label: '삭제',
+                        tone: MenuPillTone.danger,
+                        onTap: () =>
+                            Navigator.pop(context, MealMenuAction.delete),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

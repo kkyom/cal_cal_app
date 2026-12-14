@@ -352,25 +352,27 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   /// 자리도 같다.
   Widget _buildMealRow(int index) {
     final meal = _meals[index];
+    Widget card = MealCard(
+      meal: meal,
+      onTap: _reorderMode ? null : () => _openFoodSearch(index),
+      // 아침·점심·저녁은 이름을 바꾸거나 지울 수 없어 메뉴가 없다.
+      onLongPress: _reorderMode || meal.isFixed
+          ? null
+          : (anchor) => _openMealMenu(meal.id, anchor),
+      // 손잡이는 끌 수 있다는 표시다. 끌기는 카드 전체가 받는다.
+      trailing: _reorderMode ? const MealDragHandle() : null,
+    );
+    if (_reorderMode) {
+      // 카드 어디든 닿자마자 끌린다. 그동안 카드 위에서 밀면 홈이 스크롤되지
+      // 않고 끌린다(순서 바꾸기 중에는 끌기가 먼저다).
+      card = ReorderableDragStartListener(index: index, child: card);
+    }
     return KeyedSubtree(
       key: ValueKey(meal.id),
       child: Padding(
         key: _mealRowKeys.putIfAbsent(meal.id, GlobalKey.new),
         padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-        child: MealCard(
-          meal: meal,
-          onTap: _reorderMode ? null : () => _openFoodSearch(index),
-          // 아침·점심·저녁은 이름을 바꾸거나 지울 수 없어 메뉴가 없다.
-          onLongPress: _reorderMode || meal.isFixed
-              ? null
-              : (anchor) => _openMealMenu(meal.id, anchor),
-          trailing: _reorderMode
-              ? ReorderableDragStartListener(
-                  index: index,
-                  child: const MealDragHandle(),
-                )
-              : null,
-        ),
+        child: card,
       ),
     );
   }
@@ -1076,7 +1078,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                       const SizedBox(height: AppSpacing.lg),
 
                       // Figma 15절 A: 머리줄에는 '순서' 글자 버튼 하나. 간식 추가는 목록
-                      // 끝 점선 칸이고, 순서 바꾸기 중에는 '완료'와 안내 한 줄로 바뀐다.
+                      // 끝 점선 칸이고, 순서 바꾸기 중에는 '완료'로 바뀐다.
                       Row(
                         children: [
                           Expanded(
@@ -1115,14 +1117,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                             ),
                         ],
                       ),
-                      if (_reorderMode)
-                        Text(
-                          '손잡이를 끌어 순서를 바꿔요',
-                          style: AppTextStyles.small.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-
                       const SizedBox(height: AppSpacing.xs),
 
                       // 손가락 위치를 받아 끄는 카드의 자리가 바뀌는 순간을 잰다.
