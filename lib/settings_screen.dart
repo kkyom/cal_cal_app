@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -11,6 +12,7 @@ import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
 import 'legal_policy_screen.dart';
 import 'notification_settings_screen.dart';
+import 'pro_access.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
@@ -346,6 +348,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: _busy ? null : _openLegalPolicy,
                   ),
                   const Divider(height: 1),
+                  // 결제가 꺼져 있어 구독 전용 화면을 기기에서 보려면 필요하다.
+                  // 디버그 빌드에만 있고 앱을 끄면 꺼진다(pro_access.dart).
+                  if (kDebugMode) ...[
+                    ValueListenableBuilder<bool>(
+                      valueListenable: debugProOverride,
+                      builder: (context, on, _) => SwitchListTile(
+                        secondary: const Icon(
+                          LucideIcons.bug,
+                          color: AppColors.brandPrimary,
+                        ),
+                        title: const Text(
+                          '(디버그) 구독 상태로 보기',
+                          style: TextStyle(color: AppColors.textStrong),
+                        ),
+                        activeThumbColor: AppColors.brandPrimary,
+                        value: on,
+                        onChanged: (v) => debugProOverride.value = v,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                  ],
                   if (!_isGuest) ...[
                     ListTile(
                       leading: const Icon(Icons.logout, color: AppColors.brandPrimary),

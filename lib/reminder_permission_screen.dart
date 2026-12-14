@@ -238,68 +238,8 @@ class _FlameSays extends StatelessWidget {
           height: AppSizes.dialogMascotHeight,
         ),
         const SizedBox(width: AppSpacing.xxs),
-        Flexible(child: _LightBubble(text)),
+        Flexible(child: LightBubble(text)),
       ],
     );
   }
-}
-
-/// 흰 면 위 말풍선. 꼬리가 왼쪽(불꽃이)을 가리킨다. 대시보드의 `FlameBubble`은
-/// 남색 카드 전용 색이라 흰 대화창에는 이것을 쓴다(바탕 `bgBubbleLight`).
-class _LightBubble extends StatelessWidget {
-  const _LightBubble(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: const _LightBubblePainter(),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSizes.bubbleTailHeight + AppSpacing.sm,
-          AppSpacing.xs,
-          AppSpacing.sm,
-          AppSpacing.xs,
-        ),
-        child: Text(
-          keepAll(text),
-          semanticsLabel: text,
-          style: AppTextStyles.small.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: AppFontWeight.semibold,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LightBubblePainter extends CustomPainter {
-  const _LightBubblePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const r = AppRadius.lg;
-    const tw = AppSizes.bubbleTailWidth;
-    const th = AppSizes.bubbleTailHeight;
-    final cy = size.height / 2;
-    final body = Path()
-      ..addRRect(
-        RRect.fromLTRBR(th, 0, size.width, size.height, const Radius.circular(r)),
-      );
-    // 꼬리는 몸통에 1px 겹쳐 그려 합친다.
-    final tail = Path()
-      ..moveTo(th + 1, cy - tw / 2)
-      ..lineTo(0, cy)
-      ..lineTo(th + 1, cy + tw / 2)
-      ..close();
-    canvas.drawPath(
-      Path.combine(PathOperation.union, body, tail),
-      Paint()..color = AppColors.bgBubbleLight,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LightBubblePainter oldDelegate) => false;
 }

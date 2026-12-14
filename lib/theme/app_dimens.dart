@@ -158,6 +158,11 @@ abstract final class AppSizes {
   static const double sharePreviewScale = 0.5;
   static const double sharePreviewHeight = 320;
 
+  /// 기록 탭 달 요약 카드(구독 전용): 머리줄("N월 리포트") 최소 높이와 말풍선 옆
+  /// 불꽃이 높이. Figma 시안 '가'(폭 320에서 카드 높이 약 168). Figma 변수 없음.
+  static const double summaryHeaderMinHeight = 24;
+  static const double summaryMascotHeight = 40;
+
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;
 
