@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'app_date_picker.dart';
 import 'firestore_service.dart';
 import 'flame_dashboard.dart';
+import 'flame_dex.dart';
+import 'flame_dex_screen.dart';
 import 'flame_status.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -38,14 +40,17 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
   ),
 ];
 
-/// 하단 메뉴바의 캘린더 탭. 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
-/// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]).
+/// 하단 메뉴바의 기록 탭(달력). 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
+/// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]). 달력 아래 도감 줄을
+/// 누르면 불꽃이 도감([FlameDexScreen])을 연다.
 class CalendarTabScreen extends StatelessWidget {
   const CalendarTabScreen({
     super.key,
     required this.selectedDate,
     required this.onDaySelected,
     this.markKindFor,
+    this.dex,
+    this.onDexOpened,
   });
 
   /// 홈과 함께 보는 날짜. 달력에 동그라미로 표시하고, 바뀌면 그 달을 보여준다.
@@ -53,6 +58,12 @@ class CalendarTabScreen extends StatelessWidget {
   final ValueChanged<DateTime> onDaySelected;
   /// 날짜별 Flame Mark. null 이면 표시 없이 날짜만 보여준다.
   final FlameMarkKind Function(DateTime day)? markKindFor;
+
+  /// 불꽃이 도감의 지금 모습. null 이면 도감 줄을 두지 않는다.
+  final FlameDexSnapshot? dex;
+
+  /// 도감을 열었다. 새로 모은 표시를 지울 때 쓴다.
+  final VoidCallback? onDexOpened;
 
   static bool _isAfterToday(DateTime day, DateTime now) =>
       DateTime(day.year, day.month, day.day)
@@ -85,7 +96,7 @@ class CalendarTabScreen extends StatelessWidget {
               AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
-              const AppPageTitle('캘린더'),
+              const AppPageTitle('기록'),
               Container(
                 // 7칸이 360폭에서도 칸마다 40 이상이 되도록 좌우 여백을 줄였다.
                 padding: const EdgeInsets.symmetric(
@@ -120,6 +131,17 @@ class CalendarTabScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (dex case final dex?) ...[
+                const SizedBox(height: AppSpacing.sm),
+                FlameDexRow(
+                  dex: dex,
+                  onTap: () {
+                    // 열려 있는 동안에는 받은 스냅샷의 새 표시가 그대로 보인다.
+                    Navigator.of(context).push(FlameDexScreen.route(dex));
+                    onDexOpened?.call();
+                  },
+                ),
+              ],
             ],
           ),
         ),
