@@ -10,7 +10,8 @@ import 'firestore_service.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
 import 'keyboard_dismiss.dart';
-import 'legal_links.dart';
+import 'legal_document.dart';
+import 'legal_document_screen.dart';
 import 'models.dart';
 import 'notification_settings_screen.dart';
 import 'responsive_content.dart';
@@ -148,16 +149,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // 다른 계정으로 넘어간 경우 이 화면은 이미 걷혔다.
     if (!mounted || result == GuestUpgradeResult.switched) return;
     setState(() {});
-  }
-
-  /// 이용약관·개인정보 처리방침을 앱 안 브라우저 창으로 연다.
-  Future<void> _openLegal(Future<bool> Function() open) async {
-    final toaster = AppToaster.of(context);
-    if (await open()) return;
-    toaster.show(
-      '문서를 열 수 없어요. 잠시 후 다시 시도해주세요',
-      kind: AppToastKind.error,
-    );
   }
 
   /// 목표 설정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
@@ -308,12 +299,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SettingsRow(
                     icon: LucideIcons.fileText,
                     title: '이용약관',
-                    onTap: () => _openLegal(LegalLinks.openTermsOfService),
+                    onTap: () => openLegalDocument(context, LegalDocument.terms),
                   ),
                   SettingsRow(
                     icon: LucideIcons.shieldCheck,
                     title: '개인정보 처리방침',
-                    onTap: () => _openLegal(LegalLinks.openPrivacyPolicy),
+                    onTap: () => openLegalDocument(context, LegalDocument.privacy),
                   ),
                   SettingsRow(
                     icon: LucideIcons.info,

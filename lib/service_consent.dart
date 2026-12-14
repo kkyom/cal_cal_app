@@ -1,26 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'app_identity.dart';
-import 'legal_links.dart';
+import 'legal_document.dart';
+import 'legal_document_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-Future<void> _openLegal(
-  BuildContext context,
-  Future<bool> Function() open,
-) async {
-  final ok = await open();
-  if (!ok && context.mounted) {
-    showAppToast(
-      context,
-      '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요',
-      kind: AppToastKind.error,
-    );
-  }
-}
-
 /// 앱을 시작(게스트)하거나 로그인하기 직전에 이용약관·개인정보 처리방침 동의를
 /// 명시적으로 받는다. "동의하고 계속하기"를 눌러야만 true, 취소는 false.
+/// 문서 보기는 창 위에 문서 화면을 올리고, 뒤로 가면 이 창이 그대로 있다.
 Future<bool> showServiceConsentDialog(BuildContext context) {
   return showConfirmDialog(
     context,
@@ -30,12 +18,12 @@ Future<bool> showServiceConsentDialog(BuildContext context) {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _TapTarget(
-          onTap: () => _openLegal(context, LegalLinks.openTermsOfService),
+          onTap: () => openLegalDocument(context, LegalDocument.terms),
           alignment: Alignment.centerLeft,
           child: const Text('이용약관 보기', style: _linkStyle),
         ),
         _TapTarget(
-          onTap: () => _openLegal(context, LegalLinks.openPrivacyPolicy),
+          onTap: () => openLegalDocument(context, LegalDocument.privacy),
           alignment: Alignment.centerLeft,
           child: const Text('개인정보 처리방침 보기', style: _linkStyle),
         ),
