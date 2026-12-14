@@ -96,6 +96,9 @@ abstract final class AppSizes {
   /// 크게 둔다. Figma 변수 없음.
   static const double dialogMascotHeight = 64;
 
+  /// 불꽃이 안내(`HomeGuideOverlay`) 말풍선 옆 불꽃이 높이. Figma 섹션 11(164:2652).
+  static const double guideMascotHeight = 80;
+
   /// 매크로 막대 두께.
   static const double macroBarHeight = 10;
 

@@ -232,6 +232,11 @@ abstract final class AppColors {
   /// Figma 변수 없음.
   static const Color scrimMenu = Color(0xE6F5F7FB);
 
+  /// 불꽃이 안내(`HomeGuideOverlay`)가 화면을 덮는 막(검정 54%, 대화창 뒤 덮개와
+  /// 같은 값). 한 곳만 뚫어 보이므로 나머지는 확실히 물린다. 그 안내만 쓴다.
+  /// Figma 변수 없음.
+  static const Color scrimGuide = Color(0x8A000000);
+
   /// 오프라인·업데이트 안내의 큰 아이콘(브랜드 85%).
   static const Color brandPrimary85 = Color(0xD9525D8B);
 

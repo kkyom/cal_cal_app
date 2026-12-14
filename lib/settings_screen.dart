@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'app_info_screen.dart';
@@ -17,7 +18,11 @@ import 'widgets/widgets.dart';
 
 /// 대시보드에서 진입하는 설정 화면. 로그아웃 / 회원 탈퇴를 제공한다.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.onReplayGuide});
+
+  /// "불꽃이 안내 다시 보기"를 눌렀을 때. 셸이 홈으로 옮겨 안내를 띄운다. 비우면
+  /// 그 줄을 보이지 않는다.
+  final VoidCallback? onReplayGuide;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -288,6 +293,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: _busy ? null : _openNotificationSettings,
                   ),
                   const Divider(height: 1),
+                  if (widget.onReplayGuide != null) ...[
+                    ListTile(
+                      leading: const Icon(
+                        LucideIcons.flame,
+                        color: AppColors.brandPrimary,
+                      ),
+                      title: const Text(
+                        '불꽃이 안내 다시 보기',
+                        style: TextStyle(color: AppColors.textStrong),
+                      ),
+                      onTap: _busy ? null : widget.onReplayGuide,
+                    ),
+                    const Divider(height: 1),
+                  ],
                   ListTile(
                     leading: const Icon(
                       Icons.help_outline,

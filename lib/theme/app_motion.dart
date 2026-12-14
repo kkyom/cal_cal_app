@@ -4,6 +4,12 @@ import 'package:flutter/animation.dart';
 /// 않는 애니메이션은 두지 않는다. 연출마다 구역을 나누고, 구역 주석에 어느
 /// 파일의 연출인지와 시간을 어디서부터 재는지 적는다.
 abstract final class AppMotion {
+  // --- 불꽃이 안내(`lib/widgets/home_guide.dart`) ---
+
+  /// 덮개가 깔리는 시간이자, 단계가 바뀔 때 구멍이 다음 자리로 옮겨 가고
+  /// 말풍선이 바뀌는 시간. Figma 변수 없음.
+  static const Duration guide = Duration(milliseconds: 220);
+
   // --- 기록 버튼 메뉴(`lib/widgets/record_menu.dart`) ---
 
   /// 기록 버튼(+)을 누른 뒤 선택지가 모두 올라오기까지. 접을 때도 같고, 그동안

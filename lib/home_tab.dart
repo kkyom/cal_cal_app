@@ -40,8 +40,23 @@ abstract interface class HomeTabActions {
   /// 마이 식단 탭에서 고른 음식을 식사를 골라 기록한다.
   Future<void> recordFood(FoodRecord record, {required String method});
 
-  /// 홈 칸을 다시 눌렀을 때 맨 위로 올린다.
-  void scrollToTop();
+  /// 목표 계산(온보딩)을 연다. 불꽃이 안내가 목표 버튼을 짚고 있을 때 쓴다.
+  Future<void> openGoalSetup();
+
+  /// 홈 칸을 다시 눌렀을 때 맨 위로 올린다. [animate]가 false면 바로 옮긴다
+  /// (불꽃이 안내를 다시 볼 때. 안내가 짚을 자리를 곧바로 읽어야 한다).
+  void scrollToTop({bool animate = true});
+}
+
+/// 불꽃이 안내가 짚는 홈 안의 자리. 셸이 만들어 홈에 넘기고, 홈은 해당 위젯에
+/// 키를 단다. 화면에 없는 것(목표를 이미 정한 계정의 목표 버튼)은 키가 붙지 않아
+/// 안내가 그 단계를 건너뛴다.
+class HomeGuideTargets {
+  /// 주간 줄.
+  final GlobalKey weekStrip = GlobalKey(debugLabel: 'guide-week-strip');
+
+  /// 목표 없는 카드의 "내 목표 계산하기" 버튼.
+  final GlobalKey goalButton = GlobalKey(debugLabel: 'guide-goal-button');
 }
 
 /// 셸과 대시보드를 잇는다. 대시보드가 만들어지면 [attach], 사라지면 [detach] 한다.
