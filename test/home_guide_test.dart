@@ -1,3 +1,5 @@
+import 'package:cal_cal_app/auth_service.dart';
+import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
 import 'package:cal_cal_app/models.dart';
@@ -349,5 +351,42 @@ void main() {
     await tester.pump();
     expect(_bubble(_step2), findsOneWidget);
     expect(_holeOf(tester), const Rect.fromLTWH(38, 427, 284, 64));
+  });
+
+  group('안내를 띄울지', () {
+    tearDown(() {
+      AuthService.clearSheetSignIn();
+      FirestoreService.debugReset();
+    });
+
+    test('안내를 본 적 없는 계정이면 목표·기록이 있어도 띄운다', () {
+      FirestoreService.debugReset(userDoc: {'onboardingCompleted': true});
+      expect(shouldShowHomeGuide(), isTrue);
+    });
+
+    test('이미 본 계정은 앱을 그냥 켜면 띄우지 않는다', () {
+      FirestoreService.debugReset(userDoc: {'homeGuideSeen': true});
+      expect(shouldShowHomeGuide(), isFalse);
+    });
+
+    test('이미 본 계정도 로그인 시트로 방금 로그인했으면 한 번 띄운다', () {
+      FirestoreService.debugReset(userDoc: {'homeGuideSeen': true});
+      AuthService.markSheetSignIn();
+      expect(shouldShowHomeGuide(), isTrue);
+      expect(shouldShowHomeGuide(), isFalse, reason: '로그인 표시는 한 번만 쓴다');
+    });
+
+    test('로그인이 실패·취소되면 표시를 지운다', () {
+      FirestoreService.debugReset(userDoc: {'homeGuideSeen': true});
+      AuthService.markSheetSignIn();
+      AuthService.clearSheetSignIn();
+      expect(shouldShowHomeGuide(), isFalse);
+    });
+
+    test('안내를 처음 보는 계정이어도 로그인 표시는 꺼내 지운다', () {
+      AuthService.markSheetSignIn();
+      expect(shouldShowHomeGuide(), isTrue);
+      expect(AuthService.takeSheetSignIn(), isFalse);
+    });
   });
 }

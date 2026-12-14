@@ -60,6 +60,9 @@ class _LoginSheetState extends State<_LoginSheet> {
       loading = null;
     }
 
+    // 로그인 뒤 첫 홈이 불꽃이 안내를 다시 띄운다. 쓰던 계정이어도 화면이
+    // 바뀌었을 수 있다. 실패·취소면 아래에서 지운다.
+    AuthService.markSheetSignIn();
     try {
       // 카카오톡처럼 앱 밖으로 나갔다 돌아오는 흐름을 끊지 않는다.
       // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 스피너를 해제한다.
@@ -83,11 +86,13 @@ class _LoginSheetState extends State<_LoginSheet> {
         if (mounted) navigator.popUntil((route) => route.isFirst);
       }
     } on TimeoutException {
+      AuthService.clearSheetSignIn();
       removeLoading();
       if (!mounted) return;
       setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해 주세요.');
       debugPrint('로그인 타임아웃');
     } catch (e) {
+      AuthService.clearSheetSignIn();
       removeLoading();
       if (!mounted) return;
       if (!AuthService.isCanceled(e)) {

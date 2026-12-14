@@ -881,8 +881,13 @@ void main() {
 
   group('실제 대시보드', () {
     setUp(
+      // 불꽃이 안내를 이미 본 기존 사용자. 안 봤으면 첫 홈에 안내가 덮인다.
       () => FirestoreService.debugReset(
-        userDoc: {'onboardingCompleted': true, 'reminderPromptSeen': true},
+        userDoc: {
+          'onboardingCompleted': true,
+          'reminderPromptSeen': true,
+          'homeGuideSeen': true,
+        },
       ),
     );
     tearDown(FirestoreService.debugReset);
@@ -966,7 +971,9 @@ void main() {
     }
 
     testWidgets('홈에서 기록하면 리마인더 창은 연출이 끝난 뒤에 뜬다', (tester) async {
-      FirestoreService.debugReset(userDoc: {'onboardingCompleted': true});
+      FirestoreService.debugReset(
+        userDoc: {'onboardingCompleted': true, 'homeGuideSeen': true},
+      );
       allowReminderPrompt();
       useNarrowView(tester);
       _recordHaptics(tester);
@@ -992,7 +999,9 @@ void main() {
     });
 
     testWidgets('홈이 안 보일 때 기록하면 리마인더 창은 바로 뜬다', (tester) async {
-      FirestoreService.debugReset(userDoc: {'onboardingCompleted': true});
+      FirestoreService.debugReset(
+        userDoc: {'onboardingCompleted': true, 'homeGuideSeen': true},
+      );
       allowReminderPrompt();
       useNarrowView(tester);
       _recordHaptics(tester);
