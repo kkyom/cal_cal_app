@@ -8,6 +8,8 @@ import 'analytics_service.dart';
 import 'calendar_tab_screen.dart';
 import 'calorie_dashboard.dart';
 import 'firestore_service.dart';
+import 'flame_dex.dart';
+import 'flame_dex_screen.dart';
 import 'food_search_warmup.dart';
 import 'home_tab.dart';
 import 'home_widget_service.dart';
@@ -76,6 +78,8 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
           selectedDate: scope.selectedDate,
           onDaySelected: scope.showDayOnHome,
           markKindFor: achievementMarkKind,
+          dex: readFlameDex(),
+          onDexOpened: FirestoreService.markFlameDexSeen,
         ),
       );
     case MainTab.myDiet:
@@ -107,6 +111,7 @@ class MainTabShell extends StatefulWidget {
     this.fetchScanQuota,
     this.shouldShowHomeGuide,
     this.markHomeGuideSeen,
+    this.readDex,
   });
 
   final MainTabBuilder tabBuilder;
@@ -127,6 +132,11 @@ class MainTabShell extends StatefulWidget {
 
   /// 안내가 뜬 것을 남긴다(기본: [FirestoreService.markHomeGuideSeen]).
   final VoidCallback? markHomeGuideSeen;
+
+  /// 기록 탭에 들어올 때 읽는 불꽃이 도감(기본: 내 정보를 읽은 뒤의
+  /// [readFlameDex]). 알리지 않은 새 불꽃이가 있으면 시트를 올린다. null 을
+  /// 돌려주면 아무것도 하지 않는다. 테스트에서 바꿔 넣는다.
+  final FlameDexSnapshot? Function()? readDex;
 
   @override
   State<MainTabShell> createState() => MainTabShellState();
@@ -178,6 +188,9 @@ class MainTabShellState extends State<MainTabShell> {
   );
   StreamSubscription<HomeWidgetAction>? _widgetSub;
 
+  /// 기록이 바뀔 때마다 불꽃이 도감 장부를 맞춘다([_syncFlameDex]).
+  StreamSubscription<void>? _dexSub;
+
   /// 홈 밖 탭의 스크롤. 탭마다 [PrimaryScrollController]로 내려 주어, 탭 화면의
   /// 세로 목록(controller 를 지정하지 않은 것)이 저절로 이것을 쓴다. 같은 탭을
   /// 다시 누르면 맨 위로 올린다. 홈은 자기 컨트롤러를 [HomeTabActions]로 올린다.
@@ -198,6 +211,9 @@ class MainTabShellState extends State<MainTabShell> {
     // 검색 함수가 내려가 있으면 첫 검색이 느리다. 앱이 뜰 때와 백그라운드에서
     // 돌아올 때 미리 깨워 둔다.
     FoodSearchWarmup.attach();
+    // 앱을 켠 지금의 상태(기록 전·쉬다 돌아옴)와, 그 뒤 기록이 바뀔 때마다.
+    _syncFlameDex();
+    _dexSub = FirestoreService.changes.listen((_) => _syncFlameDex());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       // 목표도 기록도 없는 계정이 첫 홈에 들어온 직후: 불꽃이 안내를 한 번 띄운다.
@@ -215,11 +231,19 @@ class MainTabShellState extends State<MainTabShell> {
   void dispose() {
     FoodSearchWarmup.detach();
     _widgetSub?.cancel();
+    _dexSub?.cancel();
     _date.dispose();
     for (final c in _tabScrolls.values) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// 새로 조건을 채운 도감 뱃지를 장부에 적는다. 지나가는 상태(첫 기록 직후의
+  /// '막 붙은 불꽃이' 등)를 놓치지 않으려고 도감을 열 때가 아니라 여기서 한다.
+  /// 내 정보를 읽기 전에는 장부가 없는 계정으로 보여 소급이 잘못 돌므로 건너뛴다.
+  void _syncFlameDex() {
+    if (FirestoreService.isReady) syncFlameDex();
   }
 
   void _selectTab(MainTab tab) {
@@ -228,6 +252,30 @@ class MainTabShellState extends State<MainTabShell> {
       _tab = tab;
       _opened.add(tab);
     });
+    // 기록 탭이 그려진 다음에 올린다(탭이 바뀌기 전 화면 위에 뜨지 않게).
+    if (tab == MainTab.calendar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tellNewFlames());
+    }
+  }
+
+  /// 다른 탭에서 기록 탭으로 들어왔을 때: 모았는데 아직 알리지 않은 불꽃이가
+  /// 있으면 시트로 알린다. 뜨는 순간 알린 것으로 남겨 다음에는 뜨지 않는다.
+  /// 도감의 새 표시(주황 점, "새 불꽃이 N")는 도감을 열 때까지 그대로다.
+  Future<void> _tellNewFlames() async {
+    if (!mounted || _tab != MainTab.calendar) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final read =
+        widget.readDex ??
+        () => FirestoreService.isReady ? readFlameDex() : null;
+    final dex = read();
+    final fresh = dex?.untold ?? const <FlameDexEntry>[];
+    if (dex == null || fresh.isEmpty) return;
+    FirestoreService.markFlameDexTold([for (final e in fresh) e.badge.id]);
+    final open = await showNewFlamesSheet(context, entries: fresh);
+    if (!open || !mounted) return;
+    // 도감 줄을 눌렀을 때와 같다: 받은 스냅샷의 새 표시를 보여 주고 지운다.
+    unawaited(Navigator.of(context).push(FlameDexScreen.route(dex)));
+    FirestoreService.markFlameDexSeen();
   }
 
   /// 기록 버튼(+): 화면을 바꾸지 않고 지금 탭 위에 메뉴를 펼치거나 접는다.

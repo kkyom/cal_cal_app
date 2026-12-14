@@ -109,6 +109,12 @@ abstract final class AppSizes {
   /// 머리줄·범례에 쓰는 작은 Flame Mark.
   static const double flameMarkSmall = 20;
 
+  /// 불꽃이 도감 뱃지(`FlameBadgeTile`) 지름: 도감 판의 한 칸 / 뱃지를 눌러 연
+  /// 시트 / 기록 탭의 도감 줄. Figma 변수 없음.
+  static const double flameBadge = 72;
+  static const double flameBadgeLarge = 120;
+  static const double flameBadgeRow = 40;
+
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;
 

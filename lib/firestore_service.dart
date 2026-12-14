@@ -24,6 +24,10 @@ enum GoalsSource { auto, manual }
 /// 없는(이 기능 출시 이전 기록) 경우로, 점을 표시하지 않는다.
 enum GoalAchievement { none, good, warn, bad }
 
+/// 불꽃이 도감 장부의 한 줄: 뱃지를 모은 날, 그 뒤 도감을 열어 보았는지([seen]),
+/// 모았다고 알려 주었는지([told], 기록 탭의 새 불꽃이 시트).
+typedef FlameDexRecord = ({DateTime earnedOn, bool seen, bool told});
+
 /// 게스트 기록을 다른 계정으로 옮길 때 들고 가는 스냅샷.
 ///
 /// 카카오 로그인(커스텀 토큰)이나 이미 가입된 소셜 계정으로의 로그인은 uid 가
@@ -319,6 +323,7 @@ class FirestoreService {
     'reminderPromptRetried',
     'dailyReminderEnabled',
     'habitReminders',
+    _flameDexKey,
   ];
 
   static GuestDataSnapshot? _pendingImport;
@@ -520,6 +525,13 @@ class FirestoreService {
     return meals.any((m) => m.foods.isNotEmpty);
   }
 
+  /// 음식이 하나라도 기록된 날(시각을 뗀 날짜). 앞날에 적어 둔 기록도 들어 있다.
+  static Set<DateTime> recordedDays() => {
+    for (final e in _mealsCache.entries)
+      if (e.value.any((m) => m.foods.isNotEmpty))
+        ?DateTime.tryParse(e.key),
+  };
+
   /// 음식이 하나라도 기록된 날의 수.
   static int recordedDayCount() => _mealsCache.values
       .where((meals) => meals.any((m) => m.foods.isNotEmpty))
@@ -700,6 +712,87 @@ class FirestoreService {
     };
     _userDoc = {..._userDoc, ...patch};
     _writeUser(patch);
+  }
+
+  // --- 불꽃이 도감 ---
+
+  /// 사용자 문서의 도감 장부: 뱃지 id →
+  /// `{at: 모은 날, seen: 도감에서 보았는지, told: 모았다고 알렸는지}`.
+  /// 조건은 기록에서 계산하지만(`lib/flame_dex.dart`), 모은 사실은 여기 남겨
+  /// 기록을 지우거나 철이 지나도 사라지지 않는다.
+  static const String _flameDexKey = 'flameDex';
+
+  /// 장부가 있다는 표시로 함께 쓰는 키. 빈 맵을 병합 저장하면 다른 기기가 쓴
+  /// 장부를 통째로 덮으므로, 모은 것이 없어도 이 키 하나는 넣어 쓴다.
+  static const String _flameDexVersionKey = '_v';
+
+  static Map<String, dynamic> get _flameDexRaw {
+    final raw = _userDoc[_flameDexKey];
+    return raw is Map ? Map<String, dynamic>.from(raw) : const {};
+  }
+
+  /// 도감 장부를 한 번이라도 쓴 계정인지. 아니면 지난 기록을 소급해 채운다.
+  static bool hasFlameDexLedger() => _userDoc[_flameDexKey] is Map;
+
+  static Map<String, FlameDexRecord> loadFlameDex() {
+    final out = <String, FlameDexRecord>{};
+    _flameDexRaw.forEach((id, value) {
+      if (value is! Map) return;
+      final at = DateTime.tryParse(value['at'] as String? ?? '');
+      if (at == null) return;
+      out[id] = (
+        earnedOn: at,
+        seen: value['seen'] as bool? ?? false,
+        told: value['told'] as bool? ?? false,
+      );
+    });
+    return out;
+  }
+
+  /// [ids] 뱃지를 [on] 날짜에 모았다고 적는다. 비어 있어도 장부 표시는 남긴다.
+  static void addFlameDexEarned(List<String> ids, {required DateTime on}) {
+    _patchFlameDex({
+      _flameDexVersionKey: 1,
+      for (final id in ids)
+        id: {'at': dateStorageKey(on), 'seen': false, 'told': false},
+    });
+  }
+
+  /// 도감을 열었다. 새로 모은 표시를 모두 지운다. 도감에서 직접 보았으니 따로
+  /// 알릴 것도 없다.
+  static void markFlameDexSeen() {
+    final patch = <String, dynamic>{};
+    _flameDexRaw.forEach((id, value) {
+      if (value is Map && (value['seen'] != true || value['told'] != true)) {
+        patch[id] = {
+          ...Map<String, dynamic>.from(value),
+          'seen': true,
+          'told': true,
+        };
+      }
+    });
+    if (patch.isNotEmpty) _patchFlameDex(patch);
+  }
+
+  /// [ids] 뱃지를 모았다고 알렸다(새 불꽃이 시트). 도감의 새 표시는 그대로 둔다.
+  static void markFlameDexTold(Iterable<String> ids) {
+    final raw = _flameDexRaw;
+    final patch = <String, dynamic>{};
+    for (final id in ids) {
+      final value = raw[id];
+      if (value is Map && value['told'] != true) {
+        patch[id] = {...Map<String, dynamic>.from(value), 'told': true};
+      }
+    }
+    if (patch.isNotEmpty) _patchFlameDex(patch);
+  }
+
+  static void _patchFlameDex(Map<String, dynamic> patch) {
+    _userDoc = {
+      ..._userDoc,
+      _flameDexKey: {..._flameDexRaw, ...patch},
+    };
+    _writeUser({_flameDexKey: patch});
   }
 
   // --- 불꽃이 안내(첫 홈) ---

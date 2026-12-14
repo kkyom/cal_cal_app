@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../flame_status.dart';
 import '../theme/theme.dart';
 
+part 'flame_badge.dart';
 part 'flame_kingdom.dart';
 
 /// 불꽃이 마스코트. Figma `불꽃이`(53:1592)의 136×120 상자 좌표를 그대로 옮겨
