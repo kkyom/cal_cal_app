@@ -177,14 +177,21 @@ class AppMonthCalendar extends StatefulWidget {
     this.dayMarkerBuilder,
     this.markerLegend,
     this.footerBuilder,
+    this.headerTrailing,
+    this.onMonthChanged,
     this.monthHeight = 320,
   });
 
-  /// 동그라미로 표시할 날. 바뀌면 그 달로 넘어간다.
-  final DateTime selected;
+  /// 동그라미로 표시할 날. 바뀌면 그 달로 넘어간다. null 이면 아무 날도 칠하지
+  /// 않고 보던 달에 머문다(처음 그릴 때는 이번 달).
+  final DateTime? selected;
   final DateTime firstDate;
   final DateTime lastDate;
   final ValueChanged<DateTime> onSelect;
+
+  /// 사용자가 보고 있는 달을 바꿨다(넘기기·이전/다음 버튼). 그 달의 1일을 받는다.
+  /// [selected]가 바뀌어 달력이 스스로 그 달로 옮길 때는 부르지 않는다.
+  final ValueChanged<DateTime>? onMonthChanged;
 
   /// 있으면 이 표시를 숫자 아래에 둔다(칸이 숫자 위·표시 아래로 바뀐다).
   /// 칸이 높아지므로 [monthHeight]를 함께 키운다.
@@ -197,6 +204,11 @@ class AppMonthCalendar extends StatefulWidget {
   /// null 을 돌려주면 자리도 두지 않는다. 달을 넘길 때마다 다시 부른다.
   final Widget? Function(BuildContext context, DateTime displayedMonth)?
       footerBuilder;
+
+  /// 머리줄에서 월 이름과 이전/다음 버튼 사이에 둘 것. 자리가 모자라면 월 이름과
+  /// 나눠 쓰므로 스스로 줄어들 수 있어야 한다. 머리줄 높이는 버튼(44)이 정하므로
+  /// 이것이 생기고 없어져도 아래 달력이 밀리지 않는다.
+  final Widget? headerTrailing;
 
   /// 요일 줄을 포함한 월 달력 높이.
   final double monthHeight;
@@ -215,7 +227,8 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
       (_monthOnly(widget.lastDate).month - _firstMonth.month) +
       1;
 
-  late int _page = _monthIndex(widget.selected);
+  late int _page = _monthIndex(widget.selected ?? DateTime.now())
+      .clamp(0, _pageCount - 1);
   late final PageController _pageController = PageController(
     initialPage: _page,
   );
@@ -230,11 +243,23 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
   void didUpdateWidget(covariant AppMonthCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
     // 캘린더 탭: 홈에서 날짜를 옮기고 오면 그 날짜가 든 달을 보여준다.
-    if (!_MonthView._sameDay(oldWidget.selected, widget.selected)) {
-      _page = _monthIndex(widget.selected).clamp(0, _pageCount - 1);
-      if (_pageController.hasClients) _pageController.jumpToPage(_page);
+    final selected = widget.selected;
+    if (selected != null &&
+        (oldWidget.selected == null ||
+            !_MonthView._sameDay(oldWidget.selected!, selected))) {
+      _page = _monthIndex(selected).clamp(0, _pageCount - 1);
+      if (_pageController.hasClients) {
+        // jumpToPage 는 빌드 도중에 onPageChanged 를 부른다. 여기서 부모에게
+        // 알리면 부모가 빌드 중에 setState 하게 되므로 알리지 않는다.
+        _followingSelected = true;
+        _pageController.jumpToPage(_page);
+        _followingSelected = false;
+      }
     }
   }
+
+  /// [didUpdateWidget]에서 [AppMonthCalendar.selected]를 따라 달을 옮기는 중.
+  bool _followingSelected = false;
 
   @override
   void dispose() {
@@ -260,20 +285,33 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
       children: [
         Row(
           children: [
-            // 360폭에서 글자를 키우면 이전/다음 버튼과 겹치므로 월 이름만 줄인다.
+            // 월 이름과 [headerTrailing]이 버튼 앞 자리를 나눠 쓴다. 이 자리를
+            // Expanded 로 꽉 채워 버튼이 늘 오른쪽 끝에 붙게 한다(안쪽 줄의 남는
+            // 폭은 둘 사이로 간다). 360폭에서 글자를 키우면 둘 다 줄어든다.
             Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${displayedMonth.year}년 ${displayedMonth.month}월',
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: AppFontSize.title,
-                    fontWeight: AppFontWeight.heavy,
-                    color: AppColors.textPrimary,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${displayedMonth.year}년 ${displayedMonth.month}월',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.heavy,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (widget.headerTrailing case final trailing?) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(child: trailing),
+                  ],
+                ],
               ),
             ),
             _NavButton(
@@ -292,7 +330,12 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
           child: PageView.builder(
             controller: _pageController,
             itemCount: _pageCount,
-            onPageChanged: (page) => setState(() => _page = page),
+            onPageChanged: (page) {
+              setState(() => _page = page);
+              if (!_followingSelected) {
+                widget.onMonthChanged?.call(_monthForPage(page));
+              }
+            },
             itemBuilder: (context, page) => _MonthView(
               month: _monthForPage(page),
               selected: widget.selected,
@@ -385,7 +428,7 @@ class _MonthView extends StatelessWidget {
   });
 
   final DateTime month;
-  final DateTime selected;
+  final DateTime? selected;
   final DateTime today;
   final DateTime firstDate;
   final DateTime lastDate;
@@ -460,8 +503,9 @@ class _MonthView extends StatelessWidget {
                           child: _DayCell(
                             day: week[i],
                             columnIndex: i,
-                            selected:
-                                week[i] != null && _sameDay(week[i]!, selected),
+                            selected: week[i] != null &&
+                                selected != null &&
+                                _sameDay(week[i]!, selected!),
                             isToday:
                                 week[i] != null && _sameDay(week[i]!, today),
                             disabled:

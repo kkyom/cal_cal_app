@@ -84,6 +84,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
           selectedDate: scope.selectedDate,
           onDaySelected: scope.showDayOnHome,
           markKindFor: achievementMarkKind,
+          intakeKcalFor: recordedIntakeKcal,
           dex: readFlameDex(),
           onDexOpened: FirestoreService.markFlameDexSeen,
         ),
