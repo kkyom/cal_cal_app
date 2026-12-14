@@ -197,6 +197,17 @@ void main() {
 
     // 긴 동작 문구는 세로로 쌓이고 동작 버튼이 위로 온다.
     final confirm = tester.getRect(_button('동의하고 계속하기'));
+    // 동작 버튼 면은 웰컴 "로그인하기"와 같은 밤색이다.
+    final confirmFace = tester.widget<Material>(
+      find
+          .descendant(
+            of: _button('동의하고 계속하기'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(confirmFace.color, AppColors.flameNight);
+    expect(confirmFace.textStyle?.color, AppColors.textOnDark);
     final cancel = tester.getRect(_button('취소'));
     expect(confirm.bottom, lessThanOrEqualTo(cancel.top));
 

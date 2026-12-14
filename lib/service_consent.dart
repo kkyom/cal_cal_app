@@ -42,6 +42,8 @@ Future<bool> showServiceConsentDialog(BuildContext context) {
       ],
     ),
     confirmLabel: '동의하고 계속하기',
+    // 웰컴 "로그인하기"(primaryCtaNight)에서 이어지는 창이라 동작 버튼 색을 맞춘다.
+    night: true,
     barrierDismissible: false,
   );
 }
