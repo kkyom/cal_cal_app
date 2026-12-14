@@ -52,8 +52,8 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 
 /// 하단 메뉴바의 기록 탭(달력). 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여준다.
 ///
-/// 날짜를 누르면 그 날을 고르기만 하고, 달력 아래 줄에 그날 먹은 kcal 을 보여준다.
-/// 고른 날을 한 번 더 누르거나 아래 줄을 누르면 그 날짜로 홈 탭에 간다
+/// 날짜를 누르면 그 날을 고르기만 하고, 달력 머리줄(월 이름 옆)에 그날 먹은 kcal
+/// 을 보여준다. 고른 날을 한 번 더 누르거나 kcal 알약을 누르면 그 날짜로 홈 탭에 간다
 /// ([onDaySelected]). 고른 날은 이 탭 안에서만 쓰고 홈 날짜는 바꾸지 않는다. 달을
 /// 넘기면 고른 날을 지운다. 기록이 있는 달은 범례 아래 "공유하기"로 그 달의 공유
 /// 이미지를 만든다([showRecordShareSheet]). 달력 아래 도감 줄을 누르면 불꽃이
@@ -78,8 +78,8 @@ class CalendarTabScreen extends StatefulWidget {
   /// 날짜별 Flame Mark. null 이면 표시 없이 날짜만 보여준다.
   final FlameMarkKind Function(DateTime day)? markKindFor;
 
-  /// 그날 먹은 kcal. 기록이 없는 날은 null 을 돌려준다. 이 함수가 null 이면 모든
-  /// 날을 기록이 없는 날로 보여준다.
+  /// 그날 먹은 kcal. 기록이 없는 날은 null 을 돌려준다(0 kcal 로 보인다). 이
+  /// 함수가 null 이면 kcal 알약을 두지 않는다.
   final double? Function(DateTime day)? intakeKcalFor;
 
   /// 불꽃이 도감의 지금 모습. null 이면 도감 줄을 두지 않는다.
@@ -135,6 +135,33 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
 
   void _onMonthChanged(DateTime month) {
     if (_picked != null) setState(() => _picked = null);
+  }
+
+  /// 머리줄의 고른 날 kcal 알약. 누르면 그 날짜로 홈에 간다. 고른 날이 없으면(달을
+  /// 넘긴 뒤) 자리도 두지 않는다. 날짜는 달력의 채운 원이 보여 주므로 적지 않는다.
+  Widget? _pickedKcalPill(DateTime? picked) {
+    final intakeKcalFor = widget.intakeKcalFor;
+    if (picked == null || intakeKcalFor == null) return null;
+    final kcal = (intakeKcalFor(picked) ?? 0).toStringAsFixed(0);
+    // 누르는 영역을 옆 이전/다음 버튼과 같은 44로 둔다. 기본(48)이면 알약이 생길
+    // 때 머리줄이 4 높아져 달력이 밀린다.
+    return SizedBox(
+      height: AppSizes.minTouchCompact,
+      child: TextButton(
+        style: AppButtonStyles.pillTonal,
+        onPressed: () => widget.onDaySelected(picked),
+        // 좁은 화면에서 글자를 키우면 글자만 줄인다(누르는 영역은 그대로).
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '$kcal kcal',
+            maxLines: 1,
+            semanticsLabel:
+                '${picked.month}월 ${picked.day}일 $kcal 킬로칼로리, 이 날 기록 보기',
+          ),
+        ),
+      ),
+    );
   }
 
   static bool _isAfterToday(DateTime day, DateTime now) =>
@@ -208,6 +235,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                   lastDate: DateTime(now.year + 1, 12, 31),
                   onSelect: _onDayTap,
                   onMonthChanged: _onMonthChanged,
+                  headerTrailing: _pickedKcalPill(picked),
                   monthHeight: _monthHeight(MediaQuery.textScalerOf(context)),
                   dayMarkerBuilder: markKindFor == null
                       ? null
@@ -226,15 +254,6 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                       _shareButton(context, month, now),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              PickedDayRow(
-                day: picked,
-                intakeKcal:
-                    picked == null ? null : widget.intakeKcalFor?.call(picked),
-                onTap: picked == null
-                    ? null
-                    : () => widget.onDaySelected(picked),
-              ),
               if (dex != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 FlameDexRow(
@@ -247,129 +266,6 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                 ),
               ],
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 기록 탭 달력 아래 줄: 고른 날과 그날 먹은 kcal. 누르면 그 날의 홈으로 간다.
-///
-/// 고른 날이 없으면(달을 넘긴 뒤) 안내 문구만 두고 누를 수 없다. 두 줄의 높이를
-/// 같게 맞춰 날을 고르고 지울 때 아래 도감 줄이 밀리지 않게 한다.
-class PickedDayRow extends StatelessWidget {
-  const PickedDayRow({
-    super.key,
-    required this.day,
-    required this.intakeKcal,
-    required this.onTap,
-  });
-
-  /// 고른 날. null 이면 안내 문구를 보여준다.
-  final DateTime? day;
-
-  /// 그날 먹은 kcal. 기록이 없으면 null.
-  final double? intakeKcal;
-
-  final VoidCallback? onTap;
-
-  static const _weekdays = ['일', '월', '화', '수', '목', '금', '토'];
-
-  // 둘째 줄은 글자가 달라도(kcal 숫자·기록 없음 문구·안내) 같은 높이를 쓴다.
-  static const _secondLineStrut = StrutStyle(
-    fontSize: AppFontSize.title,
-    height: AppLineHeight.tight,
-    forceStrutHeight: true,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final day = this.day;
-    final kcal = intakeKcal;
-    final String firstLine;
-    final Widget secondLine;
-    if (day == null) {
-      firstLine = '날짜를 눌러 보세요';
-      secondLine = Text(
-        '그날 먹은 칼로리가 보여요',
-        strutStyle: _secondLineStrut,
-        style: AppTextStyles.body.copyWith(color: AppColors.textMuted),
-      );
-    } else {
-      firstLine =
-          '${day.month}월 ${day.day}일 ${_weekdays[day.weekday % 7]}요일';
-      secondLine = kcal == null
-          ? Text(
-              '기록이 없어요',
-              strutStyle: _secondLineStrut,
-              style: AppTextStyles.body.copyWith(color: AppColors.textMuted),
-            )
-          : Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: kcal.toStringAsFixed(0),
-                    style: AppTextStyles.title.copyWith(
-                      color: AppColors.textStrong,
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' kcal',
-                    style: AppTextStyles.small.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              strutStyle: _secondLineStrut,
-            );
-    }
-    return Semantics(
-      button: onTap != null,
-      child: MergeSemantics(
-        child: Material(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          firstLine,
-                          style: AppTextStyles.small.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        secondLine,
-                      ],
-                    ),
-                  ),
-                  if (day != null) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      kcal == null ? '기록하기' : '기록 보기',
-                      style: AppTextStyles.small.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const Icon(
-                      LucideIcons.chevronRight,
-                      size: AppSizes.iconNav,
-                      color: AppColors.textTertiary,
-                    ),
-                  ],
-                ],
-              ),
-            ),
           ),
         ),
       ),

@@ -177,6 +177,7 @@ class AppMonthCalendar extends StatefulWidget {
     this.dayMarkerBuilder,
     this.markerLegend,
     this.footerBuilder,
+    this.headerTrailing,
     this.onMonthChanged,
     this.monthHeight = 320,
   });
@@ -203,6 +204,11 @@ class AppMonthCalendar extends StatefulWidget {
   /// null 을 돌려주면 자리도 두지 않는다. 달을 넘길 때마다 다시 부른다.
   final Widget? Function(BuildContext context, DateTime displayedMonth)?
       footerBuilder;
+
+  /// 머리줄에서 월 이름과 이전/다음 버튼 사이에 둘 것. 자리가 모자라면 월 이름과
+  /// 나눠 쓰므로 스스로 줄어들 수 있어야 한다. 머리줄 높이는 버튼(44)이 정하므로
+  /// 이것이 생기고 없어져도 아래 달력이 밀리지 않는다.
+  final Widget? headerTrailing;
 
   /// 요일 줄을 포함한 월 달력 높이.
   final double monthHeight;
@@ -295,6 +301,10 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
                 ),
               ),
             ),
+            if (widget.headerTrailing case final trailing?) ...[
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(child: trailing),
+            ],
             _NavButton(
               icon: Icons.chevron_left,
               onTap: _page > 0 ? () => _changeMonth(-1) : null,
