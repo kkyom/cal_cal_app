@@ -160,8 +160,14 @@ class AuthService {
   /// 게스트 계정을 Google 계정에 연결한다(uid 유지 → 기록 보존).
   /// 이미 그 Google 계정으로 가입한 이력이 있으면
   /// [GuestUpgradeConflictException]을 던진다.
-  static Future<UserCredential> linkGuestWithGoogle() async {
+  ///
+  /// [onProviderDone]은 [signInWithGoogle]과 같다: Google 창에서 돌아온 직후,
+  /// 연결을 시작하기 전에 부른다(게스트 전환이 이때부터 로딩 화면을 보인다).
+  static Future<UserCredential> linkGuestWithGoogle({
+    VoidCallback? onProviderDone,
+  }) async {
     final credential = await _obtainGoogleCredential();
+    onProviderDone?.call();
     debugPrint('구글: 게스트 계정 연결');
     final result = await _linkCurrentUser(credential);
     unawaited(AnalyticsService.logGuestLinked(method: 'google'));
@@ -243,8 +249,13 @@ class AuthService {
   /// 게스트 계정을 Apple 계정에 연결한다(uid 유지 → 기록 보존).
   /// 이미 그 Apple 계정으로 가입한 이력이 있으면
   /// [GuestUpgradeConflictException]을 던진다.
-  static Future<UserCredential> linkGuestWithApple() async {
+  ///
+  /// [onProviderDone]은 Apple 창에서 돌아온 직후 부른다([linkGuestWithGoogle]).
+  static Future<UserCredential> linkGuestWithApple({
+    VoidCallback? onProviderDone,
+  }) async {
     final appleCredential = await _getAppleIDCredential();
+    onProviderDone?.call();
     final oauthCredential = _appleOAuthCredential(appleCredential);
     debugPrint('애플: 게스트 계정 연결');
     final result = await _linkCurrentUser(oauthCredential);

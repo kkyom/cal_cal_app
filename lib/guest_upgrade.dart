@@ -58,34 +58,32 @@ Future<GuestUpgradeResult> runGuestUpgrade(
     return GuestUpgradeResult.canceled;
   }
 
-  var progressShown = false;
-  void showProgress() {
-    if (progressShown) return;
-    progressShown = true;
-    unawaited(
-      navigator.push(
-        DialogRoute<void>(
-          context: navigator.context,
-          barrierDismissible: false,
-          builder: (_) => const PopScope(
-            canPop: false,
-            child: Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
-          ),
-        ),
-      ),
-    );
+  // 계정 창에 다녀오는 동안과 처리 중에는 밑의 화면을 누를 수 없게 투명한 막을
+  // 깐다. 계정 창에서 돌아오면 그 위에 로딩 화면([appLoadingRoute])을 올려 남은
+  // 일(연결, 기록 옮기기, 내 정보 다시 맞추기)을 로그인 시트와 같은 모양으로
+  // 기다린다. 스피너는 두지 않는다. 어느 출구로 끝나든 [finish]가 둘 다 걷는다.
+  final blocker = _blockingRoute();
+  Route<void>? loading;
+  unawaited(navigator.push(blocker));
+
+  void showLoading() {
+    if (loading != null) return;
+    unawaited(navigator.push(loading = appLoadingRoute()));
   }
 
-  void hideProgress() {
-    if (!progressShown) return;
-    progressShown = false;
-    navigator.pop();
+  void hideLoading() {
+    final route = loading;
+    loading = null;
+    if (route != null && route.isActive) navigator.removeRoute(route);
+  }
+
+  void unblock() {
+    hideLoading();
+    if (blocker.isActive) navigator.removeRoute(blocker);
   }
 
   GuestUpgradeResult finish(GuestUpgradeResult result) {
-    hideProgress();
+    unblock();
     unawaited(
       AnalyticsService.logLoginPromptResult(
         source: source,
@@ -110,23 +108,29 @@ Future<GuestUpgradeResult> runGuestUpgrade(
     return result;
   }
 
-  showProgress();
   try {
     switch (choice) {
       case 'kakao':
-        await AuthService.signInWithKakao();
+        await AuthService.signInWithKakao(
+          onProviderDone: showLoading,
+        ).timeout(_providerTimeout);
         return finish(GuestUpgradeResult.switched);
       case 'apple':
-        await AuthService.linkGuestWithApple();
+        await AuthService.linkGuestWithApple(
+          onProviderDone: showLoading,
+        ).timeout(_providerTimeout);
       default:
-        await AuthService.linkGuestWithGoogle();
+        await AuthService.linkGuestWithGoogle(
+          onProviderDone: showLoading,
+        ).timeout(_providerTimeout);
     }
     // uid 는 그대로지만 로그인 수단·닉네임이 바뀌었으니 사용자 문서를 다시 맞춘다.
     final uid = AuthService.currentUser?.uid;
     if (uid != null) await FirestoreService.init(uid);
     return finish(GuestUpgradeResult.linked);
   } on GuestUpgradeConflictException catch (conflict) {
-    hideProgress();
+    // 확인 창은 로딩 화면이 아니라 원래 화면 위에 띄운다. 막은 그대로 둔다.
+    hideLoading();
     // 호출한 화면이 이미 사라졌을 수 있어 미리 잡아 둔 루트 Navigator 로 띄운다.
     final rootContext = navigator.context;
     if (!rootContext.mounted) return finish(GuestUpgradeResult.canceled);
@@ -142,7 +146,7 @@ Future<GuestUpgradeResult> runGuestUpgrade(
       barrierDismissible: false,
     );
     if (!proceed) return finish(GuestUpgradeResult.canceled);
-    showProgress();
+    showLoading();
     try {
       await AuthService.signInWithExistingCredential(conflict.credential);
       return finish(GuestUpgradeResult.switched);
@@ -156,6 +160,22 @@ Future<GuestUpgradeResult> runGuestUpgrade(
     return finish(GuestUpgradeResult.failed);
   }
 }
+
+/// 계정 창에서 응답이 끝내 오지 않을 때(카카오톡에서 승인하지 않고 앱으로
+/// 돌아온 경우 등) 화면을 푸는 한도. 로그인 시트와 같은 값이다. 넘으면 일반
+/// 실패로 끝낸다(막을 걷고 실패 토스트).
+const Duration _providerTimeout = Duration(seconds: 90);
+
+/// 게스트 전환 중 밑의 화면이 눌리지 않게 까는 투명한 막. 보이는 것은 없고
+/// 뒤로 가기·바깥 누르기로 닫히지 않는다. 올린 쪽이 `removeRoute`로 걷는다.
+Route<void> _blockingRoute() => PageRouteBuilder<void>(
+      opaque: false,
+      barrierDismissible: false,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) =>
+          const PopScope(canPop: false, child: SizedBox.expand()),
+    );
 
 class _GuestUpgradeSheet extends StatelessWidget {
   const _GuestUpgradeSheet({
@@ -173,34 +193,53 @@ class _GuestUpgradeSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final laterLabel = this.laterLabel;
+    // 로그인 시트(`showLoginSheet`)와 같은 모양이다. 글자를 크게 키우면 시트
+    // 기본 높이를 넘을 수 있어 시트 안에서 스크롤한다.
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          AppSpacing.xs,
+          AppSpacing.screenHorizontal,
+          AppSpacing.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
               child: Container(
-                width: 40,
-                height: 4,
+                width: AppSizes.sheetHandleWidth,
+                height: AppSizes.sheetHandleHeight,
                 decoration: BoxDecoration(
-                  color: AppColors.borderStrong,
+                  color: AppColors.borderChip,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
             ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: const TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.heavy),
+            const SizedBox(height: AppSpacing.lg),
+            Semantics(
+              header: true,
+              child: Text(
+                keepAll(title),
+                semanticsLabel: title,
+                style: AppTextStyles.title.copyWith(
+                  fontWeight: AppFontWeight.heavy,
+                  color: AppColors.textStrong,
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
-              message,
-              style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
+              keepAll(message),
+              semanticsLabel: message,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+                height: AppLineHeight.normal,
+              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             SocialLoginButton(
               provider: SocialLoginProvider.google,
               onPressed: () => Navigator.pop(context, 'google'),
