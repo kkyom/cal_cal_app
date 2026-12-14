@@ -1,6 +1,6 @@
-import 'onboarding_screen.dart';
 import 'goal_edit_screen.dart';
 import 'nutrition_calculator.dart';
+import 'onboarding_screen.dart';
 
 /// 순수 계산만 한다. 저장(목표일·목표 수치)은 호출부에서
 /// [FirestoreService.completeOnboarding]로 한 번에 처리한다.

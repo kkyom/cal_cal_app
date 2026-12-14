@@ -1,10 +1,8 @@
 import 'package:flutter/animation.dart';
 
-/// 움직임 토큰. 기록 직후 연출(`lib/record_reveal.dart`)과 웰컴 등장 연출
-/// (`lib/welcome_screen.dart`)의 시간표와 곡선, 그리고 기록 버튼 메뉴가 펼쳐지는
-/// 움직임이다. 기록 직후 연출은 홈이 보인 순간(0)부터, 웰컴 등장은 웰컴 화면이
-/// 처음 그려진 순간(0)부터 잰다. 화면 코드에 시간·곡선 숫자를 쓰지 않고 이 값을
-/// 쓴다. 끝나지 않는 애니메이션은 두지 않는다.
+/// 움직임 토큰. 화면 코드에 시간·곡선 숫자를 쓰지 않고 이 값을 쓴다. 끝나지
+/// 않는 애니메이션은 두지 않는다. 연출마다 구역을 나누고, 구역 주석에 어느
+/// 파일의 연출인지와 시간을 어디서부터 재는지 적는다.
 abstract final class AppMotion {
   // --- 기록 버튼 메뉴(`lib/widgets/record_menu.dart`) ---
 
@@ -19,7 +17,8 @@ abstract final class AppMotion {
   /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
   static const double recordMenuRise = 12;
 
-  // --- 전체 연출 시간표 ---
+  // --- 기록 직후 연출(`lib/record_reveal.dart`) 시간표 ---
+  // 홈이 보인 순간(0)부터 잰다.
 
   /// 0~300: 검색·사진 화면이 닫히는 전환 동안 이전 값을 그대로 둔다. Figma 변수 없음.
   static const Duration revealDelay = Duration(milliseconds: 300);
@@ -84,9 +83,10 @@ abstract final class AppMotion {
   /// 지연 없이 숫자·막대·불꽃이를 한꺼번에 옮기는 길이. Figma 변수 없음.
   static const Duration quiet = Duration(milliseconds: 400);
 
-  // --- 웰컴 등장 연출 ---
-  // 앱 시작 로딩 화면 불꽃이가 작아지며 불꽃이 왕국의 왕 자리로 가고, 성과
-  // 신하들이 나타난 뒤 왕관이 내려앉는다.
+  // --- 웰컴 등장 연출(`lib/welcome_screen.dart`) ---
+  // 웰컴 화면이 처음 그려진 순간(0)부터 잰다. 앱 시작 로딩 화면 불꽃이가
+  // 작아지며 불꽃이 왕국의 왕 자리로 가고, 성과 신하들이 나타난 뒤 왕관이
+  // 내려앉는다.
 
   /// 웰컴 등장 전체 길이. 아래 구간이 모두 이 안에서 끝난다. Figma 변수 없음.
   static const Duration welcomeIntro = Duration(milliseconds: 1400);

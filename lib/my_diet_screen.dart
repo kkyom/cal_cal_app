@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'widgets/widgets.dart';
+
 import 'firestore_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'models.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 String _fmt(double v) {
   if (v.isNaN || v.isInfinite) return '0';

@@ -2,27 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
+
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
 import 'auth_service.dart';
-import 'models.dart';
-import 'goal_edit_screen.dart';
-import 'guest_upgrade.dart';
-import 'food_merge.dart';
-import 'food_search_screen.dart';
-import 'goal_date.dart';
 import 'firestore_service.dart';
 import 'flame_dashboard.dart';
 import 'flame_status.dart';
+import 'food_merge.dart';
+import 'food_photo_analysis_screen.dart';
+import 'food_search_screen.dart';
+import 'goal_date.dart';
+import 'goal_edit_screen.dart';
+import 'guest_upgrade.dart';
 import 'home_tab.dart';
 import 'meal_picker_sheet.dart';
+import 'models.dart';
+import 'nutrition_scan_quota.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'record_reveal.dart';
 import 'reminder_permission_screen.dart';
-import 'food_photo_analysis_screen.dart';
-import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';

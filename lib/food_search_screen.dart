@@ -1,28 +1,30 @@
-import 'package:flutter/material.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:keyboard_actions/keyboard_actions.dart';
-// import 'ad_banner_widget.dart'; // 광고 비활성화
-import 'analytics_service.dart';
-import 'models.dart';
-import 'firestore_service.dart';
-import 'food_item.dart';
-import 'food_merge.dart';
-import 'food_search_warmup.dart';
-import 'food_detail_screen.dart';
-import 'keyboard_actions_config.dart';
-import 'widgets/widgets.dart';
-import 'my_diet_screen.dart';
-import 'nutrition_label_scan_screen.dart';
-import 'nutrition_scan_quota.dart';
-import 'scan_source_widgets.dart';
-import 'responsive_content.dart';
-import 'support_screen.dart';
-import 'support_service.dart';
-import 'theme/theme.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'dart:async';
 import 'dart:convert' show jsonDecode;
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:keyboard_actions/keyboard_actions.dart';
+
+// import 'ad_banner_widget.dart'; // 광고 비활성화
+import 'analytics_service.dart';
+import 'firestore_service.dart';
+import 'food_detail_screen.dart';
+import 'food_item.dart';
+import 'food_merge.dart';
+import 'food_search_warmup.dart';
+import 'keyboard_actions_config.dart';
+import 'models.dart';
+import 'my_diet_screen.dart';
+import 'nutrition_label_scan_screen.dart';
+import 'nutrition_scan_quota.dart';
+import 'responsive_content.dart';
+import 'scan_source_widgets.dart';
+import 'support_screen.dart';
+import 'support_service.dart';
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 const Duration _kSearchDebounce = Duration(milliseconds: 500);
 
