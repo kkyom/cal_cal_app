@@ -37,6 +37,10 @@
 - 작업이 길어지면 `main`을 자주 받습니다. merge로 받습니다(`git fetch origin && git merge origin/main`).
 - 여러 세션이 한 브랜치를 함께 쓰는 건 같은 주제를 할 때만입니다. 다른 주제를 맡은 세션은 자기 브랜치와 워크트리를 씁니다.
 - 다른 브랜치와 병합 순서가 정해져 있으면 PR 본문 「병합·배포 주의」에 적습니다.
+- 여러 브랜치가 같이 고치는 파일은 충돌을 덜 내게 씁니다.
+  - import·export는 정렬합니다. 린트 `directives_ordering`이 검사하고, `dart fix --apply --code=directives_ordering lib`(그리고 `test`)로 고칩니다. 새 줄이 늘 끝에 붙으면 두 브랜치가 같은 자리를 고쳐 충돌합니다.
+  - 여러 기능이 함께 쓰는 파일(`lib/theme/*`, `lib/widgets/widgets.dart`, `docs/DESIGN_RULES.md`)의 머리 주석에 기능 이름을 늘어놓지 않습니다. 기능 설명은 그 기능의 구역이나 표 줄에 적습니다.
+  - 표나 목록에 줄을 더할 때는 끝이 아니라 관련 있는 줄 옆에 넣습니다.
 
 ## PR
 
@@ -62,7 +66,7 @@
 ## 병합
 
 - CI(`Flutter analyze & test`, `Cloud Functions check`)가 통과한 뒤에 병합합니다.
-- merge commit으로 병합합니다(`gh pr merge <번호> --merge`). squash·rebase 병합은 쓰지 않습니다.
+- merge commit으로 병합합니다(`gh pr merge <번호> --merge`). squash·rebase 병합은 쓰지 않고, 레포 설정에서도 꺼 두었습니다.
   - 목적별로 나눈 커밋이 `main`에 그대로 남아야 커밋 단위로 되돌리고 원인을 찾을 수 있습니다.
   - squash는 브랜치의 커밋들을 새 커밋 하나로 다시 만듭니다. 그 브랜치를 받아 둔 다른 브랜치에서는 같은 변경이 두 번 나타나 충돌이 날 수 있습니다.
 - 확인한 커밋만 병합되도록 끝 커밋을 고정합니다: `gh pr merge <번호> --merge --match-head-commit <SHA>`. 그사이 누가 푸시했으면 병합이 멈춥니다.
