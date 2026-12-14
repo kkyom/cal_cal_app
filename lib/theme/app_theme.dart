@@ -126,6 +126,19 @@ abstract final class AppButtonStyles {
     foregroundColor: const WidgetStatePropertyAll(AppColors.textOnDark),
   );
 
+  /// [primaryCta]와 모양은 같고 면만 대시보드 카드의 밤색([AppColors.flameNight])인
+  /// 주요 버튼. 웰컴 "로그인하기"에만 쓴다: 첫 화면에서 홈 카드 색을 미리 보여
+  /// 주고, 주황 불꽃이 그림 아래에서 버튼이 또렷하게 선다(흰 글자 대비 약 12:1).
+  /// 꺼졌을 때(`onPressed: null`)는 [primaryCta]처럼 테마의 옅은 남색이다.
+  ///
+  /// `primaryCta.merge(...)`로 만들지 않는다. `merge`는 비어 있는 칸만 채우므로
+  /// [primaryCta]의 면 색이 그대로 남는다.
+  static final ButtonStyle primaryCtaNight = primaryCta.copyWith(
+    backgroundColor: FilledButton.styleFrom(
+      backgroundColor: AppColors.flameNight,
+    ).backgroundColor,
+  );
+
   /// 화면 하단 보조 동작 버튼: 옅은 네이비 면 + 네이비 글자, 높이 52, 폭 가득.
   /// [primaryCta] 바로 아래에 둔다. `TextButton(style: AppButtonStyles.secondaryCta, ...)`.
   static final ButtonStyle secondaryCta = TextButton.styleFrom(

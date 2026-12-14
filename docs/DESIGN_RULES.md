@@ -45,6 +45,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 오류 문구 | `AppColors.textDanger` |
 | 여러 줄 문단 줄 높이 | `height: AppLineHeight.relaxed`(본문·안내문) / `normal`(보조 설명) / `tight`(두 줄 큰 제목). 한 줄 라벨은 지정하지 않는다 |
 | 화면 하단 주요 버튼 | `FilledButton(style: AppButtonStyles.primaryCta, ...)` |
+| 웰컴 "로그인하기" | `FilledButton(style: AppButtonStyles.primaryCtaNight, ...)` (`primaryCta`에서 면만 `flameNight`. 이 버튼에만 쓴다) |
 | 그 밖의 채운 버튼 | `FilledButton`(스타일 지정 없음) |
 | 보조 버튼 | `OutlinedButton` 또는 `TextButton`(스타일 지정 없음) |
 | 주요 버튼 아래 큰 보조 버튼(높이 52) | `TextButton(style: AppButtonStyles.secondaryCta, ...)` (옅은 브랜드 면 + 남색 굵은 글자. 목표 수정 "처음부터 목표 다시 설정하기") |
@@ -65,7 +66,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 테두리 / 옅은 구분선 | `AppColors.borderDefault` / `AppColors.borderSubtle` |
 | 면과 면을 가르는 1px 선(하단 메뉴바 테두리, 홈 날짜 줄 밑선) | `AppColors.divider` (Figma `v2/divider`) |
 | 하단 메뉴바 위 기록 버튼 면 / + 아이콘 | `AppColors.recordButton` / `AppColors.onRecordButton` (그 버튼에만. `AppTabBar`가 그린다) |
-| 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만) |
+| 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만. 밝은 화면에서는 웰컴 "로그인하기" 면(`primaryCtaNight`)에만) |
 | 어두운 면 위 글자 / 흐린 수치 글자 | `AppColors.textOnDark` / `AppColors.textMacroLabel` |
 | 어두운 면 위 한 단계 밝은 면(말풍선·카드 안 버튼) | `AppColors.navyRaised` (어두운 면 전용, `navy/500`. 흰 글자 대비 4.83:1) |
 | 어두운 면 위 매크로 막대 바탕 | `AppColors.macroTrack` (어두운 면 전용, `navy/700`. 글자를 얹지 않는다) |
@@ -148,7 +149,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `brandPrimary`, `brandPrimaryTint` | 주요 버튼, 강조, 대시보드 카드. 강조색은 이것 하나(예외: 아래 기록 버튼의 주황) |
 | `macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight` | 흰·회색 면 위 탄수화물 / 단백질 / 지방 그래픽(막대·점). 다른 용도 금지. `macroCarbOnLight`는 글자에 쓰지 않는다(규칙 7). 단백질·지방은 글자에 써도 4.5:1 이상 |
 | `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark` | **어두운 면 전용**. `flameNight` 카드 위 탄단지 막대. 흰 면에 쓰지 않는다 |
-| `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`) |
+| `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`). 예외는 웰컴 "로그인하기" 면 하나(`primaryCtaNight`): 첫 화면에서 홈 카드 색을 미리 보여 준다 |
 | `flameBody`, `flameInk`, `flameProp`, `flameCushion`, `flameEmptyDot`, `flameEmptyTile` | 불꽃이·Flame Mark 그림 안에서만(`lib/widgets/flame_mascot.dart`와 그 `part` 파일 `flame_kingdom.dart`) |
 | `recordButton`, `onRecordButton` | 하단 메뉴바 위 기록 버튼의 면과 + 아이콘만. 불꽃이와 어울리게 몸 색·잉크색과 같은 값이다(대비 약 7.5:1). 주황 면에 흰 글자·아이콘을 얹지 않는다(약 1.9:1). 다른 버튼·강조에 빌려 쓰지 않는다 |
 | `textDanger` | 밝은 면(흰색·회색 바탕) 위 글자·아이콘·선: 오류 문구, 입력창 오류 테두리·레이블, 삭제 글자·아이콘 |
@@ -270,7 +271,7 @@ flutter test
 - [ ] 그림자·그라데이션·블러·`ElevatedButton`이 없다(0절 5)
 - [ ] 움직임은 `AppMotion` 토큰만 쓰고, 끝나지 않는 애니메이션·`Timer` 지연이 없고, 동작 줄이기에서 바로 최종 값이다(11절 "움직임")
 - [ ] 색을 5절의 의미대로 썼고 탄단지는 바탕에 맞는 `macro*OnLight`/`macro*OnDark`다. `macroCarbOnLight`를 글자색으로 쓰지 않았다
-- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다
+- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다(예외: 웰컴 `primaryCtaNight`)
 - [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
 - [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`다(7·8절)
 - [ ] 아직 못 누름은 `onPressed: null`만(색 지정 없음), 처리 중은 `primaryCtaBusy` + 스피너다. 채운 버튼은 한 화면에 하나, 입력칸은 한 줄에 하나다(11절)
