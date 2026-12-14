@@ -33,7 +33,7 @@ IconData mealIconFor(MealEntry meal) {
 String mealFoodSummary(MealEntry meal) {
   final foods = meal.foods;
   return switch (foods.length) {
-    0 => '아직 기록 없어요',
+    0 => '아직 기록이 없어요',
     1 => foods[0].name,
     2 => '${foods[0].name}, ${foods[1].name}',
     _ => '${foods[0].name} 외 ${foods.length - 1}개',

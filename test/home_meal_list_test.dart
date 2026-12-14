@@ -44,7 +44,7 @@ final _rows = [for (var i = 0; i < 4; i++) Rect.fromLTWH(0, i * 80.0, 300, 80)];
 void main() {
   group('mealFoodSummary', () {
     test('음식 수에 따라 줄인다', () {
-      expect(mealFoodSummary(_meal('아침')), '아직 기록 없어요');
+      expect(mealFoodSummary(_meal('아침')), '아직 기록이 없어요');
       expect(mealFoodSummary(_meal('아침', foods: ['현미밥'])), '현미밥');
       expect(mealFoodSummary(_meal('아침', foods: ['현미밥', '계란'])), '현미밥, 계란');
       expect(
