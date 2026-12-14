@@ -154,7 +154,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final toaster = AppToaster.of(context);
     if (await open()) return;
     toaster.show(
-      '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요',
+      '문서를 열 수 없어요. 잠시 후 다시 시도해주세요',
       kind: AppToastKind.error,
     );
   }
@@ -232,8 +232,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (loading.isActive) navigator.removeRoute(loading);
       toaster.show(
         guest
-            ? '기록을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요'
-            : '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요',
+            ? '기록을 삭제하지 못했어요. 잠시 후 다시 시도해주세요'
+            : '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해주세요',
         kind: AppToastKind.error,
       );
     } finally {
@@ -558,7 +558,7 @@ class _NicknameEditDialog extends StatefulWidget {
 class _NicknameEditDialogState extends State<_NicknameEditDialog> {
   static const String _takenMessage = '이미 사용 중인 닉네임이에요';
   static const String _availableMessage = '사용할 수 있는 닉네임이에요';
-  static const String _saveFailedMessage = '닉네임을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요';
+  static const String _saveFailedMessage = '닉네임을 바꾸지 못했어요. 잠시 후 다시 시도해주세요';
 
   late final TextEditingController _controller;
   Timer? _debounce;

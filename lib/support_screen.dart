@@ -13,7 +13,7 @@ Future<void> showSupportFallbackDialog(BuildContext context) {
     context: context,
     builder: (ctx) => AppDialog(
       title: '메일 앱을 열 수 없어요',
-      message: '아래 주소로 문의해 주세요.\n\n${SupportService.supportEmail}',
+      message: '아래 주소로 문의해주세요.\n\n${SupportService.supportEmail}',
       actions: [
         AppDialogAction(
           label: '닫기',
