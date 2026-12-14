@@ -3,15 +3,14 @@ import 'package:cal_cal_app/calendar_tab_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:cal_cal_app/home_tab.dart';
+import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/my_diet_screen.dart';
-import 'package:cal_cal_app/nutrition_scan_quota.dart';
-import 'package:cal_cal_app/record_method_sheet.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 메뉴바 탭 화면과 기록 시트. Firebase 없이 띄울 수 있는 것만 본다.
+/// 메뉴바 탭 화면과 식사 고르기 시트. Firebase 없이 띄울 수 있는 것만 본다.
 
 void _useNarrowView(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -50,25 +49,19 @@ List<MealEntry> _meals() => [
     ];
 
 void main() {
-  group('기록 시트', () {
+  group('식사 고르기 시트', () {
     for (final scale in [1.0, 1.3]) {
-      testWidgets('360폭·글자 $scale배: 사진·검색 두 줄과 남은 무료 인식 횟수',
+      testWidgets('360폭·글자 $scale배: 식사 목록을 보여 주고 고른 식사를 돌려준다',
           (tester) async {
         _useNarrowView(tester);
-        RecordMethodChoice? choice;
+        String? picked;
         await tester.pumpWidget(
           _app(
             _launcher(
-              (c) async => choice = await showRecordMethodSheet(
+              (c) async => picked = await showMealPickerSheet(
                 c,
                 date: DateTime.now(),
                 meals: _meals(),
-                quota: Future.value(
-                  const NutritionScanQuotaStatus(
-                    isSubscribed: false,
-                    remaining: 7,
-                  ),
-                ),
               ),
             ),
             textScale: scale,
@@ -77,126 +70,28 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('어떻게 기록할까요?'), findsOneWidget);
-        expect(find.text('사진으로 기록'), findsOneWidget);
-        expect(find.text('검색해서 기록'), findsOneWidget);
-        expect(find.text('오늘 남은 무료 인식 7/10회'), findsOneWidget);
+        expect(find.text('어느 식사에 기록할까요?'), findsOneWidget);
+        // 방법 고르기는 기록 버튼 메뉴가 맡아, 시트에는 뒤로 갈 곳이 없다.
+        expect(find.byTooltip('뒤로'), findsNothing);
+        expect(find.text('- kcal'), findsNWidgets(3));
         // 오늘이면 날짜 안내를 붙이지 않는다.
         expect(find.textContaining('에 기록돼요'), findsNothing);
 
         final option = tester.getRect(
-          find.ancestor(of: find.text('사진으로 기록'), matching: find.byType(InkWell)),
+          find.ancestor(of: find.text('저녁'), matching: find.byType(InkWell)),
         );
         expect(option.height,
             greaterThanOrEqualTo(AppSizes.sheetOptionMinHeight));
 
-        await tester.tap(find.text('사진으로 기록'));
+        await tester.tap(find.text('저녁'));
         await tester.pumpAndSettle();
-        expect(choice, isA<RecordWithPhoto>());
+        expect(picked, 'd');
       });
     }
 
-    testWidgets('검색해서 기록: 시트 안에서 식사를 고르고, 뒤로 갈 수 있다', (tester) async {
-      _useNarrowView(tester);
-      RecordMethodChoice? choice;
-      await tester.pumpWidget(
-        _app(
-          _launcher(
-            (c) async => choice = await showRecordMethodSheet(
-              c,
-              date: DateTime.now(),
-              meals: _meals(),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('검색해서 기록'));
-      await tester.pumpAndSettle();
-      expect(find.text('어느 식사에 기록할까요?'), findsOneWidget);
-      expect(find.text('- kcal'), findsNWidgets(3));
-
-      await tester.tap(find.byTooltip('뒤로'));
-      await tester.pumpAndSettle();
-      expect(find.text('어떻게 기록할까요?'), findsOneWidget);
-
-      await tester.tap(find.text('검색해서 기록'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('점심'));
-      await tester.pumpAndSettle();
-      expect(choice, isA<RecordWithSearch>());
-      expect((choice! as RecordWithSearch).mealId, 'l');
-    });
-
-    testWidgets('오늘이 아닌 날이면 기록될 날짜를 알려 준다', (tester) async {
-      _useNarrowView(tester);
-      final day = DateTime.now().subtract(const Duration(days: 3));
-      await tester.pumpWidget(
-        _app(
-          _launcher(
-            (c) => showRecordMethodSheet(c, date: day, meals: _meals()),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      expect(find.text(recordDateNotice(day)!), findsOneWidget);
-      expect(
-        recordDateNotice(DateTime(2026, 12, 8), now: DateTime(2026, 12, 11)),
-        '12월 8일(화)에 기록돼요',
-      );
-    });
-
-    testWidgets('남은 횟수 조회가 실패하면 그 줄만 숨긴다', (tester) async {
-      _useNarrowView(tester);
-      await tester.pumpWidget(
-        _app(
-          _launcher(
-            (c) => showRecordMethodSheet(
-              c,
-              date: DateTime.now(),
-              meals: _meals(),
-              quota: Future<NutritionScanQuotaStatus>.error(
-                Exception('오프라인'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.text('사진으로 기록'), findsOneWidget);
-      expect(find.textContaining('무료 인식'), findsNothing);
-    });
-
-    testWidgets('마이 식단용 식사 고르기: 식사 목록부터, 뒤로 버튼 없음', (tester) async {
-      _useNarrowView(tester);
-      String? picked;
-      await tester.pumpWidget(
-        _app(
-          _launcher(
-            (c) async => picked = await showMealPickerSheet(
-              c,
-              date: DateTime.now(),
-              meals: _meals(),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      expect(find.text('어느 식사에 기록할까요?'), findsOneWidget);
-      expect(find.byTooltip('뒤로'), findsNothing);
-      await tester.tap(find.text('저녁'));
-      await tester.pumpAndSettle();
-      expect(picked, 'd');
-    });
-
     // 마이 식단 탭에서는 홈의 날짜가 안 보이므로, 오늘이 아닌 날에 들어가면
     // 고르기 전에 그 날짜를 알려야 한다.
-    testWidgets('마이 식단용 식사 고르기: 오늘이 아니면 기록될 날짜를 보여준다', (tester) async {
+    testWidgets('오늘이 아니면 기록될 날짜를 보여준다', (tester) async {
       _useNarrowView(tester);
       final past = DateTime.now().subtract(const Duration(days: 3));
       await tester.pumpWidget(
@@ -209,6 +104,10 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text(recordDateNotice(past)!), findsOneWidget);
+      expect(
+        recordDateNotice(DateTime(2026, 12, 8), now: DateTime(2026, 12, 11)),
+        '12월 8일(화)에 기록돼요',
+      );
     });
   });
 
@@ -260,6 +159,24 @@ void main() {
       selected.value = DateTime(2026, 9, 2);
       await tester.pumpAndSettle();
       expect(find.text('2026년 9월'), findsOneWidget);
+    });
+
+    testWidgets('캘린더 탭: 아래 안전 영역만큼 목록 아래를 더 띄운다', (tester) async {
+      // 셸 안에서는 아래 안전 영역이 내용 위에 뜬 하단 메뉴바의 높이다.
+      _useNarrowView(tester);
+      final selected = SelectedDateNotifier(DateTime(2026, 12, 11));
+      addTearDown(selected.dispose);
+      await tester.pumpWidget(
+        _app(
+          CalendarTabScreen(
+            selectedDate: selected,
+            onDaySelected: (_) {},
+            markKindFor: (_) => FlameMarkKind.empty,
+          ),
+        ),
+      );
+      final padding = tester.widget<ListView>(find.byType(ListView)).padding!;
+      expect(padding.resolve(TextDirection.ltr).bottom, AppSpacing.lg + 34);
     });
 
     testWidgets('날짜 선택 대화창(목표일 등)은 그대로 열리고 고른 날을 돌려준다',

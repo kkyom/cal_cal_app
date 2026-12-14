@@ -10,4 +10,5 @@ export 'app_text_field.dart';
 export 'app_toast.dart';
 export 'keep_all.dart';
 export 'flame_mascot.dart';
+export 'record_menu.dart';
 export 'social_login_button.dart';

@@ -76,11 +76,13 @@ class CalendarTabScreen extends StatelessWidget {
         child: ResponsiveContent(
           maxWidth: 460,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            // 아래 안전 영역(셸 안에서는 내용 위에 뜬 하단 메뉴바와 기록 버튼의
+            // 높이)만큼 더 띄워 마지막 줄이 바에 가려지지 않게 한다.
+            padding: EdgeInsets.fromLTRB(
               AppSpacing.screenHorizontal,
               AppSpacing.xxs,
               AppSpacing.screenHorizontal,
-              AppSpacing.lg,
+              AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               const AppPageTitle('캘린더'),

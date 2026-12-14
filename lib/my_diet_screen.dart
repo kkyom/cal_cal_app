@@ -81,6 +81,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
     // 탭: 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
     // 검색에서 push: 뒤로 가기가 있어야 하므로 고정 바를 둔다.
     final titleRows = _inTab ? 1 : 0;
+    // 아래 안전 영역. 탭에서는 내용 위에 뜬 하단 메뉴바와 기록 버튼의 높이다.
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       backgroundColor: AppColors.bgSurface,
       appBar: _inTab
@@ -108,10 +110,10 @@ class _MyDietScreenState extends State<MyDietScreen> {
         child: ResponsiveContent(
           child: _items.isEmpty
               ? (_inTab
-                  ? const Column(
+                  ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Padding(
+                        const Padding(
                           padding: EdgeInsets.fromLTRB(
                             AppSpacing.screenHorizontal,
                             AppSpacing.xxs,
@@ -120,7 +122,14 @@ class _MyDietScreenState extends State<MyDietScreen> {
                           ),
                           child: AppPageTitle('마이 식단'),
                         ),
-                        Expanded(child: _MyDietEmptyState()),
+                        // 내용 위에 뜬 하단 메뉴바 높이를 빼고 남은 자리의
+                        // 가운데에 둔다.
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: bottomInset),
+                            child: const _MyDietEmptyState(),
+                          ),
+                        ),
                       ],
                     )
                   : const _MyDietEmptyState())
@@ -129,7 +138,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
                     AppSpacing.screenHorizontal,
                     _inTab ? AppSpacing.xxs : AppSpacing.sm,
                     AppSpacing.screenHorizontal,
-                    AppSpacing.sm,
+                    AppSpacing.sm + bottomInset,
                   ),
                   itemCount: titleRows + _items.length,
                   // 제목 줄 아래는 제목 상자(48) 안의 여백으로 충분하다.

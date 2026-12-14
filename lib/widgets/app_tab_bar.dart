@@ -1,93 +1,156 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme/theme.dart';
 
 /// [AppTabBar] 의 칸 하나.
 class AppTabBarItem {
-  const AppTabBarItem({
-    required this.icon,
-    required this.label,
-    this.isAction = false,
-  });
+  const AppTabBarItem({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
-
-  /// 화면을 바꾸지 않고 동작만 하는 칸(가운데 "기록"). 늘 채운 남색 알약으로
-  /// 그리고, 선택된 칸이 되지 않는다.
-  final bool isAction;
 }
 
-/// 하단 메뉴바. 평면(그림자 없이 위쪽 1px 구분선), 아래 안전 영역은 바가 채운다.
+/// 하단 메뉴바: 내용 위에 뜬 흰 알약 바와, 그 위 오른쪽의 주황 기록 버튼.
+///
+/// 셸은 `Scaffold(extendBody: true, bottomNavigationBar: AppTabBar(...))` 로 둔다.
+/// 본문이 바 밑까지 이어지고, 이 위젯 높이(기록 버튼 포함)가 본문의 아래 안전
+/// 영역(`MediaQuery.padding.bottom`)이 된다. 탭 화면은 스크롤 아래 여백에 그 값을
+/// 더해 마지막 줄을 기록 버튼 위로 올릴 수 있게 한다.
+///
+/// 바와 버튼 밖의 빈 자리는 누름을 받지 않고 밑의 내용으로 넘긴다.
 ///
 /// 높이는 [heightFor] 하나로 정한다. 셸은 같은 값을 `AppToastScope.bottomInset`
-/// 에 넘겨 토스트가 바 위 12 에 뜨게 한다.
+/// 에 넘겨 토스트가 기록 버튼 위 12 에 뜨게 한다.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     super.key,
     required this.items,
     required this.selectedIndex,
     required this.onTap,
+    required this.onRecord,
+    required this.recordLabel,
+    this.recordOpen = false,
   });
 
   final List<AppTabBarItem> items;
-
-  /// 선택된 칸. 동작 칸([AppTabBarItem.isAction])의 번호를 넘겨도 선택으로 그리지 않는다.
   final int selectedIndex;
   final ValueChanged<int> onTap;
+
+  /// 기록 버튼(+)을 눌렀을 때.
+  final VoidCallback onRecord;
+
+  /// 기록 버튼의 이름. 글자 없이 + 만 보이므로 읽기 도구와 길게 누름 안내에 쓴다.
+  /// 메뉴가 펼쳐져 있으면 셸이 "닫기"를 넘긴다.
+  final String recordLabel;
+
+  /// 기록 버튼 메뉴(`RecordMenu`)가 펼쳐져 있는지. 펼쳐지면 + 가 × 로 돈다.
+  final bool recordOpen;
 
   static const TextStyle _labelStyle = TextStyle(
     fontSize: AppFontSize.caption,
     height: AppLineHeight.normal,
   );
 
-  /// 안전 영역을 뺀 바 높이(윗선 1px 포함). 글자를 키우면 레이블 줄 높이만큼
-  /// 늘어나므로, 화면 상태(글자 배율)만으로 계산해 토스트 위치와 어긋나지 않게 한다.
-  static double heightFor(TextScaler textScaler) {
+  /// 아이콘과 레이블 사이. 간격 토큰(4 배수)보다 좁아 여기에 둔다.
+  static const double _iconLabelGap = 2;
+
+  /// 바 안쪽 여백(선택 알약과 바 테두리 사이).
+  static const double _barPadding = AppSpacing.xxs;
+
+  /// 기록 버튼과 바 사이.
+  static const double _recordGap = AppSpacing.sm;
+
+  /// 바 아래 여백(안전 영역 위).
+  static const double _bottomGap = AppSpacing.xs;
+
+  /// 태블릿에서 바가 본문(ResponsiveContent 기본 560)보다 넓어지지 않게 한다.
+  static const double _maxWidth = 560;
+
+  static double _itemHeightFor(TextScaler textScaler) {
     final labelHeight =
         textScaler.scale(AppFontSize.caption) * AppLineHeight.normal;
     final content = AppSpacing.xxs +
-        AppSizes.tabIndicatorHeight +
-        AppSpacing.xxs +
+        AppSizes.iconNav +
+        _iconLabelGap +
         labelHeight +
         AppSpacing.xxs;
-    return _dividerWidth + math.max(AppSizes.tabBarItemMinHeight, content);
+    return math.max(AppSizes.tabBarItemMinHeight, content);
   }
 
-  static const double _dividerWidth = 1;
+  /// 안전 영역을 뺀 전체 높이: 기록 버튼 + 사이 + 바 + 바 아래 여백. 글자를
+  /// 키우면 레이블 줄 높이만큼 늘어나므로, 화면 상태(글자 배율)만으로 계산해
+  /// 토스트 위치와 어긋나지 않게 한다.
+  static double heightFor(TextScaler textScaler) =>
+      AppSizes.recordButton +
+      _recordGap +
+      _barPadding * 2 +
+      _itemHeightFor(textScaler) +
+      _bottomGap;
 
   @override
   Widget build(BuildContext context) {
-    final itemHeight =
-        heightFor(MediaQuery.textScalerOf(context)) - _dividerWidth;
-    return Material(
-      color: AppColors.bgSurface,
-      child: Container(
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.divider, width: _dividerWidth),
-          ),
+    final itemHeight = _itemHeightFor(MediaQuery.textScalerOf(context));
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          _bottomGap,
         ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-            child: SizedBox(
-              height: itemHeight,
-              child: Row(
-                children: [
-                  for (var i = 0; i < items.length; i++)
-                    Expanded(
-                      child: _TabItem(
-                        item: items[i],
-                        selected: !items[i].isAction && i == selectedIndex,
-                        onTap: () => onTap(i),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _RecordButton(
+                    label: recordLabel,
+                    open: recordOpen,
+                    onTap: onRecord,
+                  ),
+                ),
+                const SizedBox(height: _recordGap),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.bgSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: AppColors.divider),
+                    boxShadow: AppShadows.floatingBar,
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Padding(
+                      padding: const EdgeInsets.all(_barPadding),
+                      child: SizedBox(
+                        height: itemHeight,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < items.length; i++)
+                              Expanded(
+                                child: _TabItem(
+                                  item: items[i],
+                                  selected: i == selectedIndex,
+                                  onTap: () => onTap(i),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -109,18 +172,8 @@ class _TabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool action = item.isAction;
-    final Color pillColor = action
-        ? AppColors.brandPrimary
-        : selected
-            ? AppColors.brandPrimaryTint
-            : Colors.transparent;
-    final Color iconColor = action
-        ? AppColors.textOnDark
-        : selected
-            ? AppColors.brandPrimary
-            : AppColors.textSecondary;
-    final bool strong = action || selected;
+    final Color color =
+        selected ? AppColors.brandPrimary : AppColors.textSecondary;
 
     return MergeSemantics(
       child: Semantics(
@@ -128,41 +181,96 @@ class _TabItem extends StatelessWidget {
         button: true,
         child: InkWell(
           onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: AppSizes.tabIndicatorWidth,
-                height: AppSizes.tabIndicatorHeight,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: pillColor,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+          customBorder: const StadiumBorder(),
+          // 선택한 칸은 옅은 남색 알약이 아이콘과 글자를 함께 감싼다.
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? AppColors.brandPrimaryTint : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(item.icon, size: AppSizes.iconNav, color: color),
+                const SizedBox(height: AppTabBar._iconLabelGap),
+                // 칸 폭(360폭에서 80)보다 레이블이 길어지면(글자 확대) 한 줄을
+                // 유지한 채 칸에 맞춰 줄인다.
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      style: AppTabBar._labelStyle.copyWith(
+                        color: color,
+                        fontWeight: selected
+                            ? AppFontWeight.bold
+                            : AppFontWeight.regular,
+                      ),
+                    ),
+                  ),
                 ),
-                child: Icon(item.icon, size: AppSizes.iconNav, color: iconColor),
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              // 칸 폭(360폭에서 약 69)보다 레이블이 길어지면(글자 확대) 한 줄을
-              // 유지한 채 칸에 맞춰 줄인다.
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    style: AppTabBar._labelStyle.copyWith(
-                      color: strong
-                          ? AppColors.brandPrimary
-                          : AppColors.textSecondary,
-                      fontWeight: strong
-                          ? AppFontWeight.bold
-                          : AppFontWeight.regular,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 바 위에 뜬 주황 원. 화면을 바꾸지 않고 기록 메뉴만 펼치고 접는다.
+class _RecordButton extends StatelessWidget {
+  const _RecordButton({
+    required this.label,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.recordButton,
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.floatingButton,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                customBorder: const CircleBorder(),
+                child: SizedBox.square(
+                  dimension: AppSizes.recordButton,
+                  // 펼치면 + 가 45도 돌아 × 가 된다. 동작 줄이기에서는 바로 바뀐다.
+                  child: AnimatedRotation(
+                    turns: open ? 0.125 : 0,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : AppMotion.recordMenu,
+                    curve: AppMotion.settle,
+                    child: const Icon(
+                      LucideIcons.plus,
+                      size: AppSizes.iconLg,
+                      color: AppColors.onRecordButton,
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

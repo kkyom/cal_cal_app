@@ -4,12 +4,17 @@ import 'dart:ui' show Tristate;
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/home_widget_service.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
+import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/nutrition_scan_quota.dart';
+import 'package:cal_cal_app/scan_source_widgets.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// 하단 메뉴바와 셸. 실제 탭 화면은 Firebase 가 필요해, 셸에 가짜 탭을 주입해 본다.
 
@@ -22,11 +27,13 @@ void _useNarrowView(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-Widget _app(Widget home, {double textScale = 1}) => MaterialApp(
+Widget _app(Widget home, {double textScale = 1, bool reduceMotion = false}) =>
+    MaterialApp(
       theme: AppTheme.light(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(textScale),
+          disableAnimations: reduceMotion,
         ),
         child: child!,
       ),
@@ -38,6 +45,24 @@ Finder _barItem(String label) => find.descendant(
       matching: find.text(label),
     );
 
+/// 메뉴바 위 기록 버튼(+). 메뉴가 펼쳐지면 같은 버튼이 × 가 된다.
+Finder _recordButton() => find.ancestor(
+      of: find.byIcon(LucideIcons.plus),
+      matching: find.byType(InkWell),
+    );
+
+/// 펼쳐진 기록 버튼 메뉴의 선택지(글자).
+Finder _menuItem(String label) => find.descendant(
+      of: find.byType(RecordMenu),
+      matching: find.text(label),
+    );
+
+/// 선택지의 누르는 면(흰 알약).
+Finder _menuPill(String label) => find.ancestor(
+      of: _menuItem(label),
+      matching: find.byType(InkWell),
+    );
+
 Finder _inTab(Finder f) => find.descendant(
       of: find.byType(IndexedStack),
       matching: f,
@@ -46,8 +71,12 @@ Finder _inTab(Finder f) => find.descendant(
 // --- 가짜 탭 ---
 
 class _Calls {
-  int recordSheet = 0;
+  int search = 0;
   int photo = 0;
+
+  /// 사진 기록을 시킬 때마다 넘어온 출처(위젯에서 오면 null)와 미리 조회한 횟수.
+  final photoSources = <ImageSource?>[];
+  final photoQuotas = <Future<NutritionScanQuotaStatus>?>[];
 }
 
 class _FakeHome extends StatefulWidget {
@@ -77,10 +106,17 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
   }
 
   @override
-  Future<void> openRecordSheet() async => widget.calls.recordSheet++;
+  Future<void> openSearchRecord() async => widget.calls.search++;
 
   @override
-  Future<void> openPhotoRecord() async => widget.calls.photo++;
+  Future<void> openPhotoRecord({
+    ImageSource? source,
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {
+    widget.calls.photo++;
+    widget.calls.photoSources.add(source);
+    widget.calls.photoQuotas.add(quota);
+  }
 
   @override
   Future<void> recordFood(FoodRecord record, {required String method}) async {}
@@ -179,15 +215,19 @@ MainTabBuilder _fakeTabs(_Calls calls) => (context, tab, scope) {
       }
     };
 
+const _quota = NutritionScanQuotaStatus(isSubscribed: false, remaining: 2);
+
 Widget _shell(
   _Calls calls, {
   Stream<HomeWidgetAction>? actions,
   Future<HomeWidgetAction?> Function()? initial,
+  Future<NutritionScanQuotaStatus> Function()? fetchScanQuota,
 }) =>
     MainTabShell(
       tabBuilder: _fakeTabs(calls),
       widgetActions: actions ?? const Stream.empty(),
       takeInitialWidgetAction: initial ?? () async => null,
+      fetchScanQuota: fetchScanQuota ?? () async => _quota,
     );
 
 MainTab _currentTab(WidgetTester tester) =>
@@ -203,39 +243,45 @@ void main() {
 
   group('AppTabBar', () {
     const items = [
-      AppTabBarItem(icon: Icons.home_outlined, label: '홈'),
-      AppTabBarItem(icon: Icons.calendar_month_outlined, label: '캘린더'),
-      AppTabBarItem(icon: Icons.add, label: '기록', isAction: true),
-      AppTabBarItem(icon: Icons.star_border, label: '마이 식단'),
-      AppTabBarItem(icon: Icons.settings_outlined, label: '설정'),
+      AppTabBarItem(icon: LucideIcons.house, label: '홈'),
+      AppTabBarItem(icon: LucideIcons.calendar, label: '기록'),
+      AppTabBarItem(icon: LucideIcons.star, label: '마이 식단'),
+      AppTabBarItem(icon: LucideIcons.settings, label: '설정'),
     ];
+
+    Widget bar({
+      int selectedIndex = 0,
+      ValueChanged<int>? onTap,
+      VoidCallback? onRecord,
+      Widget? body,
+    }) =>
+        Scaffold(
+          extendBody: true,
+          body: body,
+          bottomNavigationBar: AppTabBar(
+            items: items,
+            selectedIndex: selectedIndex,
+            onTap: onTap ?? (_) {},
+            onRecord: onRecord ?? () {},
+            recordLabel: '기록 추가',
+          ),
+        );
 
     for (final scale in [1.0, 1.3]) {
       testWidgets('360폭·글자 $scale배: 넘치지 않고 칸마다 탭 영역 48 이상',
           (tester) async {
         _useNarrowView(tester);
-        await tester.pumpWidget(
-          _app(
-            Scaffold(
-              bottomNavigationBar: AppTabBar(
-                items: items,
-                selectedIndex: 0,
-                onTap: (_) {},
-              ),
-            ),
-            textScale: scale,
-          ),
-        );
+        await tester.pumpWidget(_app(bar(), textScale: scale));
         expect(tester.takeException(), isNull);
 
-        final bar = tester.getRect(find.byType(AppTabBar));
+        final whole = tester.getRect(find.byType(AppTabBar));
         expect(
-          bar.height,
+          whole.height,
           moreOrLessEquals(
             AppTabBar.heightFor(TextScaler.linear(scale)) + 34,
           ),
         );
-        expect(bar.bottom, 780);
+        expect(whole.bottom, 780);
 
         for (final item in items) {
           final tap = tester.getRect(
@@ -251,19 +297,47 @@ void main() {
       });
     }
 
-    testWidgets('선택 칸은 selected, 가운데 동작 칸은 선택되지 않는다', (tester) async {
+    testWidgets('바는 좌우 16·안전 영역 위 8에 뜨고, 기록 버튼은 바 위 12 오른쪽 끝',
+        (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(bar()));
+
+      final first = tester.getRect(
+        find.ancestor(of: _barItem('홈'), matching: find.byType(InkWell)),
+      );
+      final last = tester.getRect(
+        find.ancestor(of: _barItem('설정'), matching: find.byType(InkWell)),
+      );
+      // 칸은 바 안쪽 여백 4만큼 들어가 있다.
+      final barLeft = first.left - AppSpacing.xxs;
+      final barRight = last.right + AppSpacing.xxs;
+      final barTop = first.top - AppSpacing.xxs;
+      final barBottom = first.bottom + AppSpacing.xxs;
+      expect(barLeft, AppSpacing.md);
+      expect(barRight, 360 - AppSpacing.md);
+      expect(barBottom, 780 - 34 - AppSpacing.xs);
+      expect(barBottom - barTop, 64);
+
+      final button = tester.getRect(
+        find.ancestor(of: find.byIcon(LucideIcons.plus), matching: find.byType(InkWell)),
+      );
+      expect(button.size, const Size(AppSizes.recordButton, AppSizes.recordButton));
+      expect(button.right, barRight);
+      expect(button.bottom, barTop - AppSpacing.sm);
+      expect(button.top, tester.getRect(find.byType(AppTabBar)).top);
+    });
+
+    testWidgets('선택 칸은 selected, 기록 버튼은 칸이 아니라 이름 있는 버튼이다',
+        (tester) async {
       _useNarrowView(tester);
       final tapped = <int>[];
+      var recorded = 0;
       await tester.pumpWidget(
-        _app(
-          Scaffold(
-            bottomNavigationBar: AppTabBar(
-              items: items,
-              selectedIndex: 1,
-              onTap: tapped.add,
-            ),
-          ),
-        ),
+        _app(bar(
+          selectedIndex: 1,
+          onTap: tapped.add,
+          onRecord: () => recorded++,
+        )),
       );
       flagsOf(String label) => tester
           .getSemantics(find.ancestor(
@@ -274,14 +348,74 @@ void main() {
           .flagsCollection;
 
       // isSelected 는 선택 여부를 알리는 칸에서 Tristate(true/false)다.
-      expect(flagsOf('캘린더').isSelected, Tristate.isTrue);
+      expect(flagsOf('기록').isSelected, Tristate.isTrue);
       expect(flagsOf('홈').isSelected, Tristate.isFalse);
-      expect(flagsOf('기록').isSelected, isNot(Tristate.isTrue));
-      expect(flagsOf('기록').isButton, isTrue);
+      expect(flagsOf('홈').isButton, isTrue);
+
+      final record = tester
+          .getSemantics(find.ancestor(
+            of: find.byIcon(LucideIcons.plus),
+            matching: find.byType(InkWell),
+          ))
+          .getSemanticsData();
+      expect(record.label, '기록 추가');
+      expect(record.flagsCollection.isButton, isTrue);
 
       await tester.tap(_barItem('마이 식단'));
-      await tester.tap(_barItem('기록'));
-      expect(tapped, [3, 2]);
+      expect(tapped, [2]);
+      expect(recorded, 0);
+      await tester.tap(_recordButton());
+      expect(tapped, [2]);
+      expect(recorded, 1);
+    });
+
+    testWidgets('본문은 바 밑까지 이어지고, 아래 안전 영역으로 메뉴바 높이를 받는다',
+        (tester) async {
+      _useNarrowView(tester);
+      double? bottomPadding;
+      await tester.pumpWidget(
+        _app(bar(
+          body: Builder(
+            builder: (context) {
+              bottomPadding = MediaQuery.paddingOf(context).bottom;
+              return const SizedBox.expand(key: Key('body'));
+            },
+          ),
+        )),
+      );
+      expect(tester.getRect(find.byKey(const Key('body'))).bottom, 780);
+      expect(
+        bottomPadding,
+        moreOrLessEquals(AppTabBar.heightFor(TextScaler.noScaling) + 34),
+      );
+    });
+
+    testWidgets('바와 버튼 밖의 빈 자리를 누르면 밑의 내용이 받는다', (tester) async {
+      _useNarrowView(tester);
+      var bodyTaps = 0;
+      var recorded = 0;
+      await tester.pumpWidget(
+        _app(bar(
+          onRecord: () => recorded++,
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => bodyTaps++,
+            child: const SizedBox.expand(),
+          ),
+        )),
+      );
+      final button = tester.getRect(
+        find.ancestor(of: find.byIcon(LucideIcons.plus), matching: find.byType(InkWell)),
+      );
+      // 기록 버튼 왼쪽 빈 자리, 버튼과 바 사이.
+      await tester.tapAt(Offset(40, button.center.dy));
+      await tester.tapAt(Offset(180, button.bottom + AppSpacing.sm / 2));
+      expect(bodyTaps, 2);
+      expect(recorded, 0);
+
+      await tester.tapAt(button.center);
+      expect(bodyTaps, 2);
+      expect(recorded, 1);
     });
   });
 
@@ -299,7 +433,7 @@ void main() {
           tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
       expect(homeOffset, greaterThan(0));
 
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
       expect(_currentTab(tester), MainTab.calendar);
       await tester.tap(find.text('캘린더 더하기'));
@@ -317,7 +451,7 @@ void main() {
         homeOffset,
       );
 
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
       expect(find.text('캘린더 누름 2'), findsOneWidget);
     });
@@ -327,7 +461,7 @@ void main() {
       await tester.pumpWidget(_app(_shell(_Calls())));
       expect(find.text(_todayLabel()), findsOneWidget);
 
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
       await tester.tap(find.text('3월 5일 고르기'));
       await tester.pump();
@@ -338,7 +472,7 @@ void main() {
     testWidgets('홈에서 홈 칸을 다시 누르면 오늘로 가고 맨 위로 올라간다', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(_shell(_Calls())));
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
       await tester.tap(find.text('3월 5일 고르기'));
       await tester.pump();
@@ -376,18 +510,203 @@ void main() {
       expect(_currentTab(tester), MainTab.settings);
     });
 
-    testWidgets('가운데 기록 칸은 탭을 바꾸지 않고 홈에 기록 시트를 시킨다',
-        (tester) async {
-      _useNarrowView(tester);
-      final calls = _Calls();
-      await tester.pumpWidget(_app(_shell(calls)));
-      await tester.tap(_barItem('캘린더'));
-      await tester.pump();
+    group('기록 버튼 메뉴', () {
+      Future<void> open(WidgetTester tester) async {
+        await tester.tap(_recordButton());
+        await tester.pumpAndSettle();
+      }
 
-      await tester.tap(_barItem('기록'));
-      await tester.pump();
-      expect(calls.recordSheet, 1);
-      expect(_currentTab(tester), MainTab.calendar);
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('글자 $scale배: + 를 누르면 선택지 셋이 버튼 위로 펼쳐진다',
+            (tester) async {
+          _useNarrowView(tester);
+          await tester.pumpWidget(_app(_shell(_Calls()), textScale: scale));
+          expect(find.byType(InkWell).evaluate().isNotEmpty, isTrue);
+          expect(_menuItem('사진 촬영'), findsNothing);
+          expect(find.byTooltip('기록 추가'), findsOneWidget);
+
+          await open(tester);
+          expect(tester.takeException(), isNull);
+
+          final button = tester.getRect(_recordButton());
+          final search = tester.getRect(_menuPill('검색'));
+          final album = tester.getRect(_menuPill('앨범에서 선택'));
+          final camera = tester.getRect(_menuPill('사진 촬영'));
+          // 위에서부터 검색 · 앨범 · 촬영. 촬영이 버튼 바로 위 12, 오른쪽 끝을 맞춘다.
+          expect(search.bottom, lessThan(album.top));
+          expect(album.bottom, lessThan(camera.top));
+          expect(camera.bottom, moreOrLessEquals(button.top - AppSpacing.sm));
+          for (final pill in [search, album, camera]) {
+            expect(pill.right, button.right);
+            expect(pill.left, greaterThanOrEqualTo(AppSpacing.md));
+            expect(pill.height, greaterThanOrEqualTo(AppSizes.minTouch));
+          }
+
+          // 남은 사진 인식 횟수는 선택지 위 한 줄. 오늘이면 날짜 안내는 없다.
+          final quota = tester.getRect(_menuItem(scanQuotaLabel(_quota)));
+          expect(quota.bottom, lessThan(search.top));
+          expect(find.textContaining('에 기록돼요'), findsNothing);
+
+          // 같은 버튼이 닫는 버튼이 된다.
+          expect(find.byTooltip('기록 추가'), findsNothing);
+          expect(find.byTooltip('닫기'), findsOneWidget);
+        });
+      }
+
+      testWidgets('검색: 메뉴를 접고 홈에 시킨다. 탭은 그대로다', (tester) async {
+        _useNarrowView(tester);
+        final calls = _Calls();
+        await tester.pumpWidget(_app(_shell(calls)));
+        await tester.tap(_barItem('기록'));
+        await tester.pump();
+
+        await open(tester);
+        await tester.tap(_menuItem('검색'));
+        await tester.pumpAndSettle();
+        expect(calls.search, 1);
+        expect(calls.photo, 0);
+        expect(_currentTab(tester), MainTab.calendar);
+        expect(_menuItem('검색'), findsNothing);
+        expect(find.byTooltip('기록 추가'), findsOneWidget);
+      });
+
+      testWidgets('사진 촬영·앨범에서 선택: 고른 출처와 미리 조회한 횟수를 넘긴다',
+          (tester) async {
+        _useNarrowView(tester);
+        final calls = _Calls();
+        await tester.pumpWidget(_app(_shell(calls)));
+
+        await open(tester);
+        await tester.tap(_menuItem('사진 촬영'));
+        await tester.pumpAndSettle();
+        await open(tester);
+        await tester.tap(_menuItem('앨범에서 선택'));
+        await tester.pumpAndSettle();
+
+        expect(calls.photoSources, [ImageSource.camera, ImageSource.gallery]);
+        expect(await calls.photoQuotas[0], _quota);
+        expect(await calls.photoQuotas[1], _quota);
+        expect(calls.search, 0);
+      });
+
+      testWidgets('덮개나 × 를 누르면 접히고, 펼친 동안 밑의 내용은 눌리지 않는다',
+          (tester) async {
+        _useNarrowView(tester);
+        final calls = _Calls();
+        await tester.pumpWidget(_app(_shell(calls)));
+
+        await open(tester);
+        // 덮개 밑의 버튼 자리를 눌러도 그 버튼은 눌리지 않고 메뉴만 접힌다.
+        await tester.tapAt(
+          tester.getCenter(find.text('홈 토스트 띄우기', skipOffstage: false)),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppToastBar), findsNothing);
+        expect(_menuItem('사진 촬영'), findsNothing);
+
+        await open(tester);
+        expect(_menuItem('사진 촬영'), findsOneWidget);
+        await tester.tap(_recordButton());
+        await tester.pumpAndSettle();
+        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(calls.photo, 0);
+        expect(calls.search, 0);
+
+        // 접힌 뒤에는 밑의 내용이 다시 눌린다.
+        await tester.tap(find.text('홈 토스트 띄우기'));
+        await tester.pump();
+        expect(find.byType(AppToastBar), findsOneWidget);
+      });
+
+      testWidgets('펼친 채 다른 칸을 누르면 접고 그 칸으로 간다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await open(tester);
+
+        await tester.tap(_barItem('설정'));
+        await tester.pumpAndSettle();
+        expect(_currentTab(tester), MainTab.settings);
+        expect(_menuItem('사진 촬영'), findsNothing);
+      });
+
+      testWidgets('뒤로 가기는 메뉴부터 접는다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await tester.tap(_barItem('설정'));
+        await tester.pump();
+        await open(tester);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(_currentTab(tester), MainTab.settings);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(_currentTab(tester), MainTab.home);
+      });
+
+      testWidgets('오늘이 아닌 날을 보고 있으면 기록될 날짜를 알려 준다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await tester.tap(_barItem('기록'));
+        await tester.pump();
+        await tester.tap(find.text('3월 5일 고르기'));
+        await tester.pump();
+
+        await open(tester);
+        final notice = recordDateNotice(DateTime(2026, 3, 5))!;
+        expect(
+          tester.getRect(_menuItem(notice)).bottom,
+          lessThan(tester.getRect(_menuPill('검색')).top),
+        );
+      });
+
+      testWidgets('남은 횟수 조회가 실패하면 그 줄만 숨긴다', (tester) async {
+        _useNarrowView(tester);
+        final calls = _Calls();
+        await tester.pumpWidget(
+          _app(
+            _shell(
+              calls,
+              fetchScanQuota: () => Future.error(Exception('오프라인')),
+            ),
+          ),
+        );
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        expect(_menuItem('사진 촬영'), findsOneWidget);
+        expect(find.textContaining('무료 인식'), findsNothing);
+
+        // 사진 기록은 그대로 시킬 수 있다(홈이 기본값으로 이어 간다).
+        await tester.tap(_menuItem('사진 촬영'));
+        await tester.pumpAndSettle();
+        expect(calls.photoSources, [ImageSource.camera]);
+      });
+
+      testWidgets('동작 줄이기: 움직임 없이 바로 펼치고 접는다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls()), reduceMotion: true));
+
+        await tester.tap(_recordButton());
+        await tester.pump();
+        final button = tester.getRect(_recordButton());
+        expect(
+          tester.getRect(_menuPill('사진 촬영')).bottom,
+          moreOrLessEquals(button.top - AppSpacing.sm),
+        );
+        // + 도 돌지 않고 바로 × 가 된다. (누름 물결이 도는 중이라 "도는
+        // 애니메이션 없음"으로는 확인할 수 없다.)
+        final rotation =
+            tester.widget<AnimatedRotation>(find.byType(AnimatedRotation));
+        expect(rotation.turns, 0.125);
+        expect(rotation.duration, Duration.zero);
+
+        // 한 프레임 만에 접힌다.
+        await tester.tap(_recordButton());
+        await tester.pump();
+        expect(_menuItem('사진 촬영'), findsNothing);
+      });
     });
 
     testWidgets('뒤로 가기: 홈이 아닌 탭은 홈으로, 홈에서는 앱을 나간다', (tester) async {
@@ -422,17 +741,51 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3]) {
-      testWidgets('글자 $scale배: 탭 안의 토스트는 메뉴바 위 12에 뜬다', (tester) async {
+      testWidgets('글자 $scale배: 탭 안의 토스트는 기록 버튼 위 12에 뜬다', (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls()), textScale: scale));
         await tester.tap(_inTab(find.text('홈 토스트 띄우기')));
         await tester.pump();
 
+        // 메뉴바 위젯의 맨 위가 기록 버튼의 위쪽이다.
         final bar = tester.getRect(find.byType(AppTabBar));
+        final button = tester.getRect(
+          find.ancestor(
+            of: find.byIcon(LucideIcons.plus),
+            matching: find.byType(InkWell),
+          ),
+        );
         final toast = tester.getRect(find.byType(AppToastBar));
-        expect(toast.bottom, moreOrLessEquals(bar.top - AppSpacing.sm));
+        expect(button.top, moreOrLessEquals(bar.top));
+        expect(toast.bottom, moreOrLessEquals(button.top - AppSpacing.sm));
       });
     }
+
+    testWidgets('목록을 끝까지 내리면 마지막 줄이 기록 버튼 위로 올라온다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(_shell(_Calls())));
+      final button = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(LucideIcons.plus),
+          matching: find.byType(InkWell),
+        ),
+      );
+
+      // 내용은 바 밑으로 지나간다: 처음에는 화면 맨 아래까지 줄이 그려져 있다.
+      final list = tester.getRect(find.byType(ListView));
+      expect(list.bottom, 780);
+
+      // 목록은 아직 그리지 않은 줄의 높이를 어림잡는다. 끝 위치가 한 번에
+      // 정확히 나오지 않아, 더 움직이지 않을 때까지 끝으로 옮긴다.
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+      while (position.pixels < position.maxScrollExtent) {
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pump();
+      }
+      final lastRow = tester.getRect(find.text('홈 줄 39'));
+      expect(lastRow.bottom, lessThanOrEqualTo(button.top));
+    });
 
     testWidgets('탭 위로 연 화면은 메뉴바를 덮고, 그 화면의 토스트는 메뉴바 몫을 더하지 않는다',
         (tester) async {
@@ -459,7 +812,7 @@ void main() {
       final actions = StreamController<HomeWidgetAction>();
       addTearDown(actions.close);
       await tester.pumpWidget(_app(_shell(calls, actions: actions.stream)));
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
       await tester.tap(find.text('3월 5일 고르기'));
       await tester.pump();
@@ -479,7 +832,7 @@ void main() {
       final actions = StreamController<HomeWidgetAction>();
       addTearDown(actions.close);
       await tester.pumpWidget(_app(_shell(calls, actions: actions.stream)));
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
       await tester.tap(find.text('3월 5일 고르기'));
       await tester.pump();
@@ -506,15 +859,20 @@ void main() {
 
   group('실제 홈 탭(대시보드)', () {
     // 설정 탭만 Firebase 로그인 정보가 필요해 가짜로 둔다.
-    Widget realShell() => MainTabShell(
+    Widget realShell({
+      Stream<HomeWidgetAction>? actions,
+      Future<NutritionScanQuotaStatus> Function()? fetchScanQuota,
+    }) =>
+        MainTabShell(
           tabBuilder: (context, tab, scope) => tab == MainTab.settings
               ? const Scaffold(body: Center(child: Text('가짜 설정')))
               : buildMainTab(context, tab, scope),
-          widgetActions: const Stream.empty(),
+          widgetActions: actions ?? const Stream.empty(),
           takeInitialWidgetAction: () async => null,
+          fetchScanQuota: fetchScanQuota,
         );
 
-    testWidgets('머리줄은 날짜 이동만, 떠 있는 버튼 없음, 탭 영역 48', (tester) async {
+    testWidgets('머리줄은 날짜 이동만, 기록 버튼은 메뉴바의 하나뿐, 탭 영역 48', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(realShell(), textScale: 1.3));
       await tester.pump();
@@ -524,6 +882,7 @@ void main() {
       expect(find.byTooltip('알림 설정'), findsNothing);
       expect(_inTab(find.text('캘린더')), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
+      expect(_recordButton(), findsOneWidget);
       expect(find.text('오늘'), findsOneWidget);
 
       // 보이는 원(40)이 아니라 탭 영역(버튼 전체)을 잰다.
@@ -541,7 +900,7 @@ void main() {
       await tester.pump();
       expect(find.text('오늘'), findsNothing);
       final yesterday = DateTime.now().subtract(const Duration(days: 1));
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pumpAndSettle();
       expect(
         find.text('${yesterday.year}년 ${yesterday.month}월'),
@@ -549,24 +908,23 @@ void main() {
       );
     });
 
-    testWidgets('기록 칸 → 검색해서 기록 → 식사 고르기 → 검색 화면이 메뉴바를 덮는다',
+    testWidgets('기록 버튼 → 검색 → 식사 고르기 → 검색 화면이 메뉴바를 덮는다',
         (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(realShell()));
       await tester.pump();
-      await tester.tap(_barItem('캘린더'));
+      await tester.tap(_barItem('기록'));
       await tester.pump();
 
-      await tester.tap(_barItem('기록'));
+      await tester.tap(_recordButton());
       await tester.pumpAndSettle();
-      expect(find.text('어떻게 기록할까요?'), findsOneWidget);
       // Firebase 가 없어 남은 횟수 조회가 실패하면 그 줄은 숨긴다.
       expect(find.textContaining('무료 인식'), findsNothing);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('검색해서 기록'));
+      await tester.tap(_menuItem('검색'));
       await tester.pumpAndSettle();
-      expect(find.text('아침'), findsWidgets);
+      expect(find.text('어느 식사에 기록할까요?'), findsOneWidget);
       await tester.tap(
         find.descendant(of: find.byType(BottomSheet), matching: find.text('점심')),
       );
@@ -577,22 +935,39 @@ void main() {
       expect(find.text('기록 완료'), findsOneWidget);
     });
 
-    testWidgets('기록 칸 → 사진으로 기록 → 기존 촬영 방법 시트', (tester) async {
+    testWidgets('기록 버튼 → 사진 촬영: 무료 횟수를 다 썼으면 바로 가지 않고 안내 시트를 띄운다',
+        (tester) async {
       _useNarrowView(tester);
-      await tester.pumpWidget(_app(realShell()));
-      await tester.pump();
-      await tester.tap(_barItem('기록'));
-      await tester.pumpAndSettle();
-      // 목표가 없는 첫 화면의 "첫 기록" 카드에도 같은 문구가 있어 시트 안에서 찾는다.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text('사진으로 기록'),
-        ),
+      const exhausted =
+          NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
+      await tester.pumpWidget(
+        _app(realShell(fetchScanQuota: () async => exhausted)),
       );
+      await tester.pump();
+
+      await tester.tap(_recordButton());
+      await tester.pumpAndSettle();
+      expect(_menuItem(scanQuotaLabel(exhausted)), findsOneWidget);
+
+      await tester.tap(_menuItem('사진 촬영'));
+      await tester.pumpAndSettle();
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
+      expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
+      expect(find.byType(ScanSourceOption), findsNothing);
+    });
+
+    testWidgets('홈 화면 위젯의 사진 버튼은 촬영·앨범을 고르는 시트부터 연다', (tester) async {
+      _useNarrowView(tester);
+      final actions = StreamController<HomeWidgetAction>();
+      addTearDown(actions.close);
+      await tester.pumpWidget(_app(realShell(actions: actions.stream)));
+      await tester.pump();
+
+      actions.add(HomeWidgetAction.openPhoto);
       await tester.pumpAndSettle();
       expect(find.text('사진으로 기록하기'), findsOneWidget);
       expect(find.text('사진 촬영'), findsOneWidget);
+      expect(find.text('앨범에서 선택'), findsOneWidget);
     });
   });
 
