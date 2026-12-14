@@ -3,16 +3,22 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import 'firestore_service.dart';
-import 'habit_reminder_list_screen.dart';
+import 'habit_reminder_sheet.dart';
+import 'models.dart';
 import 'notification_permission.dart';
+import 'notification_service.dart';
 import 'push_notification_service.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 설정 > 알림 설정. 매일 저녁 8시 고정 리마인더와, 사용자가 직접 여러 개
-/// 추가하는 습관 알림 목록으로 진입하는 메뉴를 보여준다.
+/// 설정 > 알림 설정. 한 화면에 위에서부터 (기기 알림이 거부일 때만) 기기 설정
+/// 안내 카드, 매일 저녁 8시 하루 기록 리마인더 카드, '원하는 알림' 목록(사용자가
+/// 직접 만든 습관 알림)과 끝의 '알림 추가' 점선 칸을 둔다. 알림 추가·수정은
+/// 하단 시트([showHabitReminderSheet])로 한다.
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -25,6 +31,12 @@ class _NotificationSettingsScreenState
     extends State<NotificationSettingsScreen> with WidgetsBindingObserver {
   bool _dailyEnabled = FirestoreService.loadDailyReminderEnabled();
   bool _dailyBusy = false;
+
+  List<HabitReminder> _reminders = FirestoreService.loadHabitReminders();
+
+  /// 습관 알림을 저장·예약하는 중. 그동안 목록의 누름만 막고 화면에는 아무것도
+  /// 띄우지 않는다(스위치는 색 그대로).
+  bool _remindersBusy = false;
 
   /// 이 기기의 알림 권한. 거부돼 있으면 맨 위에 기기 설정으로 가는 줄을 둔다.
   NotificationPermissionState? _permission;
@@ -103,14 +115,62 @@ class _NotificationSettingsScreenState
     }
   }
 
-  void _openHabitReminders() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const HabitReminderListScreen()),
+  /// 실제 OS 알림 예약을 현재 [_reminders] 상태에 맞추고 Firestore에 저장한다.
+  /// 켜진 항목이 있으면 먼저 권한을 받는다. 못 받으면 모든 항목을 꺼진 상태로
+  /// 되돌린다(실제로 예약이 안 되므로).
+  Future<void> _applyAndPersist() async {
+    setState(() => _remindersBusy = true);
+    final anyEnabled =
+        _reminders.any((r) => r.enabled && r.weekdays.isNotEmpty);
+    final permitted = !anyEnabled ||
+        await NotificationPermission.ensureForUserAction(context);
+    if (!mounted) return;
+    if (!permitted) {
+      setState(() {
+        _reminders = [for (final r in _reminders) r.copyWith(enabled: false)];
+      });
+    }
+    await NotificationService.syncHabitReminders(_reminders);
+    if (!mounted) return;
+    FirestoreService.saveHabitReminders(_reminders);
+    setState(() => _remindersBusy = false);
+    _refreshPermission();
+  }
+
+  Future<void> _toggleReminder(int index, bool value) async {
+    if (_remindersBusy) return;
+    setState(() {
+      _reminders[index] = _reminders[index].copyWith(enabled: value);
+    });
+    await _applyAndPersist();
+  }
+
+  Future<void> _addReminder() async {
+    if (_remindersBusy) return;
+    final result = await showHabitReminderSheet(context);
+    if (result is! HabitReminderSaved || !mounted) return;
+    setState(() => _reminders = [..._reminders, result.reminder]);
+    await _applyAndPersist();
+  }
+
+  Future<void> _editReminder(int index) async {
+    if (_remindersBusy) return;
+    final result = await showHabitReminderSheet(
+      context,
+      initial: _reminders[index],
     );
+    if (result == null || !mounted) return;
+    if (result is HabitReminderSaved) {
+      setState(() => _reminders[index] = result.reminder);
+    } else if (result is HabitReminderDeleted) {
+      setState(() => _reminders.removeAt(index));
+    }
+    await _applyAndPersist();
   }
 
   @override
   Widget build(BuildContext context) {
+    final reminders = _reminders;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -119,46 +179,50 @@ class _NotificationSettingsScreenState
       ),
       body: ResponsiveContent(
         child: ListView(
+          padding: SettingsGroup.listPadding(context),
           children: [
             if (_permission == NotificationPermissionState.denied) ...[
-              const _DeviceNotificationsOffRow(),
-              const Divider(height: 1),
+              const _DeviceNotificationsOffCard(),
+              const SizedBox(height: AppSpacing.sm),
             ],
-            SwitchListTile(
-              secondary: const Icon(
-                Icons.notifications_outlined,
-                color: AppColors.brandPrimary,
-              ),
-              title: const Text(
-                '하루 기록 리마인더',
-                style: TextStyle(color: Colors.black),
-              ),
-              subtitle: const Text(
-                '매일 저녁 8시, 식단 기록을 안 했으면 알려드려요',
-                style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
-              ),
-              activeThumbColor: AppColors.brandPrimary,
+            _DailyReminderCard(
               value: _dailyEnabled,
               onChanged: _dailyBusy ? null : _toggleDailyReminder,
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(
-                Icons.checklist_outlined,
-                color: AppColors.brandPrimary,
+            const Padding(
+              padding: EdgeInsets.only(
+                top: AppSpacing.xl,
+                bottom: AppSpacing.xs,
               ),
-              title: const Text(
-                '직접 알림 설정하기',
-                style: TextStyle(color: Colors.black),
+              child: Text(
+                '원하는 알림',
+                style: TextStyle(
+                  fontSize: AppFontSize.small,
+                  fontWeight: AppFontWeight.bold,
+                  color: AppColors.textSecondary,
+                ),
               ),
-              subtitle: const Text(
-                '식단 기록, 영양제 먹기, 운동 등 내 습관에 맞는 알림을 직접 설정해요',
-                style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _openHabitReminders,
             ),
-            const Divider(height: 1),
+            if (reminders.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  '아직 만든 알림이 없어요',
+                  style: AppTextStyles.small.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            for (var i = 0; i < reminders.length; i++) ...[
+              _HabitReminderCard(
+                reminder: reminders[i],
+                onTap: _remindersBusy ? null : () => _editReminder(i),
+                onToggle:
+                    _remindersBusy ? null : (v) => _toggleReminder(i, v),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+            ],
+            DashedAddSlot(label: '알림 추가', onPressed: _addReminder),
           ],
         ),
       ),
@@ -166,29 +230,215 @@ class _NotificationSettingsScreenState
   }
 }
 
-/// 기기 설정에서 이 앱 알림이 꺼져 있을 때 맨 위에 두는 줄. 스위치를 켜 둬도
-/// 알림이 오지 않는 까닭과 고칠 곳을 함께 보인다.
-class _DeviceNotificationsOffRow extends StatelessWidget {
-  const _DeviceNotificationsOffRow();
+/// 알림 설정의 흰 카드 면.
+class _Card extends StatelessWidget {
+  const _Card({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(
-        Icons.notifications_off_outlined,
-        color: AppColors.textSecondary,
-      ),
-      title: const Text('기기 알림이 꺼져 있어요'),
-      subtitle: const Text(
-        '알림을 받으려면 기기 설정에서 허용해 주세요',
-        style: TextStyle(
-          fontSize: AppFontSize.small,
-          color: AppColors.textSecondary,
+    return Material(
+      color: AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: child),
+    );
+  }
+}
+
+/// 하루 기록 리마인더: 제목·설명과 오른쪽 스위치. 카드 어디를 눌러도 바뀐다.
+class _DailyReminderCard extends StatelessWidget {
+  const _DailyReminderCard({required this.value, required this.onChanged});
+
+  final bool value;
+
+  /// null 이면 바꾸는 중이다.
+  final ValueChanged<bool>? onChanged;
+
+  static const String _title = '하루 기록 리마인더';
+  static const String _message = '매일 저녁 8시, 기록이 없으면 알려 드려요';
+
+  @override
+  Widget build(BuildContext context) {
+    final onChanged = this.onChanged;
+    return MergeSemantics(
+      child: _Card(
+        onTap: onChanged == null ? null : () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSizes.reminderCardMinHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        keepAll(_title),
+                        semanticsLabel: _title,
+                        style: AppTextStyles.body.copyWith(
+                          fontWeight: AppFontWeight.bold,
+                          color: AppColors.textStrong,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        keepAll(_message),
+                        semanticsLabel: _message,
+                        style: AppTextStyles.small.copyWith(
+                          color: AppColors.textSecondary,
+                          height: AppLineHeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AppSwitch(value: value, onChanged: onChanged),
+              ],
+            ),
+          ),
         ),
       ),
-      trailing: TextButton(
-        onPressed: NotificationPermission.openSettings,
-        child: const Text('설정 열기'),
+    );
+  }
+}
+
+/// 내가 만든 알림 한 장: 이름·일정과 오른쪽 스위치. 누르면 수정 시트를 연다.
+class _HabitReminderCard extends StatelessWidget {
+  const _HabitReminderCard({
+    required this.reminder,
+    required this.onTap,
+    required this.onToggle,
+  });
+
+  final HabitReminder reminder;
+
+  /// null 이면 저장 중이다(누름만 막고 모양은 그대로).
+  final VoidCallback? onTap;
+  final ValueChanged<bool>? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final schedule = formatHabitSchedule(reminder);
+    return _Card(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppSizes.reminderCardMinHeight,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      reminder.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.body.copyWith(
+                        fontWeight: AppFontWeight.bold,
+                        color: AppColors.textStrong,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      keepAll(schedule),
+                      semanticsLabel: schedule,
+                      style: AppTextStyles.small.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              AppSwitch(value: reminder.enabled, onChanged: onToggle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 기기 설정에서 이 앱 알림이 꺼져 있을 때 맨 위에 두는 카드. 스위치를 켜 둬도
+/// 알림이 오지 않는 까닭과 고칠 곳을 함께 보인다. 버튼은 글 아래에 두어 제목
+/// 폭을 먹지 않게 한다.
+class _DeviceNotificationsOffCard extends StatelessWidget {
+  const _DeviceNotificationsOffCard();
+
+  static const String _title = '기기 알림이 꺼져 있어요';
+  static const String _message = '알림을 받으려면 기기 설정에서 허용해 주세요';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            LucideIcons.bellOff,
+            size: AppSizes.iconMd,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  keepAll(_title),
+                  semanticsLabel: _title,
+                  style: AppTextStyles.body.copyWith(
+                    fontWeight: AppFontWeight.bold,
+                    color: AppColors.textStrong,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  keepAll(_message),
+                  semanticsLabel: _message,
+                  style: AppTextStyles.small.copyWith(
+                    color: AppColors.textSecondary,
+                    height: AppLineHeight.normal,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextButton(
+                  style: AppButtonStyles.pillTonal,
+                  onPressed: NotificationPermission.openSettings,
+                  child: const Text('설정 열기'),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
