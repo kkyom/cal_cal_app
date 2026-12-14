@@ -444,7 +444,10 @@ class MainTabShellState extends State<MainTabShell> {
 
   @override
   Widget build(BuildContext context) {
-    final barHeight = AppTabBar.heightFor(MediaQuery.textScalerOf(context));
+    final barHeight = AppTabBar.heightFor(
+      MediaQuery.textScalerOf(context),
+      safeBottom: MediaQuery.paddingOf(context).bottom,
+    );
     final guideIndex = _guideIndex;
     return PopScope(
       // 뒤로 가기: 불꽃이 안내가 떠 있으면 끝내고, 기록 메뉴가 펼쳐져 있으면
