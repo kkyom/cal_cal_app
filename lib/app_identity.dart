@@ -13,3 +13,6 @@ const String appName = '먹든말든';
 
 /// 이름 아래에 붙는 설명. App Store 이름은 `'$appName: $appTagline'`이다.
 const String appTagline = '칼로리 캘린더';
+
+/// App Store 부제. 웰컴 화면에서 이름 아래 한 줄로도 쓴다.
+const String appSubtitle = '불꽃이가 지켜보는 식단 기록';

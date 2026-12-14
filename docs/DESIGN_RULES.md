@@ -56,10 +56,10 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 옅은 브랜드 면(알약·선택·아이콘 바탕) | `AppColors.brandPrimaryTint` |
 | 흐린 브랜드 테두리·아이콘 | `AppColors.brandPrimary45` |
 | 아직 못 누르는 버튼(조건 미충족) | `onPressed: null`만. 색은 테마가 정한다(`brandPrimary40` 면 + `textOnDark` 글자, 6절). 화면에서 `disabled*Color`를 쓰지 않는다 |
-| 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy` + 버튼 안 스피너(색 유지, 11절) |
+| 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy` + 버튼 안 스피너(색 유지, 11절). 보조 버튼은 `secondaryCtaBusy` |
 | 처리 중 화면 덮개 | `AppColors.scrimLight` |
 | 달력 일요일 / 토요일 글자 | `AppColors.calendarSunday` / `AppColors.calendarSaturday` |
-| 카카오 / Google 로그인 버튼 | `AppColors.kakaoYellow` / `AppColors.googleBlue` (그 버튼에만) |
+| Google·Apple·카카오 로그인 버튼 | `SocialLoginButton`(7절). 브랜드 색(`kakaoYellow`·`appleBlack`·`google*`)은 그 버튼과 `GoogleLogo` 안에서만 |
 | 테두리 / 옅은 구분선 | `AppColors.borderDefault` / `AppColors.borderSubtle` |
 | 면과 면을 가르는 1px 선(하단 메뉴바 윗선) | `AppColors.divider` (Figma `v2/divider`) |
 | 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만) |
@@ -67,11 +67,11 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 어두운 면 위 한 단계 밝은 면(말풍선·카드 안 버튼) | `AppColors.navyRaised` (어두운 면 전용, `navy/500`. 흰 글자 대비 4.83:1) |
 | 어두운 면 위 매크로 막대 바탕 | `AppColors.macroTrack` (어두운 면 전용, `navy/700`. 글자를 얹지 않는다) |
 | 어두운 면 위 1px 구분선 | `AppColors.dividerOnDark` |
-| 불꽃이·불꽃 표시 그림 | `FlameMascot` / `FlameMark`(7절). `flame*` 색을 화면에서 직접 쓰지 않는다 |
+| 불꽃이·불꽃 표시 그림 | `FlameMascot` / `FlameMark` / 웰컴 그림 `FlameKingdom`(7절). `flame*` 색을 화면에서 직접 쓰지 않는다 |
 | 간격 | `AppSpacing.xxs`(4) `xs`(8) `sm`(12) `md`(16) `lg`(20) `xl`(24) `xxl`(32), 화면 좌우 `AppSpacing.screenHorizontal` |
 | 모서리 | `AppRadius.xs`(막대) `sm`(썸네일·태그) `md`(입력창·칩·대화창 버튼) `lg`(카드·목록 행·주요 버튼) `xl`(큰 카드·대화창·시트) `pill` |
 | 아이콘 크기 | `AppSizes.iconXs`(16) / `iconSm`(18) / `iconMd`(22) / `iconLg`(26) / `iconNav`(24, 메뉴바·시트의 Material 기본 크기). `size:`에 숫자를 쓰지 않는다 |
-| 움직임 시간·곡선 | `AppMotion.*`(`lib/theme/app_motion.dart`). 화면 코드에 `Duration`·`Curves` 숫자를 쓰지 않는다. 지금은 기록 직후 연출 토큰뿐이다(11절 "움직임") |
+| 움직임 시간·곡선 | `AppMotion.*`(`lib/theme/app_motion.dart`). 화면 코드에 `Duration`·`Curves` 숫자를 쓰지 않는다. 기록 직후 연출과 웰컴 등장 연출(`welcome*`) 토큰이 있다(11절 "움직임") |
 
 색을 덧입힐 때: `AppTextStyles.small.copyWith(color: AppColors.textSecondary)`. `const`가 필요하면 `const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary)`.
 
@@ -145,7 +145,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight` | 흰·회색 면 위 탄수화물 / 단백질 / 지방 그래픽(막대·점). 다른 용도 금지. `macroCarbOnLight`는 글자에 쓰지 않는다(규칙 7). 단백질·지방은 글자에 써도 4.5:1 이상 |
 | `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark` | **어두운 면 전용**. `flameNight` 카드 위 탄단지 막대. 흰 면에 쓰지 않는다 |
 | `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`) |
-| `flameBody`, `flameInk`, `flameProp`, `flameCushion`, `flameEmptyDot`, `flameEmptyTile` | 불꽃이·Flame Mark 그림 안에서만(`lib/widgets/flame_mascot.dart`) |
+| `flameBody`, `flameInk`, `flameProp`, `flameCushion`, `flameEmptyDot`, `flameEmptyTile` | 불꽃이·Flame Mark 그림 안에서만(`lib/widgets/flame_mascot.dart`와 그 `part` 파일 `flame_kingdom.dart`) |
 | `textDanger` | 밝은 면(흰색·회색 바탕) 위 글자·아이콘·선: 오류 문구, 입력창 오류 테두리·레이블, 삭제 글자·아이콘 |
 | `dangerFill` | 삭제·탈퇴처럼 되돌릴 수 없는 동작의 버튼 면(흰 글자 대비 4.55:1). 글자색으로 쓰지 않는다(앱 배경 `bgApp` 위 13 글자 대비 약 4.2:1) |
 | `statusOver` | 목표 초과·삭제를 나타내는 면: 진행 막대, 어두운 면 위 수치, 흰 아이콘만 얹는 밀어서 삭제 바탕. 글자를 얹지 않고 밝은 면 위 글자·아이콘에도 쓰지 않는다(흰색과 대비 약 3:1) |
@@ -155,7 +155,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `statusRemain` | 남은 칼로리 |
 | `accentStar` | 즐겨찾기 별만 |
 | `calendarSunday` / `calendarSaturday` | 달력 요일 글자만 |
-| `kakaoYellow` / `googleBlue` | 해당 로그인 버튼만 |
+| `kakaoYellow` / `appleBlack` / `googleBlue`·`googleRed`·`googleYellow`·`googleGreen` | 해당 로그인 버튼과 Google 로고 그림만 |
 
 - 옛 `macroCarb`/`macroProtein`/`macroFat`·`goalBarCarb`/`goalBarProtein`/`goalBarFat`은 지웠다(사용처는 모두 `macro*OnLight`/`macro*OnDark`로 옮겼다). `accentBlue`를 단백질 대신, `macroProteinOnLight`를 일반 보라·파랑 대신 쓰지 않는다. `macroFiber`는 아직 v3 값이 없어 그대로다.
 - 새 코드는 `app_colors.dart`에서 "Figma 변수 없음"이 붙은 토큰보다 Figma 변수 토큰을 먼저 고른다. "Figma 변수 없음" 토큰은 기존 화면 값을 옮기려고 둔 것이다.
@@ -193,9 +193,11 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 반폭 두 칸 | `AppTextFieldRow(children: [AppTextField(...), AppTextField(...)])` | 짝으로 읽어야 뜻이 되는 칸에만 쓴다(11절 "입력칸"). 한쪽 오류에도 다른 칸이 움직이지 않는다. 직접 `Row`를 쓰면 `crossAxisAlignment: CrossAxisAlignment.start` |
 | 불꽃이 | `FlameMascot(state: FlameState.x, height: h)` | 6상태(`beforeRecord`/`started`/`growing`/`reached`/`over`/`missedYesterday`). 폭은 높이의 136/120. 소품(Zzz·깃발·달력)은 남색 카드 위를 전제로 흰색이다. 밝은 바탕에 기록 전 불꽃이를 놓을 때는 `onLightSurface: true`로 Zzz를 잉크색으로 그린다(앱 시작 로딩 화면과 런치 화면 그림이 켜 두지만, 지금은 기록 전 모양을 쓰지 않아 달라지는 게 없다). 상태는 `flameStateFor`(`lib/flame_status.dart`)로만 정한다(달성 ±100은 `achievementForDate` good과 같은 기준). 장식 그림이라 읽기 도구에서 빠진다. 목표 넘음은 세 모양(`FlameOverPose.squashed`/`tilted`/`puffed`) 중 앱을 켤 때 고른 `FlameOverPose.session`을 앱이 꺼질 때까지 쓴다. 테스트에서는 `overPose:`로 정하거나 `FlameOverPose.debugSession`으로 바꾼다. 넘음 그림에는 글자 소품("헐")을 넣지 않고 글자는 말풍선에만 둔다. 이 바꿔 쓰기는 큰 불꽃이에만 적용하고 `FlameMark`에는 쓰지 않는다(작은 크기에서는 안 3이 달성과 구분되지 않는다). 상태 사이 전환은 `FlameMascotMorphView(morph: FlameMascotMorph(from: FlameMascotLook.of(..), to: .., motion:), progress:, height:)`이다. 진행 0과 다 닿은 뒤는 정지 그림(`FlameMascotPainter`)을 그대로 그려 전환 전후 모양이 같다. 달성이 되는 전체 연출(`motion: grow`)만 깃발이 꽂히는 순간 불티(`FlameSparksPainter`, 상자 밖으로 넘쳐 그리고 레이아웃은 그대로)가 튄다 |
 | 불꽃 표시 | `FlameMark(kind: FlameMarkKind.x, size:)`, 오늘 링 `FlameMarkRing(kind:, isToday:)` | `big` 달성 / `small` 근접 / `ember` 벗어남·목표 스냅샷 없음 / `empty` 기록 없는 지난날 / `blank` 오늘·앞날 기록 전. 종류는 `flameMarkKindFor`로만 정한다. 바뀌는 중에는 `from:`·`progress:`(타일 색·불꽃 높이 보간), 링은 `pop:`으로 링 안쪽(30)을 넘지 않게 한 번 커진다 |
+| 웰컴 그림 | `const FlameKingdom()` | 로그인 전 웰컴 화면 맨 위 그림 '불꽃이 왕국'(Figma `188:268`, 360×292). 연한 성 앞에 불꽃이 일곱(왕관 쓴 왕, 깃발 옆 윙크 호위, 외알 안경 신하, 탑 뒤 빼꼼, 아기 왕자, 숟가락 요리사, 웃는 백성)이 모두 앞을 본다. 부모 폭을 다 쓰고 높이는 `FlameKingdom.aspectRatio`로 정한다(웰컴은 최대 420폭). `FlameMascot`의 몸통·얼굴·붓을 같이 쓰려고 `flame_mascot.dart`의 `part`로 둔다. 소품은 밝은 바탕용으로 잉크색(왕관 보석만 흰색)이다. `FlameKingdom(intro:, introFrom:)`으로 등장 연출을 그린다(11절 "움직임"). 둘 다 비우면 정지 그림이다. 장식이라 읽기 도구에 아무것도 내지 않는다 |
 | 대시보드 카드 | `FlameDashboardCard(headerLabel:, state:, bubbleText:, intakeKcal:, goalKcal:, macros: [MacroProgress(...)], onEditGoal:)` | 평면 밤색 카드. 말풍선은 숫자 없는 문구 한 줄이다. 문구는 `FlameBubbleRotation`으로 고르고 `HomeReturnWatcher`의 `builder` 안에서 읽는다. 앱을 켠 뒤 그날을 처음 볼 때는 며칠째인지로 고르고(`flameBubbleCopyFor`: 상태가 바뀐 날 후보 1), 그 뒤로는 홈으로 돌아올 때마다(다른 탭에서 홈 탭으로, 홈에서 연 화면·시트가 닫힐 때) 같은 상태의 다음 후보로 넘어간다. 대화창(`showConfirmDialog`·`AppDialog`·`showDialog`·날짜 고르는 창 등 `RawDialogRoute`)과 대화창만 여는 작은 시트(`routeSettings: RouteSettings(name: homeQuietRouteName)`, 예: 식사 메뉴)는 떴다 닫혀도 돌아옴으로 세지 않는다. 이를 위해 앱 `MaterialApp`에 `navigatorObservers: [appRouteStack]`을 둔다. 끝까지 가면 처음으로 돌아간다. 상태가 바뀌면 새 상태의 후보 1부터다. 다시 그리기, 날짜 바꾸기, 백그라운드에서 돌아오기로는 바뀌지 않는다. 넘음 외 상태는 후보 1만 반말이고 후보가 4개, 넘음은 모두 반말이고 후보가 11개다(짧은 감탄·되묻기와 넘쳐도 받아 주는 말, 시키는 반말은 넣지 않는다). 말풍선 글자는 가운데 정렬이라 최소 폭(88)보다 짧은 문구도 가운데에 온다. 막대 색은 `macro*OnDark`. 주간 줄과 카드는 `RecordRevealHost`(`lib/record_reveal.dart`)로 함께 감싸고, `reveal:`(`FlameCardReveal`)·주간 줄 `markTransition:`은 호스트가 넘긴 프레임만 쓴다. 문구는 호스트 밖(`HomeReturnWatcher`의 `builder`)에서 빌드마다 한 번 골라 `RecordRevealValues`로 넘긴다(연출 프레임마다 고르지 않는다) |
 | 주간 줄 | `WeekFlameStrip(days: sundayWeekOf(d), today:, selected:, markFor:, streak:, onDayTap:, markTransition:)` | 일~토 7칸, 칸마다 탭 영역. "연속 N일"은 기록한 날 기준이고 0이면 숨긴다. `markTransition`은 기록 직후 연출의 그날 칸(위 대시보드 카드)이고, "연속 N일"은 바로 바뀐다 |
 | 달력 칸 표시 | `AppMonthCalendar(dayMarkerBuilder:, markerLegend: [CalendarMarkerLegendItem(...)])` | 날짜 아래에 위젯을 둔다(캘린더 탭). 달성 여부는 불꽃 표시로만 보인다. 옛 색 점 모드(`dayDotColorBuilder`·`dotLegend`)와 `achievement*` 색은 지웠다 |
+| 로그인 버튼 | `SocialLoginButton(provider: SocialLoginProvider.google/apple/kakao, onPressed:, busy:)` | 로그인 시트(`showLoginSheet`, 웰컴 "로그인하기"가 화면을 넘기지 않고 하단에서 올림)·게스트 전환 시트. 높이 52, 모서리 `AppRadius.lg`. 아이콘은 왼쪽 같은 자리(`iconMd` 칸), 글자는 버튼 가운데라 쌓아도 아이콘 줄이 맞는다. `busy`인 버튼만 스피너, 나머지는 `onPressed: null`로 막되 면 색은 서비스 가이드 색 그대로다. Google 아이콘은 4색 `GoogleLogo(size:)`(설정 계정 배지도 같은 로고) |
 | 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈되고, 같이 읽히는 낱말 사이에서는 갈리지 않는다(8절 "줄바꿈"). 대화창·입력창·고르기 칸은 이미 적용했다. 두 줄 이상이 될 수 있는 새 글자 자리에는 이것을 쓴다 |
 | 앱 시작 로딩 화면 | `const AppLoadingScreen()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리에만 쓴다. 불꽃이(`AppLoadingScreen.mascotState` = 소품 없이 웃는 `growing` 모양, 앱 아이콘과 같은 얼굴, 높이 `AppSizes.launchMascotHeight` 180, `onLightSurface: true`)는 처음부터 보이고, 소품을 뺀 몸통이 화면 한가운데 온다. 몸통이 상자 바닥에 붙어 있어 상자를 `AppLoadingScreen.mascotLift`(19.2, `FlameMascot.bodyCenterOffset`)만큼 올린다. 문구는 1초(`revealDelay`)를 넘을 때만 그 아래에 나타난다. 문구는 `AppLoadingScreen.copies`("불꽃이가 장작 챙기는 중이에요"·"불꽃이가 기록장 펼치는 중이에요")를 돌려 쓴다. 기다림마다 아무 문구에서 시작해 2.5초(`copyInterval`)마다 다음 문구로 서서히 바뀐다. 불꽃이의 자리·크기·모양은 iOS 런치 화면의 그림과 같아야 한다(11절 "앱을 켤 때"). 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
 
@@ -279,7 +281,7 @@ flutter test
 | 아직 못 누름(입력이 비었음, 고르지 않음) | `onPressed: null`. 색은 지정하지 않는다 | 같은 버튼을 옅게: `brandPrimary40` 면 + 흰 글자(테마). 대화창 주 동작도 같고, 취소·글자 버튼은 회색 |
 | 처리 중(눌러서 기다리는 중) | `onPressed: null` + `primaryCtaBusy` + 버튼 안 스피너 | 색 유지. 옅게 바꾸면 "안 눌렸나" 하고 다시 누른다 |
 
-- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 알려진 예외: `primaryCta`로 옮기지 않은 기존 버튼(웰컴 "시작하기", 로그인)은 처리 중에만 꺼지므로 `disabledBackgroundColor: <원래 면 색>`으로 색을 유지한다.
+- 화면 코드에 `disabledBackgroundColor`/`disabledForegroundColor`를 새로 쓰지 않는다. 예외: 로그인 버튼(`SocialLoginButton`)은 서비스 가이드 색이라 컴포넌트 안에서 꺼진 색을 원래 면·글자 색으로 둔다.
 - Figma Button v2에는 비활성 변형이 없다. 이 표가 기준이다.
 
 ### 강조는 하나만
@@ -313,8 +315,9 @@ flutter test
 
 ### 움직임
 
-- 움직임은 기록 직후 연출 하나다. 이 기기에서 기록·수정·삭제한 직후(기록 경로가 `RecordRevealController.arm()`만 부른다), 홈이 보이는 순간부터 돈다. 처음 그림, 날짜 바꾸기, 앱 시작, 백그라운드에서 돌아오기, 다른 기기 동기화, 목표 수정은 움직이지 않고 바로 최종 값이다. 홈이 안 보일 때 기록하면 이전 값을 붙들었다가 홈에 돌아온 순간 시작하고, 도중에 홈을 떠나면 끝 값으로 두고 다시 재생하지 않는다.
+- 기록 직후 연출: 이 기기에서 기록·수정·삭제한 직후(기록 경로가 `RecordRevealController.arm()`만 부른다), 홈이 보이는 순간부터 돈다. 처음 그림, 날짜 바꾸기, 앱 시작, 백그라운드에서 돌아오기, 다른 기기 동기화, 목표 수정은 움직이지 않고 바로 최종 값이다. 홈이 안 보일 때 기록하면 이전 값을 붙들었다가 홈에 돌아온 순간 시작하고, 도중에 홈을 떠나면 끝 값으로 두고 다시 재생하지 않는다.
 - 큰 숫자가 늘거나 기록이 0건에서 생기면 전체 연출(지연 300 → 숫자·탄단지 막대 → 불꽃이 → 말풍선 → 주간 칸), 줄면 조용한 연출(지연 없이 400에 한꺼번에, 팝·햅틱·알림 없음)이다. 시간표는 `AppMotion`이 정한다.
+- 웰컴 등장 연출: 웰컴 화면이 처음 그려질 때 한 번 돈다(1.4초, `AppMotion.welcome*`). 첫 프레임은 앞 화면인 앱 시작 로딩 화면과 픽셀까지 같다(불꽃이 하나만, `AppLoadingScreen.mascotRectFor` 자리). 그 불꽃이가 같은 '자라는 중' 모양 그대로 작아지며 불꽃이 왕국의 왕 자리로 가고(`travel` 곡선), 그동안 성이 나타나고 방석이 펴지고 신하 여섯이 왕 가까이부터 차례로 튀어나온다. 왕이 다 오면 왕관이 위에서 내려와 앉고, 닿는 순간 왕이 한 번 살짝 눌렸다 돌아온다. 불티와 글자·버튼(아래에서 8 떠오름)이 마지막에 나타난다. 버튼은 연출 중에도 눌린다.
 - 위치·크기·회전·불투명도·평면 색 보간만 쓴다. 그라데이션·그림자·블러·빛 번짐은 움직임에도 쓰지 않는다. 달성 축하는 불꽃이에서 튀는 불티(평면 점, 불꽃이 색 두 가지)까지만 쓰고 화면 전체 색종이·폭죽은 쓰지 않는다.
 - 끝나지 않는 애니메이션(반복·숨쉬기·깜빡임)을 두지 않는다. 기다림은 `Timer`가 아니라 컨트롤러 시간표의 앞 구간으로 둔다. 레이아웃을 밀지 않는다(불티처럼 넘쳐 그리는 것도 상자 크기는 그대로).
 - 그림 안에서 사라지고 나타나는 부분(얼굴·소품·불티)의 불투명도는 `lib/widgets/flame_mascot.dart` 안의 레이어 도우미로만 다룬다. 화면 코드의 `.withValues(alpha:)` 금지(5절)는 그대로다.

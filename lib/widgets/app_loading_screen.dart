@@ -37,6 +37,20 @@ class AppLoadingScreen extends StatefulWidget {
   static double get mascotLift =>
       FlameMascot.bodyCenterOffset(mascotState, AppSizes.launchMascotHeight);
 
+  /// 크기가 [screen]인 화면에서 이 화면의 불꽃이 상자가 놓이는 자리(화면 좌표).
+  /// 위아래 빈 칸이 같고 맨 아래에 [mascotLift]의 두 배를 더 두는 배치를 그대로
+  /// 계산한다. 웰컴 등장 연출이 이 자리에서 불꽃이를 출발시킨다.
+  static Rect mascotRectFor(Size screen) {
+    const height = AppSizes.launchMascotHeight;
+    const width = height * FlameMascot.aspectRatio;
+    return Rect.fromLTWH(
+      (screen.width - width) / 2,
+      (screen.height - height - mascotLift * 2) / 2,
+      width,
+      height,
+    );
+  }
+
   /// 이보다 짧은 기다림에는 문구가 보이지 않는다(불꽃이는 처음부터 보인다).
   static const Duration revealDelay = Duration(seconds: 1);
 

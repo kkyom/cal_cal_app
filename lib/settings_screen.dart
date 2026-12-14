@@ -646,15 +646,7 @@ class _AuthProviderIcon extends StatelessWidget {
         return const _ProviderBadge(
           backgroundColor: Colors.white,
           borderColor: AppColors.borderStrong,
-          child: Text(
-            'G',
-            style: TextStyle(
-              fontSize: AppFontSize.caption,
-              fontWeight: AppFontWeight.heavy,
-              color: AppColors.googleBlue,
-              height: 1,
-            ),
-          ),
+          child: GoogleLogo(size: AppSizes.providerBadgeLogo),
         );
       case 'apple':
         return const _ProviderBadge(
