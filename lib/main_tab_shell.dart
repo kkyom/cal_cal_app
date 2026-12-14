@@ -17,6 +17,7 @@ import 'home_widget_service.dart';
 import 'meal_picker_sheet.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_scan_quota.dart';
+import 'pro_access.dart';
 import 'settings_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -77,16 +78,22 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
         guideTargets: scope.guideTargets,
       );
     case MainTab.calendar:
-      // 기록이 바뀌면(이 기기·다른 기기) 달성 점을 다시 그린다.
-      return StreamBuilder<void>(
-        stream: FirestoreService.changes,
-        builder: (context, _) => CalendarTabScreen(
-          selectedDate: scope.selectedDate,
-          onDaySelected: scope.showDayOnHome,
-          markKindFor: achievementMarkKind,
-          intakeKcalFor: recordedIntakeKcal,
-          dex: readFlameDex(),
-          onDexOpened: FirestoreService.markFlameDexSeen,
+      // 기록이 바뀌면(이 기기·다른 기기) 달성 점을 다시 그린다. 구독 상태도
+      // 같은 스트림으로 오고, 디버그 구독 스위치는 따로 듣는다.
+      return ValueListenableBuilder<bool>(
+        valueListenable: debugProOverride,
+        builder: (context, _, _) => StreamBuilder<void>(
+          stream: FirestoreService.changes,
+          builder: (context, _) => CalendarTabScreen(
+            selectedDate: scope.selectedDate,
+            onDaySelected: scope.showDayOnHome,
+            markKindFor: achievementMarkKind,
+            intakeKcalFor: recordedIntakeKcal,
+            dex: readFlameDex(),
+            onDexOpened: FirestoreService.markFlameDexSeen,
+            isPro: isProUser(),
+            dayIntakeFor: recordedDayIntake,
+          ),
         ),
       );
     case MainTab.myDiet:

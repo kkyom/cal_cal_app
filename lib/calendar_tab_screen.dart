@@ -10,8 +10,10 @@ import 'flame_dashboard.dart';
 import 'flame_dex.dart';
 import 'flame_dex_screen.dart';
 import 'flame_status.dart';
+import 'month_intake_average.dart';
 import 'month_record_summary.dart';
 import 'record_share_sheet.dart';
+import 'record_summary_card.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -29,6 +31,13 @@ FlameMarkKind achievementMarkKind(DateTime day) => flameMarkKindFor(
 double? recordedIntakeKcal(DateTime day) =>
     FirestoreService.hasRecordForDate(day)
         ? FirestoreService.intakeKcalForDate(day)
+        : null;
+
+/// 캐시에 있는 그날 먹은 양. 음식 기록이 없는 날은 null 이다. kcal 은
+/// [recordedIntakeKcal]과 같은 기준이다. 캐시에 전체 기록이 있어 따로 읽지 않는다.
+DayIntake? recordedDayIntake(DateTime day) =>
+    FirestoreService.hasRecordForDate(day)
+        ? DayIntake.ofMeals(FirestoreService.loadMealsForDate(day))
         : null;
 
 const List<CalendarMarkerLegendItem> achievementMarkLegend = [
@@ -59,6 +68,9 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 /// 넘기면 고른 날을 지운다. 기록이 있는 달은 범례 아래 "공유하기"로 그 달의 공유
 /// 이미지를 만든다([showRecordShareSheet]). 달력 아래 도감 줄을 누르면 불꽃이
 /// 도감([FlameDexScreen])을 연다.
+///
+/// 구독자([isPro])에게는 달력과 도감 줄 사이에 보고 있는 달의 요약
+/// 카드([RecordSummaryCard])를 둔다. 무료 사용자 화면에는 카드도 그 여백도 없다.
 class CalendarTabScreen extends StatefulWidget {
   const CalendarTabScreen({
     super.key,
@@ -68,6 +80,8 @@ class CalendarTabScreen extends StatefulWidget {
     this.intakeKcalFor,
     this.dex,
     this.onDexOpened,
+    this.isPro = false,
+    this.dayIntakeFor,
   });
 
   /// 홈과 함께 보는 날짜. 처음 고른 날로 쓰고, 홈에서 바뀌면 고른 날도 따라간다.
@@ -89,6 +103,13 @@ class CalendarTabScreen extends StatefulWidget {
   /// 도감을 열었다. 새로 모은 표시를 지울 때 쓴다.
   final VoidCallback? onDexOpened;
 
+  /// 구독자인지. 셸이 넘긴다(`isProUser`). 켜져 있고 [markKindFor]와
+  /// [dayIntakeFor]가 있으면 달 요약 카드를 둔다.
+  final bool isPro;
+
+  /// 그날 먹은 양. 기록이 없는 날은 null. 달 요약 카드의 평균에 쓴다.
+  final DayIntake? Function(DateTime day)? dayIntakeFor;
+
   @override
   State<CalendarTabScreen> createState() => _CalendarTabScreenState();
 }
@@ -96,6 +117,12 @@ class CalendarTabScreen extends StatefulWidget {
 class _CalendarTabScreenState extends State<CalendarTabScreen> {
   /// 이 탭에서 고른 날. 달을 넘기면 null 이 된다.
   late DateTime? _picked = widget.selectedDate.value;
+
+  /// 달력이 보여 주는 달(그 달 1일). 홈 날짜를 따라가거나 사용자가 달을 넘길
+  /// 때 바뀐다. 날짜 누르기는 보이는 달 안의 날만 누르므로 달을 바꾸지 않는다.
+  late DateTime _month = _monthOf(widget.selectedDate.value);
+
+  static DateTime _monthOf(DateTime day) => DateTime(day.year, day.month);
 
   @override
   void initState() {
@@ -119,8 +146,10 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
   }
 
   /// 홈에서 날짜를 옮기면 그 날을 고른 날로 삼는다(달력도 그 달로 간다).
-  void _followHomeDate() =>
-      setState(() => _picked = widget.selectedDate.value);
+  void _followHomeDate() => setState(() {
+        _picked = widget.selectedDate.value;
+        _month = _monthOf(widget.selectedDate.value);
+      });
 
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
@@ -134,9 +163,10 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     }
   }
 
-  void _onMonthChanged(DateTime month) {
-    if (_picked != null) setState(() => _picked = null);
-  }
+  void _onMonthChanged(DateTime month) => setState(() {
+        _picked = null;
+        _month = _monthOf(month);
+      });
 
   /// 머리줄의 고른 날 kcal(숫자 + 단위 글자). 누르면 그 날짜로 홈에 간다. 고른
   /// 날이 없으면(달을 넘긴 뒤) 자리도 두지 않는다. 날짜는 달력의 채운 원이 보여
@@ -219,6 +249,25 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     );
   }
 
+  /// 보고 있는 달의 요약 카드. 구독자가 아니거나 계산할 기록 함수가 없으면 null.
+  Widget? _summaryCard(DateTime now) {
+    final markKindFor = widget.markKindFor;
+    final dayIntakeFor = widget.dayIntakeFor;
+    if (!widget.isPro || markKindFor == null || dayIntakeFor == null) {
+      return null;
+    }
+    final summary = MonthRecordSummary.of(
+      _month,
+      markKindFor: markKindFor,
+      today: now,
+    );
+    return RecordSummaryCard(
+      summary: summary,
+      average: MonthIntakeAverage.of(summary, intakeFor: dayIntakeFor),
+      today: now,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 날짜 범위는 홈의 날짜 선택 대화창과 같다.
@@ -226,6 +275,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     final markKindFor = widget.markKindFor;
     final picked = _picked;
     final dex = widget.dex;
+    final summaryCard = _summaryCard(now);
     return Scaffold(
       // 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
       body: SafeArea(
@@ -278,6 +328,10 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                       _shareButton(context, month, now),
                 ),
               ),
+              if (summaryCard != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                summaryCard,
+              ],
               if (dex != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 FlameDexRow(
