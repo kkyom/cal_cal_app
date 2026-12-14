@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'responsive_content.dart';
 import 'support_service.dart';
@@ -69,7 +70,7 @@ class SupportReportButton extends StatelessWidget {
         SupportTopic.bug,
         contextLabel: contextLabel,
       ),
-      icon: const Icon(Icons.error_outline, size: 18),
+      icon: const Icon(LucideIcons.circleAlert, size: AppSizes.iconSm),
       label: const Text('오류 신고'),
       style: TextButton.styleFrom(foregroundColor: AppColors.brandPrimary),
     );
@@ -81,6 +82,11 @@ class SupportReportButton extends StatelessWidget {
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
 
+  static const String _notice =
+      '메일 앱이 열리면서 앱 버전·기기 정보·사용자 식별자가 본문에 자동으로 '
+      '채워져요. 문제를 빠르게 확인하는 데만 쓰이며, 원하지 않으면 지우고 '
+      '보내도 돼요.';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -91,48 +97,39 @@ class SupportScreen extends StatelessWidget {
       ),
       body: ResponsiveContent(
         child: ListView(
+          padding: SettingsGroup.listPadding(context),
           children: [
-            ListTile(
-              leading: const Icon(
-                Icons.mail_outline,
-                color: AppColors.brandPrimary,
-              ),
-              title: const Text(
-                '문의하기',
-                style: TextStyle(color: Colors.black),
-              ),
-              subtitle: const Text(
-                '기능 제안, 사용 중 궁금한 점',
-                style: TextStyle(fontSize: AppFontSize.small),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => composeSupportMail(context, SupportTopic.inquiry),
+            SettingsGroup(
+              children: [
+                SettingsRow(
+                  icon: LucideIcons.mail,
+                  title: '문의하기',
+                  subtitle: '기능 제안, 사용 중 궁금한 점',
+                  onTap: () => composeSupportMail(context, SupportTopic.inquiry),
+                ),
+                SettingsRow(
+                  icon: LucideIcons.bug,
+                  title: '오류 신고하기',
+                  subtitle: '검색이 안 되거나 값이 이상할 때',
+                  onTap: () => composeSupportMail(context, SupportTopic.bug),
+                ),
+              ],
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(
-                Icons.bug_report_outlined,
-                color: AppColors.brandPrimary,
+            // 묶음 아래 안내문은 행 아이콘 시작에 맞춘다.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SettingsRow.leftPadding,
+                AppSpacing.sm,
+                SettingsRow.leftPadding,
+                0,
               ),
-              title: const Text(
-                '오류 신고하기',
-                style: TextStyle(color: Colors.black),
-              ),
-              subtitle: const Text(
-                '검색이 안 되거나 값이 이상할 때',
-                style: TextStyle(fontSize: AppFontSize.small),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => composeSupportMail(context, SupportTopic.bug),
-            ),
-            const Divider(height: 1),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Text(
-                '메일 앱이 열리면서 앱 버전·기기 정보·사용자 식별자가 본문에 자동으로 '
-                '채워져요. 문제를 빠르게 확인하는 데만 쓰이며, 원하지 않으면 지우고 '
-                '보내도 됩니다.',
-                style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textTertiary, height: 1.5),
+                keepAll(_notice),
+                semanticsLabel: _notice,
+                style: AppTextStyles.small.copyWith(
+                  color: AppColors.textSecondary,
+                  height: AppLineHeight.relaxed,
+                ),
               ),
             ),
           ],

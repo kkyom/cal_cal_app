@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app_identity.dart';
 import 'responsive_content.dart';
-import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 설정 > 앱 정보. 버전 정보와 오픈소스 라이선스를 보여준다.
 class AppInfoScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class _AppInfoScreenState extends State<AppInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final version = _version;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -43,31 +45,25 @@ class _AppInfoScreenState extends State<AppInfoScreen> {
       ),
       body: ResponsiveContent(
         child: ListView(
+          padding: SettingsGroup.listPadding(context),
           children: [
-            ListTile(
-              leading: const Icon(Icons.info_outline, color: AppColors.brandPrimary),
-              title: const Text('버전', style: TextStyle(color: Colors.black)),
-              trailing: Text(
-                _version,
-                style: const TextStyle(color: Colors.black54),
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(
-                Icons.description_outlined,
-                color: AppColors.brandPrimary,
-              ),
-              title: const Text(
-                '오픈소스 라이선스',
-                style: TextStyle(color: Colors.black),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: appName,
-                applicationVersion: _version,
-              ),
+            SettingsGroup(
+              children: [
+                SettingsRow(
+                  icon: LucideIcons.info,
+                  title: '버전',
+                  value: version.isEmpty ? null : version,
+                ),
+                SettingsRow(
+                  icon: LucideIcons.scrollText,
+                  title: '오픈소스 라이선스',
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: appName,
+                    applicationVersion: version,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
