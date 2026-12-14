@@ -47,8 +47,12 @@ Finder _barItem(String label) => find.descendant(
     );
 
 /// 메뉴바 위 기록 버튼(+). 메뉴가 펼쳐지면 같은 버튼이 × 가 된다.
+/// 메뉴바 위 기록 버튼. 홈 식사 목록 끝 '간식 추가' 칸에도 + 가 있어 바 안에서 찾는다.
 Finder _recordButton() => find.ancestor(
-      of: find.byIcon(LucideIcons.plus),
+      of: find.descendant(
+        of: find.byType(AppTabBar),
+        matching: find.byIcon(LucideIcons.plus),
+      ),
       matching: find.byType(InkWell),
     );
 

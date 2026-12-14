@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
@@ -15,6 +16,7 @@ import 'food_search_screen.dart';
 import 'goal_date.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
+import 'home_meal_list.dart';
 import 'home_tab.dart';
 import 'meal_picker_sheet.dart';
 import 'models.dart';
@@ -114,6 +116,12 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   List<MealEntry> _meals = [];
 
   bool _reorderMode = false;
+
+  /// 순서 바꾸기에서 자리가 바뀔 때마다 햅틱을 낸다(Figma 15절 E-A).
+  final ReorderSlotHaptics _reorderHaptics = ReorderSlotHaptics();
+
+  /// 식사 줄(카드 + 아래 간격)의 자리를 재려고 다는 키. 끌기를 시작할 때 쓴다.
+  final Map<String, GlobalKey> _mealRowKeys = {};
 
   DateTime? _goalDate;
 
@@ -334,6 +342,141 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       );
     });
     _showToast('간식 칸을 추가했어요', kind: AppToastKind.success);
+  }
+
+  // --- 식단 기록 목록(Figma 15절 A·E-A·P·M2·D, `home_meal_list.dart`) ---
+
+  void _toggleReorderMode() => setState(() => _reorderMode = !_reorderMode);
+
+  /// 식사 한 줄: 카드 + 아래 간격. 간격까지 한 항목이라 끄는 카드가 차지하는
+  /// 자리도 같다.
+  Widget _buildMealRow(int index) {
+    final meal = _meals[index];
+    return KeyedSubtree(
+      key: ValueKey(meal.id),
+      child: Padding(
+        key: _mealRowKeys.putIfAbsent(meal.id, GlobalKey.new),
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: MealCard(
+          meal: meal,
+          onTap: _reorderMode ? null : () => _openFoodSearch(index),
+          // 아침·점심·저녁은 이름을 바꾸거나 지울 수 없어 메뉴가 없다.
+          onLongPress: _reorderMode || meal.isFixed
+              ? null
+              : (anchor) => _openMealMenu(meal.id, anchor),
+          trailing: _reorderMode
+              ? ReorderableDragStartListener(
+                  index: index,
+                  child: const MealDragHandle(),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  /// 끌려 떠 있는 카드: 조금 커지고 남색 테두리.
+  Widget _buildMealDragProxy(int index, Animation<double> animation) {
+    return Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => Transform.scale(
+            scale: 1 +
+                (AppMotion.dragLiftScale - 1) *
+                    AppMotion.settle.transform(animation.value),
+            child: child,
+          ),
+          child: MealCard(
+            meal: _meals[index],
+            lifted: true,
+            trailing: const MealDragHandle(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 지금 식사 줄들의 화면 자리(목록 순서). 하나라도 못 재면 null.
+  List<Rect>? _mealRowRects() {
+    final rects = <Rect>[];
+    for (final meal in _meals) {
+      final box = _mealRowKeys[meal.id]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return null;
+      rects.add(box.localToGlobal(Offset.zero) & box.size);
+    }
+    return rects;
+  }
+
+  int _mealIndexOf(String mealId) => _meals.indexWhere((m) => m.id == mealId);
+
+  /// 길게 누른 간식 카드 바로 아래의 '이름 바꾸기'·'삭제'.
+  Future<void> _openMealMenu(String mealId, Rect anchor) async {
+    final index = _mealIndexOf(mealId);
+    if (index < 0) return;
+    final action =
+        await showMealMenu(context, anchor: anchor, meal: _meals[index]);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case MealMenuAction.rename:
+        await _renameMeal(mealId);
+      case MealMenuAction.delete:
+        await _confirmDeleteMeal(mealId);
+    }
+  }
+
+  Future<void> _renameMeal(String mealId) async {
+    final before = _mealIndexOf(mealId);
+    if (before < 0) return;
+    final newName = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _MealNameEditDialog(initialName: _meals[before].name),
+    );
+    // 창이 떠 있는 동안 다른 기기 기록이 들어와 목록이 바뀌었을 수 있다.
+    final index = _mealIndexOf(mealId);
+    if (!mounted || newName == null || index < 0) return;
+    setState(() {
+      _meals[index] = _meals[index].copyWith(
+        name: newName,
+        isCustomNamed: true,
+      );
+    });
+    FirestoreService.saveMealsForDate(
+      _selectedDate,
+      _meals,
+      goalKcal: _goalKcalSnapshot,
+    );
+  }
+
+  Future<void> _confirmDeleteMeal(String mealId) async {
+    final before = _mealIndexOf(mealId);
+    if (before < 0) return;
+    final meal = _meals[before];
+    final foodCount = meal.foods.length;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '${withObjectParticle(meal.name)} 삭제할까요?',
+      message: foodCount == 0 ? null : '담아 둔 음식 $foodCount개도 함께 지워져요.',
+      confirmLabel: '삭제',
+      destructive: true,
+      barrierDismissible: false,
+    );
+    final index = _mealIndexOf(mealId);
+    if (!mounted || !confirmed || index < 0) return;
+    _reveal.arm();
+    setState(() {
+      _meals.removeAt(index);
+      _meals = _renumberAddedMeals(_meals);
+    });
+    FirestoreService.saveMealsForDate(
+      _selectedDate,
+      _meals,
+      goalKcal: _goalKcalSnapshot,
+    );
+    _showToast('${withObjectParticle(meal.name)} 삭제했어요');
   }
 
   /// 홈의 안내 배너·기록 버튼 메뉴·홈 화면 위젯에서 여는
@@ -932,8 +1075,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
                       const SizedBox(height: AppSpacing.lg),
 
-                      // Figma Meal Section Header v2: 빨강은 삭제·초과에만 남기고
-                      // "추가"는 옅은 네이비 알약으로 둔다.
+                      // Figma 15절 A: 머리줄에는 '순서' 글자 버튼 하나. 간식 추가는 목록
+                      // 끝 점선 칸이고, 순서 바꾸기 중에는 '완료'와 안내 한 줄로 바뀐다.
                       Row(
                         children: [
                           Expanded(
@@ -944,96 +1087,76 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                               ),
                             ),
                           ),
-                          TextButton.icon(
-                            onPressed: _reorderMode ? null : _addMeal,
-                            icon: const Icon(Icons.add, size: AppSizes.iconSm),
-                            label: const Text('추가'),
-                            style: AppButtonStyles.pillTonal,
-                          ),
-                          const SizedBox(width: AppSpacing.xxs),
-                          IconButton(
-                            onPressed: () =>
-                                setState(() => _reorderMode = !_reorderMode),
-                            icon: Icon(
-                              _reorderMode ? Icons.check : Icons.swap_vert,
+                          if (_reorderMode)
+                            TextButton.icon(
+                              onPressed: _toggleReorderMode,
+                              icon: const Icon(
+                                LucideIcons.check,
+                                size: AppSizes.iconSm,
+                              ),
+                              label: const Text('완료'),
+                              style: AppButtonStyles.pillTonal,
+                            )
+                          else
+                            TextButton.icon(
+                              onPressed: _toggleReorderMode,
+                              icon: const Icon(
+                                LucideIcons.arrowUpDown,
+                                size: AppSizes.iconSm,
+                              ),
+                              label: const Text('순서'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                                textStyle: const TextStyle(
+                                  fontSize: AppFontSize.small,
+                                  fontWeight: AppFontWeight.bold,
+                                ),
+                              ),
                             ),
-                            color: AppColors.textPrimary,
-                            tooltip: _reorderMode ? '완료' : '순서 변경',
-                          ),
                         ],
                       ),
-
-                      const SizedBox(height: 8),
-
-                      ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        buildDefaultDragHandles: false,
-                        proxyDecorator: (child, index, animation) => Material(
-                          type: MaterialType.transparency,
-                          child: child,
-                        ),
-                        itemCount: _meals.length,
-                        itemBuilder: (context, index) => Padding(
-                          key: ValueKey(_meals[index].id),
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _MealItem(
-                            meal: _meals[index],
-                            reorderMode: _reorderMode,
-                            dragHandle: _reorderMode
-                                ? ReorderableDragStartListener(
-                                    index: index,
-                                    child: const Icon(
-                                      Icons.drag_handle,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  )
-                                : null,
-                            onTap: () => _openFoodSearch(index),
-                            onRename: _meals[index].isFixed
-                                ? null
-                                : (newName) {
-                                    setState(() {
-                                      _meals[index] = _meals[index].copyWith(
-                                        name: newName,
-                                        isCustomNamed: true,
-                                      );
-                                    });
-                                    FirestoreService.saveMealsForDate(
-                                      _selectedDate,
-                                      _meals,
-                                      goalKcal: _goalKcalSnapshot,
-                                    );
-                                  },
-                            onDelete: _meals[index].isFixed
-                                ? null
-                                : () {
-                                    _reveal.arm();
-                                    setState(() {
-                                      _meals.removeAt(index);
-                                      _meals = _renumberAddedMeals(_meals);
-                                    });
-                                    FirestoreService.saveMealsForDate(
-                                      _selectedDate,
-                                      _meals,
-                                      goalKcal: _goalKcalSnapshot,
-                                    );
-                                    _showToast('식사를 삭제했어요');
-                                  },
+                      if (_reorderMode)
+                        Text(
+                          '손잡이를 끌어 순서를 바꿔요',
+                          style: AppTextStyles.small.copyWith(
+                            color: AppColors.textSecondary,
                           ),
                         ),
-                        onReorderItem: (oldIndex, newIndex) {
-                          setState(() {
-                            final item = _meals.removeAt(oldIndex);
-                            _meals.insert(newIndex, item);
-                          });
-                          FirestoreService.saveMealsForDate(
-                            _selectedDate,
-                            _meals,
-                            goalKcal: _goalKcalSnapshot,
-                          );
-                        },
+
+                      const SizedBox(height: AppSpacing.xs),
+
+                      // 손가락 위치를 받아 끄는 카드의 자리가 바뀌는 순간을 잰다.
+                      Listener(
+                        onPointerDown: (e) =>
+                            _reorderHaptics.pointerDown(e.position),
+                        onPointerMove: (e) =>
+                            _reorderHaptics.pointerMove(e.position),
+                        child: ReorderableListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
+                          proxyDecorator: (child, index, animation) =>
+                              _buildMealDragProxy(index, animation),
+                          itemCount: _meals.length,
+                          itemBuilder: (context, index) => _buildMealRow(index),
+                          onReorderStart: (index) =>
+                              _reorderHaptics.start(index, _mealRowRects()),
+                          onReorderEnd: (_) => _reorderHaptics.end(),
+                          onReorderItem: (oldIndex, newIndex) {
+                            setState(() {
+                              final item = _meals.removeAt(oldIndex);
+                              _meals.insert(newIndex, item);
+                            });
+                            FirestoreService.saveMealsForDate(
+                              _selectedDate,
+                              _meals,
+                              goalKcal: _goalKcalSnapshot,
+                            );
+                          },
+                        ),
                       ),
+
+                      if (!_reorderMode) MealAddButton(onPressed: _addMeal),
 
                       const SizedBox(height: 20),
                       // Center(child: AdBannerWidget(adUnitId: AdUnitIds.dashboard)), // 광고 비활성화
@@ -1290,160 +1413,7 @@ class _PhotoAiBanner extends StatelessWidget {
   }
 }
 
-// --- 식사 항목 위젯 ---
-class _MealItem extends StatelessWidget {
-  final MealEntry meal;
-  final bool reorderMode;
-  final Widget? dragHandle;
-  final VoidCallback onTap;
-  final ValueChanged<String>? onRename;
-  final VoidCallback? onDelete;
-
-  const _MealItem({
-    required this.meal,
-    this.reorderMode = false,
-    this.dragHandle,
-    required this.onTap,
-    this.onRename,
-    required this.onDelete,
-  });
-
-  Future<void> _confirmDelete(BuildContext context) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: '식사 삭제',
-      message: '이 식사를 삭제할까요?',
-      confirmLabel: '삭제',
-      destructive: true,
-      barrierDismissible: false,
-    );
-    if (context.mounted && confirmed) onDelete?.call();
-  }
-
-  Future<void> _editName(BuildContext context) async {
-    final newName = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => _MealNameEditDialog(initialName: meal.name),
-    );
-    if (newName == null) return;
-    onRename?.call(newName);
-  }
-
-  Future<void> _showMealActions(BuildContext context) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      // 이름 바꾸기·삭제 대화창만 여는 메뉴라 닫혀도 말풍선 문구를 넘기지 않는다.
-      routeSettings: const RouteSettings(name: homeQuietRouteName),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined, color: AppColors.brandPrimary),
-              title: const Text(
-                '이름 변경',
-                style: TextStyle(
-                  color: AppColors.brandPrimary,
-                  fontWeight: AppFontWeight.semibold,
-                ),
-              ),
-              onTap: () => Navigator.pop(ctx, 'rename'),
-            ),
-            ListTile(
-              // 흰 시트 위 글자라 대비 4.5:1 이상인 위험 색을 쓴다.
-              leading: const Icon(Icons.delete_outline, color: AppColors.textDanger),
-              title: const Text(
-                '삭제',
-                style: TextStyle(
-                  color: AppColors.textDanger,
-                  fontWeight: AppFontWeight.semibold,
-                ),
-              ),
-              onTap: () => Navigator.pop(ctx, 'delete'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (!context.mounted || action == null) return;
-    switch (action) {
-      case 'rename':
-        await _editName(context);
-      case 'delete':
-        await _confirmDelete(context);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canEdit = onRename != null || onDelete != null;
-    return GestureDetector(
-      onTap: reorderMode ? null : onTap,
-      onLongPress:
-          !reorderMode && canEdit ? () => _showMealActions(context) : null,
-      // Figma Meal Item v2: 흰 면만으로 배경과 구분(테두리·그림자 없음).
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 68),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.sm,
-          AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.bgIconTile,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: const Icon(
-                Icons.restaurant_menu,
-                size: AppSizes.iconSm,
-                color: AppColors.textStrong,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                meal.name,
-                style: AppTextStyles.bodyStrong.copyWith(
-                  color: AppColors.textStrong,
-                ),
-              ),
-            ),
-            Text(
-              meal.kcal > 0 ? '${meal.kcal.toStringAsFixed(0)} kcal' : '- kcal',
-              style: AppTextStyles.small.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xxs),
-            if (dragHandle != null)
-              dragHandle!
-            else
-              const Icon(
-                Icons.chevron_right,
-                color: AppColors.textTertiary,
-                size: AppSizes.iconSm,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// --- 식사 이름 변경 다이얼로그 ---
+// --- 식사 이름 바꾸기 대화창 ---
 class _MealNameEditDialog extends StatefulWidget {
   final String initialName;
 
@@ -1479,7 +1449,7 @@ class _MealNameEditDialogState extends State<_MealNameEditDialog> {
   @override
   Widget build(BuildContext context) {
     return AppDialog(
-      title: '이름 변경',
+      title: '이름 바꾸기',
       content: AppTextField(
         controller: _controller,
         autofocus: true,

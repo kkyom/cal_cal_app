@@ -66,6 +66,21 @@ abstract final class AppSizes {
   /// 기록 방법 시트의 선택지 한 줄 최소 높이. Figma Sheet Option v2.
   static const double sheetOptionMinHeight = 76;
 
+  // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
+
+  /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 타일의 한 변.
+  static const double mealCardMinHeight = 72;
+  static const double mealIconTile = 40;
+
+  /// 목록 끝 '간식 추가' 점선 칸의 높이·선 굵기·점선 길이·점선 사이.
+  static const double mealAddSlotHeight = 56;
+  static const double mealAddSlotBorder = 1.5;
+  static const double mealAddSlotDash = 6;
+  static const double mealAddSlotDashGap = 4;
+
+  /// 순서 바꾸기에서 끄는 카드의 남색 테두리 굵기.
+  static const double mealDragBorder = 2;
+
   // --- 대시보드 카드·불꽃이 (Figma F/Dashboard Card 다, Flame Mark, Week Strip) ---
 
   /// 카드의 불꽃이 상자. 말풍선 꼬리는 이 상자 가운데를 가리킨다.

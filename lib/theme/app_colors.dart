@@ -34,6 +34,10 @@ abstract final class AppColors {
   /// 선택된 항목 바탕(연한 파랑). Figma 변수 없음.
   static const Color bgSelected = Color(0xFFEAF0FB);
 
+  /// 눌리고 있는 카드 면(홈 식사 카드). 흰 면에서 이 색으로 옮겨 가며 줄어든다.
+  /// 선택 바탕과 같은 값이다. Figma 15절 P(바탕 bgSelected).
+  static const Color bgPressed = bgSelected;
+
   /// 키보드 위 완료 바 바탕. Figma 변수 없음.
   static const Color bgKeyboardBar = Color(0xFFE7ECF3);
 
