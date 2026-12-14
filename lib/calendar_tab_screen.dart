@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'app_date_picker.dart';
 import 'firestore_service.dart';
@@ -9,6 +10,8 @@ import 'flame_dashboard.dart';
 import 'flame_dex.dart';
 import 'flame_dex_screen.dart';
 import 'flame_status.dart';
+import 'month_record_summary.dart';
+import 'record_share_sheet.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -41,8 +44,9 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 ];
 
 /// 하단 메뉴바의 기록 탭(달력). 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
-/// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]). 달력 아래 도감 줄을
-/// 누르면 불꽃이 도감([FlameDexScreen])을 연다.
+/// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]). 기록이 있는 달은 범례
+/// 아래 "공유하기"로 그 달의 공유 이미지를 만든다([showRecordShareSheet]). 달력
+/// 아래 도감 줄을 누르면 불꽃이 도감([FlameDexScreen])을 연다.
 class CalendarTabScreen extends StatelessWidget {
   const CalendarTabScreen({
     super.key,
@@ -74,6 +78,26 @@ class CalendarTabScreen extends StatelessWidget {
     final label = scaler.scale(AppFontSize.caption) * 1.4;
     final week = math.max(58.0, label + 2 + AppSizes.flameMarkRing + 6);
     return label + 4 + 6 * week;
+  }
+
+  /// 보고 있는 달의 "공유하기". 기록한 날이 없는 달(앞날의 달 포함)은 내보낼 것이
+  /// 없으므로 버튼을 두지 않는다.
+  Widget? _shareButton(BuildContext context, DateTime month, DateTime now) {
+    final markKindFor = this.markKindFor;
+    if (markKindFor == null) return null;
+    final summary = MonthRecordSummary.of(
+      month,
+      markKindFor: markKindFor,
+      today: now,
+    );
+    if (summary.isEmpty) return null;
+    return TextButton.icon(
+      style: AppButtonStyles.pillTonal,
+      onPressed: () => showRecordShareSheet(context, summary: summary),
+      icon: const Icon(LucideIcons.share, size: AppSizes.iconXs),
+      // 읽기 도구에는 어느 달을 공유하는지까지 읽힌다.
+      label: Text('공유하기', semanticsLabel: '${month.month}월 기록 공유하기'),
+    );
   }
 
   @override
@@ -128,6 +152,8 @@ class CalendarTabScreen extends StatelessWidget {
                               ),
                     markerLegend:
                         markKindFor == null ? null : achievementMarkLegend,
+                    footerBuilder: (context, month) =>
+                        _shareButton(context, month, now),
                   ),
                 ),
               ),
