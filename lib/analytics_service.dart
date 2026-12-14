@@ -160,6 +160,26 @@ class AnalyticsService {
     ),
   );
 
+  /// AI 인식이 실패했다. [feature] 는 [logMethodLabelScan] 또는
+  /// [logMethodPhotoAi], [reason] 은 `AiScanFailure.analyticsValue`,
+  /// [code] 는 Cloud Functions 오류 코드(있을 때). App Check 거부처럼 다시
+  /// 시도해도 풀리지 않는 실패를 일시 오류와 나눠 본다.
+  static Future<void> logAiScanFailed({
+    required String feature,
+    required String reason,
+    String? code,
+  }) => _run(
+    'ai_scan_failed',
+    (a) => a.logEvent(
+      name: 'ai_scan_failed',
+      parameters: {
+        'feature': feature,
+        'reason': reason,
+        'code': ?code,
+      },
+    ),
+  );
+
   /// 홈 화면 위젯을 눌러 앱에 들어왔다. [action] 은 `photo`(사진 기록 버튼)
   /// 또는 `today`(남은 칼로리 위젯). 위젯이 재방문을 얼마나 만드는지 본다.
   static Future<void> logWidgetTap({required String action}) => _run(

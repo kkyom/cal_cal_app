@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 
+import 'ai_scan_failure.dart';
+import 'analytics_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'keyboard_actions_config.dart';
@@ -246,18 +248,23 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       });
     } on FirebaseFunctionsException catch (e) {
       debugPrint('영양성분표 인식 실패(functions): ${e.code} / ${e.message}');
+      final failure = _logFailure(e);
       if (!mounted) return;
       setState(() {
         _busy = false;
         // 서버·네트워크 일시 오류는 같은 사진으로 재시도하면 복구될 수 있다.
-        _retriable = true;
+        // App Check 거부는 같은 기기에서 다시 보내도 대개 풀리지 않는다.
+        _retriable = failure != AiScanFailure.appCheck;
         _reading = NutritionLabelReading.empty;
-        _error = _isNetworkErrorCode(e.code)
-            ? '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.'
-            : '지금은 인식이 원활하지 않아요. 잠시 후 다시 시도하거나 값을 직접 입력해 주세요.';
+        _error = switch (failure) {
+          AiScanFailure.appCheck => '지금은 성분표 인식을 쓸 수 없어요. 값을 직접 입력해 주세요.',
+          AiScanFailure.network => '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.',
+          _ => '지금은 인식이 원활하지 않아요. 잠시 후 다시 시도하거나 값을 직접 입력해 주세요.',
+        };
       });
     } on SocketException catch (e) {
       debugPrint('영양성분표 인식 실패(network): $e');
+      _logFailure(e);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -267,6 +274,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       });
     } catch (e) {
       debugPrint('영양성분표 인식 실패: $e');
+      _logFailure(e);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -277,9 +285,16 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     }
   }
 
-  /// 서버 로직 오류가 아니라 단말의 연결 상태 때문으로 보이는 코드.
-  static bool _isNetworkErrorCode(String code) =>
-      code == 'unavailable' || code == 'deadline-exceeded';
+  /// 실패 까닭을 나눠 Analytics에 남기고 돌려준다.
+  AiScanFailure _logFailure(Object error) {
+    final failure = AiScanFailure.of(error);
+    AnalyticsService.logAiScanFailed(
+      feature: AnalyticsService.logMethodLabelScan,
+      reason: failure.analyticsValue,
+      code: error is FirebaseFunctionsException ? error.code : null,
+    );
+    return failure;
+  }
 
   /// Gemini(Cloud Function)로 인식한다. 실패 시 예외를 그대로 던져
   /// [_recognizeAndApply]가 사진·입력 폼을 남긴 채 직접 입력을 안내하게 한다.

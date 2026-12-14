@@ -5,6 +5,7 @@ import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -286,6 +287,22 @@ void main() {
 
       expect(calls, 2);
       expect(find.text('인식된 음식 2개'), findsOneWidget);
+    });
+
+    testWidgets('App Check 거부면 다시 시도 대신 다른 기록 방법을 안내한다', (tester) async {
+      final h = _Harness(
+        analyze: (_) async => throw FirebaseFunctionsException(
+          message: 'Unauthenticated',
+          code: 'unauthenticated',
+        ),
+      );
+      await _open(tester, h);
+
+      expect(
+        find.text('지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해 주세요.'),
+        findsOneWidget,
+      );
+      expect(find.text('다시 시도'), findsNothing);
     });
 
     testWidgets('분석 중에는 진행 상태를 보여주고 취소할 수 있다', (tester) async {

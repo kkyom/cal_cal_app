@@ -4,6 +4,8 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'ai_scan_failure.dart';
+import 'analytics_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'food_photo_analysis.dart';
@@ -282,17 +284,21 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       });
     } on FirebaseFunctionsException catch (e) {
       debugPrint('음식 사진 분석 실패(functions): ${e.code} / ${e.message}');
+      final failure = _logFailure(e);
       if (!mounted) return;
-      final network = e.code == 'unavailable' || e.code == 'deadline-exceeded';
       setState(() {
         _busy = false;
-        _retriable = true;
-        _error = network
-            ? '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.'
-            : '지금은 분석이 원활하지 않아요. 잠시 후 다시 시도해 주세요.';
+        // App Check 거부는 같은 기기에서 다시 보내도 대개 풀리지 않는다.
+        _retriable = failure != AiScanFailure.appCheck;
+        _error = switch (failure) {
+          AiScanFailure.appCheck => '지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해 주세요.',
+          AiScanFailure.network => '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.',
+          _ => '지금은 분석이 원활하지 않아요. 잠시 후 다시 시도해 주세요.',
+        };
       });
     } on SocketException catch (e) {
       debugPrint('음식 사진 분석 실패(network): $e');
+      _logFailure(e);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -301,6 +307,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       });
     } catch (e) {
       debugPrint('음식 사진 분석 실패: $e');
+      _logFailure(e);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -308,6 +315,17 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         _error = '사진을 분석하지 못했어요. 다시 시도하거나 다른 사진을 골라 주세요.';
       });
     }
+  }
+
+  /// 실패 까닭을 나눠 Analytics에 남기고 돌려준다.
+  AiScanFailure _logFailure(Object error) {
+    final failure = AiScanFailure.of(error);
+    AnalyticsService.logAiScanFailed(
+      feature: AnalyticsService.logMethodPhotoAi,
+      reason: failure.analyticsValue,
+      code: error is FirebaseFunctionsException ? error.code : null,
+    );
+    return failure;
   }
 
   // ── 결과 편집 · 기록 ──────────────────────────────────────────
