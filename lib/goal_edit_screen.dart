@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 
+import 'firestore_service.dart';
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'goal_date.dart';
 import 'keyboard_actions_config.dart';
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
-import 'firestore_service.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 

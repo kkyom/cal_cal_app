@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
-import 'widgets/widgets.dart';
 import 'firestore_service.dart';
 import 'habit_reminder_list_screen.dart';
 import 'notification_permission.dart';
 import 'push_notification_service.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 설정 > 알림 설정. 매일 저녁 8시 고정 리마인더와, 사용자가 직접 여러 개
 /// 추가하는 습관 알림 목록으로 진입하는 메뉴를 보여준다.

@@ -7,8 +7,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_identity.dart';
-import 'widgets/widgets.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 강제 업데이트에 쓰는 Remote Config 키.
 ///
