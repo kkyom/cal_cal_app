@@ -525,10 +525,16 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return false;
   }
 
+  /// 버릴 것이 없어 확인 없이 나가도 되는가(음식이 없거나 바뀐 게 없다).
+  ///
+  /// 이때만 [PopScope]가 나가기를 풀어 준다. 늘 막아 두면 iOS 의 왼쪽 끝
+  /// 스와이프가 시작조차 되지 않는다(막힌 스와이프는 확인 창도 띄우지 못한다).
+  bool get _canLeaveFreely => _recordedFoods.isEmpty || !_hasChanges;
+
   /// 뒤로가기 / 스와이프: 저장하지 않고 나간다.
   /// 음식이 없거나 변경이 없으면 바로 닫고, 변경이 있으면 확인한다.
   Future<void> _discardAndLeave() async {
-    if (_recordedFoods.isEmpty || !_hasChanges) {
+    if (_canLeaveFreely) {
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -629,7 +635,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         ],
       ),
       body: PopScope(
-        canPop: false,
+        canPop: _canLeaveFreely,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _discardAndLeave();
         },
