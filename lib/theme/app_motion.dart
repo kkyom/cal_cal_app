@@ -23,6 +23,30 @@ abstract final class AppMotion {
   /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
   static const double recordMenuRise = 12;
 
+  // --- 홈 식사 카드 누름·식사 메뉴·순서 바꾸기(`lib/home_meal_list.dart`) ---
+  // 누름은 손가락이 닿은 것으로 정해진 순간(onTapDown)부터 잰다.
+
+  /// 길게 누르기가 되는 카드를 끝까지 눌렀을 때의 크기. 손가락이 닿아 있는 동안
+  /// 이 크기까지 천천히 줄어들고, 다 줄어드는 순간 메뉴가 뜬다(줄어드는 시간은
+  /// 프레임워크의 길게 누르기 판정 시간에 맞춘다). Figma 15절 P.
+  static const double pressScale = 0.96;
+
+  /// 메뉴가 없는 카드(아침·점심·저녁)를 짧게 누를 때 가는 정도(0~1)와 그 시간.
+  /// 끝까지 줄지 않아 '길게 눌러도 아무것도 없다'가 보인다. Figma 변수 없음.
+  static const double pressTap = 0.5;
+  static const Duration pressIn = Duration(milliseconds: 100);
+
+  /// 손을 떼거나 메뉴가 뜬 뒤 원래 크기로 돌아오는 시간. Figma 변수 없음.
+  static const Duration pressRelease = Duration(milliseconds: 150);
+
+  /// 식사 메뉴(카드 바로 아래 알약)가 나타나는 시간과 시작 크기(→ 1). 덮개도
+  /// 같은 시간에 깔린다. Figma 15절 M2.
+  static const Duration mealMenu = Duration(milliseconds: 180);
+  static const double mealMenuFromScale = 0.95;
+
+  /// 순서 바꾸기에서 끄는 카드가 커지는 크기. Figma 15절 E-A.
+  static const double dragLiftScale = 1.03;
+
   // --- 기록 직후 연출(`lib/record_reveal.dart`) 시간표 ---
   // 홈이 보인 순간(0)부터 잰다.
 
@@ -145,6 +169,10 @@ abstract final class AppMotion {
 
   /// 숫자·막대·조용한 연출. 넘치지 않고 끝에서 느려진다. Figma 변수 없음.
   static const Curve settle = Curves.easeOutCubic;
+
+  /// 길게 누르는 동안 카드가 줄어드는 움직임. 남은 시간이 고르게 줄어 보이도록
+  /// 빠르기가 일정하다. Figma 변수 없음.
+  static const Curve hold = Curves.linear;
 
   /// 커지는 불꽃이·깃발·주간 칸 팝. 살짝 넘쳤다 돌아온다. Figma 변수 없음.
   static const Curve grow = Curves.easeOutBack;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
+import 'menu_pill.dart';
 
 /// [RecordMenu] 의 선택지 하나.
 class RecordMenuItem {
@@ -149,7 +150,12 @@ class _RecordMenuState extends State<RecordMenu>
                                   widget.items.length - 1 - i,
                                   count,
                                 ),
-                                child: _RecordMenuPill(item: widget.items[i]),
+                                child: MenuPill(
+                                  icon: widget.items[i].icon,
+                                  label: widget.items[i].label,
+                                  onTap: widget.items[i].onTap,
+                                  floating: true,
+                                ),
                               ),
                             ],
                           ],
@@ -181,81 +187,6 @@ class _Rising extends StatelessWidget {
       child: Transform.translate(
         offset: Offset(0, (1 - shown) * AppMotion.recordMenuRise),
         child: child,
-      ),
-    );
-  }
-}
-
-/// 선택지 한 줄: 흰 알약 안에 옅은 남색 원 아이콘 + 이름.
-class _RecordMenuPill extends StatelessWidget {
-  const _RecordMenuPill({required this.item});
-
-  final RecordMenuItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.bgSurface,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(color: AppColors.divider),
-            boxShadow: AppShadows.floatingBar,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: item.onTap,
-              customBorder: const StadiumBorder(),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSizes.recordMenuItemMinHeight,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xs,
-                    AppSpacing.xs,
-                    AppSpacing.lg,
-                    AppSpacing.xs,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: AppSizes.recordMenuIcon,
-                        height: AppSizes.recordMenuIcon,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: AppColors.brandPrimaryTint,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          item.icon,
-                          size: AppSizes.iconMd,
-                          color: AppColors.brandPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Flexible(
-                        child: Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodyStrong.copyWith(
-                            color: AppColors.textStrong,
-                            fontWeight: AppFontWeight.heavy,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
