@@ -161,6 +161,80 @@ void main() {
       expect(find.text('2026년 9월'), findsOneWidget);
     });
 
+    testWidgets('캘린더 탭: 기록이 있는 달에만 "공유하기"가 보이고 누르면 미리보기 시트가 뜬다',
+        (tester) async {
+      _useNarrowView(tester);
+      // 화면이 실제 오늘을 기준으로 앞날을 가리므로 날짜를 오늘에서 계산한다.
+      final now = DateTime.now();
+      final lastMonth = DateTime(now.year, now.month - 1, 10);
+      final nextMonth = DateTime(now.year, now.month + 1, 10);
+      final selected = SelectedDateNotifier(lastMonth);
+      addTearDown(selected.dispose);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          CalendarTabScreen(
+            selectedDate: selected,
+            onDaySelected: (_) {},
+            // 지난달과 다음 달에만 기록이 있다(다음 달 것은 미리 적어 둔 기록).
+            markKindFor: (d) => d.month != now.month && d.day <= 3
+                ? FlameMarkKind.big
+                : FlameMarkKind.empty,
+          ),
+          textScale: 1.3,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final share = find.widgetWithText(TextButton, '공유하기');
+      expect(share, findsOneWidget);
+      // 범례 아래, 달력 카드 안 가운데에 둔다.
+      expect(
+        tester.getRect(share).top,
+        greaterThan(tester.getRect(find.text('기록 없음')).bottom),
+      );
+      expect(
+        tester.getCenter(share).dx,
+        moreOrLessEquals(tester.getCenter(find.byType(AppMonthCalendar)).dx),
+      );
+      expect(tester.getSize(share).height, greaterThanOrEqualTo(44));
+      // 읽기 도구에는 어느 달인지까지 읽힌다.
+      expect(
+        find.bySemanticsLabel('${lastMonth.month}월 기록 공유하기'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+
+      // 기록이 하루도 없는 달(이번 달)은 버튼도 자리도 없다.
+      selected.value = DateTime(now.year, now.month, 1);
+      await tester.pumpAndSettle();
+      expect(share, findsNothing);
+
+      // 앞날의 달은 미리 적어 둔 기록이 있어도 버튼이 없다.
+      selected.value = nextMonth;
+      await tester.pumpAndSettle();
+      expect(share, findsNothing);
+
+      selected.value = lastMonth;
+      await tester.pumpAndSettle();
+      await tester.tap(share);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('나의 ${lastMonth.month}월 기록'), findsOneWidget);
+      expect(find.text('이미지 공유하기'), findsOneWidget);
+    });
+
+    testWidgets('캘린더 탭: 표시를 주지 않으면 "공유하기"도 없다', (tester) async {
+      _useNarrowView(tester);
+      final selected = SelectedDateNotifier(DateTime(2026, 11, 10));
+      addTearDown(selected.dispose);
+      await tester.pumpWidget(
+        _app(
+          CalendarTabScreen(selectedDate: selected, onDaySelected: (_) {}),
+        ),
+      );
+      expect(find.text('공유하기'), findsNothing);
+    });
+
     testWidgets('캘린더 탭: 아래 안전 영역만큼 목록 아래를 더 띄운다', (tester) async {
       // 셸 안에서는 아래 안전 영역이 내용 위에 뜬 하단 메뉴바의 높이다.
       _useNarrowView(tester);

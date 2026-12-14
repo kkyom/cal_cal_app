@@ -176,6 +176,7 @@ class AppMonthCalendar extends StatefulWidget {
     required this.onSelect,
     this.dayMarkerBuilder,
     this.markerLegend,
+    this.footerBuilder,
     this.monthHeight = 320,
   });
 
@@ -191,6 +192,11 @@ class AppMonthCalendar extends StatefulWidget {
 
   /// [dayMarkerBuilder]용 범례.
   final List<CalendarMarkerLegendItem>? markerLegend;
+
+  /// 달력(범례가 있으면 범례) 아래에 둘 것. 지금 보고 있는 달의 1일을 받고,
+  /// null 을 돌려주면 자리도 두지 않는다. 달을 넘길 때마다 다시 부른다.
+  final Widget? Function(BuildContext context, DateTime displayedMonth)?
+      footerBuilder;
 
   /// 요일 줄을 포함한 월 달력 높이.
   final double monthHeight;
@@ -248,6 +254,7 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
   @override
   Widget build(BuildContext context) {
     final displayedMonth = _monthForPage(_page);
+    final footer = widget.footerBuilder?.call(context, displayedMonth);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -320,6 +327,10 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
                 ),
             ],
           ),
+        ],
+        if (footer != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          footer,
         ],
       ],
     );

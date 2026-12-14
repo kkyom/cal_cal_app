@@ -115,6 +115,28 @@ abstract final class AppSizes {
   static const double flameBadgeLarge = 120;
   static const double flameBadgeRow = 40;
 
+  /// 기록 탭 공유 이미지의 논리 폭과 두 모양의 높이(스토리용 9:16 / 게시물용
+  /// 4:5). 이 크기를 3배로 찍어 1080px 이미지가 된다. Figma 14절(214:3567).
+  static const double shareImageWidth = 360;
+  static const double shareStoryHeight = 640;
+  static const double sharePostHeight = 450;
+
+  /// 스토리용 공유 이미지에서 위아래로 비우는 높이(240px). 스토리 화면이
+  /// 계정 줄과 답장 칸으로 덮는 자리다.
+  static const double shareStorySafeInset = 80;
+
+  /// 공유 이미지 달력 칸의 Flame Mark. 오늘 링이 없어 앱 달력(28)보다 작다.
+  static const double shareFlameMark = 24;
+
+  /// 공유 이미지의 불꽃이 높이: 스토리용(카드 위, 말풍선 옆) / 게시물용(카드 머리).
+  static const double shareMascotHeight = 61.6;
+  static const double shareMascotHeightCompact = 44;
+
+  /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
+  /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.
+  static const double sharePreviewScale = 0.5;
+  static const double sharePreviewHeight = 320;
+
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;
 
