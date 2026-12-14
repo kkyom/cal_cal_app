@@ -215,6 +215,12 @@ MainTabBuilder _fakeTabs(_Calls calls) => (context, tab, scope) {
             body: ListView(
               children: [
                 const Text('가짜 설정'),
+                Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showAppToast(context, '설정 토스트'),
+                    child: const Text('설정 토스트 띄우기'),
+                  ),
+                ),
                 for (var i = 0; i < 40; i++)
                   SizedBox(height: 60, child: Text('설정 줄 $i')),
               ],
@@ -262,6 +268,7 @@ void main() {
       ValueChanged<int>? onTap,
       VoidCallback? onRecord,
       Widget? body,
+      bool showRecordButton = true,
     }) =>
         Scaffold(
           extendBody: true,
@@ -272,6 +279,7 @@ void main() {
             onTap: onTap ?? (_) {},
             onRecord: onRecord ?? () {},
             recordLabel: '기록 추가',
+            showRecordButton: showRecordButton,
           ),
         );
 
@@ -445,6 +453,126 @@ void main() {
       await tester.tapAt(button.center);
       expect(bodyTaps, 2);
       expect(recorded, 1);
+    });
+
+    for (final scale in [1.0, 1.3]) {
+      for (final safeBottom in [0.0, 34.0]) {
+        test('글자 $scale배·안전 영역 $safeBottom: 버튼을 숨기면 높이에서 버튼 몫(56 + 12)을 뺀다',
+            () {
+          final scaler = TextScaler.linear(scale);
+          final shown = AppTabBar.heightFor(scaler, safeBottom: safeBottom);
+          final hidden = AppTabBar.heightFor(
+            scaler,
+            safeBottom: safeBottom,
+            showRecordButton: false,
+          );
+          expect(
+            AppTabBar.recordButtonSpace,
+            AppSizes.recordButton + AppSpacing.sm,
+          );
+          expect(hidden, moreOrLessEquals(shown - AppTabBar.recordButtonSpace));
+        });
+      }
+    }
+
+    testWidgets('기록 버튼을 숨기면 줄며 사라지고, 바의 높이·자리는 그대로다',
+        (tester) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      var bodyTaps = 0;
+      var recorded = 0;
+      Widget build(bool show) => _app(bar(
+            onRecord: () => recorded++,
+            showRecordButton: show,
+            body: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => bodyTaps++,
+              child: const SizedBox.expand(),
+            ),
+          ));
+      await tester.pumpWidget(build(true));
+      final whole = tester.getRect(find.byType(AppTabBar));
+      final button = tester.getRect(_recordButton());
+      final barTop = tester
+              .getRect(find.ancestor(
+                of: _barItem('홈'),
+                matching: find.byType(InkWell),
+              ))
+              .top -
+          AppSpacing.xxs;
+
+      await tester.pumpWidget(build(false));
+      await tester.pump(AppMotion.recordMenu ~/ 2);
+      // 사라지는 도중: 아직 그려지지만 누름·읽기 도구에서는 이미 빠졌다.
+      expect(find.byTooltip('기록 추가'), findsOneWidget);
+      final fading = tester.widget<FadeTransition>(
+        find.ancestor(
+          of: find.byTooltip('기록 추가'),
+          matching: find.byType(FadeTransition),
+        ).first,
+      );
+      expect(fading.opacity.value, inExclusiveRange(0, 1));
+      expect(find.semantics.byLabel('기록 추가'), findsNothing);
+      await tester.tapAt(button.center);
+      expect(recorded, 0);
+
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('기록 추가'), findsNothing);
+      expect(find.byIcon(LucideIcons.plus), findsNothing);
+      // 바는 같은 자리, 같은 높이. 버튼이 있던 자리는 밑의 내용이 받는다.
+      expect(tester.getRect(find.byType(AppTabBar)), whole);
+      expect(
+        tester
+                .getRect(find.ancestor(
+                  of: _barItem('홈'),
+                  matching: find.byType(InkWell),
+                ))
+                .top -
+            AppSpacing.xxs,
+        barTop,
+      );
+      // 보이는 높이(바 위쪽부터, 안전 영역 제외)는 heightFor(숨김)과 같다.
+      expect(
+        780 - barTop - 34,
+        moreOrLessEquals(AppTabBar.heightFor(
+          TextScaler.noScaling,
+          safeBottom: 34,
+          showRecordButton: false,
+        )),
+      );
+      final bodyTapsBefore = bodyTaps;
+      await tester.tapAt(button.center);
+      expect(bodyTaps, bodyTapsBefore + 1);
+      expect(recorded, 0);
+
+      // 다시 보이면 같은 자리에 커지며 나타나고 누를 수 있다.
+      await tester.pumpWidget(build(true));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_recordButton()), button);
+      expect(find.semantics.byLabel('기록 추가'), findsOneWidget);
+      await tester.tapAt(button.center);
+      expect(recorded, 1);
+      semantics.dispose();
+    });
+
+    testWidgets('동작 줄이기: 기록 버튼이 한 프레임 만에 숨고 나타난다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(bar(), reduceMotion: true));
+      await tester.pumpWidget(
+        _app(bar(showRecordButton: false), reduceMotion: true),
+      );
+      await tester.pump();
+      expect(find.byTooltip('기록 추가'), findsNothing);
+
+      await tester.pumpWidget(_app(bar(), reduceMotion: true));
+      await tester.pump();
+      final fading = tester.widget<FadeTransition>(
+        find.ancestor(
+          of: find.byTooltip('기록 추가'),
+          matching: find.byType(FadeTransition),
+        ).first,
+      );
+      expect(fading.opacity.value, 1);
     });
   });
 
@@ -656,19 +784,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(_currentTab(tester), MainTab.settings);
         expect(_menuItem('사진 촬영'), findsNothing);
+        // 설정 탭에는 기록 버튼이 없다(접을 버튼도 없다).
+        expect(find.byTooltip('기록 추가'), findsNothing);
+        expect(find.byTooltip('닫기'), findsNothing);
       });
 
       testWidgets('뒤로 가기는 메뉴부터 접는다', (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls())));
-        await tester.tap(_barItem('설정'));
+        await tester.tap(_barItem('마이 식단'));
         await tester.pump();
         await open(tester);
 
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(_menuItem('사진 촬영'), findsNothing);
-        expect(_currentTab(tester), MainTab.settings);
+        expect(_currentTab(tester), MainTab.myDiet);
 
         await tester.binding.handlePopRoute();
         await tester.pump();
@@ -814,6 +945,106 @@ void main() {
       }
       final lastRow = tester.getRect(find.text('홈 줄 39'));
       expect(lastRow.bottom, lessThanOrEqualTo(button.top));
+    });
+
+    group('설정 탭의 기록 버튼', () {
+      /// 메뉴바의 흰 알약 위쪽.
+      double barTop(WidgetTester tester) =>
+          tester
+              .getRect(find.ancestor(
+                of: _barItem('홈'),
+                matching: find.byType(InkWell),
+              ))
+              .top -
+          AppSpacing.xxs;
+
+      Future<void> toEnd(WidgetTester tester) async {
+        final position = tester
+            .state<ScrollableState>(_inTab(find.byType(Scrollable)).first)
+            .position;
+        while (position.pixels < position.maxScrollExtent) {
+          position.jumpTo(position.maxScrollExtent);
+          await tester.pump();
+        }
+      }
+
+      testWidgets('설정 탭에서는 숨고, 다른 탭으로 가면 다시 보인다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        final whole = tester.getRect(find.byType(AppTabBar));
+        final button = tester.getRect(_recordButton());
+
+        await tester.tap(_barItem('설정'));
+        await tester.pumpAndSettle();
+        expect(_currentTab(tester), MainTab.settings);
+        expect(find.byTooltip('기록 추가'), findsNothing);
+        expect(find.bySemanticsLabel('기록 추가'), findsNothing);
+        // 메뉴바는 높이·자리를 바꾸지 않는다.
+        expect(tester.getRect(find.byType(AppTabBar)), whole);
+
+        for (final tab in ['마이 식단', '기록', '홈']) {
+          await tester.tap(_barItem(tab));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('기록 추가'), findsOneWidget, reason: tab);
+          expect(tester.getRect(_recordButton()), button, reason: tab);
+          await tester.tap(_barItem('설정'));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('기록 추가'), findsNothing, reason: tab);
+        }
+      });
+
+      testWidgets('설정 목록은 바 바로 위까지 내려오고, 토스트는 바 위 12에 뜬다',
+          (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await tester.tap(_barItem('설정'));
+        await tester.pumpAndSettle();
+
+        await toEnd(tester);
+        final lastRow = tester.getRect(find.text('설정 줄 39'));
+        expect(lastRow.bottom, moreOrLessEquals(barTop(tester)));
+
+        await tester.drag(
+          _inTab(find.byType(ListView)).first,
+          const Offset(0, 5000),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(_inTab(find.text('설정 토스트 띄우기')));
+        await tester.pump();
+        expect(
+          tester.getRect(find.byType(AppToastBar)).bottom,
+          moreOrLessEquals(barTop(tester) - AppSpacing.sm),
+        );
+      });
+
+      testWidgets('설정을 다녀와도 끝까지 내린 다른 탭의 자리는 그대로다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await toEnd(tester);
+        final before = tester.getRect(find.text('홈 줄 39'));
+
+        await tester.tap(_barItem('설정'));
+        await tester.pumpAndSettle();
+        await tester.tap(_barItem('홈'));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.text('홈 줄 39')), before);
+      });
+
+      testWidgets('설정 탭에서 쓰던 토스트 높이는 다른 탭에서 기록 버튼 위로 돌아온다',
+          (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await tester.tap(_barItem('설정'));
+        await tester.pumpAndSettle();
+        await tester.tap(_barItem('홈'));
+        await tester.pumpAndSettle();
+        await tester.tap(_inTab(find.text('홈 토스트 띄우기')));
+        await tester.pump();
+        expect(
+          tester.getRect(find.byType(AppToastBar)).bottom,
+          moreOrLessEquals(tester.getRect(_recordButton()).top - AppSpacing.sm),
+        );
+      });
     });
 
     testWidgets('탭 위로 연 화면은 메뉴바를 덮고, 그 화면의 토스트는 메뉴바 몫을 더하지 않는다',

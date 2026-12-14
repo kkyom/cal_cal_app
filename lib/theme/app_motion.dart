@@ -23,6 +23,11 @@ abstract final class AppMotion {
   /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
   static const double recordMenuRise = 12;
 
+  /// 기록 버튼(+)이 숨는 탭(설정)을 오갈 때 버튼이 사라지고 나타나는 크기.
+  /// 이 크기와 투명 사이에서 [recordMenu] 동안 커지며 나타나고, 거꾸로
+  /// 줄며 사라진다(`lib/widgets/app_tab_bar.dart`). Figma 변수 없음.
+  static const double recordButtonHiddenScale = 0.8;
+
   // --- 홈 식사 카드 누름·식사 메뉴·순서 바꾸기(`lib/home_meal_list.dart`) ---
   // 누름은 손가락이 닿은 것으로 정해진 순간(onTapDown)부터 잰다.
 
