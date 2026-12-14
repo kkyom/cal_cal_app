@@ -116,12 +116,24 @@ class RecordShareImage extends StatelessWidget {
                         ],
                         _CalendarCard(summary: summary, compact: !story),
                         SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
-                        Text(
-                          appName,
-                          style: AppTextStyles.small.copyWith(
-                            color: AppColors.textOnDarkMuted,
-                            fontWeight: AppFontWeight.bold,
+                        // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지
+                        // 붙인다. 한 줄에 색 하나, 이름만 굵게 둬 로고처럼 읽힌다.
+                        Text.rich(
+                          TextSpan(
+                            style: AppTextStyles.small.copyWith(
+                              color: AppColors.textOnDarkMuted,
+                            ),
+                            children: const [
+                              TextSpan(
+                                text: appName,
+                                style: TextStyle(
+                                  fontWeight: AppFontWeight.bold,
+                                ),
+                              ),
+                              TextSpan(text: ' $appTagline'),
+                            ],
                           ),
+                          maxLines: 1,
                         ),
                       ],
                     ),

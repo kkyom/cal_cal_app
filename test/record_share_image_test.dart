@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 기록 탭 공유 이미지: 담는 것, 크기, PNG 로 찍기.
 
+/// 이미지 아래 이름 줄: 앱 이름 + 설명.
+const _footer = '$appName $appTagline';
+
 /// 2026년 8월(6주짜리 달). 1~[days]일을 달성·근접·기록만으로 돌려 가며 기록했다.
 MonthRecordSummary _august(int days) => MonthRecordSummary.of(
   DateTime(2026, 8),
@@ -78,7 +81,7 @@ void main() {
         );
         // 글자가 두 배로 커졌다면 한 줄 높이가 글자 크기의 두 배를 넘는다.
         expect(
-          tester.getSize(find.text(appName)).height,
+          tester.getSize(find.text(_footer, findRichText: true)).height,
           lessThan(AppFontSize.small * 2),
         );
       });
@@ -94,7 +97,7 @@ void main() {
     expect(find.text('근접 11', findRichText: true), findsOneWidget);
     expect(find.text('기록만 10', findRichText: true), findsOneWidget);
     expect(find.text('8월도 잘 탔다!'), findsOneWidget);
-    expect(find.text(appName), findsOneWidget);
+    expect(find.text(_footer, findRichText: true), findsOneWidget);
     expect(find.byType(FlameMascot), findsOneWidget);
     // 요일 줄은 일요일부터.
     expect(
@@ -144,7 +147,7 @@ void main() {
     expect(find.text('8월도 잘 탔다!'), findsNothing);
     expect(find.text('2026년 8월'), findsOneWidget);
     expect(find.text('기록한 날 31일', findRichText: true), findsOneWidget);
-    expect(find.text(appName), findsOneWidget);
+    expect(find.text(_footer, findRichText: true), findsOneWidget);
   });
 
   testWidgets('스토리용: 내용이 위아래 안전 영역 안에 든다', (tester) async {
@@ -153,7 +156,7 @@ void main() {
     // 화면에는 절반으로 줄어 있다.
     const inset = AppSizes.shareStorySafeInset / 2;
     final mascot = tester.getRect(find.byType(FlameMascot));
-    final name = tester.getRect(find.text(appName));
+    final name = tester.getRect(find.text(_footer, findRichText: true));
     expect(mascot.top, greaterThanOrEqualTo(image.top + inset - 0.01));
     expect(name.bottom, lessThanOrEqualTo(image.bottom - inset + 0.01));
   });
