@@ -31,6 +31,7 @@ class AppTextField extends StatefulWidget {
     this.textInputAction,
     this.onChanged,
     this.onSubmitted,
+    this.onEditingComplete,
     this.maxLength,
     this.autofocus = false,
     this.enabled = true,
@@ -66,6 +67,11 @@ class AppTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// 키보드 동작 키('완료' 등)를 눌렀을 때. 넘기면 입력칸이 포커스를 놓지 않아
+  /// 키보드가 그대로 남는다(넘기지 않으면 '완료'는 포커스를 놓아 키보드를
+  /// 내린다). 저장을 기다리는 대화창처럼 키보드를 창과 함께 닫아야 할 때 쓴다.
+  final VoidCallback? onEditingComplete;
 
   /// 글자 수 제한. 글자 수 표시는 하지 않는다.
   final int? maxLength;
@@ -144,6 +150,7 @@ class _AppTextFieldState extends State<AppTextField> {
       textInputAction: widget.textInputAction,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
+      onEditingComplete: widget.onEditingComplete,
       maxLength: widget.maxLength,
       buildCounter: _noCounter,
       autofocus: widget.autofocus,

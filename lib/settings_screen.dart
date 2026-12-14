@@ -9,6 +9,7 @@ import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
+import 'keyboard_dismiss.dart';
 import 'legal_links.dart';
 import 'models.dart';
 import 'notification_settings_screen.dart';
@@ -115,7 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => _NicknameEditDialog(
+      builder: (ctx) => NicknameEditDialog(
         initialNickname: FirestoreService.loadNickname() ?? '',
       ),
     );
@@ -546,16 +547,34 @@ enum _NicknameCheckStatus { idle, checking, available, taken }
 /// 저장은 창을 닫지 않고 이 안에서 한다. 처리 중에는 '저장'·'취소'가 글자·색
 /// 그대로 누름만 막히고(`AppDialogAction.busy`), 뒤로 가기로도 닫히지 않는다.
 /// 실패는 입력칸 아래 오류 문구로 보인다. 성공하면 true 로 닫힌다.
-class _NicknameEditDialog extends StatefulWidget {
+///
+/// 저장을 기다리는 동안 키보드를 내리지 않는다. 키보드가 먼저 내려가고 한 박자
+/// 늦게 창이 사라지면 어색하고, 실패하면 다시 입력칸을 눌러야 한다. 내려가던
+/// 길은 둘이다: '완료' 키는 입력칸 기본 동작이 포커스를 놓고([onEditingComplete]
+/// 를 넘겨 막는다), '저장' 버튼은 앱 전체의 [KeyboardDismissWrapper] 가 손가락이
+/// 닿는 순간 포커스를 놓는다([KeepKeyboardOnTap] 으로 막는다).
+class NicknameEditDialog extends StatefulWidget {
   final String initialNickname;
 
-  const _NicknameEditDialog({required this.initialNickname});
+  /// 저장(기본: [FirestoreService.updateNickname]). 테스트에서 바꿔 넣는다.
+  final Future<void> Function(String nickname)? save;
+
+  /// 입력 중 중복 힌트(기본: [FirestoreService.isNicknameAvailable]). 테스트에서
+  /// 바꿔 넣는다.
+  final Future<bool> Function(String nickname)? checkAvailable;
+
+  const NicknameEditDialog({
+    super.key,
+    required this.initialNickname,
+    @visibleForTesting this.save,
+    @visibleForTesting this.checkAvailable,
+  });
 
   @override
-  State<_NicknameEditDialog> createState() => _NicknameEditDialogState();
+  State<NicknameEditDialog> createState() => _NicknameEditDialogState();
 }
 
-class _NicknameEditDialogState extends State<_NicknameEditDialog> {
+class _NicknameEditDialogState extends State<NicknameEditDialog> {
   static const String _takenMessage = '이미 사용 중인 닉네임이에요';
   static const String _availableMessage = '사용할 수 있는 닉네임이에요';
   static const String _saveFailedMessage = '닉네임을 바꾸지 못했어요. 잠시 후 다시 시도해주세요';
@@ -598,7 +617,8 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
     _debounce = Timer(const Duration(milliseconds: 400), () async {
       bool available;
       try {
-        available = await FirestoreService.isNicknameAvailable(trimmed);
+        available = await (widget.checkAvailable ??
+            FirestoreService.isNicknameAvailable)(trimmed);
       } catch (_) {
         // 힌트 조회 실패는 무시한다. 실제 저장 시 서버가 다시 확인한다.
         if (mounted && _controller.text.trim() == trimmed) {
@@ -628,7 +648,7 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
       _saveError = null;
     });
     try {
-      await FirestoreService.updateNickname(nickname);
+      await (widget.save ?? FirestoreService.updateNickname)(nickname);
       if (!mounted) return;
       Navigator.pop(context, true);
     } on NicknameTakenException {
@@ -653,35 +673,40 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
         (_status == _NicknameCheckStatus.taken ? _takenMessage : null);
     return PopScope(
       canPop: !_saving,
-      child: AppDialog(
-        title: '닉네임 수정',
-        content: AppTextField(
-          controller: _controller,
-          hint: '닉네임을 입력하세요',
-          autofocus: true,
-          maxLength: 20,
-          textInputAction: TextInputAction.done,
-          onChanged: _onChanged,
-          onSubmitted: (_) => _submit(),
-          errorText: error,
-          // 결과 줄 자리를 늘 비워 둔다. 빈 글자도 한 줄 높이(글자 배율을
-          // 따른다)를 차지해서, 결과가 나타나도 버튼이 밀리지 않는다.
-          helperText:
-              _status == _NicknameCheckStatus.available ? _availableMessage : '',
+      // 창 안(저장·취소 버튼 포함)을 눌러도 키보드를 내리지 않는다. 키보드는
+      // 창이 닫힐 때 함께 내려간다.
+      child: KeepKeyboardOnTap(
+        child: AppDialog(
+          title: '닉네임 수정',
+          content: AppTextField(
+            controller: _controller,
+            hint: '닉네임을 입력하세요',
+            autofocus: true,
+            maxLength: 20,
+            textInputAction: TextInputAction.done,
+            onChanged: _onChanged,
+            // '완료' 키: 포커스를 놓지 않고(키보드를 남긴 채) 저장한다.
+            onEditingComplete: _submit,
+            errorText: error,
+            // 결과 줄 자리를 늘 비워 둔다. 빈 글자도 한 줄 높이(글자 배율을
+            // 따른다)를 차지해서, 결과가 나타나도 버튼이 밀리지 않는다.
+            helperText:
+                _status == _NicknameCheckStatus.available ? _availableMessage : '',
+          ),
+          actions: [
+            AppDialogAction(
+              label: '취소',
+              variant: AppDialogActionVariant.neutral,
+              busy: _saving,
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            AppDialogAction(
+              label: '저장',
+              busy: _saving,
+              onPressed: _canSubmit ? _submit : null,
+            ),
+          ],
         ),
-        actions: [
-          AppDialogAction(
-            label: '취소',
-            variant: AppDialogActionVariant.neutral,
-            busy: _saving,
-            onPressed: () => Navigator.pop(context, false),
-          ),
-          AppDialogAction(
-            label: '저장',
-            busy: _saving,
-            onPressed: _canSubmit ? _submit : null,
-          ),
-        ],
       ),
     );
   }
