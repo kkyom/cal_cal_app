@@ -112,7 +112,7 @@ void main() {
   });
 
   group('캘린더', () {
-    testWidgets('캘린더 탭: 일요일부터, 날짜를 누르면 그 날짜를 넘기고 범례가 보인다',
+    testWidgets('캘린더 탭: 일요일부터, 범례가 보이고 홈 날짜가 고른 날이다',
         (tester) async {
       _useNarrowView(tester);
       final selected = SelectedDateNotifier(DateTime(2026, 12, 11));
@@ -151,14 +151,104 @@ void main() {
       final mon = tester.getRect(find.text('월')).left;
       expect(sun, lessThan(mon));
       expect(find.byTooltip('닫기'), findsNothing);
+      // 처음에는 홈 날짜가 고른 날이다.
+      expect(find.text('12월 11일 금요일'), findsOneWidget);
+      expect(tapped, isNull);
 
-      await tester.tap(find.text('15'));
-      expect(tapped, DateTime(2026, 12, 15));
-
-      // 홈에서 다른 달로 옮기면 그 달을 보여준다.
+      // 홈에서 다른 달로 옮기면 그 달을 보여 주고 그 날을 고른다.
       selected.value = DateTime(2026, 9, 2);
       await tester.pumpAndSettle();
       expect(find.text('2026년 9월'), findsOneWidget);
+      expect(find.text('9월 2일 수요일'), findsOneWidget);
+    });
+
+    testWidgets('캘린더 탭: 누르면 고르기만 하고, 한 번 더 누르거나 아래 줄을 누르면 넘긴다',
+        (tester) async {
+      _useNarrowView(tester);
+      final selected = SelectedDateNotifier(DateTime(2026, 11, 20));
+      addTearDown(selected.dispose);
+      final tapped = <DateTime>[];
+      await tester.pumpWidget(
+        _app(
+          CalendarTabScreen(
+            selectedDate: selected,
+            onDaySelected: tapped.add,
+            markKindFor: (_) => FlameMarkKind.empty,
+            intakeKcalFor: (d) => d.day == 3 ? 1820 : null,
+          ),
+          textScale: 1.3,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('11월 20일 금요일'), findsOneWidget);
+
+      // 기록이 있는 날: 처음 누르면 고르기만 하고 그날 kcal 을 보여준다.
+      await tester.tap(find.text('3'));
+      await tester.pump();
+      expect(tapped, isEmpty);
+      expect(selected.value, DateTime(2026, 11, 20), reason: '홈 날짜는 그대로');
+      expect(find.text('11월 3일 화요일'), findsOneWidget);
+      expect(find.text('1820 kcal', findRichText: true), findsOneWidget);
+      expect(find.text('기록 보기'), findsOneWidget);
+
+      // 고른 날을 한 번 더 누르면 그 날짜로 넘긴다.
+      await tester.tap(find.text('3'));
+      expect(tapped, [DateTime(2026, 11, 3)]);
+
+      // 기록이 없는 날은 "기록이 없어요"이고, 아래 줄을 눌러도 넘긴다.
+      await tester.tap(find.text('5'));
+      await tester.pump();
+      expect(find.text('기록이 없어요'), findsOneWidget);
+      expect(find.text('기록하기'), findsOneWidget);
+      await tester.tap(find.byType(PickedDayRow));
+      expect(tapped, [DateTime(2026, 11, 3), DateTime(2026, 11, 5)]);
+    });
+
+    testWidgets('캘린더 탭: 달을 넘기면 고른 날을 지우고, 아래 줄은 높이를 지킨다',
+        (tester) async {
+      _useNarrowView(tester);
+      final selected = SelectedDateNotifier(DateTime(2026, 11, 20));
+      addTearDown(selected.dispose);
+      final tapped = <DateTime>[];
+      await tester.pumpWidget(
+        _app(
+          CalendarTabScreen(
+            selectedDate: selected,
+            onDaySelected: tapped.add,
+            markKindFor: (_) => FlameMarkKind.empty,
+            intakeKcalFor: (_) => 1820,
+          ),
+        ),
+      );
+      final row = find.byType(PickedDayRow);
+      final pickedHeight = tester.getSize(row).height;
+
+      // 이전 달로 넘긴다.
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      expect(find.text('2026년 10월'), findsOneWidget);
+      expect(find.text('날짜를 눌러 보세요'), findsOneWidget);
+      expect(tester.getSize(row).height, pickedHeight);
+      // 고른 날이 없으면 아래 줄은 누를 수 없다.
+      await tester.tap(row);
+      expect(tapped, isEmpty);
+
+      // 다시 날짜를 누르면 고른다(이 달에 머문다).
+      await tester.tap(find.text('7'));
+      await tester.pumpAndSettle();
+      expect(find.text('2026년 10월'), findsOneWidget);
+      expect(find.text('10월 7일 수요일'), findsOneWidget);
+      expect(tapped, isEmpty);
+
+      // 손가락으로 넘겨도 지운다.
+      await tester.fling(
+        find.byType(PageView),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2026년 11월'), findsOneWidget);
+      expect(find.text('날짜를 눌러 보세요'), findsOneWidget);
     });
 
     testWidgets('캘린더 탭: 기록이 있는 달에만 "공유하기"가 보이고 누르면 미리보기 시트가 뜬다',
