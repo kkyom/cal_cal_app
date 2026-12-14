@@ -459,56 +459,61 @@ class _MealMenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = CurvedAnimation(parent: animation, curve: AppMotion.settle);
-    return Stack(
-      children: [
-        Positioned.fromRect(
-          rect: anchor,
-          child: ExcludeSemantics(
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: MealCard(meal: meal),
+    // 대화창 경로에는 Material 이 없어, 감싸지 않으면 카드 글자가 기본 글자
+    // 모양(노란 두 줄 밑줄)으로 그려진다.
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fromRect(
+            rect: anchor,
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: MealCard(meal: meal),
+              ),
             ),
           ),
-        ),
-        Positioned.fill(
-          child: CustomSingleChildLayout(
-            delegate: _BesideAnchorLayout(
-              anchor: anchor,
-              padding: MediaQuery.paddingOf(context),
-            ),
-            child: FadeTransition(
-              opacity: shown,
-              child: ScaleTransition(
-                alignment: Alignment.topLeft,
-                scale: Tween<double>(
-                  begin: AppMotion.mealMenuFromScale,
-                  end: 1,
-                ).animate(shown),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MenuPill(
-                      icon: LucideIcons.pencil,
-                      label: '이름 바꾸기',
-                      onTap: () =>
-                          Navigator.pop(context, MealMenuAction.rename),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    MenuPill(
-                      icon: LucideIcons.trash2,
-                      label: '삭제',
-                      tone: MenuPillTone.danger,
-                      onTap: () =>
-                          Navigator.pop(context, MealMenuAction.delete),
-                    ),
-                  ],
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _BesideAnchorLayout(
+                anchor: anchor,
+                padding: MediaQuery.paddingOf(context),
+              ),
+              child: FadeTransition(
+                opacity: shown,
+                child: ScaleTransition(
+                  alignment: Alignment.topLeft,
+                  scale: Tween<double>(
+                    begin: AppMotion.mealMenuFromScale,
+                    end: 1,
+                  ).animate(shown),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MenuPill(
+                        icon: LucideIcons.pencil,
+                        label: '이름 바꾸기',
+                        onTap: () =>
+                            Navigator.pop(context, MealMenuAction.rename),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      MenuPill(
+                        icon: LucideIcons.trash2,
+                        label: '삭제',
+                        tone: MenuPillTone.danger,
+                        onTap: () =>
+                            Navigator.pop(context, MealMenuAction.delete),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

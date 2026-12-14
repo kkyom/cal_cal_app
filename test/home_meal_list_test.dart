@@ -261,6 +261,19 @@ void main() {
       expect(await result, isNull);
     });
 
+    testWidgets('메뉴 위 카드 글자에 기본 밑줄이 없다', (tester) async {
+      await openMenu(tester);
+      final name = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(MealCard),
+          matching: find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == '간식 1',
+          ),
+        ),
+      );
+      expect(name.text.style?.decoration, isNot(TextDecoration.underline));
+    });
+
     testWidgets('아래에 자리가 모자라면 카드 위에 띄운다', (tester) async {
       await openMenu(tester, anchor: const Rect.fromLTWH(16, 500, 300, 72));
       expect(tester.getBottomLeft(find.text('삭제')).dy, lessThan(500));
