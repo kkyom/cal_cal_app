@@ -68,6 +68,22 @@ class AppLoadingScreen extends StatefulWidget {
   State<AppLoadingScreen> createState() => _AppLoadingScreenState();
 }
 
+/// 로그인 처리 중에 화면 전체를 덮는 [AppLoadingScreen] route.
+///
+/// 웰컴에서 "로그인 없이 사용하기"를 누른 직후, 또는 Google·Apple·카카오 창에서
+/// 돌아온 직후에 올린다. 버튼 안 스피너를 보며 기다리는 대신 앱을 켤 때와 같은
+/// 불꽃이 화면이 바로 보이고, 로그인이 끝나 홈이 준비될 때까지 그 화면이 그대로
+/// 이어진다(뒤에서 게이트가 같은 화면을 넘겨받아 기다림을 하나로 센다).
+///
+/// 움직임 없이 바로 뜨고 바로 걷힌다. 뒤로 가기로 닫히지 않으므로, 올린 쪽이
+/// 로그인이 끝나거나 실패했을 때 `Navigator.removeRoute`로 걷는다.
+Route<void> appLoadingRoute() => PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) =>
+          const PopScope(canPop: false, child: AppLoadingScreen()),
+    );
+
 class _AppLoadingScreenState extends State<AppLoadingScreen> {
   static int _alive = 0;
   static Timer? _revealTimer;

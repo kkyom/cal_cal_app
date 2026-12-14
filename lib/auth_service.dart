@@ -124,8 +124,15 @@ class AuthService {
   }
 
   /// Google 로그인.
-  static Future<UserCredential> signInWithGoogle() async {
+  ///
+  /// [onProviderDone]은 Google 창에서 계정을 고르고 돌아온 직후, Firebase 로그인을
+  /// 시작하기 전에 부른다(로그인 시트가 이때부터 로딩 화면을 보인다). Apple·
+  /// Kakao 도 같다.
+  static Future<UserCredential> signInWithGoogle({
+    VoidCallback? onProviderDone,
+  }) async {
     final credential = await _obtainGoogleCredential();
+    onProviderDone?.call();
     debugPrint('구글: Firebase credential 로그인');
     final result = await _auth.signInWithCredential(credential);
     debugPrint('구글: 로그인 성공 (uid: ${result.user?.uid})');
@@ -204,8 +211,11 @@ class AuthService {
   }
 
   /// Apple 로그인 (iOS 필수 — 다른 소셜 로그인을 제공하면 애플 심사 정책상 필수)
-  static Future<UserCredential> signInWithApple() async {
+  static Future<UserCredential> signInWithApple({
+    VoidCallback? onProviderDone,
+  }) async {
     final appleCredential = await _getAppleIDCredential();
+    onProviderDone?.call();
     final oauthCredential = _appleOAuthCredential(appleCredential);
     final result = await _auth.signInWithCredential(oauthCredential);
     await _finishAppleAuth(result, appleCredential);
@@ -283,7 +293,9 @@ class AuthService {
   /// 카카오는 커스텀 토큰 방식이라 게스트 계정에 `linkWithCredential` 로 연결할
   /// 수 없고 uid 가 바뀐다. 게스트 상태에서 부르면 기록을 들고 넘어간다
   /// ([_switchAccountCarryingGuestData]).
-  static Future<UserCredential> signInWithKakao() async {
+  static Future<UserCredential> signInWithKakao({
+    VoidCallback? onProviderDone,
+  }) async {
     final wasGuest = isGuest;
     OAuthToken token;
     try {
@@ -301,6 +313,7 @@ class AuthService {
       debugPrint('카카오: 카카오계정 로그인 성공');
     }
 
+    onProviderDone?.call();
     debugPrint('카카오: Cloud Function kakaoSignIn 호출');
     final callable = FirebaseFunctions.instanceFor(
       region: 'asia-northeast3',
