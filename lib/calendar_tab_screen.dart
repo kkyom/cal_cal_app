@@ -40,7 +40,7 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
   ),
 ];
 
-/// 하단 메뉴바의 캘린더 탭. 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
+/// 하단 메뉴바의 기록 탭(달력). 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여주고,
 /// 날짜를 누르면 그 날짜로 홈 탭에 간다([onDaySelected]). 달력 아래 도감 줄을
 /// 누르면 불꽃이 도감([FlameDexScreen])을 연다.
 class CalendarTabScreen extends StatelessWidget {
@@ -96,7 +96,7 @@ class CalendarTabScreen extends StatelessWidget {
               AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
-              const AppPageTitle('캘린더'),
+              const AppPageTitle('기록'),
               Container(
                 // 7칸이 360폭에서도 칸마다 40 이상이 되도록 좌우 여백을 줄였다.
                 padding: const EdgeInsets.symmetric(
