@@ -525,10 +525,16 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return false;
   }
 
+  /// 버릴 것이 없어 확인 없이 나가도 되는가(음식이 없거나 바뀐 게 없다).
+  ///
+  /// 이때만 [PopScope]가 나가기를 풀어 준다. 늘 막아 두면 iOS 의 왼쪽 끝
+  /// 스와이프가 시작조차 되지 않는다(막힌 스와이프는 확인 창도 띄우지 못한다).
+  bool get _canLeaveFreely => _recordedFoods.isEmpty || !_hasChanges;
+
   /// 뒤로가기 / 스와이프: 저장하지 않고 나간다.
   /// 음식이 없거나 변경이 없으면 바로 닫고, 변경이 있으면 확인한다.
   Future<void> _discardAndLeave() async {
-    if (_recordedFoods.isEmpty || !_hasChanges) {
+    if (_canLeaveFreely) {
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -629,7 +635,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         ],
       ),
       body: PopScope(
-        canPop: false,
+        canPop: _canLeaveFreely,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _discardAndLeave();
         },
@@ -1064,6 +1070,16 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
 
   bool get _hasFieldFocus => _focusNodes.any((n) => n.hasFocus);
 
+  /// "기록 완료"를 눌렀는데 입력이 모자라거나 틀렸을 때 버튼 위에 보이는 문구.
+  /// 고치기 시작하면 지운다.
+  String? _error;
+
+  /// [_error]를 띄운 때의 입력값. 컨트롤러는 커서만 움직여도 알리므로(틀린
+  /// 칸으로 옮겨 줄 때도) 글자가 실제로 바뀌었는지는 이 값과 견줘서 안다.
+  String _inputAtError = '';
+
+  String get _inputSnapshot => _controllers.map((c) => c.text).join('\n');
+
   @override
   void initState() {
     super.initState();
@@ -1084,6 +1100,33 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
     for (final node in _focusNodes) {
       node.addListener(_onFocusChanged);
     }
+    for (final ctrl in _controllers) {
+      ctrl.addListener(_clearError);
+    }
+  }
+
+  List<TextEditingController> get _controllers => [
+    _nameCtrl,
+    _amountCtrl,
+    _carbCtrl,
+    _proteinCtrl,
+    _fatCtrl,
+    _fiberCtrl,
+  ];
+
+  void _clearError() {
+    if (_error == null || !mounted) return;
+    if (_inputSnapshot == _inputAtError) return;
+    setState(() => _error = null);
+  }
+
+  /// 틀린 곳을 알리고 그 칸으로 옮겨 준다.
+  void _reject(String message, FocusNode field) {
+    setState(() {
+      _error = message;
+      _inputAtError = _inputSnapshot;
+    });
+    field.requestFocus();
   }
 
   void _onFocusChanged() {
@@ -1119,13 +1162,31 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
     final fat = widget.tryParseGram(_fatCtrl.text);
     final fiber = widget.tryParseGram(_fiberCtrl.text);
 
-    if (name.isEmpty) return;
-    if (amount == null || amount <= 0) return;
-    if (carb == null || protein == null || fat == null || fiber == null) {
-      return;
+    // 예전에는 여기서 말없이 돌아가 버튼이 안 눌린 것처럼 보였다.
+    if (name.isEmpty) {
+      return _reject('음식명을 입력해 주세요', _nameFocus);
     }
-    if ((carb + protein + fat) <= 0) return;
-    if (fiber > carb) return;
+    if (amount == null || amount <= 0) {
+      return _reject('먹은 양을 숫자로 입력해 주세요', _amountFocus);
+    }
+    if (carb == null) {
+      return _reject('탄수화물은 숫자로 입력해 주세요', _carbFocus);
+    }
+    if (protein == null) {
+      return _reject('단백질은 숫자로 입력해 주세요', _proteinFocus);
+    }
+    if (fat == null) {
+      return _reject('지방은 숫자로 입력해 주세요', _fatFocus);
+    }
+    if (fiber == null) {
+      return _reject('식이섬유는 숫자로 입력해 주세요', _fiberFocus);
+    }
+    if ((carb + protein + fat) <= 0) {
+      return _reject('탄수화물·단백질·지방 중 하나는 입력해 주세요', _carbFocus);
+    }
+    if (fiber > carb) {
+      return _reject('식이섬유는 탄수화물보다 많을 수 없어요', _fiberFocus);
+    }
 
     FocusScope.of(context).unfocus();
     Navigator.pop(
@@ -1290,6 +1351,20 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submit(),
               ),
+              if (_error case final error?) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    keepAll(error),
+                    semanticsLabel: error,
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textDanger,
+                      fontWeight: AppFontWeight.semibold,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               SizedBox(
                 width: double.infinity,
@@ -1884,8 +1959,25 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       );
     }
 
+    // 이 화면은 키보드가 올라와도 줄어들지 않아(하단 버튼을 제자리에 두려고)
+    // 목록 끝이 키보드 밑에 깔린다. 키보드만큼 아래 여백을 더해 끝까지 올릴 수
+    // 있게 한다. 키보드가 없으면 홈 표시줄만큼 띄운다.
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom > media.padding.bottom
+        ? media.viewInsets.bottom
+        : media.padding.bottom;
+
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      // 목록을 끌면 키보드를 내린다. 앱 전체의 "빈 곳을 누르면 내리기"는 키보드
+      // 바로 위 띠(다른 화면의 키보드 완료 바 자리)를 건너뛰어, 그 자리에서
+      // 시작한 짧은 스크롤로는 키보드가 내려가지 않았다.
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm + bottomInset,
+      ),
       itemCount: _results.length,
       separatorBuilder: (_, index) => const SizedBox(height: 8),
       itemBuilder: (ctx, index) {
