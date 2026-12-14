@@ -318,7 +318,7 @@ class _MealCardState extends State<MealCard>
 }
 
 /// 순서 바꾸기 중 식사 카드 오른쪽 끝의 손잡이 그림(48 누름 칸).
-/// 끌기는 감싸는 `ReorderableDragStartListener` 가 받는다.
+/// 끌기는 카드 전체를 감싼 `ReorderableDragStartListener` 가 받는다.
 class MealDragHandle extends StatelessWidget {
   const MealDragHandle({super.key});
 
