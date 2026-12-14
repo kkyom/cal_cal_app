@@ -282,7 +282,7 @@ void main() {
         expect(
           whole.height,
           moreOrLessEquals(
-            AppTabBar.heightFor(TextScaler.linear(scale)) + 34,
+            AppTabBar.heightFor(TextScaler.linear(scale), safeBottom: 34) + 34,
           ),
         );
         expect(whole.bottom, 780);
@@ -301,7 +301,7 @@ void main() {
       });
     }
 
-    testWidgets('바는 좌우 16·안전 영역 위 8에 뜨고, 기록 버튼은 바 위 12 오른쪽 끝',
+    testWidgets('바는 좌우 16·안전 영역 안으로 12 내려앉고, 기록 버튼은 바 위 12 오른쪽 끝',
         (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(bar()));
@@ -319,7 +319,8 @@ void main() {
       final barBottom = first.bottom + AppSpacing.xxs;
       expect(barLeft, AppSpacing.md);
       expect(barRight, 360 - AppSpacing.md);
-      expect(barBottom, 780 - 34 - AppSpacing.xs);
+      // 홈 막대 영역(34) 안으로 12 내려앉아 화면 끝에서 22 위에 뜬다.
+      expect(barBottom, 780 - 34 + AppSpacing.sm);
       expect(barBottom - barTop, 64);
 
       final button = tester.getRect(
@@ -329,6 +330,24 @@ void main() {
       expect(button.right, barRight);
       expect(button.bottom, barTop - AppSpacing.sm);
       expect(button.top, tester.getRect(find.byType(AppTabBar)).top);
+    });
+
+    testWidgets('아래 안전 영역이 없으면 바는 화면 끝에서 8 위에 뜬다', (tester) async {
+      _useNarrowView(tester);
+      tester.view.padding = FakeViewPadding.zero;
+      tester.view.viewPadding = FakeViewPadding.zero;
+      await tester.pumpWidget(_app(bar()));
+
+      final first = tester.getRect(
+        find.ancestor(of: _barItem('홈'), matching: find.byType(InkWell)),
+      );
+      expect(first.bottom + AppSpacing.xxs, 780 - AppSpacing.xs);
+      expect(
+        tester.getRect(find.byType(AppTabBar)).height,
+        moreOrLessEquals(
+          AppTabBar.heightFor(TextScaler.noScaling, safeBottom: 0),
+        ),
+      );
     });
 
     testWidgets('선택 칸은 selected, 기록 버튼은 칸이 아니라 이름 있는 버튼이다',
@@ -390,7 +409,9 @@ void main() {
       expect(tester.getRect(find.byKey(const Key('body'))).bottom, 780);
       expect(
         bottomPadding,
-        moreOrLessEquals(AppTabBar.heightFor(TextScaler.noScaling) + 34),
+        moreOrLessEquals(
+          AppTabBar.heightFor(TextScaler.noScaling, safeBottom: 34) + 34,
+        ),
       );
     });
 

@@ -67,8 +67,18 @@ class AppTabBar extends StatelessWidget {
   /// 기록 버튼과 바 사이.
   static const double _recordGap = AppSpacing.sm;
 
-  /// 바 아래 여백(안전 영역 위).
+  /// 안전 영역이 없을 때 바 아래 여백.
   static const double _bottomGap = AppSpacing.xs;
+
+  /// 홈 막대 같은 아래 안전 영역이 있을 때, 바가 그 영역 안으로 내려앉는 깊이.
+  /// 안전 영역(아이폰 34)을 다 비우면 바 밑이 떠 보여, 홈 막대(아래에서 약 13)
+  /// 위까지만 비운다.
+  static const double _safeAreaOverlap = AppSpacing.sm;
+
+  /// 화면 아래 끝에서 바 밑까지. 안전 영역이 있으면 그 안으로 [_safeAreaOverlap]
+  /// 만큼 내려가고, 없으면 [_bottomGap] 만 둔다.
+  static double _bottomPaddingFor(double safeBottom) =>
+      math.max(safeBottom - _safeAreaOverlap, _bottomGap);
 
   /// 태블릿에서 바가 본문(ResponsiveContent 기본 560)보다 넓어지지 않게 한다.
   static const double _maxWidth = 560;
@@ -84,27 +94,31 @@ class AppTabBar extends StatelessWidget {
     return math.max(AppSizes.tabBarItemMinHeight, content);
   }
 
-  /// 안전 영역을 뺀 전체 높이: 기록 버튼 + 사이 + 바 + 바 아래 여백. 글자를
-  /// 키우면 레이블 줄 높이만큼 늘어나므로, 화면 상태(글자 배율)만으로 계산해
-  /// 토스트 위치와 어긋나지 않게 한다.
-  static double heightFor(TextScaler textScaler) =>
+  /// 전체 높이에서 아래 안전 영역([safeBottom])을 뺀 값: 기록 버튼 + 사이 + 바
+  /// + 바 아래 여백 - 안전 영역. 글자를 키우면 레이블 줄 높이만큼 늘어나므로,
+  /// 화면 상태(글자 배율·안전 영역)만으로 계산해 토스트 위치와 어긋나지 않게 한다.
+  static double heightFor(TextScaler textScaler, {required double safeBottom}) =>
       AppSizes.recordButton +
       _recordGap +
       _barPadding * 2 +
       _itemHeightFor(textScaler) +
-      _bottomGap;
+      _bottomPaddingFor(safeBottom) -
+      safeBottom;
 
   @override
   Widget build(BuildContext context) {
     final itemHeight = _itemHeightFor(MediaQuery.textScalerOf(context));
+    // 아래 안전 영역은 SafeArea 로 통째 비우지 않고 [_bottomPaddingFor] 로 줄여
+    // 비운다. 좌우 안전 영역(가로 화면의 노치)은 그대로 비킨다.
     return SafeArea(
       top: false,
+      bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
-          _bottomGap,
+          _bottomPaddingFor(MediaQuery.paddingOf(context).bottom),
         ),
         child: Align(
           alignment: Alignment.bottomCenter,
