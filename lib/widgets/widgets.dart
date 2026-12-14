@@ -11,5 +11,6 @@ export 'app_toast.dart';
 export 'flame_mascot.dart';
 export 'home_guide.dart';
 export 'keep_all.dart';
+export 'menu_pill.dart';
 export 'record_menu.dart';
 export 'social_login_button.dart';
