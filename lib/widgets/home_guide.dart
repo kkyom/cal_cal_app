@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../flame_status.dart';
 import '../theme/theme.dart';
@@ -22,8 +25,6 @@ class HomeGuideStep {
     required this.holePadding,
     this.holeRadius,
     this.placement = HomeGuidePlacement.below,
-    this.targetLabel,
-    this.onTargetTap,
   });
 
   /// 짚을 위젯에 단 키. 구멍 자리는 이 위젯의 실제 자리에서 읽는다.
@@ -39,12 +40,6 @@ class HomeGuideStep {
   final double? holeRadius;
 
   final HomeGuidePlacement placement;
-
-  /// 뚫린 곳을 누르면 그 동작을 할 때, 읽기 도구에 알릴 이름.
-  final String? targetLabel;
-
-  /// 뚫린 곳을 눌렀을 때. 비우면 덮개를 누른 것과 같다.
-  final VoidCallback? onTargetTap;
 }
 
 /// 불꽃이 안내: 화면 전체를 덮고 [step]이 짚는 곳만 뚫어 보인다.
@@ -54,9 +49,9 @@ class HomeGuideStep {
 /// 크기·글자 크기·안전 영역이 달라도 맞는다. 단계가 바뀌면 구멍이 다음 자리로
 /// 옮겨 간다.
 ///
-/// - 덮개(말풍선 포함)를 누르면 [onNext]. 마지막 단계([last])에서는 [onClose].
-/// - 말풍선의 '건너뛰기'·'닫기'는 [onClose].
-/// - 뚫린 곳은 [HomeGuideStep.onTargetTap]이 있으면 그것을 부른다.
+/// 말풍선에 버튼은 없다. 화면 어디를 눌러도(말풍선·뚫린 곳 포함) [onNext],
+/// 마지막 단계([last])에서는 [onClose]이고, 그때마다 약한 햅틱(`lightImpact`)을
+/// 한 번 낸다. 뚫린 곳의 버튼(목표·기록)도 누름을 받지 못해 동작하지 않는다.
 class HomeGuideOverlay extends StatefulWidget {
   const HomeGuideOverlay({
     super.key,
@@ -68,15 +63,11 @@ class HomeGuideOverlay extends StatefulWidget {
 
   final HomeGuideStep step;
 
-  /// 마지막 단계인지. 말풍선 버튼이 '닫기' 하나가 된다.
+  /// 마지막 단계인지. 누르면 [onNext] 대신 [onClose]다.
   final bool last;
 
   final VoidCallback onNext;
   final VoidCallback onClose;
-
-  static const String skipLabel = '건너뛰기';
-  static const String nextLabel = '다음';
-  static const String closeLabel = '닫기';
 
   @override
   State<HomeGuideOverlay> createState() => _HomeGuideOverlayState();
@@ -100,6 +91,13 @@ class _HomeGuideOverlayState extends State<HomeGuideOverlay> {
     if (rect != _target) setState(() => _target = rect);
   }
 
+  /// 한 단계를 넘긴다(마지막이면 끝낸다). 약한 햅틱 한 번과 함께라, 세 단계를
+  /// 끝까지 보면 세 번 울린다. 뒤로 가기는 셸이 바로 끝내고 울리지 않는다.
+  void _advance() {
+    unawaited(HapticFeedback.lightImpact());
+    (widget.last ? widget.onClose : widget.onNext)();
+  }
+
   RRect? get _hole {
     final target = _target;
     if (target == null) return null;
@@ -121,7 +119,6 @@ class _HomeGuideOverlayState extends State<HomeGuideOverlay> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMotion.guide;
-    final onScrimTap = widget.last ? widget.onClose : widget.onNext;
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -136,14 +133,17 @@ class _HomeGuideOverlayState extends State<HomeGuideOverlay> {
           namesRoute: true,
           explicitChildNodes: true,
           label: '불꽃이 안내',
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // 밑의 화면은 읽기 도구에서도 가린다.
-              BlockSemantics(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onScrimTap,
+          onTapHint: widget.last ? '닫기' : '다음',
+          // 화면 전체(뚫린 곳·말풍선 포함)가 누름 하나만 받는다. 밑의 버튼에는
+          // 누름이 내려가지 않는다.
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _advance,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // 밑의 화면은 읽기 도구에서도 가린다.
+                BlockSemantics(
                   child: hole == null
                       ? const ColoredBox(color: AppColors.scrimGuide)
                       : TweenAnimationBuilder<RRect>(
@@ -156,42 +156,27 @@ class _HomeGuideOverlayState extends State<HomeGuideOverlay> {
                           ),
                         ),
                 ),
-              ),
-              if (hole != null && step.onTargetTap != null)
-                Positioned.fromRect(
-                  rect: hole.outerRect,
-                  child: Semantics(
-                    button: true,
-                    label: step.targetLabel,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: step.onTargetTap,
+                if (hole != null && target != null)
+                  AnimatedSwitcher(
+                    duration: duration,
+                    switchInCurve: AppMotion.fadeIn,
+                    switchOutCurve: AppMotion.fadeOut,
+                    child: CustomSingleChildLayout(
+                      key: ValueKey(step.text),
+                      delegate: _GuideLayout(
+                        hole: hole.outerRect,
+                        target: target,
+                        placement: step.placement,
+                        safe: MediaQuery.paddingOf(context),
+                      ),
+                      child: _GuideBody(
+                        text: step.text,
+                        placement: step.placement,
+                      ),
                     ),
                   ),
-                ),
-              if (hole != null && target != null)
-                AnimatedSwitcher(
-                  duration: duration,
-                  switchInCurve: AppMotion.fadeIn,
-                  switchOutCurve: AppMotion.fadeOut,
-                  child: CustomSingleChildLayout(
-                    key: ValueKey(step.text),
-                    delegate: _GuideLayout(
-                      hole: hole.outerRect,
-                      target: target,
-                      placement: step.placement,
-                      safe: MediaQuery.paddingOf(context),
-                    ),
-                    child: _GuideBody(
-                      text: step.text,
-                      placement: step.placement,
-                      last: widget.last,
-                      onNext: widget.onNext,
-                      onClose: widget.onClose,
-                    ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -293,31 +278,17 @@ class _GuideLayout extends SingleChildLayoutDelegate {
 }
 
 class _GuideBody extends StatelessWidget {
-  const _GuideBody({
-    required this.text,
-    required this.placement,
-    required this.last,
-    required this.onNext,
-    required this.onClose,
-  });
+  const _GuideBody({required this.text, required this.placement});
 
   final String text;
   final HomeGuidePlacement placement;
-  final bool last;
-  final VoidCallback onNext;
-  final VoidCallback onClose;
 
   /// 옆으로 난 꼬리가 불꽃이 얼굴 높이에 오도록 바닥에서 띄우는 값.
   static const double _sideTailLift = 22;
 
   @override
   Widget build(BuildContext context) {
-    final bubble = _GuideBubble(
-      text: text,
-      last: last,
-      onNext: onNext,
-      onClose: onClose,
-    );
+    final bubble = _GuideBubble(text: text);
     const mascot = FlameMascot(
       state: FlameState.growing,
       height: AppSizes.guideMascotHeight,
@@ -356,31 +327,11 @@ class _GuideBody extends StatelessWidget {
   }
 }
 
-/// 흰 말풍선: 문구와 그 아래 글자 버튼(왼쪽 건너뛰기, 오른쪽 다음·닫기).
+/// 흰 말풍선: 문구만 있다. 넘기기는 화면 어디를 눌러도 된다.
 class _GuideBubble extends StatelessWidget {
-  const _GuideBubble({
-    required this.text,
-    required this.last,
-    required this.onNext,
-    required this.onClose,
-  });
+  const _GuideBubble({required this.text});
 
   final String text;
-  final bool last;
-  final VoidCallback onNext;
-  final VoidCallback onClose;
-
-  static ButtonStyle _actionStyle({
-    required Color color,
-    required FontWeight weight,
-    required Alignment alignment,
-  }) => TextButton.styleFrom(
-    foregroundColor: color,
-    padding: EdgeInsets.zero,
-    minimumSize: const Size.square(AppSizes.minTouch),
-    alignment: alignment,
-    textStyle: AppTextStyles.small.copyWith(fontWeight: weight),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -390,60 +341,20 @@ class _GuideBubble extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          0,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
         ),
-        child: IntrinsicWidth(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  keepAll(text),
-                  semanticsLabel: text,
-                  style: AppTextStyles.small.copyWith(
-                    color: AppColors.textStrong,
-                    fontWeight: AppFontWeight.bold,
-                    height: AppLineHeight.normal,
-                  ),
-                ),
-              ),
-              Row(
-                mainAxisAlignment: last
-                    ? MainAxisAlignment.end
-                    : MainAxisAlignment.spaceBetween,
-                children: [
-                  if (!last)
-                    TextButton(
-                      onPressed: onClose,
-                      style: _actionStyle(
-                        color: AppColors.textSecondary,
-                        weight: AppFontWeight.regular,
-                        alignment: Alignment.centerLeft,
-                      ),
-                      child: const Text(HomeGuideOverlay.skipLabel),
-                    ),
-                  TextButton(
-                    onPressed: last ? onClose : onNext,
-                    style: _actionStyle(
-                      color: AppColors.brandPrimary,
-                      weight: AppFontWeight.bold,
-                      alignment: Alignment.centerRight,
-                    ),
-                    child: Text(
-                      last
-                          ? HomeGuideOverlay.closeLabel
-                          : HomeGuideOverlay.nextLabel,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            keepAll(text),
+            semanticsLabel: text,
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textStrong,
+              fontWeight: AppFontWeight.bold,
+              height: AppLineHeight.normal,
+            ),
           ),
         ),
       ),

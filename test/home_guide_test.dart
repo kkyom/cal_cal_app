@@ -5,6 +5,7 @@ import 'package:cal_cal_app/nutrition_scan_quota.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
@@ -148,7 +149,31 @@ Future<_Calls> _pumpShell(
   return calls;
 }
 
+/// 햅틱 호출(`HapticFeedback.vibrate`의 종류)을 모은다.
+List<String> _recordHaptics(WidgetTester tester) {
+  final log = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') {
+      log.add(call.arguments as String);
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return log;
+}
+
+const _light = 'HapticFeedbackType.lightImpact';
+
 Finder _bubble(String text) => find.text(keepAll(text));
+
+/// 덮개의 빈 자리(위쪽 가장자리)를 눌러 넘긴다.
+Future<void> _tapScrim(WidgetTester tester) async {
+  await tester.tapAt(const Offset(4, 4));
+  await tester.pumpAndSettle();
+}
 
 /// 덮개에서 뚫린 자리. 덮개 그림은 구멍 하나를 뺀 길이라, 그 자리는 칠해지지
 /// 않는다.
@@ -172,18 +197,18 @@ void main() {
     expect(_bubble(_step1), findsOneWidget);
     expect(calls.seen, 1, reason: '안내가 뜨는 순간 본 것으로 남긴다');
     expect(_holeOf(tester), const Rect.fromLTWH(12, 98, 336, 100));
-    expect(find.text('건너뛰기'), findsOneWidget);
+    for (final label in ['건너뛰기', '다음', '닫기']) {
+      expect(find.text(label), findsNothing, reason: '말풍선에 버튼이 없다');
+    }
 
     // ② 목표 버튼: 사방 6 큰 구멍.
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
+    await _tapScrim(tester);
     expect(_bubble(_step1), findsNothing);
     expect(_bubble(_step2), findsOneWidget);
     expect(_holeOf(tester), const Rect.fromLTWH(38, 427, 284, 64));
 
-    // ③ 기록 버튼: 버튼(56)보다 사방 8 큰 원. 마지막이라 '닫기'만 있다.
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
+    // ③ 기록 버튼: 버튼(56)보다 사방 8 큰 원.
+    await _tapScrim(tester);
     expect(_bubble(_step3), findsOneWidget);
     final button = tester.getRect(
       find.descendant(
@@ -192,11 +217,9 @@ void main() {
       ),
     );
     expect(_holeOf(tester), button.inflate(8));
-    expect(find.text('건너뛰기'), findsNothing);
-    expect(find.text('다음'), findsNothing);
 
-    await tester.tap(find.text('닫기'));
-    await tester.pumpAndSettle();
+    // 마지막 단계는 누르면 끝난다.
+    await _tapScrim(tester);
     expect(find.byType(HomeGuideOverlay), findsNothing);
     expect(calls.seen, 1);
   });
@@ -207,24 +230,35 @@ void main() {
     expect(calls.seen, 0);
   });
 
-  testWidgets('건너뛰기는 안내 전체를 끝낸다', (tester) async {
-    await _pumpShell(tester);
-    await tester.tap(find.text('건너뛰기'));
-    await tester.pumpAndSettle();
-    expect(find.byType(HomeGuideOverlay), findsNothing);
-  });
-
-  testWidgets('덮개 아무 데나 눌러도 다음으로 가고, 마지막에서는 끝난다', (tester) async {
+  testWidgets('화면 아무 데나 눌러도 다음으로 가고, 마지막에서는 끝난다', (tester) async {
     await _pumpShell(tester);
     await tester.tapAt(const Offset(180, 600));
     await tester.pumpAndSettle();
     expect(_bubble(_step2), findsOneWidget);
-    await tester.tapAt(const Offset(180, 300));
+    // 말풍선을 눌러도 같다.
+    await tester.tap(_bubble(_step2));
     await tester.pumpAndSettle();
     expect(_bubble(_step3), findsOneWidget);
     await tester.tapAt(const Offset(180, 300));
     await tester.pumpAndSettle();
     expect(find.byType(HomeGuideOverlay), findsNothing);
+  });
+
+  testWidgets('누를 때마다 약한 햅틱: 끝까지 보면 세 번', (tester) async {
+    await _pumpShell(tester);
+    final haptics = _recordHaptics(tester);
+    expect(haptics, isEmpty, reason: '뜰 때는 울리지 않는다');
+
+    await _tapScrim(tester);
+    expect(haptics, [_light]);
+    // 뚫린 곳을 눌러도 같다.
+    await tester.tapAt(_holeOf(tester).center);
+    await tester.pumpAndSettle();
+    expect(haptics, [_light, _light]);
+    await tester.tap(_bubble(_step3));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeGuideOverlay), findsNothing);
+    expect(haptics, [_light, _light, _light]);
   });
 
   testWidgets('안내가 떠 있는 동안 밑의 메뉴바는 눌리지 않는다', (tester) async {
@@ -236,22 +270,19 @@ void main() {
     expect(_bubble(_step2), findsOneWidget);
   });
 
-  testWidgets('② 뚫린 목표 버튼을 누르면 안내를 끝내고 목표 계산을 연다', (tester) async {
+  testWidgets('② 뚫린 목표 버튼을 눌러도 목표 계산은 열리지 않고 다음으로만 간다', (tester) async {
     final calls = await _pumpShell(tester);
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
+    await _tapScrim(tester);
     await tester.tapAt(_holeOf(tester).center);
     await tester.pumpAndSettle();
-    expect(calls.goalSetup, 1);
-    expect(find.byType(HomeGuideOverlay), findsNothing);
+    expect(calls.goalSetup, 0);
+    expect(_bubble(_step3), findsOneWidget);
   });
 
-  testWidgets('③ 뚫린 기록 버튼을 누르면 안내를 끝내고 기록 메뉴가 펼쳐진다', (tester) async {
+  testWidgets('③ 뚫린 기록 버튼을 눌러도 기록 메뉴는 펼쳐지지 않고 안내만 끝난다', (tester) async {
     await _pumpShell(tester);
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
+    await _tapScrim(tester);
+    await _tapScrim(tester);
     await tester.tapAt(_holeOf(tester).center);
     await tester.pumpAndSettle();
     expect(find.byType(HomeGuideOverlay), findsNothing);
@@ -260,15 +291,14 @@ void main() {
         of: find.byType(RecordMenu),
         matching: find.text('사진 촬영'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
   testWidgets('목표 버튼이 화면에 없으면 그 단계를 건너뛴다', (tester) async {
     await _pumpShell(tester, hasGoalButton: false);
     expect(_bubble(_step1), findsOneWidget);
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
+    await _tapScrim(tester);
     expect(_bubble(_step2), findsNothing);
     expect(_bubble(_step3), findsOneWidget);
   });
@@ -293,8 +323,7 @@ void main() {
         );
         expect(rect.overlaps(hole), isFalse, reason: '$text $rect / $hole');
       }
-      await tester.tapAt(const Offset(4, 4));
-      await tester.pumpAndSettle();
+      await _tapScrim(tester);
     }
   });
 
@@ -315,7 +344,7 @@ void main() {
 
   testWidgets('동작 줄이기에서도 단계가 넘어간다', (tester) async {
     await _pumpShell(tester, reduceMotion: true);
-    await tester.tap(find.text('다음'));
+    await tester.tapAt(const Offset(4, 4));
     await tester.pump();
     await tester.pump();
     expect(_bubble(_step2), findsOneWidget);

@@ -902,7 +902,7 @@ void main() {
       expect(hole(), tester.getRect(find.byType(WeekFlameStrip)).inflate(8));
 
       // ② 목표 없는 카드의 버튼.
-      await tester.tap(find.text('다음'));
+      await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
       expect(
         hole(),
@@ -912,10 +912,10 @@ void main() {
       );
 
       // ③ 기록 버튼.
-      await tester.tap(find.text('다음'));
+      await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
       expect(hole(), tester.getRect(find.byTooltip('기록 추가')).inflate(8));
-      await tester.tap(find.text('닫기'));
+      await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
       expect(find.byType(HomeGuideOverlay), findsNothing);
     });

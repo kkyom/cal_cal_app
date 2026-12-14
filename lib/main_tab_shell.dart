@@ -327,22 +327,12 @@ class MainTabShellState extends State<MainTabShell> {
       text: '목표를 정하면\n불꽃을 키울 수 있어',
       holePadding: _goalHolePadding,
       holeRadius: AppRadius.lg + _goalHolePadding,
-      targetLabel: '내 목표 계산하기',
-      onTargetTap: () {
-        _endGuide();
-        unawaited(_home.actions?.openGoalSetup());
-      },
     ),
     HomeGuideStep(
       target: _recordButtonKey,
       text: '여기서 먹은 음식을 기록해\n이름이나 사진 한 장이면 돼',
       holePadding: AppSpacing.xs,
       placement: HomeGuidePlacement.beside,
-      targetLabel: _recordLabel,
-      onTargetTap: () {
-        _endGuide();
-        _toggleRecordMenu();
-      },
     ),
   ];
 
