@@ -1128,7 +1128,7 @@ class _NoGoalCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            '몇 가지만 알려주시면 내 몸에 맞는 하루 목표를 계산해 드려요',
+            '내 몸에 맞는 하루 목표를 계산해 드려요',
             style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 14),
@@ -1136,13 +1136,16 @@ class _NoGoalCard extends StatelessWidget {
             key: buttonKey,
             onPressed: onSetGoal,
             // 밤색 면 위에서 가장 먼저 눈에 띄도록 흰 면 + 밤색 글자로 둔다.
-            style: AppButtonStyles.primaryCta.merge(
-              FilledButton.styleFrom(
-                backgroundColor: AppColors.bgSurface,
-                foregroundColor: AppColors.flameNight,
+            // merge 는 앞쪽 값이 이기므로 색·글자를 앞에 두고 primaryCta 의 크기·모양만 받는다.
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.bgSurface,
+              foregroundColor: AppColors.flameNight,
+              textStyle: const TextStyle(
+                fontSize: AppFontSize.body,
+                fontWeight: AppFontWeight.heavy,
               ),
-            ),
-            child: const Text('내 목표 계산하기 · 1분'),
+            ).merge(AppButtonStyles.primaryCta),
+            child: const Text('내 목표 계산하기'),
           ),
         ],
       ),

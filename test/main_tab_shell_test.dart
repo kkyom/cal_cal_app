@@ -901,13 +901,24 @@ void main() {
       expect(find.text(keepAll('반가워, 난 불꽃이야!\n기록한 날마다 불씨가 켜져')), findsOneWidget);
       expect(hole(), tester.getRect(find.byType(WeekFlameStrip)).inflate(8));
 
-      // ② 목표 없는 카드의 버튼.
+      // ② 목표 없는 카드의 버튼. 밤색 카드 위 흰 면이다.
       await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
+      final goalButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, '내 목표 계산하기'),
+      );
+      expect(
+        goalButton.style!.backgroundColor!.resolve(const {}),
+        AppColors.bgSurface,
+      );
+      expect(
+        goalButton.style!.textStyle!.resolve(const {})!.fontWeight,
+        AppFontWeight.heavy,
+      );
       expect(
         hole(),
         tester
-            .getRect(find.widgetWithText(FilledButton, '내 목표 계산하기 · 1분'))
+            .getRect(find.widgetWithText(FilledButton, '내 목표 계산하기'))
             .inflate(6),
       );
 

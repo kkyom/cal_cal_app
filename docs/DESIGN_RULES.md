@@ -8,7 +8,7 @@
 
 1. 색은 `AppColors.*`만 쓴다. `Color(0x..)`, `Color.fromARGB/fromRGBO`, `Colors.*`(`Colors.transparent` 제외), 파일별 `const Color _x` 상수를 쓰지 않는다. — 같은 의미가 화면마다 다른 색이 되는 것을 막는다.
 2. 글자 크기는 `AppTextStyles.*` 또는 `AppFontSize.*`만 쓴다. `fontSize:`에 숫자를 쓰지 않는다. 13 미만은 없다. — 모바일 가독성 하한. 아이콘 크기도 숫자 대신 `AppSizes.icon*`을 쓴다.
-3. 굵기는 `AppFontWeight.*`(`regular`/`semibold`/`bold`/`heavy`)만 쓴다. `FontWeight.w500` 등을 직접 쓰지 않는다. 시안의 Medium(500)은 강조되는 글자(토스트 문구, 오류 문구)면 `semibold`, 보조 글자(단위, 부제)면 `regular`로 옮긴다.
+3. 굵기는 `AppFontWeight.*`(`regular`/`semibold`/`bold`/`heavy`)만 쓴다. 900은 두지 않는다: 한글 시스템 글꼴(Apple SD Gothic Neo)은 Heavy가 가장 굵어서 900도 800과 똑같이 그려진다. `FontWeight.w500` 등을 직접 쓰지 않는다. 시안의 Medium(500)은 강조되는 글자(토스트 문구, 오류 문구)면 `semibold`, 보조 글자(단위, 부제)면 `regular`로 옮긴다.
 4. 탭 영역을 줄이지 않는다. `VisualDensity.compact`, `MaterialTapTargetSize.shrinkWrap`, `BoxConstraints()`(빈 생성자), 탭 위젯의 `minWidth`/`minHeight` < `AppSizes.minTouchCompact`(44) 금지. — 기본 탭 영역 48을 유지한다.
 5. 플랫. `LinearGradient`/`RadialGradient`/`SweepGradient`, `BoxShadow`, `BackdropFilter`, `ImageFilter.blur`, `elevation:` 1 이상, `ElevatedButton`을 쓰지 않는다. 겹치는 면은 배경 토큰의 명도 차이(`bgApp` 위 `bgSurface`)로 구분한다. 움직임도 위치·크기·회전·불투명도·평면 색 보간만 쓴다(11절 "움직임"). 예외는 내용 위에 뜬 것 셋의 옅은 그림자뿐이다: 하단 메뉴바, 기록 버튼, 기록 메뉴의 선택지 알약. 밑으로 흰 카드가 지나가서 1px 선만으로는 경계가 흐려지기 때문이다. 값은 `AppShadows.floatingBar`(메뉴바·선택지 알약) / `floatingButton`(기록 버튼)(`lib/theme/app_shadows.dart`)에 있고, 다른 곳에 쓰거나 화면 코드에 `BoxShadow`를 직접 쓰지 않는다. — 사용자 취향.
 6. 브랜드 색은 `AppColors.brandPrimary`로 쓴다. `Theme.of(context).colorScheme.primary`는 시드 파생 색이라 브랜드 네이비와 다르다.
