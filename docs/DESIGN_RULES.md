@@ -33,7 +33,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 목록 행·보조 카드 면 | `AppColors.bgSubtle` |
 | 입력창 | `AppTextField`(7절). 바탕은 `AppColors.bgSurface`(컴포넌트가 지정). `bgField`는 기존 화면 값을 옮긴 회색이다 |
 | 선택된 항목 바탕 | `AppColors.bgSelected` |
-| 눌리고 있는 카드 면 | `AppColors.bgPressed`(`bgSelected`와 같은 값). 식사 카드(`MealCard`)가 누르는 동안 흰 면에서 이 색으로 옮겨 간다 |
+| 눌리고 있는 카드 면 | `AppColors.bgPressed`(Figma `bg/pressed` = `navy/200`, #DCE1EF). 식사 카드(`MealCard`)가 누르는 동안 흰 면에서 이 색으로 옮겨 간다. 화면 바탕(`bgApp`)과 갈려야 해서 `bgSelected`(바탕과 거의 같다)를 쓰지 않는다 |
 | 본문 글자 | `AppTextStyles.body` + `AppColors.textPrimary` (`Colors.black87` 대체) |
 | 목록 행 제목 | `AppTextStyles.bodyStrong` |
 | 보조 설명·부제 | `AppTextStyles.small` + `AppColors.textSecondary` (`Colors.black54` 대체) |
