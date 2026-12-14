@@ -110,6 +110,9 @@
 	<string>영양성분표를 촬영해 탄수화물·단백질·지방을 인식하기 위해 카메라를 사용합니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>앨범에 있는 영양성분표 사진에서 탄수화물·단백질·지방을 인식하기 위해 사진에 접근합니다.</string>
+	<!-- 공유 시트의 "이미지 저장"(기록 공유 이미지)에 필요 -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>기록 공유 이미지를 사진 앱에 저장하기 위해 사진에 추가합니다.</string>
 	<!-- 카카오톡 설치 여부 확인(loginWithKakaoTalk)에 필요 -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
