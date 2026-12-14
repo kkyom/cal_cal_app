@@ -78,8 +78,11 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.text('나의 8월 기록'), findsOneWidget);
-      expect(find.text('스토리용'), findsOneWidget);
-      expect(find.text('게시물용'), findsOneWidget);
+      expect(find.text('전체 화면'), findsOneWidget);
+      expect(find.text('카드'), findsOneWidget);
+      // 어디에 올리라고 정해 주는 쓰임새 이름은 두지 않는다.
+      expect(find.textContaining('스토리'), findsNothing);
+      expect(find.textContaining('게시물'), findsNothing);
       expect(find.text('이미지 공유하기'), findsOneWidget);
       // 비율 숫자와 안내 줄은 두지 않는다.
       expect(find.textContaining('9:16'), findsNothing);
@@ -87,13 +90,13 @@ void main() {
       expect(find.textContaining('담기지 않아요'), findsNothing);
       // 한 시트에 채운 버튼은 하나.
       expect(find.byType(FilledButton), findsOneWidget);
-      // 처음은 스토리용이고, 미리보기는 절반으로 줄여 보인다.
+      // 처음은 전체 화면이고, 미리보기는 절반으로 줄여 보인다.
       expect(_previewShape(tester), RecordShareShape.story);
       expect(
         tester.getSize(find.byType(RecordShareImage)),
         RecordShareShape.story.logicalSize,
       );
-      for (final label in ['스토리용', '게시물용']) {
+      for (final label in ['전체 화면', '카드']) {
         final option = tester.getSize(
           find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
         );
@@ -107,14 +110,14 @@ void main() {
     final buttonTop = tester.getTopLeft(find.byType(FilledButton)).dy;
     final titleTop = tester.getTopLeft(find.text('나의 8월 기록')).dy;
 
-    await tester.tap(find.text('게시물용'));
+    await tester.tap(find.text('카드'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(_previewShape(tester), RecordShareShape.post);
     expect(tester.getTopLeft(find.byType(FilledButton)).dy, buttonTop);
     expect(tester.getTopLeft(find.text('나의 8월 기록')).dy, titleTop);
 
-    await tester.tap(find.text('스토리용'));
+    await tester.tap(find.text('전체 화면'));
     await tester.pumpAndSettle();
     expect(_previewShape(tester), RecordShareShape.story);
   });
@@ -147,7 +150,7 @@ void main() {
         return true;
       },
     );
-    await tester.tap(find.text('게시물용'));
+    await tester.tap(find.text('카드'));
     await tester.pumpAndSettle();
     final button = tester.getRect(find.byType(FilledButton));
     await tester.tap(find.text('이미지 공유하기'));
@@ -203,7 +206,7 @@ void main() {
     await tester.tap(find.text('이미지 공유하기'));
     await tester.pump();
     // 처리 중에는 모양도 바꾸지 못한다(찍는 것과 보이는 것이 달라지지 않게).
-    await tester.tap(find.text('게시물용'));
+    await tester.tap(find.text('카드'));
     await tester.pump();
     expect(_previewShape(tester), RecordShareShape.story);
     expect(calls, 1);
@@ -249,9 +252,9 @@ void main() {
       findsOneWidget,
     );
     final story = tester.getSemantics(
-      find.ancestor(of: find.text('스토리용'), matching: find.byType(InkWell)),
+      find.ancestor(of: find.text('전체 화면'), matching: find.byType(InkWell)),
     );
-    expect(story.label, '스토리용');
+    expect(story.label, '전체 화면');
     expect(story.flagsCollection.isSelected.toBoolOrNull(), isTrue);
     handle.dispose();
   });
