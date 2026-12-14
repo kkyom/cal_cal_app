@@ -52,8 +52,9 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 
 /// 하단 메뉴바의 기록 탭(달력). 월 달력에 날짜별 달성 여부를 Flame Mark 로 보여준다.
 ///
-/// 날짜를 누르면 그 날을 고르기만 하고, 달력 머리줄(월 이름 옆)에 그날 먹은 kcal
-/// 을 보여준다. 고른 날을 한 번 더 누르거나 kcal 알약을 누르면 그 날짜로 홈 탭에 간다
+/// 날짜를 누르면 그 날을 고르기만 하고, 달력 머리줄(이전/다음 버튼 왼쪽)에 그날
+/// 먹은 kcal 을 보여준다. 고른 날을 한 번 더 누르거나 kcal 을 누르면 그 날짜로 홈
+/// 탭에 간다
 /// ([onDaySelected]). 고른 날은 이 탭 안에서만 쓰고 홈 날짜는 바꾸지 않는다. 달을
 /// 넘기면 고른 날을 지운다. 기록이 있는 달은 범례 아래 "공유하기"로 그 달의 공유
 /// 이미지를 만든다([showRecordShareSheet]). 달력 아래 도감 줄을 누르면 불꽃이
@@ -137,27 +138,50 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     if (_picked != null) setState(() => _picked = null);
   }
 
-  /// 머리줄의 고른 날 kcal 알약. 누르면 그 날짜로 홈에 간다. 고른 날이 없으면(달을
-  /// 넘긴 뒤) 자리도 두지 않는다. 날짜는 달력의 채운 원이 보여 주므로 적지 않는다.
-  Widget? _pickedKcalPill(DateTime? picked) {
+  /// 머리줄의 고른 날 kcal(숫자 + 단위 글자). 누르면 그 날짜로 홈에 간다. 고른
+  /// 날이 없으면(달을 넘긴 뒤) 자리도 두지 않는다. 날짜는 달력의 채운 원이 보여
+  /// 주므로 적지 않는다.
+  Widget? _pickedKcal(DateTime? picked) {
     final intakeKcalFor = widget.intakeKcalFor;
     if (picked == null || intakeKcalFor == null) return null;
     final kcal = (intakeKcalFor(picked) ?? 0).toStringAsFixed(0);
-    // 누르는 영역을 옆 이전/다음 버튼과 같은 44로 둔다. 기본(48)이면 알약이 생길
-    // 때 머리줄이 4 높아져 달력이 밀린다.
-    return SizedBox(
-      height: AppSizes.minTouchCompact,
-      child: TextButton(
-        style: AppButtonStyles.pillTonal,
-        onPressed: () => widget.onDaySelected(picked),
-        // 좁은 화면에서 글자를 키우면 글자만 줄인다(누르는 영역은 그대로).
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            '$kcal kcal',
-            maxLines: 1,
-            semanticsLabel:
-                '${picked.month}월 ${picked.day}일 $kcal 킬로칼로리, 이 날 기록 보기',
+    return Semantics(
+      button: true,
+      label: '${picked.month}월 ${picked.day}일 $kcal 킬로칼로리, 이 날 기록 보기',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => widget.onDaySelected(picked),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        // 누르는 높이는 옆 이전/다음 버튼과 같은 44다. 더 높으면 머리줄이
+        // 높아져 달력이 밀린다.
+        child: SizedBox(
+          height: AppSizes.minTouchCompact,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            // 좁은 화면에서 글자를 키우면 글자만 줄인다(누르는 영역은 그대로).
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: kcal,
+                      style: AppTextStyles.title.copyWith(
+                        color: AppColors.textStrong,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' kcal',
+                      style: AppTextStyles.small.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+              ),
+            ),
           ),
         ),
       ),
@@ -235,7 +259,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                   lastDate: DateTime(now.year + 1, 12, 31),
                   onSelect: _onDayTap,
                   onMonthChanged: _onMonthChanged,
-                  headerTrailing: _pickedKcalPill(picked),
+                  headerTrailing: _pickedKcal(picked),
                   monthHeight: _monthHeight(MediaQuery.textScalerOf(context)),
                   dayMarkerBuilder: markKindFor == null
                       ? null

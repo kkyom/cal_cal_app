@@ -153,17 +153,17 @@ void main() {
       expect(sun, lessThan(mon));
       expect(find.byTooltip('닫기'), findsNothing);
       // 처음에는 홈 날짜가 고른 날이다.
-      expect(find.text('1100 kcal'), findsOneWidget);
+      expect(find.text('1100 kcal', findRichText: true), findsOneWidget);
       expect(tapped, isNull);
 
       // 홈에서 다른 달로 옮기면 그 달을 보여 주고 그 날을 고른다.
       selected.value = DateTime(2026, 9, 2);
       await tester.pumpAndSettle();
       expect(find.text('2026년 9월'), findsOneWidget);
-      expect(find.text('200 kcal'), findsOneWidget);
+      expect(find.text('200 kcal', findRichText: true), findsOneWidget);
     });
 
-    testWidgets('캘린더 탭: 누르면 고르기만 하고, 한 번 더 누르거나 kcal 알약을 누르면 넘긴다',
+    testWidgets('캘린더 탭: 누르면 고르기만 하고, 한 번 더 누르거나 kcal 을 누르면 넘긴다',
         (tester) async {
       _useNarrowView(tester);
       final selected = SelectedDateNotifier(DateTime(2026, 11, 20));
@@ -182,35 +182,37 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       // 기록이 없는 날(처음 고른 홈 날짜)은 0 kcal 이다.
-      expect(find.text('0 kcal'), findsOneWidget);
+      expect(find.text('0 kcal', findRichText: true), findsOneWidget);
 
       // 기록이 있는 날: 처음 누르면 고르기만 하고 그날 kcal 을 보여준다.
       await tester.tap(find.text('3'));
       await tester.pump();
       expect(tapped, isEmpty);
       expect(selected.value, DateTime(2026, 11, 20), reason: '홈 날짜는 그대로');
-      final pill = find.widgetWithText(TextButton, '1820 kcal');
-      expect(pill, findsOneWidget);
-      // 360폭·글자 1.3배에서도 월 이름 옆, 이전 버튼 왼쪽에 들어간다.
+      final kcal = find.text('1820 kcal', findRichText: true);
+      expect(kcal, findsOneWidget);
+      // 360폭·글자 1.3배에서도 월 이름 오른쪽, 이전 버튼 왼쪽에 들어간다.
       expect(tester.takeException(), isNull);
+      final prev = tester.getRect(find.byIcon(Icons.chevron_left));
+      expect(tester.getRect(kcal).right, lessThanOrEqualTo(prev.left));
       expect(
-        tester.getRect(pill).right,
-        lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.chevron_left)).left),
+        tester.getRect(kcal).left,
+        greaterThanOrEqualTo(tester.getRect(find.text('2026년 11월')).right),
       );
+      // 누르는 영역은 이전/다음 버튼과 같은 44다.
       expect(
-        tester.getRect(pill).left,
-        greaterThan(tester.getRect(find.text('2026년 11월')).left),
+        tester.getSize(find.ancestor(of: kcal, matching: find.byType(InkWell))),
+        isA<Size>().having((s) => s.height, 'height', 44),
       );
-      expect(tester.getSize(pill).height, greaterThanOrEqualTo(44));
 
       // 고른 날을 한 번 더 누르면 그 날짜로 넘긴다.
       await tester.tap(find.text('3'));
       expect(tapped, [DateTime(2026, 11, 3)]);
 
-      // kcal 알약을 눌러도 넘긴다.
+      // kcal 을 눌러도 넘긴다.
       await tester.tap(find.text('5'));
       await tester.pump();
-      await tester.tap(find.widgetWithText(TextButton, '0 kcal'));
+      await tester.tap(find.text('0 kcal', findRichText: true));
       expect(tapped, [DateTime(2026, 11, 3), DateTime(2026, 11, 5)]);
     });
 
@@ -231,21 +233,34 @@ void main() {
         ),
       );
       final calendar = find.byType(AppMonthCalendar);
+      final kcal = find.text('1820 kcal', findRichText: true);
+      Rect navRect(IconData icon) => tester.getRect(find.byIcon(icon));
       final pickedHeight = tester.getSize(calendar).height;
-      expect(find.text('1820 kcal'), findsOneWidget);
+      final prev = navRect(Icons.chevron_left);
+      final next = navRect(Icons.chevron_right);
+      expect(kcal, findsOneWidget);
+      // 다음 버튼(누르는 영역 44)은 카드 안쪽 오른쪽 끝에 붙는다.
+      expect(
+        next.center.dx,
+        moreOrLessEquals(tester.getRect(calendar).right - 22),
+      );
 
-      // 이전 달로 넘긴다. 고른 날이 없으면 kcal 알약도 없다.
+      // 이전 달로 넘긴다. 고른 날이 없으면 kcal 도 없다.
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
       expect(find.text('2026년 10월'), findsOneWidget);
-      expect(find.text('1820 kcal'), findsNothing);
+      expect(kcal, findsNothing);
+      // kcal 이 있든 없든 달력 높이와 화살표 자리는 그대로다.
       expect(tester.getSize(calendar).height, pickedHeight);
+      expect(navRect(Icons.chevron_left), prev);
+      expect(navRect(Icons.chevron_right), next);
 
       // 다시 날짜를 누르면 고른다(이 달에 머문다).
       await tester.tap(find.text('7'));
       await tester.pumpAndSettle();
       expect(find.text('2026년 10월'), findsOneWidget);
-      expect(find.text('1820 kcal'), findsOneWidget);
+      expect(kcal, findsOneWidget);
+      expect(navRect(Icons.chevron_right), next);
       expect(tapped, isEmpty);
 
       // 손가락으로 넘겨도 지운다.
@@ -256,7 +271,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('2026년 11월'), findsOneWidget);
-      expect(find.text('1820 kcal'), findsNothing);
+      expect(kcal, findsNothing);
     });
 
     testWidgets('캘린더 탭: 기록이 있는 달에만 "공유하기"가 보이고 누르면 미리보기 시트가 뜬다',
