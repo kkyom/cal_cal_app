@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import 'analytics_service.dart';
 import 'app_identity.dart';
 import 'auth_service.dart';
-import 'login_screen.dart';
+import 'login_sheet.dart';
 import 'service_consent.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
 /// 로그인하지 않은 사람이 보는 첫 화면.
 ///
-/// "로그인하기"(강조)는 [LoginScreen]으로 가고, "로그인 없이 사용하기"는 약관
+/// "로그인하기"(강조)는 하단 로그인 시트([showLoginSheet])를 올리고, "로그인 없이 사용하기"는 약관
 /// 동의 뒤 조용히 익명 로그인한다. 게스트도 나중에 설정·백업 안내에서 계정을
 /// 연결할 수 있다.
 ///
@@ -84,9 +84,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
   void _openLogin() {
     if (_loading) return;
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    showLoginSheet(context);
   }
 
   @override

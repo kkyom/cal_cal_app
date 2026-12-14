@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:cal_cal_app/app_identity.dart';
-import 'package:cal_cal_app/login_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -299,14 +298,56 @@ void main() {
     }
   });
 
-  group('로그인 화면', () {
-    for (final scale in [1.0, 1.3]) {
-      testWidgets('360폭·글자 $scale배: 넘치지 않고 버튼 셋', (tester) async {
-        _useView(tester, height: 740);
-        await tester.pumpWidget(_app(const LoginScreen(), textScale: scale));
+  group('로그인 시트', () {
+    Future<void> openSheet(WidgetTester tester, {double textScale = 1}) async {
+      await tester.pumpWidget(
+        _app(const WelcomeScreen(), textScale: textScale),
+      );
+      await tester.pumpAndSettle();
+      final login = find.widgetWithText(FilledButton, '로그인하기');
+      await tester.ensureVisible(login);
+      await tester.tap(login);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (w, h, scale) in [
+      (360.0, 740.0, 1.0),
+      (360.0, 740.0, 1.3),
+      (320.0, 568.0, 2.0),
+    ]) {
+      testWidgets('$w×$h·글자 $scale배: 웰컴 위 시트, 넘치지 않고 버튼 셋', (tester) async {
+        _useView(tester, width: w, height: h);
+        await openSheet(tester, textScale: scale);
         expect(tester.takeException(), isNull);
-        expect(find.byType(SocialLoginButton), findsNWidgets(3));
+
+        final sheet = find.byType(BottomSheet);
+        expect(sheet, findsOneWidget);
+        // 화면을 넘기지 않는다: 웰컴은 그대로 아래에 있다.
+        expect(find.byType(WelcomeScreen), findsOneWidget);
+        expect(
+          find.descendant(of: sheet, matching: find.byType(SocialLoginButton)),
+          findsNWidgets(3),
+        );
+        // 칸이 모자라면 시트 안에서 스크롤해 마지막 버튼까지 닿는다.
+        final kakao = find.widgetWithText(SocialLoginButton, '카카오로 로그인');
+        await tester.ensureVisible(kakao);
+        await tester.pumpAndSettle();
+        expect(kakao.hitTestable(), findsOneWidget);
       });
     }
+
+    testWidgets('바깥을 누르면 닫히고 웰컴으로 돌아온다', (tester) async {
+      _useView(tester);
+      await openSheet(tester);
+      expect(find.byType(BottomSheet), findsOneWidget);
+
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        find.widgetWithText(FilledButton, '로그인하기').hitTestable(),
+        findsOneWidget,
+      );
+    });
   });
 }

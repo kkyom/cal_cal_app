@@ -76,6 +76,10 @@ abstract final class AppSizes {
   /// 폭이 정수로 떨어진다.
   static const double launchMascotHeight = 180;
 
+  /// 바텀시트 맨 위 손잡이 막대(폭×높이). 색은 `AppColors.borderChip`.
+  static const double sheetHandleWidth = 36;
+  static const double sheetHandleHeight = 4;
+
   /// 말풍선 최소 폭(짧은 문구에서도 꼬리가 둥근 모서리에 걸리지 않게).
   static const double bubbleMinWidth = 88;
 

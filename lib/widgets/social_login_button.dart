@@ -5,7 +5,7 @@ import '../theme/theme.dart';
 /// 로그인 수단.
 enum SocialLoginProvider { google, apple, kakao }
 
-/// Google·Apple·카카오 로그인 버튼. 로그인 화면과 게스트 전환 시트가 같이 쓴다.
+/// Google·Apple·카카오 로그인 버튼. 로그인 시트와 게스트 전환 시트가 같이 쓴다.
 ///
 /// 아이콘은 버튼 왼쪽 같은 자리(폭 [AppSizes.iconMd] 칸)에, 글자는 버튼 가운데에
 /// 둔다. 아이콘과 글자를 한 묶음으로 가운데 정렬하면 글자 길이마다 아이콘이
