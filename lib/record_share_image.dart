@@ -148,36 +148,43 @@ class RecordShareImage extends StatelessWidget {
   }
 }
 
+/// `growing` 불꽃이 그림 상자(136×120) 안에서 몸통이 그려지는 범위(상자 높이에
+/// 대한 비율). 상자 위·아래·오른쪽은 투명한 여백이라, 상자끼리 맞추면 몸통은 글자나
+/// 말풍선과 어긋나 보인다. 4배로 그려 불투명한 픽셀로 잰 값이다.
+const double _flameBodyTop = 29.75 / 120;
+const double _flameBodyBottom = 116 / 120;
+const double _flameBodyRightMargin = 31.25 / 120;
+
 /// 스토리용: 카드 위에 선 불꽃이와 그 옆 말풍선.
+///
+/// 말풍선 아래끝을 불꽃이 몸통 아래끝에 맞추고, 꼬리 끝은 몸통 오른쪽에서
+/// [AppSpacing.xxs] 떨어뜨린다. 불꽃이 크기([AppSizes.shareMascotHeight])는 이
+/// 맞춤에서 말풍선 가운데(꼬리)가 불꽃이 눈높이에 오도록 골랐다.
 class _MascotLine extends StatelessWidget {
   const _MascotLine({required this.copy});
 
   final String copy;
 
-  /// `growing` 불꽃이의 눈높이: 그림 상자(136×120)에서 눈이 y 88.21 에 있다.
-  /// 얼굴은 상자 가운데보다 아래라, 가운데 맞춤만으로는 꼬리가 머리 위 불길을
-  /// 가리킨다.
-  static const double _eyeLine = 88.21 / 120;
+  static const double _height = AppSizes.shareMascotHeight;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const FlameMascot(
-            state: FlameState.growing,
-            height: AppSizes.shareMascotHeight,
-          ),
-          // 불꽃이 그림 상자 오른쪽은 투명한 여백이라, 사이를 두지 않고 말풍선을
-          // 조금 더 왼쪽으로 당겨야 꼬리 끝이 몸통 바로 옆(약 5)에 온다.
-          // 말풍선 가운데(꼬리 끝)는 불꽃이 눈높이로 내린다. 자리는 그대로 두고
-          // 그림만 옮겨 줄 높이가 변하지 않는다.
+          const FlameMascot(state: FlameState.growing, height: _height),
+          // 자리는 그대로 두고 그림만 옮겨 줄 높이가 변하지 않는다.
+          // 가로: 상자 오른쪽 여백만큼 당기고 꼬리(몸통에 1 겹쳐 그린다)와 간격만큼
+          // 되민다. 세로: 상자 아래 여백만큼 올려 몸통 아래끝에 맞춘다.
           Flexible(
             child: Transform.translate(
               offset: const Offset(
-                -AppSpacing.xxs,
-                AppSizes.shareMascotHeight * (_eyeLine - 0.5),
+                -_height * _flameBodyRightMargin +
+                    (AppSizes.bubbleTailHeight - 1) +
+                    AppSpacing.xxs,
+                -_height * (1 - _flameBodyBottom),
               ),
               child: _SideBubble(text: copy),
             ),
@@ -299,9 +306,19 @@ class _CalendarCard extends StatelessWidget {
             child: compact
                 ? Row(
                     children: [
-                      const FlameMascot(
-                        state: FlameState.growing,
-                        height: AppSizes.shareMascotHeightCompact,
+                      // 상자가 아니라 몸통의 가운데를 옆 글자 묶음 가운데에
+                      // 맞춘다. 그러면 머리 끝이 달 이름 윗부분, 몸통 아래끝이
+                      // '기록한 날' 아래끝과 맞는다(불꽃이 크기는 이 맞춤으로 골랐다).
+                      Transform.translate(
+                        offset: const Offset(
+                          0,
+                          -AppSizes.shareMascotHeightCompact *
+                              ((_flameBodyTop + _flameBodyBottom) / 2 - 0.5),
+                        ),
+                        child: const FlameMascot(
+                          state: FlameState.growing,
+                          height: AppSizes.shareMascotHeightCompact,
+                        ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
