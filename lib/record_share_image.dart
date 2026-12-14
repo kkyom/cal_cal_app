@@ -157,13 +157,14 @@ class _MascotLine extends StatelessWidget {
             state: FlameState.growing,
             height: AppSizes.shareMascotHeight,
           ),
-          const SizedBox(width: AppSpacing.md),
-          // 말풍선 가운데(꼬리 끝)를 불꽃이 눈높이로 내린다. 자리는 그대로 두고
+          // 불꽃이 그림 상자 오른쪽은 투명한 여백이라, 사이를 두지 않고 말풍선을
+          // 조금 더 왼쪽으로 당겨야 꼬리 끝이 몸통 바로 옆(약 5)에 온다.
+          // 말풍선 가운데(꼬리 끝)는 불꽃이 눈높이로 내린다. 자리는 그대로 두고
           // 그림만 옮겨 줄 높이가 변하지 않는다.
           Flexible(
             child: Transform.translate(
               offset: const Offset(
-                0,
+                -AppSpacing.xxs,
                 AppSizes.shareMascotHeight * (_eyeLine - 0.5),
               ),
               child: _SideBubble(text: copy),
@@ -235,6 +236,8 @@ class _SideBubblePainter extends CustomPainter {
   bool shouldRepaint(_SideBubblePainter oldDelegate) => false;
 }
 
+/// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 글자를 앱 안 달력보다
+/// 한 단계씩 굵게 쓴다(보통 → semibold, bold → heavy).
 class _CalendarCard extends StatelessWidget {
   const _CalendarCard({required this.summary, required this.compact});
 
@@ -250,14 +253,17 @@ class _CalendarCard extends StatelessWidget {
     final month = '${summary.month.year}년 ${summary.month.month}월';
     final count = Text.rich(
       TextSpan(
-        style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+        style: AppTextStyles.small.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: AppFontWeight.semibold,
+        ),
         children: [
           const TextSpan(text: '기록한 날 '),
           TextSpan(
             text: '${summary.recordedDays}일',
             style: const TextStyle(
               color: AppColors.textPrimary,
-              fontWeight: AppFontWeight.bold,
+              fontWeight: AppFontWeight.heavy,
             ),
           ),
         ],
@@ -299,6 +305,7 @@ class _CalendarCard extends StatelessWidget {
                                 maxLines: 1,
                                 style: AppTextStyles.title.copyWith(
                                   color: AppColors.textPrimary,
+                                  fontWeight: AppFontWeight.heavy,
                                 ),
                               ),
                               count,
@@ -321,6 +328,7 @@ class _CalendarCard extends StatelessWidget {
                             maxLines: 1,
                             style: AppTextStyles.headline.copyWith(
                               color: AppColors.textPrimary,
+                              fontWeight: AppFontWeight.heavy,
                             ),
                           ),
                         ),
@@ -340,6 +348,7 @@ class _CalendarCard extends StatelessWidget {
                       d,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                   ),
@@ -378,6 +387,7 @@ class _CalendarCard extends StatelessWidget {
                     TextSpan(
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                       children: [
                         TextSpan(text: '$label '),
@@ -385,7 +395,7 @@ class _CalendarCard extends StatelessWidget {
                           text: '$days',
                           style: const TextStyle(
                             color: AppColors.textPrimary,
-                            fontWeight: AppFontWeight.bold,
+                            fontWeight: AppFontWeight.heavy,
                           ),
                         ),
                       ],
@@ -423,6 +433,7 @@ class _DayCell extends StatelessWidget {
             color: kind == null
                 ? AppColors.textTertiary
                 : AppColors.textPrimary,
+            fontWeight: AppFontWeight.semibold,
           ),
         ),
         const SizedBox(height: 2),
