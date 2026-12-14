@@ -94,7 +94,7 @@ class FlameBadge {
   String get condition => switch (group) {
     FlameBadgeGroup.today => switch (state!) {
       FlameState.beforeRecord => '어제 기록하고 오늘 기록하기 전에 만나요',
-      FlameState.started => '그날 첫 기록을 하면 만나요',
+      FlameState.started => '첫 기록을 하면 만나요',
       FlameState.growing => '먹은 양이 목표의 40%를 넘으면 만나요',
       FlameState.reached => '먹은 양이 목표와 100 kcal 안으로 맞으면 만나요',
       FlameState.over => '목표보다 100 kcal 넘게 먹으면 만나요',
