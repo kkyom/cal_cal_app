@@ -39,6 +39,8 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // 디버그 빌드는 debug provider(콘솔에 디버그 토큰 등록 필요)를 쓰고,
   // 릴리즈 빌드는 기기 증명(Play Integrity / App Attest)을 쓴다.
+  // App Attest는 Runner.entitlements의 환경이 production이어야 한다. 빠지면
+  // 개발 서명 빌드가 development 증명을 보내 Firebase가 403으로 거절한다.
   await FirebaseAppCheck.instance.activate(
     providerAndroid: kDebugMode
         ? AndroidDebugProvider()
