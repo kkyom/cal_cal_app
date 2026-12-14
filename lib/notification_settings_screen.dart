@@ -106,7 +106,7 @@ class _NotificationSettingsScreenState
       }
       if (!mounted) return;
       setState(() => _dailyEnabled = !value);
-      toaster.show('알림 설정을 변경하지 못했어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
+      toaster.show('알림 설정을 변경하지 못했어요. 잠시 후 다시 시도해주세요', kind: AppToastKind.error);
     } finally {
       if (mounted) {
         setState(() => _dailyBusy = false);
@@ -258,7 +258,7 @@ class _DailyReminderCard extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   static const String _title = '하루 기록 리마인더';
-  static const String _message = '매일 저녁 8시, 기록이 없으면 알려 드려요';
+  static const String _message = '매일 저녁 8시, 기록이 없으면 알려드려요';
 
   @override
   Widget build(BuildContext context) {
@@ -389,7 +389,7 @@ class _DeviceNotificationsOffCard extends StatelessWidget {
   const _DeviceNotificationsOffCard();
 
   static const String _title = '기기 알림이 꺼져 있어요';
-  static const String _message = '알림을 받으려면 기기 설정에서 허용해 주세요';
+  static const String _message = '알림을 받으려면 기기 설정에서 허용해주세요';
 
   @override
   Widget build(BuildContext context) {
