@@ -48,6 +48,23 @@ class AuthService {
   /// 현재 세션이 게스트(익명 로그인)인지 여부.
   static bool get isGuest => _auth.currentUser?.isAnonymous ?? false;
 
+  static bool _signedInFromSheet = false;
+
+  /// 웰컴 로그인 시트에서 로그인을 시작했다. 로그인 뒤 첫 홈이 불꽃이 안내를
+  /// 다시 띄우는 데 쓴다(앱을 그냥 켠 것·게스트의 계정 연결과 구분한다).
+  /// 앱을 다시 켜면 사라지도록 메모리에만 둔다.
+  static void markSheetSignIn() => _signedInFromSheet = true;
+
+  /// 로그인이 실패하거나 취소됐다.
+  static void clearSheetSignIn() => _signedInFromSheet = false;
+
+  /// [markSheetSignIn] 뒤 처음 한 번만 true. 꺼내면서 지운다.
+  static bool takeSheetSignIn() {
+    final value = _signedInFromSheet;
+    _signedInFromSheet = false;
+    return value;
+  }
+
   /// 게스트(익명) 로그인. 로그인 없이 앱을 바로 체험할 수 있게 한다.
   /// 이후 [linkGuestWithGoogle]/[linkGuestWithApple]로 소셜 계정에 연결하면
   /// 그동안 쌓은 기록을 그대로 유지한 채 로그인 상태로 전환된다.
