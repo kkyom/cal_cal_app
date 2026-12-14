@@ -148,8 +148,10 @@ abstract final class AppSizes {
   static const double shareFlameMark = 24;
 
   /// 공유 이미지의 불꽃이 높이: 스토리용(카드 위, 말풍선 옆) / 게시물용(카드 머리).
-  static const double shareMascotHeight = 61.6;
-  static const double shareMascotHeightCompact = 44;
+  /// 스토리용은 말풍선 아래끝을 몸통 아래끝에 맞췄을 때 꼬리가 눈높이에 오는 크기,
+  /// 게시물용은 몸통이 달 이름 윗부분부터 '기록한 날' 아래끝까지 오는 크기다.
+  static const double shareMascotHeight = 70;
+  static const double shareMascotHeightCompact = 50;
 
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
   /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.

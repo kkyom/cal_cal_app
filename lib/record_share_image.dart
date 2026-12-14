@@ -12,15 +12,16 @@ import 'widgets/widgets.dart';
 
 /// 공유 이미지의 모양. 같은 내용을 두 비율로 낸다.
 enum RecordShareShape {
-  /// 스토리용 9:16(1080×1920).
-  story('스토리용'),
+  /// 9:16(1080×1920). 폰 화면을 꽉 채운다(스토리 등).
+  story('전체 화면'),
 
-  /// 게시물용 4:5(1080×1350).
-  post('게시물용');
+  /// 4:5(1080×1350). 카드처럼 보인다(피드 게시물 등).
+  post('카드');
 
   const RecordShareShape(this.label);
 
-  /// 미리보기 시트의 고르기 칸에 쓰는 이름.
+  /// 미리보기 시트의 고르기 칸에 쓰는 이름. 어디에 올리라고 정해 주지 않도록
+  /// 쓰임새(스토리·게시물)가 아니라 보이는 모양으로 부른다.
   final String label;
 
   /// 논리 크기를 이 배율로 찍는다(폭 360 → 1080px).
@@ -115,12 +116,24 @@ class RecordShareImage extends StatelessWidget {
                         ],
                         _CalendarCard(summary: summary, compact: !story),
                         SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
-                        Text(
-                          appName,
-                          style: AppTextStyles.small.copyWith(
-                            color: AppColors.textOnDarkMuted,
-                            fontWeight: AppFontWeight.bold,
+                        // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지
+                        // 붙인다. 한 줄에 색 하나, 이름만 굵게 둬 로고처럼 읽힌다.
+                        Text.rich(
+                          TextSpan(
+                            style: AppTextStyles.small.copyWith(
+                              color: AppColors.textOnDarkMuted,
+                            ),
+                            children: const [
+                              TextSpan(
+                                text: appName,
+                                style: TextStyle(
+                                  fontWeight: AppFontWeight.bold,
+                                ),
+                              ),
+                              TextSpan(text: ' $appTagline'),
+                            ],
                           ),
+                          maxLines: 1,
                         ),
                       ],
                     ),
@@ -135,35 +148,43 @@ class RecordShareImage extends StatelessWidget {
   }
 }
 
+/// `growing` 불꽃이 그림 상자(136×120) 안에서 몸통이 그려지는 범위(상자 높이에
+/// 대한 비율). 상자 위·아래·오른쪽은 투명한 여백이라, 상자끼리 맞추면 몸통은 글자나
+/// 말풍선과 어긋나 보인다. 4배로 그려 불투명한 픽셀로 잰 값이다.
+const double _flameBodyTop = 29.75 / 120;
+const double _flameBodyBottom = 116 / 120;
+const double _flameBodyRightMargin = 31.25 / 120;
+
 /// 스토리용: 카드 위에 선 불꽃이와 그 옆 말풍선.
+///
+/// 말풍선 아래끝을 불꽃이 몸통 아래끝에 맞추고, 꼬리 끝은 몸통 오른쪽에서
+/// [AppSpacing.xxs] 떨어뜨린다. 불꽃이 크기([AppSizes.shareMascotHeight])는 이
+/// 맞춤에서 말풍선 가운데(꼬리)가 불꽃이 눈높이에 오도록 골랐다.
 class _MascotLine extends StatelessWidget {
   const _MascotLine({required this.copy});
 
   final String copy;
 
-  /// `growing` 불꽃이의 눈높이: 그림 상자(136×120)에서 눈이 y 88.21 에 있다.
-  /// 얼굴은 상자 가운데보다 아래라, 가운데 맞춤만으로는 꼬리가 머리 위 불길을
-  /// 가리킨다.
-  static const double _eyeLine = 88.21 / 120;
+  static const double _height = AppSizes.shareMascotHeight;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const FlameMascot(
-            state: FlameState.growing,
-            height: AppSizes.shareMascotHeight,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          // 말풍선 가운데(꼬리 끝)를 불꽃이 눈높이로 내린다. 자리는 그대로 두고
-          // 그림만 옮겨 줄 높이가 변하지 않는다.
+          const FlameMascot(state: FlameState.growing, height: _height),
+          // 자리는 그대로 두고 그림만 옮겨 줄 높이가 변하지 않는다.
+          // 가로: 상자 오른쪽 여백만큼 당기고 꼬리(몸통에 1 겹쳐 그린다)와 간격만큼
+          // 되민다. 세로: 상자 아래 여백만큼 올려 몸통 아래끝에 맞춘다.
           Flexible(
             child: Transform.translate(
               offset: const Offset(
-                0,
-                AppSizes.shareMascotHeight * (_eyeLine - 0.5),
+                -_height * _flameBodyRightMargin +
+                    (AppSizes.bubbleTailHeight - 1) +
+                    AppSpacing.xxs,
+                -_height * (1 - _flameBodyBottom),
               ),
               child: _SideBubble(text: copy),
             ),
@@ -234,6 +255,8 @@ class _SideBubblePainter extends CustomPainter {
   bool shouldRepaint(_SideBubblePainter oldDelegate) => false;
 }
 
+/// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 글자를 앱 안 달력보다
+/// 한 단계씩 굵게 쓴다(보통 → semibold, bold → heavy).
 class _CalendarCard extends StatelessWidget {
   const _CalendarCard({required this.summary, required this.compact});
 
@@ -249,14 +272,17 @@ class _CalendarCard extends StatelessWidget {
     final month = '${summary.month.year}년 ${summary.month.month}월';
     final count = Text.rich(
       TextSpan(
-        style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+        style: AppTextStyles.small.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: AppFontWeight.semibold,
+        ),
         children: [
           const TextSpan(text: '기록한 날 '),
           TextSpan(
             text: '${summary.recordedDays}일',
             style: const TextStyle(
               color: AppColors.textPrimary,
-              fontWeight: AppFontWeight.bold,
+              fontWeight: AppFontWeight.heavy,
             ),
           ),
         ],
@@ -280,9 +306,19 @@ class _CalendarCard extends StatelessWidget {
             child: compact
                 ? Row(
                     children: [
-                      const FlameMascot(
-                        state: FlameState.growing,
-                        height: AppSizes.shareMascotHeightCompact,
+                      // 상자가 아니라 몸통의 가운데를 옆 글자 묶음 가운데에
+                      // 맞춘다. 그러면 머리 끝이 달 이름 윗부분, 몸통 아래끝이
+                      // '기록한 날' 아래끝과 맞는다(불꽃이 크기는 이 맞춤으로 골랐다).
+                      Transform.translate(
+                        offset: const Offset(
+                          0,
+                          -AppSizes.shareMascotHeightCompact *
+                              ((_flameBodyTop + _flameBodyBottom) / 2 - 0.5),
+                        ),
+                        child: const FlameMascot(
+                          state: FlameState.growing,
+                          height: AppSizes.shareMascotHeightCompact,
+                        ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
@@ -298,6 +334,7 @@ class _CalendarCard extends StatelessWidget {
                                 maxLines: 1,
                                 style: AppTextStyles.title.copyWith(
                                   color: AppColors.textPrimary,
+                                  fontWeight: AppFontWeight.heavy,
                                 ),
                               ),
                               count,
@@ -320,6 +357,7 @@ class _CalendarCard extends StatelessWidget {
                             maxLines: 1,
                             style: AppTextStyles.headline.copyWith(
                               color: AppColors.textPrimary,
+                              fontWeight: AppFontWeight.heavy,
                             ),
                           ),
                         ),
@@ -339,6 +377,7 @@ class _CalendarCard extends StatelessWidget {
                       d,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                   ),
@@ -377,6 +416,7 @@ class _CalendarCard extends StatelessWidget {
                     TextSpan(
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                       children: [
                         TextSpan(text: '$label '),
@@ -384,7 +424,7 @@ class _CalendarCard extends StatelessWidget {
                           text: '$days',
                           style: const TextStyle(
                             color: AppColors.textPrimary,
-                            fontWeight: AppFontWeight.bold,
+                            fontWeight: AppFontWeight.heavy,
                           ),
                         ),
                       ],
@@ -422,6 +462,7 @@ class _DayCell extends StatelessWidget {
             color: kind == null
                 ? AppColors.textTertiary
                 : AppColors.textPrimary,
+            fontWeight: AppFontWeight.semibold,
           ),
         ),
         const SizedBox(height: 2),

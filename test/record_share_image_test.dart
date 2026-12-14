@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 기록 탭 공유 이미지: 담는 것, 크기, PNG 로 찍기.
 
+/// 이미지 아래 이름 줄: 앱 이름 + 설명.
+const _footer = '$appName $appTagline';
+
 /// 2026년 8월(6주짜리 달). 1~[days]일을 달성·근접·기록만으로 돌려 가며 기록했다.
 MonthRecordSummary _august(int days) => MonthRecordSummary.of(
   DateTime(2026, 8),
@@ -78,7 +81,7 @@ void main() {
         );
         // 글자가 두 배로 커졌다면 한 줄 높이가 글자 크기의 두 배를 넘는다.
         expect(
-          tester.getSize(find.text(appName)).height,
+          tester.getSize(find.text(_footer, findRichText: true)).height,
           lessThan(AppFontSize.small * 2),
         );
       });
@@ -94,7 +97,7 @@ void main() {
     expect(find.text('근접 11', findRichText: true), findsOneWidget);
     expect(find.text('기록만 10', findRichText: true), findsOneWidget);
     expect(find.text('8월도 잘 탔다!'), findsOneWidget);
-    expect(find.text(appName), findsOneWidget);
+    expect(find.text(_footer, findRichText: true), findsOneWidget);
     expect(find.byType(FlameMascot), findsOneWidget);
     // 요일 줄은 일요일부터.
     expect(
@@ -144,7 +147,7 @@ void main() {
     expect(find.text('8월도 잘 탔다!'), findsNothing);
     expect(find.text('2026년 8월'), findsOneWidget);
     expect(find.text('기록한 날 31일', findRichText: true), findsOneWidget);
-    expect(find.text(appName), findsOneWidget);
+    expect(find.text(_footer, findRichText: true), findsOneWidget);
   });
 
   testWidgets('스토리용: 내용이 위아래 안전 영역 안에 든다', (tester) async {
@@ -153,21 +156,51 @@ void main() {
     // 화면에는 절반으로 줄어 있다.
     const inset = AppSizes.shareStorySafeInset / 2;
     final mascot = tester.getRect(find.byType(FlameMascot));
-    final name = tester.getRect(find.text(appName));
+    final name = tester.getRect(find.text(_footer, findRichText: true));
     expect(mascot.top, greaterThanOrEqualTo(image.top + inset - 0.01));
     expect(name.bottom, lessThanOrEqualTo(image.bottom - inset + 0.01));
   });
 
-  testWidgets('스토리용: 말풍선은 불꽃이 얼굴(눈높이) 옆에 온다', (tester) async {
+  testWidgets('스토리용: 말풍선 아래끝은 몸통 아래끝에 맞고 꼬리는 몸통 바로 옆·눈 근처다', (tester) async {
     await tester.pumpWidget(_app(_august(31), RecordShareShape.story));
     final mascot = tester.getRect(find.byType(FlameMascot));
-    final bubble = tester.getRect(find.text('8월도 잘 탔다!'));
-    // growing 불꽃이의 눈은 그림 상자(136×120)에서 y 88.21 이다.
+    final bubble = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('8월도 잘 탔다!'),
+            matching: find.byType(CustomPaint),
+          )
+          .first,
+    );
+    // growing 불꽃이 그림 상자(136×120)에서 몸통은 y 116 까지, x 104.75 까지다.
+    final bodyBottom = mascot.top + mascot.height * 116 / 120;
+    final bodyRight = mascot.left + mascot.width * 104.75 / 136;
+    expect(bubble.bottom, moreOrLessEquals(bodyBottom, epsilon: 0.5));
+    // 꼬리(몸통 쪽으로 8 튀어나온다) 끝이 몸통에서 조금(화면 절반 배율로 4/2) 떨어진다.
+    final tailTip = bubble.left - AppSizes.bubbleTailHeight / 2;
+    expect(tailTip - bodyRight, moreOrLessEquals(AppSpacing.xxs / 2, epsilon: 1));
+    // 꼬리(말풍선 가운데)는 눈(y 88.21) 근처를 가리킨다. 글꼴 높이에 따라 조금 다르다.
     final eyeY = mascot.top + mascot.height * 88.21 / 120;
-    expect(bubble.center.dy, moreOrLessEquals(eyeY, epsilon: 0.5));
-    // 상자 가운데(머리 위 불길)보다 아래다.
-    expect(bubble.center.dy, greaterThan(mascot.center.dy));
-    expect(bubble.left, greaterThan(mascot.right));
+    expect(bubble.center.dy, moreOrLessEquals(eyeY, epsilon: 3));
+  });
+
+  testWidgets('게시물용: 불꽃이 몸통이 달 이름 윗부분부터 기록한 날 아래끝까지 온다', (tester) async {
+    await tester.pumpWidget(_app(_august(31), RecordShareShape.post));
+    final mascot = tester.getRect(find.byType(FlameMascot));
+    final title = tester.getRect(find.text('2026년 8월'));
+    final count = tester.getRect(
+      find.text('기록한 날 31일', findRichText: true),
+    );
+    final bodyTop = mascot.top + mascot.height * 29.75 / 120;
+    final bodyBottom = mascot.top + mascot.height * 116 / 120;
+    // 몸통 가운데가 글자 묶음 가운데에 온다.
+    expect(
+      (bodyTop + bodyBottom) / 2,
+      moreOrLessEquals((title.top + count.bottom) / 2, epsilon: 0.5),
+    );
+    // 글자 줄 상자는 글자 모양보다 위아래로 조금 크다(글꼴마다 다르다).
+    expect(bodyTop, moreOrLessEquals(title.top, epsilon: 3));
+    expect(bodyBottom, moreOrLessEquals(count.bottom, epsilon: 3));
   });
 
   testWidgets('읽기 도구에는 이미지 속 글자를 낱낱이 읽히지 않는다', (tester) async {
