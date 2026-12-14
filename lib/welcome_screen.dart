@@ -206,7 +206,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           const SizedBox(height: AppSpacing.sm),
         ],
         FilledButton(
-          style: AppButtonStyles.primaryCta,
+          style: AppButtonStyles.primaryCtaNight,
           onPressed: _loading ? null : _openLogin,
           child: const Text('로그인하기'),
         ),

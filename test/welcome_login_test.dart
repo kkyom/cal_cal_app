@@ -277,6 +277,36 @@ void main() {
       expect(later.bottom, moreOrLessEquals(844 - 34 - AppSpacing.md));
     });
 
+    testWidgets('로그인하기 면은 대시보드 카드 밤색, 꺼지면 다른 주요 버튼처럼 옅은 남색', (tester) async {
+      Material face() => tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(FilledButton),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+
+      await tester.pumpWidget(_app(const WelcomeScreen()));
+      await tester.pumpAndSettle();
+      expect(face().color, AppColors.flameNight);
+      expect(face().textStyle?.color, AppColors.textOnDark);
+      expect(face().textStyle?.fontWeight, AppFontWeight.bold);
+
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: FilledButton(
+              onPressed: null,
+              style: AppButtonStyles.primaryCtaNight,
+              child: const Text('로그인하기'),
+            ),
+          ),
+        ),
+      );
+      expect(face().color, AppColors.brandPrimary40);
+    });
+
     for (final (w, h, scale) in [
       (320.0, 568.0, 1.0),
       (375.0, 667.0, 1.3),
