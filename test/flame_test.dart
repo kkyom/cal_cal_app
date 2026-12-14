@@ -1191,6 +1191,58 @@ void main() {
       });
     }
 
+    testWidgets('오늘은 링, 보고 있는 날은 채운 원으로 따로 보인다', (tester) async {
+      _useNarrowView(tester);
+      Future<void> pump(DateTime selected) => tester.pumpWidget(
+        _app(
+          _screen(
+            WeekFlameStrip(
+              days: sundayWeekOf(DateTime(2026, 12, 11)),
+              today: DateTime(2026, 12, 11),
+              selected: selected,
+              markFor: (_) => FlameMarkKind.empty,
+              streak: 0,
+              onDayTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      final disc = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).color ==
+                AppColors.brandPrimaryTint,
+      );
+      // 일~토 중 [column] 번째 칸이 원 안에 있는지.
+      bool inDisc(int column) => find
+          .ancestor(of: find.byType(FlameMarkRing).at(column), matching: disc)
+          .evaluate()
+          .isNotEmpty;
+      List<bool> rings() => [
+        for (final e in find.byType(FlameMarkRing).evaluate())
+          (e.widget as FlameMarkRing).isToday,
+      ];
+
+      // 오늘(금)에서 수요일로 옮겨 가면 링은 금, 원은 수에 따로 있다.
+      await pump(DateTime(2026, 12, 9));
+      expect(rings(), [false, false, false, false, false, true, false]);
+      expect(disc, findsOneWidget);
+      expect(inDisc(3), isTrue);
+      expect(inDisc(5), isFalse);
+      expect(
+        tester.getSize(disc),
+        const Size.square(AppSizes.weekDaySelectedDisc),
+      );
+      final height = tester.getSize(find.byType(WeekFlameStrip)).height;
+
+      // 오늘을 보면 원 안에 링이 들어가고, 줄 높이는 그대로다.
+      await pump(DateTime(2026, 12, 11));
+      expect(disc, findsOneWidget);
+      expect(inDisc(5), isTrue);
+      expect(tester.getSize(find.byType(WeekFlameStrip)).height, height);
+    });
+
     testWidgets('연속 0일이면 오른쪽을 비우고, 다른 주는 날짜 범위를 보여준다', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(

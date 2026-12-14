@@ -106,6 +106,10 @@ abstract final class AppSizes {
   static const double flameMark = 28;
   static const double flameMarkRing = 34;
 
+  /// 주간 줄에서 보고 있는 날 칸 뒤에 까는 옅은 원(`brandPrimaryTint`)의 지름.
+  /// 오늘 링(34)보다 커서, 같은 날이면 링 바깥으로 3씩 보인다. Figma 변수 없음.
+  static const double weekDaySelectedDisc = 40;
+
   /// 머리줄·범례에 쓰는 작은 Flame Mark.
   static const double flameMarkSmall = 20;
 
