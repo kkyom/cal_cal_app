@@ -1,62 +1,20 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
-import 'nutrition_scan_quota.dart';
 import 'theme/theme.dart';
 
-/// 기록 방법 시트에서 고른 것.
-sealed class RecordMethodChoice {
-  const RecordMethodChoice();
-}
-
-/// "사진으로 기록".
-final class RecordWithPhoto extends RecordMethodChoice {
-  const RecordWithPhoto();
-}
-
-/// "검색해서 기록" → 시트 안에서 고른 식사([mealId])의 검색 화면으로 간다.
-final class RecordWithSearch extends RecordMethodChoice {
-  const RecordWithSearch(this.mealId);
-
-  final String mealId;
-}
-
-/// 하단 메뉴바 가운데 "기록" 칸이 여는 시트. 기록은 [date]의 [meals]에 들어간다.
-/// [quota]가 오면 사진 줄 아래에 남은 무료 인식 횟수를 보여준다(실패하면 숨긴다).
-Future<RecordMethodChoice?> showRecordMethodSheet(
-  BuildContext context, {
-  required DateTime date,
-  required List<MealEntry> meals,
-  Future<NutritionScanQuotaStatus>? quota,
-}) {
-  // 시트가 그려지기 전에 조회가 실패해도 처리되지 않은 오류로 남지 않게 한다.
-  // 실패하면 남은 횟수 줄만 숨긴다.
-  quota?.ignore();
-  return _showSheet<RecordMethodChoice>(
-    context,
-    _RecordSheet(date: date, meals: meals, quota: quota, startWithMeals: false),
-  );
-}
-
-/// 어느 식사에 기록할지 고르는 시트(마이 식단 탭). 고른 식사의 id, 닫으면 null.
+/// 어느 식사에 기록할지 고르는 시트. 기록 버튼 메뉴의 "검색"과 마이 식단
+/// 탭의 기록이 쓴다. 기록은 [date]의 [meals]에 들어간다. 고른 식사의 id, 닫으면 null.
 Future<String?> showMealPickerSheet(
   BuildContext context, {
   required DateTime date,
   required List<MealEntry> meals,
-}) async {
-  final choice = await _showSheet<RecordMethodChoice>(
-    context,
-    _RecordSheet(date: date, meals: meals, startWithMeals: true),
-  );
-  return choice is RecordWithSearch ? choice.mealId : null;
-}
-
-Future<T?> _showSheet<T>(BuildContext context, Widget sheet) {
-  return showModalBottomSheet<T>(
+}) {
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => sheet,
+    builder: (_) => _MealPickerSheet(date: date, meals: meals),
   );
 }
 
@@ -72,32 +30,15 @@ String? recordDateNotice(DateTime date, {DateTime? now}) {
   return '${date.month}월 ${date.day}일(${weekdays[date.weekday - 1]})에 기록돼요';
 }
 
-class _RecordSheet extends StatefulWidget {
-  const _RecordSheet({
-    required this.date,
-    required this.meals,
-    required this.startWithMeals,
-    this.quota,
-  });
+class _MealPickerSheet extends StatelessWidget {
+  const _MealPickerSheet({required this.date, required this.meals});
 
   final DateTime date;
   final List<MealEntry> meals;
-  final Future<NutritionScanQuotaStatus>? quota;
-
-  /// true면 식사 고르기부터(마이 식단). 이때는 뒤로 갈 방법 선택이 없다.
-  final bool startWithMeals;
-
-  @override
-  State<_RecordSheet> createState() => _RecordSheetState();
-}
-
-class _RecordSheetState extends State<_RecordSheet> {
-  late bool _pickingMeal = widget.startWithMeals;
 
   @override
   Widget build(BuildContext context) {
-    final notice = recordDateNotice(widget.date);
-    final canGoBack = _pickingMeal && !widget.startWithMeals;
+    final notice = recordDateNotice(date);
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -129,16 +70,9 @@ class _RecordSheetState extends State<_RecordSheet> {
               const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
-                  if (canGoBack)
-                    IconButton(
-                      onPressed: () => setState(() => _pickingMeal = false),
-                      icon: const Icon(Icons.arrow_back, size: AppSizes.iconNav),
-                      color: AppColors.textSecondary,
-                      tooltip: '뒤로',
-                    ),
                   Expanded(
                     child: Text(
-                      _pickingMeal ? '어느 식사에 기록할까요?' : '어떻게 기록할까요?',
+                      '어느 식사에 기록할까요?',
                       style: AppTextStyles.headline.copyWith(
                         color: AppColors.textStrong,
                       ),
@@ -168,7 +102,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                 child: ListView(
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
-                  children: _pickingMeal ? _mealOptions() : _methodOptions(),
+                  children: _mealOptions(context),
                 ),
               ),
             ],
@@ -178,59 +112,18 @@ class _RecordSheetState extends State<_RecordSheet> {
     );
   }
 
-  List<Widget> _methodOptions() {
-    final quota = widget.quota;
+  List<Widget> _mealOptions(BuildContext context) {
     return [
-      _SheetOption(
-        icon: Icons.photo_camera_outlined,
-        title: '사진으로 기록',
-        subtitle: 'AI가 칼로리 계산',
-        onTap: () => Navigator.pop(context, const RecordWithPhoto()),
-      ),
-      const SizedBox(height: AppSpacing.xs),
-      _SheetOption(
-        icon: Icons.search,
-        title: '검색해서 기록',
-        subtitle: '음식 이름으로 찾기',
-        onTap: () => setState(() => _pickingMeal = true),
-      ),
-      if (quota != null)
-        FutureBuilder<NutritionScanQuotaStatus>(
-          future: quota,
-          builder: (context, snapshot) {
-            final status = snapshot.data;
-            if (status == null) return const SizedBox.shrink();
-            // 문구는 사진 촬영 방법 시트의 남은 횟수 칩(ScanQuotaChip)과 같다.
-            final text = status.isSubscribed
-                ? 'AI 인식 무제한 이용 중'
-                : '오늘 남은 무료 인식 ${status.remaining}/$kFreeDailyScanLimit회';
-            return Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(
-                text,
-                style: AppTextStyles.small.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            );
-          },
-        ),
-    ];
-  }
-
-  List<Widget> _mealOptions() {
-    return [
-      for (var i = 0; i < widget.meals.length; i++) ...[
+      for (var i = 0; i < meals.length; i++) ...[
         if (i > 0) const SizedBox(height: AppSpacing.xs),
         _SheetOption(
           icon: Icons.restaurant,
-          title: widget.meals[i].name,
+          title: meals[i].name,
           // 홈 식사 목록과 같은 표기: 음식이 없는 식사는 "- kcal".
-          subtitle: widget.meals[i].kcal > 0
-              ? '${widget.meals[i].kcal.toStringAsFixed(0)} kcal'
+          subtitle: meals[i].kcal > 0
+              ? '${meals[i].kcal.toStringAsFixed(0)} kcal'
               : '- kcal',
-          onTap: () =>
-              Navigator.pop(context, RecordWithSearch(widget.meals[i].id)),
+          onTap: () => Navigator.pop(context, meals[i].id),
         ),
       ],
     ];

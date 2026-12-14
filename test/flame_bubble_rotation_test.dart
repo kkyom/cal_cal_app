@@ -340,7 +340,7 @@ void main() {
       testWidgets('다른 탭에 갔다가 홈 탭으로 오면 다음 후보', (tester) async {
         await tester.pumpWidget(_app(model));
         expect(_bubble(tester), copies()[0]);
-        await _tapTab(tester, '캘린더');
+        await _tapTab(tester, '기록');
         expect(_bubble(tester), copies()[0]);
         await _tapTab(tester, '홈');
         expect(_bubble(tester), copies()[1]);
@@ -419,7 +419,7 @@ void main() {
         model.state.value = FlameState.reached;
         await tester.pump();
         expect(_bubble(tester), _copies(FlameState.reached)[0]);
-        await _tapTab(tester, '캘린더');
+        await _tapTab(tester, '기록');
         await _tapTab(tester, '홈');
         expect(_bubble(tester), _copies(FlameState.reached)[1]);
       });
@@ -505,7 +505,7 @@ void main() {
         await openAndPump(tester, '확인 창');
         await openAndPump(tester, '취소');
       }
-      await _tapTab(tester, '캘린더');
+      await _tapTab(tester, '기록');
       await _tapTab(tester, '홈');
       expect(_bubble(tester), copies()[1]);
     });

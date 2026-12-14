@@ -15,9 +15,7 @@ class ScanQuotaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = quota.isSubscribed
-        ? 'AI 인식 무제한 이용 중'
-        : '오늘 남은 무료 인식 ${quota.remaining}/$kFreeDailyScanLimit회';
+    final text = scanQuotaLabel(quota);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(

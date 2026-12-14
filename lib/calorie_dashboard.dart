@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
 import 'auth_service.dart';
@@ -14,7 +15,7 @@ import 'firestore_service.dart';
 import 'flame_dashboard.dart';
 import 'flame_status.dart';
 import 'home_tab.dart';
-import 'record_method_sheet.dart';
+import 'meal_picker_sheet.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
@@ -65,7 +66,7 @@ class MacroData {
 // --- 메인 대시보드 페이지 ---
 ///
 /// 하단 메뉴바 셸의 홈 탭. 보고 있는 날짜([selectedDate])는 셸이 갖고 캘린더
-/// 탭과 함께 쓰며, 셸은 [homeController]로 기록 시트 등을 연다. 둘 다 없으면
+/// 탭과 함께 쓰며, 셸은 [homeController]로 기록 동작(사진·검색) 등을 연다. 둘 다 없으면
 /// 혼자서도 동작한다(날짜는 자체 보관).
 class CalorieDashboardPage extends StatefulWidget {
   const CalorieDashboardPage({
@@ -112,7 +113,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   DateTime? _goalDate;
 
   /// 사진 AI 기록 안내 배너를 닫았거나 한 번 써봤는지. true면 배너를 숨긴다
-  /// (사진 기록은 하단 메뉴바의 가운데 "기록" 칸에서 연다).
+  /// (사진 기록은 하단 메뉴바 위 기록 버튼에서 연다).
   bool _photoAiIntroDone = false;
 
   SelectedDateNotifier? _ownDate;
@@ -330,10 +331,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     _showToast('간식 칸을 추가했어요', kind: AppToastKind.success);
   }
 
-  /// 홈의 안내 배너·첫 기록 카드·하단 메뉴바의 기록 시트·홈 화면 위젯에서 여는
+  /// 홈의 안내 배너·첫 기록 카드·기록 버튼 메뉴·홈 화면 위젯에서 여는
   /// 음식 사진 AI 기록. 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을
-  /// 한 번에 추가한다. [quota]는 기록 시트가 이미 조회를 시작한 남은 횟수.
-  Future<void> _openPhotoAi({Future<NutritionScanQuotaStatus>? quota}) async {
+  /// 한 번에 추가한다. [quota]는 기록 버튼 메뉴가 이미 조회를 시작한 남은 횟수.
+  ///
+  /// [source]를 받으면(기록 버튼 메뉴에서 촬영·앨범을 이미 골랐다) 고르는 시트를
+  /// 건너뛴다. 무료 횟수를 다 썼을 때는 시트의 안내를 보여 줘야 하므로 띄운다.
+  Future<void> _openPhotoAi({
+    Future<NutritionScanQuotaStatus>? quota,
+    ImageSource? source,
+  }) async {
     // 남은 횟수를 기다리는 동안은 메뉴바·캘린더를 누를 수 있다. 그 사이 홈의
     // 날짜가 바뀌면 사용자가 고른 날과 다른 날에 기록되지 않도록 멈춘다.
     final date = _selectedDate;
@@ -350,14 +357,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     }
     if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
 
-    final source = await showFoodPhotoSourceSheet(context, status);
-    if (source == null || !mounted) return;
+    final picked = (source != null && !status.isExhausted)
+        ? source
+        : await showFoodPhotoSourceSheet(context, status);
+    if (picked == null || !mounted) return;
 
     final result = await Navigator.push<FoodPhotoLogResult>(
       context,
       MaterialPageRoute(
         builder: (_) => FoodPhotoAnalysisScreen(
-          initialSource: source,
+          initialSource: picked,
           meals: List.of(_meals),
         ),
       ),
@@ -482,32 +491,29 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   // --- 셸(하단 메뉴바)이 시키는 일. 기록은 모두 지금 보고 있는 날짜에 들어간다. ---
 
   @override
-  Future<void> openRecordSheet() async {
+  Future<void> openPhotoRecord({
+    ImageSource? source,
+    Future<NutritionScanQuotaStatus>? quota,
+  }) =>
+      _openPhotoAi(quota: quota, source: source);
+
+  @override
+  Future<void> openSearchRecord() async {
     final date = _selectedDate;
-    final quota = fetchNutritionScanQuotaStatus();
-    final choice = await showRecordMethodSheet(
+    final mealId = await showMealPickerSheet(
       context,
       date: date,
       meals: List.of(_meals),
-      quota: quota,
     );
-    if (!mounted || choice == null) return;
+    if (!mounted || mealId == null) return;
     if (!_isSameCalendarDay(_selectedDate, date)) return;
-    switch (choice) {
-      case RecordWithPhoto():
-        await _openPhotoAi(quota: quota);
-      case RecordWithSearch(:final mealId):
-        final index = _meals.indexWhere((m) => m.id == mealId);
-        if (index < 0) {
-          _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
-          return;
-        }
-        await _openFoodSearch(index);
+    final index = _meals.indexWhere((m) => m.id == mealId);
+    if (index < 0) {
+      _showToast('기록할 식사를 찾지 못했어요', kind: AppToastKind.error);
+      return;
     }
+    await _openFoodSearch(index);
   }
-
-  @override
-  Future<void> openPhotoRecord() => _openPhotoAi();
 
   @override
   Future<void> recordFood(FoodRecord record, {required String method}) async {
@@ -870,7 +876,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
             Expanded(
               child: SingleChildScrollView(
                 controller: _scroll,
-                // 셸 안에서는 하단 메뉴바가 안전 영역을 맡아 padding.bottom 이 0 이다.
+                // 셸 안에서는 padding.bottom 이 내용 위에 뜬 하단 메뉴바와 기록
+                // 버튼의 높이다. 그만큼 띄워야 마지막 줄이 버튼 위로 올라온다.
                 padding: EdgeInsets.fromLTRB(
                   20,
                   AppSpacing.xxs,
@@ -1315,7 +1322,7 @@ class _BackupBanner extends StatelessWidget {
 
 // --- 사진 AI 기록 안내 배너 ---
 /// 처음 쓰는 사람에게 사진 AI 기록을 알려주는 배너. 닫거나 한 번 쓰면
-/// 사라지고, 그 뒤로는 하단 메뉴바의 가운데 "기록"으로 같은 기능을 연다.
+/// 사라지고, 그 뒤로는 하단 메뉴바 위 기록 버튼으로 같은 기능을 연다.
 /// 바로 위 밤색 카드와 남색 면이 겹치지 않도록 흰 면에 옅은 네이비 아이콘을 둔다.
 class _PhotoAiBanner extends StatelessWidget {
   final VoidCallback onTap;

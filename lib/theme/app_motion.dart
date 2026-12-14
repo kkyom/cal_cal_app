@@ -1,9 +1,23 @@
 import 'package:flutter/animation.dart';
 
-/// 움직임 토큰. 기록 직후 연출(`lib/record_reveal.dart`)의 시간표와 곡선이다.
-/// 시점은 홈이 보인 순간(0)부터 잰다. 화면 코드에 시간·곡선 숫자를 쓰지 않고
-/// 이 값을 쓴다. 끝나지 않는 애니메이션은 두지 않는다.
+/// 움직임 토큰. 기록 직후 연출(`lib/record_reveal.dart`)의 시간표와 곡선, 그리고
+/// 기록 버튼 메뉴가 펼쳐지는 움직임이다. 연출의 시점은 홈이 보인 순간(0)부터
+/// 잰다. 화면 코드에 시간·곡선 숫자를 쓰지 않고 이 값을 쓴다. 끝나지 않는
+/// 애니메이션은 두지 않는다.
 abstract final class AppMotion {
+  // --- 기록 버튼 메뉴(`lib/widgets/record_menu.dart`) ---
+
+  /// 기록 버튼(+)을 누른 뒤 선택지가 모두 올라오기까지. 접을 때도 같고, 그동안
+  /// + 가 × 로 돈다. Figma 변수 없음.
+  static const Duration recordMenu = Duration(milliseconds: 220);
+
+  /// 위 길이 중 선택지들이 차례로 출발하는 데 쓰는 몫(0~1). 버튼에 가까운 것이
+  /// 먼저 출발한다. Figma 변수 없음.
+  static const double recordMenuStagger = 0.3;
+
+  /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
+  static const double recordMenuRise = 12;
+
   // --- 전체 연출 시간표 ---
 
   /// 0~300: 검색·사진 화면이 닫히는 전환 동안 이전 값을 그대로 둔다. Figma 변수 없음.

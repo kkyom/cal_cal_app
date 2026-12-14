@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // import 'package:google_mobile_ads/google_mobile_ads.dart'; // 광고 비활성화
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'connectivity_gate.dart';
@@ -30,6 +31,9 @@ import 'widgets/widgets.dart';
 const String _kakaoNativeAppKey = '17063e7f664a6383c35a1430254f91e2';
 
 void main() async {
+  // 쓰지 않는 굵기의 Lucide 글꼴까지 통째로 묶이지 않게 한다(패키지 안내).
+  // 실행 중에는 아무 일도 하지 않는다.
+  LucideIcons.forceCompileTimeTreeShaking();
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // 디버그 빌드는 debug provider(콘솔에 디버그 토큰 등록 필요)를 쓰고,

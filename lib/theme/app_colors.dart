@@ -149,6 +149,12 @@ abstract final class AppColors {
   /// `flame/ink` 불꽃이 얼굴(눈·입)과 깃발 칸.
   static const Color flameInk = Color(0xFF2A2550);
 
+  /// 하단 메뉴바 위 기록 버튼(주황 원)의 면과 + 아이콘. 불꽃이와 어울리도록
+  /// 몸 색·잉크색과 같은 값을 쓴다(대비 약 7.5:1. 주황 위 흰색은 약 1.9:1이라
+  /// 쓰지 않는다). 이 버튼에만 쓴다. Figma 12절 D(177:3772).
+  static const Color recordButton = flameBody;
+  static const Color onRecordButton = flameInk;
+
   /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
   static const Color flameProp = Color(0xFFFFFFFF);
 
@@ -202,7 +208,7 @@ abstract final class AppColors {
   /// 아주 옅은 테두리·손잡이(검정 12%). Figma 변수 없음.
   static const Color borderFaint = Color(0x1F000000);
 
-  /// `v2/divider` 하단 메뉴바 윗선처럼 면과 면을 가르는 1px 선.
+  /// `v2/divider` 하단 메뉴바 테두리·홈 날짜 줄 밑선처럼 면과 면을 가르는 1px 선.
   static const Color divider = Color(0xFFE3E7ED);
 
   /// 어두운 면 위 구분선(흰색 24%). Figma 변수 없음.
@@ -220,6 +226,11 @@ abstract final class AppColors {
 
   /// 처리 중 화면을 덮는 막(검정 20%).
   static const Color scrimLight = Color(0x33000000);
+
+  /// 기록 버튼 메뉴가 펼쳐졌을 때 내용을 가리는 밝은 덮개(`bgApp` 90%). 흰 선택지가
+  /// 테두리와 옅은 그림자로 떠 보이게, 어둡게 하지 않고 내용만 흐리게 물린다.
+  /// Figma 변수 없음.
+  static const Color scrimMenu = Color(0xE6F5F7FB);
 
   /// 오프라인·업데이트 안내의 큰 아이콘(브랜드 85%).
   static const Color brandPrimary85 = Color(0xD9525D8B);

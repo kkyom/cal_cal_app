@@ -50,13 +50,18 @@ abstract final class AppSizes {
   /// 토스트 최소 높이. Figma Toast.
   static const double toastMinHeight = 52;
 
-  /// 하단 메뉴바 칸의 최소 높이(안전 영역·윗선 제외). Figma Tab Item.
+  /// 하단 메뉴바(내용 위에 뜬 알약) 칸의 최소 높이. 선택한 칸은 이 크기의
+  /// 알약이 아이콘과 글자를 함께 감싼다. 바는 여기에 안쪽 여백 4씩을 더한 64다.
   /// 글자를 키우면 레이블 높이만큼 늘어난다(`AppTabBar.heightFor`).
-  static const double tabBarItemMinHeight = 64;
+  /// Figma 12절 D(177:3772).
+  static const double tabBarItemMinHeight = 56;
 
-  /// 하단 메뉴바 칸의 알약(선택 표시·가운데 기록 칸) 크기. Figma Tab Item Indicator.
-  static const double tabIndicatorWidth = 56;
-  static const double tabIndicatorHeight = 32;
+  /// 하단 메뉴바 위에 뜬 기록 버튼(원)의 지름.
+  static const double recordButton = 56;
+
+  /// 기록 버튼 메뉴(`RecordMenu`) 선택지 한 줄의 최소 높이와 그 안 아이콘 원의 지름.
+  static const double recordMenuItemMinHeight = 56;
+  static const double recordMenuIcon = 40;
 
   /// 기록 방법 시트의 선택지 한 줄 최소 높이. Figma Sheet Option v2.
   static const double sheetOptionMinHeight = 76;
@@ -114,6 +119,6 @@ abstract final class AppSizes {
   static const double iconMd = 22;
   static const double iconLg = 26;
 
-  /// 24 — 하단 메뉴바·기록 시트처럼 Material 기본 크기 아이콘.
+  /// 24 — 하단 메뉴바·식사 고르기 시트의 기본 크기 아이콘.
   static const double iconNav = 24;
 }

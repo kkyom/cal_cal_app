@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'analytics_service.dart';
 import 'calendar_tab_screen.dart';
@@ -9,11 +11,13 @@ import 'firestore_service.dart';
 import 'food_search_warmup.dart';
 import 'home_tab.dart';
 import 'home_widget_service.dart';
+import 'meal_picker_sheet.dart';
 import 'my_diet_screen.dart';
+import 'nutrition_scan_quota.dart';
 import 'settings_screen.dart';
 import 'widgets/widgets.dart';
 
-/// 하단 메뉴바로 오가는 화면. 가운데 "기록" 칸은 화면이 아니라 시트라 없다.
+/// 하단 메뉴바로 오가는 화면. 메뉴바 위 기록 버튼(+)은 화면이 아니라 메뉴라 없다.
 enum MainTab { home, calendar, myDiet, settings }
 
 /// 탭 화면을 만들 때 셸이 넘기는 것.
@@ -84,6 +88,7 @@ class MainTabShell extends StatefulWidget {
     this.tabBuilder = buildMainTab,
     this.widgetActions,
     this.takeInitialWidgetAction,
+    this.fetchScanQuota,
   });
 
   final MainTabBuilder tabBuilder;
@@ -94,27 +99,39 @@ class MainTabShell extends StatefulWidget {
   /// 위젯이 앱을 처음 띄웠을 때의 동작(기본: [HomeWidgetService.takeInitialAction]).
   final Future<HomeWidgetAction?> Function()? takeInitialWidgetAction;
 
+  /// 남은 사진 인식 횟수 조회(기본: [fetchNutritionScanQuotaStatus]). 기록 버튼
+  /// 메뉴를 펼칠 때 부른다. 테스트에서 바꿔 넣는다.
+  final Future<NutritionScanQuotaStatus> Function()? fetchScanQuota;
+
   @override
   State<MainTabShell> createState() => MainTabShellState();
 }
 
 class MainTabShellState extends State<MainTabShell> {
+  /// 메뉴바 칸. 순서는 [MainTab] 과 같다(칸 번호 = `MainTab.index`).
+  /// 달력 탭의 칸 이름은 "기록"이다(지난 기록을 날짜별로 보는 곳).
   static const List<AppTabBarItem> _items = [
-    AppTabBarItem(icon: Icons.home_outlined, label: '홈'),
-    AppTabBarItem(icon: Icons.calendar_month_outlined, label: '캘린더'),
-    AppTabBarItem(icon: Icons.add, label: '기록', isAction: true),
-    AppTabBarItem(icon: Icons.star_border, label: '마이 식단'),
-    AppTabBarItem(icon: Icons.settings_outlined, label: '설정'),
+    AppTabBarItem(icon: LucideIcons.house, label: '홈'),
+    AppTabBarItem(icon: LucideIcons.calendar, label: '기록'),
+    AppTabBarItem(icon: LucideIcons.star, label: '마이 식단'),
+    AppTabBarItem(icon: LucideIcons.settings, label: '설정'),
   ];
 
-  /// 메뉴바 칸 번호 → 탭. null 은 가운데 "기록"(시트).
-  static const List<MainTab?> _tabOfItem = [
-    MainTab.home,
-    MainTab.calendar,
-    null,
-    MainTab.myDiet,
-    MainTab.settings,
-  ];
+  /// 기록 버튼(+)의 이름. 칸 이름 "기록"과 헷갈리지 않게 동작을 적는다.
+  /// 메뉴가 펼쳐져 있으면 같은 버튼이 닫는 버튼(×)이 된다.
+  static const String _recordLabel = '기록 추가';
+  static const String _recordCloseLabel = '닫기';
+
+  /// 기록 버튼 메뉴가 펼쳐져 있는지.
+  bool _recordMenuOpen = false;
+
+  /// 메뉴를 펼칠 때 조회를 시작한 남은 사진 인식 횟수. 메뉴에 한 줄로 보여 주고,
+  /// 사진을 고르면 홈에 그대로 넘겨 다시 조회하지 않는다.
+  Future<NutritionScanQuotaStatus>? _recordQuota;
+
+  /// 마지막으로 받은 남은 횟수. 메뉴를 펼치는 순간에는 이 값을 바로 보이고, 새
+  /// 조회가 끝나면 바꾼다(조회는 서버를 다녀와서 메뉴가 뜬 뒤에야 끝난다).
+  NutritionScanQuotaStatus? _lastQuota;
 
   MainTab _tab = MainTab.home;
   final Set<MainTab> _opened = {MainTab.home};
@@ -154,6 +171,8 @@ class MainTabShellState extends State<MainTabShell> {
       final action = await take();
       if (action != null && mounted) _handleWidgetAction(action);
     });
+    // 기록 메뉴를 처음 펼칠 때도 남은 횟수가 선택지와 함께 뜨도록 미리 받아 둔다.
+    _fetchQuota();
   }
 
   @override
@@ -175,13 +194,92 @@ class MainTabShellState extends State<MainTabShell> {
     });
   }
 
-  void _onItemTap(int index) {
-    final tab = _tabOfItem[index];
-    if (tab == null) {
-      // 화면을 바꾸지 않고 지금 탭 위에 시트만 연다. 기록은 홈의 날짜에 들어간다.
-      unawaited(_home.actions?.openRecordSheet());
+  /// 기록 버튼(+): 화면을 바꾸지 않고 지금 탭 위에 메뉴를 펼치거나 접는다.
+  void _toggleRecordMenu() {
+    if (_recordMenuOpen) {
+      _closeRecordMenu();
       return;
     }
+    setState(() {
+      _recordMenuOpen = true;
+      _recordQuota = _fetchQuota();
+    });
+  }
+
+  /// 남은 사진 인식 횟수를 조회하고 받은 값을 [_lastQuota] 에 남긴다.
+  Future<NutritionScanQuotaStatus> _fetchQuota() {
+    final quota = (widget.fetchScanQuota ?? fetchNutritionScanQuotaStatus)();
+    // 조회가 실패해도 처리되지 않은 오류로 남지 않게 한다. 실패하면 남은 횟수
+    // 줄은 마지막 값(없으면 숨김)으로 두고, 사진 기록은 홈이 기본값으로 이어 간다.
+    quota.then((status) => _lastQuota = status).ignore();
+    return quota;
+  }
+
+  void _closeRecordMenu() {
+    if (!_recordMenuOpen) return;
+    setState(() => _recordMenuOpen = false);
+  }
+
+  /// 메뉴에서 하나를 골랐다. 메뉴를 접고 홈에 시킨다. 기록은 홈의 날짜에 들어간다.
+  void _pickRecord(Future<void> Function(HomeTabActions home) run) {
+    _closeRecordMenu();
+    final home = _home.actions;
+    if (home != null) unawaited(run(home));
+  }
+
+  List<RecordMenuItem> _recordMenuItems() => [
+        RecordMenuItem(
+          icon: LucideIcons.search,
+          label: '검색',
+          onTap: () => _pickRecord((home) => home.openSearchRecord()),
+        ),
+        RecordMenuItem(
+          icon: LucideIcons.image,
+          label: '앨범에서 선택',
+          onTap: () => _pickRecord(
+            (home) => home.openPhotoRecord(
+              source: ImageSource.gallery,
+              quota: _recordQuota,
+            ),
+          ),
+        ),
+        // 가장 자주 쓰는 것을 버튼 바로 위(엄지에 가까운 자리)에 둔다.
+        RecordMenuItem(
+          icon: LucideIcons.camera,
+          label: '사진 촬영',
+          onTap: () => _pickRecord(
+            (home) => home.openPhotoRecord(
+              source: ImageSource.camera,
+              quota: _recordQuota,
+            ),
+          ),
+        ),
+      ];
+
+  /// 메뉴 위 안내 줄: 오늘이 아니면 기록될 날짜, 조회가 끝나면 남은 사진 인식 횟수.
+  List<Widget> _recordMenuNotices() => [
+        ValueListenableBuilder<DateTime>(
+          valueListenable: _date,
+          builder: (context, date, _) {
+            final notice = recordDateNotice(date);
+            if (notice == null) return const SizedBox.shrink();
+            return RecordMenuNotice(notice, strong: true);
+          },
+        ),
+        FutureBuilder<NutritionScanQuotaStatus>(
+          future: _recordQuota,
+          builder: (context, snapshot) {
+            final status = snapshot.data ?? _lastQuota;
+            if (status == null) return const SizedBox.shrink();
+            return RecordMenuNotice(scanQuotaLabel(status));
+          },
+        ),
+      ];
+
+  void _onItemTap(int index) {
+    // 메뉴가 펼쳐진 채 칸을 누르면 메뉴를 접고 그 칸으로 간다.
+    _closeRecordMenu();
+    final tab = MainTab.values[index];
     if (tab == _tab) {
       // 지금 탭을 다시 누르면 맨 위로(제목 줄이 다시 보인다). 홈은 오늘로도 간다.
       if (tab == MainTab.home) {
@@ -227,6 +325,7 @@ class MainTabShellState extends State<MainTabShell> {
     );
     if (!mounted) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
+    _closeRecordMenu();
     _date.goToToday();
     _selectTab(MainTab.home);
     if (action == HomeWidgetAction.openPhoto) {
@@ -238,34 +337,61 @@ class MainTabShellState extends State<MainTabShell> {
   Widget build(BuildContext context) {
     final barHeight = AppTabBar.heightFor(MediaQuery.textScalerOf(context));
     return PopScope(
-      // 홈이 아닌 탭에서 뒤로 가기는 홈으로, 홈에서는 앱을 나간다.
-      canPop: _tab == MainTab.home,
+      // 뒤로 가기: 기록 메뉴가 펼쳐져 있으면 접고, 홈이 아닌 탭에서는 홈으로,
+      // 홈에서는 앱을 나간다.
+      canPop: _tab == MainTab.home && !_recordMenuOpen,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _selectTab(MainTab.home);
+        if (didPop) return;
+        if (_recordMenuOpen) {
+          _closeRecordMenu();
+        } else {
+          _selectTab(MainTab.home);
+        }
       },
       child: Scaffold(
-        body: AppToastScope(
-          bottomInset: barHeight,
-          child: IndexedStack(
-            index: _tab.index,
-            children: [
-              for (final tab in MainTab.values)
-                _opened.contains(tab)
-                    ? TickerMode(
-                        enabled: tab == _tab,
-                        child: KeyedSubtree(
-                          key: ValueKey(tab),
-                          child: _buildTab(context, tab),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-            ],
-          ),
+        // 메뉴바가 내용 위에 뜬다: 본문을 바 밑까지 잇고, 바 높이는 본문의 아래
+        // 안전 영역(MediaQuery.padding.bottom)으로 내려간다.
+        extendBody: true,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            AppToastScope(
+              bottomInset: barHeight,
+              child: IndexedStack(
+                index: _tab.index,
+                children: [
+                  for (final tab in MainTab.values)
+                    _opened.contains(tab)
+                        ? TickerMode(
+                            enabled: tab == _tab,
+                            child: KeyedSubtree(
+                              key: ValueKey(tab),
+                              child: _buildTab(context, tab),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                ],
+              ),
+            ),
+            // 기록 버튼 메뉴. 덮개가 탭 내용을 가리고, 하단 메뉴바와 기록 버튼은
+            // (Scaffold 가 본문 위에 그려) 그대로 남는다.
+            Positioned.fill(
+              child: RecordMenu(
+                open: _recordMenuOpen,
+                items: _recordMenuItems(),
+                notices: _recordMenuNotices(),
+                onDismiss: _closeRecordMenu,
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: AppTabBar(
           items: _items,
-          selectedIndex: _tabOfItem.indexOf(_tab),
+          selectedIndex: _tab.index,
           onTap: _onItemTap,
+          onRecord: _toggleRecordMenu,
+          recordLabel: _recordMenuOpen ? _recordCloseLabel : _recordLabel,
+          recordOpen: _recordMenuOpen,
         ),
       ),
     );

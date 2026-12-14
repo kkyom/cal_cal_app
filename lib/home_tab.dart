@@ -1,7 +1,9 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import 'models.dart';
+import 'nutrition_scan_quota.dart';
 
 /// 홈(대시보드)에서 보고 있는 날짜. 하단 메뉴바 셸이 갖고 홈·캘린더 탭이 함께 쓴다.
 ///
@@ -21,11 +23,19 @@ class SelectedDateNotifier extends ValueNotifier<DateTime> {
 /// 셸이 홈 탭에 시키는 일. 대시보드 State 가 구현해 [HomeTabController]에 붙인다.
 /// 기록은 모두 홈이 보고 있는 날짜에 들어간다.
 abstract interface class HomeTabActions {
-  /// 가운데 "기록" 칸: 기록 방법 시트를 연다.
-  Future<void> openRecordSheet();
+  /// 사진으로 기록한다.
+  ///
+  /// - 기록 버튼 메뉴의 "사진 촬영"·"앨범에서 선택": 고른 [source]로 바로 간다.
+  ///   메뉴가 미리 조회해 둔 남은 인식 횟수([quota])를 넘겨 다시 조회하지 않는다.
+  ///   무료 횟수를 다 썼으면 [source]가 있어도 안내 시트가 뜬다.
+  /// - 홈 화면 위젯의 사진 버튼: [source] 없이 부르면 촬영·앨범을 고르는 시트부터다.
+  Future<void> openPhotoRecord({
+    ImageSource? source,
+    Future<NutritionScanQuotaStatus>? quota,
+  });
 
-  /// 홈 화면 위젯의 사진 버튼: 사진으로 기록을 바로 시작한다.
-  Future<void> openPhotoRecord();
+  /// 기록 버튼 메뉴의 "검색": 식사를 고르게 한 뒤 그 식사의 검색 화면을 연다.
+  Future<void> openSearchRecord();
 
   /// 마이 식단 탭에서 고른 음식을 식사를 골라 기록한다.
   Future<void> recordFood(FoodRecord record, {required String method});
