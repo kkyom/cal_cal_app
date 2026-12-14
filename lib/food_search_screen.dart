@@ -1070,6 +1070,16 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
 
   bool get _hasFieldFocus => _focusNodes.any((n) => n.hasFocus);
 
+  /// "기록 완료"를 눌렀는데 입력이 모자라거나 틀렸을 때 버튼 위에 보이는 문구.
+  /// 고치기 시작하면 지운다.
+  String? _error;
+
+  /// [_error]를 띄운 때의 입력값. 컨트롤러는 커서만 움직여도 알리므로(틀린
+  /// 칸으로 옮겨 줄 때도) 글자가 실제로 바뀌었는지는 이 값과 견줘서 안다.
+  String _inputAtError = '';
+
+  String get _inputSnapshot => _controllers.map((c) => c.text).join('\n');
+
   @override
   void initState() {
     super.initState();
@@ -1090,6 +1100,33 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
     for (final node in _focusNodes) {
       node.addListener(_onFocusChanged);
     }
+    for (final ctrl in _controllers) {
+      ctrl.addListener(_clearError);
+    }
+  }
+
+  List<TextEditingController> get _controllers => [
+    _nameCtrl,
+    _amountCtrl,
+    _carbCtrl,
+    _proteinCtrl,
+    _fatCtrl,
+    _fiberCtrl,
+  ];
+
+  void _clearError() {
+    if (_error == null || !mounted) return;
+    if (_inputSnapshot == _inputAtError) return;
+    setState(() => _error = null);
+  }
+
+  /// 틀린 곳을 알리고 그 칸으로 옮겨 준다.
+  void _reject(String message, FocusNode field) {
+    setState(() {
+      _error = message;
+      _inputAtError = _inputSnapshot;
+    });
+    field.requestFocus();
   }
 
   void _onFocusChanged() {
@@ -1125,13 +1162,31 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
     final fat = widget.tryParseGram(_fatCtrl.text);
     final fiber = widget.tryParseGram(_fiberCtrl.text);
 
-    if (name.isEmpty) return;
-    if (amount == null || amount <= 0) return;
-    if (carb == null || protein == null || fat == null || fiber == null) {
-      return;
+    // 예전에는 여기서 말없이 돌아가 버튼이 안 눌린 것처럼 보였다.
+    if (name.isEmpty) {
+      return _reject('음식명을 입력해 주세요', _nameFocus);
     }
-    if ((carb + protein + fat) <= 0) return;
-    if (fiber > carb) return;
+    if (amount == null || amount <= 0) {
+      return _reject('먹은 양을 숫자로 입력해 주세요', _amountFocus);
+    }
+    if (carb == null) {
+      return _reject('탄수화물은 숫자로 입력해 주세요', _carbFocus);
+    }
+    if (protein == null) {
+      return _reject('단백질은 숫자로 입력해 주세요', _proteinFocus);
+    }
+    if (fat == null) {
+      return _reject('지방은 숫자로 입력해 주세요', _fatFocus);
+    }
+    if (fiber == null) {
+      return _reject('식이섬유는 숫자로 입력해 주세요', _fiberFocus);
+    }
+    if ((carb + protein + fat) <= 0) {
+      return _reject('탄수화물·단백질·지방 중 하나는 입력해 주세요', _carbFocus);
+    }
+    if (fiber > carb) {
+      return _reject('식이섬유는 탄수화물보다 많을 수 없어요', _fiberFocus);
+    }
 
     FocusScope.of(context).unfocus();
     Navigator.pop(
@@ -1296,6 +1351,20 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submit(),
               ),
+              if (_error case final error?) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    keepAll(error),
+                    semanticsLabel: error,
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textDanger,
+                      fontWeight: AppFontWeight.semibold,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               SizedBox(
                 width: double.infinity,
