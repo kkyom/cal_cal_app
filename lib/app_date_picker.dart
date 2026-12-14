@@ -285,26 +285,35 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
       children: [
         Row(
           children: [
-            // 360폭에서 글자를 키우면 이전/다음 버튼과 겹치므로 월 이름만 줄인다.
+            // 월 이름과 [headerTrailing]이 버튼 앞 자리를 나눠 쓴다. 이 자리를
+            // Expanded 로 꽉 채워 버튼이 늘 오른쪽 끝에 붙게 한다(안쪽 줄의 남는
+            // 폭은 둘 사이로 간다). 360폭에서 글자를 키우면 둘 다 줄어든다.
             Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${displayedMonth.year}년 ${displayedMonth.month}월',
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: AppFontSize.title,
-                    fontWeight: AppFontWeight.heavy,
-                    color: AppColors.textPrimary,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${displayedMonth.year}년 ${displayedMonth.month}월',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.heavy,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (widget.headerTrailing case final trailing?) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(child: trailing),
+                  ],
+                ],
               ),
             ),
-            if (widget.headerTrailing case final trailing?) ...[
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(child: trailing),
-            ],
             _NavButton(
               icon: Icons.chevron_left,
               onTap: _page > 0 ? () => _changeMonth(-1) : null,
