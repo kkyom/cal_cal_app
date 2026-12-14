@@ -68,6 +68,7 @@ class AppDialogAction {
     required this.label,
     required this.onPressed,
     this.variant = AppDialogActionVariant.primary,
+    this.busy = false,
   });
 
   final String label;
@@ -75,6 +76,12 @@ class AppDialogAction {
   /// null 이면 비활성(예: 입력이 비었을 때 저장).
   final VoidCallback? onPressed;
   final AppDialogActionVariant variant;
+
+  /// 처리 중(대화창 안에서 저장하는 동안). 누름만 막고 글자·색은 그대로 둔다
+  /// (`AppButtonStyles.primaryCtaBusy`와 같은 까닭: 옅게 바꾸면 "안 눌렸나" 하고
+  /// 다시 누른다). 스피너는 두지 않는다. 처리 중에 창이 닫히지 않게 하는 것
+  /// (취소 버튼도 `busy`, `PopScope`, `barrierDismissible: false`)은 띄운 쪽이 한다.
+  final bool busy;
 }
 
 /// 확인 창의 겉모양. 본문에 입력창이 들어가는 창(이름·닉네임 변경)이나 버튼이
@@ -273,16 +280,19 @@ class _ActionButton extends StatelessWidget {
     };
     // 주 동작의 비활성은 화면 주요 버튼(테마)과 같은 옅은 남색이다. 회색으로 두면
     // 옆의 취소 버튼과 똑같아 보여 어느 쪽이 주 동작인지 사라진다.
-    final (Color disabledBg, Color disabledFg) = switch (action.variant) {
-      AppDialogActionVariant.primary ||
-      AppDialogActionVariant.primaryNight => (
-        AppColors.brandPrimary40,
-        AppColors.textOnDark,
-      ),
-      _ => (AppColors.bgNeutralButton, AppColors.textDisabled),
-    };
+    // 처리 중은 비활성이 아니다: 꺼진 색을 켜진 색과 같게 두어 모양을 유지한다.
+    final (Color disabledBg, Color disabledFg) = action.busy
+        ? (bg, fg)
+        : switch (action.variant) {
+            AppDialogActionVariant.primary ||
+            AppDialogActionVariant.primaryNight => (
+              AppColors.brandPrimary40,
+              AppColors.textOnDark,
+            ),
+            _ => (AppColors.bgNeutralButton, AppColors.textDisabled),
+          };
     return FilledButton(
-      onPressed: action.onPressed,
+      onPressed: action.busy ? null : action.onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: bg,
         foregroundColor: fg,
