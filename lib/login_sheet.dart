@@ -11,12 +11,17 @@ import 'widgets/widgets.dart';
 const String _title = '어떤 계정으로 로그인할까요?';
 const String _message = '쓰던 계정이면 기록을 그대로 불러와요';
 
+/// 로그인 함수. 계정 창에서 돌아온 순간 [onProviderDone]을 부른다.
+typedef _SignIn = Future<void> Function({VoidCallback? onProviderDone});
+
 /// 웰컴 화면의 "로그인하기"가 여는 로그인 시트. 화면을 넘기지 않고 웰컴 위로
 /// 올라와 Google / Apple / Kakao 중 하나로 로그인한다. 처음이면 계정이 새로
 /// 생기고, 쓰던 계정이면 기록을 불러온다.
 ///
-/// 로그인 중에는 뒤로 가기·바깥 누르기로 닫히지 않는다. 성공하면 시트를 걷고
-/// AuthGate가 홈으로 바꾼다.
+/// 로그인 중에는 뒤로 가기·바깥 누르기로 닫히지 않는다. 계정 창에서 돌아오면
+/// 바로 로딩 화면([appLoadingRoute])으로 덮고, 성공하면 시트와 함께 걷는다(그
+/// 밑에서 AuthGate가 홈으로 바꾼다). 실패하면 로딩 화면만 걷어 시트에 오류를
+/// 보인다.
 Future<void> showLoginSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -40,27 +45,50 @@ class _LoginSheetState extends State<_LoginSheet> {
 
   bool get _loading => _pending != null;
 
-  Future<void> _handle(
-    SocialLoginProvider provider,
-    Future<void> Function() signIn,
-  ) async {
+  Future<void> _handle(SocialLoginProvider provider, _SignIn signIn) async {
     if (_loading) return;
     setState(() {
       _pending = provider;
       _error = null;
     });
+    final navigator = Navigator.of(context);
+    final sheet = ModalRoute.of(context);
+    Route<void>? loading;
+    void removeLoading() {
+      final route = loading;
+      if (route != null && route.isActive) navigator.removeRoute(route);
+      loading = null;
+    }
+
     try {
       // 카카오톡처럼 앱 밖으로 나갔다 돌아오는 흐름을 끊지 않는다.
       // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 스피너를 해제한다.
-      await signIn().timeout(const Duration(seconds: 90));
+      await signIn(
+        // 계정 창에서 돌아왔다. 남은 일(Firebase 로그인, 기록 불러오기)은 버튼
+        // 스피너가 아니라 로딩 화면으로 기다린다.
+        onProviderDone: () {
+          if (!mounted || loading != null) return;
+          navigator.push(loading = appLoadingRoute());
+        },
+      ).timeout(const Duration(seconds: 90));
       // 성공 시 AuthGate가 authStateChanges를 통해 홈으로 바꾼다. 이 시트는
-      // 웰컴 화면 위에 떠 있으므로 걷어내야 홈이 보인다.
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      // 웰컴 화면 위에 떠 있으므로 걷어내야 홈이 보인다. 로딩 화면이 덮고 있으면
+      // 시트를 그 밑에서 조용히 빼고 로딩 화면을 걷는다(밑의 게이트가 같은 로딩
+      // 화면이나 홈을 이미 그리고 있다).
+      if (loading != null && sheet != null && sheet.isActive) {
+        navigator.removeRoute(sheet);
+        removeLoading();
+      } else {
+        removeLoading();
+        if (mounted) navigator.popUntil((route) => route.isFirst);
+      }
     } on TimeoutException {
+      removeLoading();
       if (!mounted) return;
       setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해 주세요.');
       debugPrint('로그인 타임아웃');
     } catch (e) {
+      removeLoading();
       if (!mounted) return;
       if (!AuthService.isCanceled(e)) {
         setState(() => _error = '로그인하지 못했어요. 다시 시도해 주세요.');
@@ -73,7 +101,7 @@ class _LoginSheetState extends State<_LoginSheet> {
 
   Future<void> _handleWithConsent(
     SocialLoginProvider provider,
-    Future<void> Function() signIn,
+    _SignIn signIn,
   ) async {
     if (_loading) return;
     final agreed = await showServiceConsentDialog(context);
@@ -85,7 +113,7 @@ class _LoginSheetState extends State<_LoginSheet> {
     await _handle(provider, signIn);
   }
 
-  Widget _button(SocialLoginProvider provider, Future<void> Function() signIn) {
+  Widget _button(SocialLoginProvider provider, _SignIn signIn) {
     return SocialLoginButton(
       provider: provider,
       busy: _pending == provider,

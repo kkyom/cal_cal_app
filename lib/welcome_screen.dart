@@ -67,6 +67,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       _loading = true;
       _error = null;
     });
+    // 버튼 스피너 대신 앱을 켤 때와 같은 로딩 화면으로 기다린다. 로그인이 되면
+    // 밑에서 AuthGate가 이 화면을 홈 준비 화면으로 바꾸므로(이 State 는 사라진다)
+    // Navigator 를 미리 잡아 두고 걷는다.
+    final navigator = Navigator.of(context);
+    final loading = appLoadingRoute();
+    navigator.push(loading);
     try {
       // 동의 전에는 Analytics 수집이 꺼져 있다. 시작 이벤트가 버려지지 않게 먼저 켠다.
       await AnalyticsService.enableCollection();
@@ -78,6 +84,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       if (!mounted) return;
       setState(() => _error = '시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.');
     } finally {
+      if (loading.isActive) navigator.removeRoute(loading);
       if (mounted) setState(() => _loading = false);
     }
   }
