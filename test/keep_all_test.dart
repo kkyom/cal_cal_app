@@ -43,7 +43,7 @@ void main() {
     });
 
     test('보조용언은 본용언과', () {
-      expect(bindsToNextWord('알려', '드려요.'), isTrue);
+      expect(bindsToNextWord('챙겨', '드려요.'), isTrue);
       expect(bindsToNextWord('허용해', '주세요.'), isTrue);
       expect(bindsToNextWord('켜져', '있어요.'), isTrue);
       expect(bindsToNextWord('챙겨', '줄까?'), isTrue);
@@ -67,7 +67,7 @@ void main() {
 
   group('keepAll 결과', () {
     test('붙인 띄어쓰기 뒤에만 U+2060 이 더 붙는다', () {
-      expect(keepAll('알려 드려요'), '알$_j려 $_j드$_j려$_j요');
+      expect(keepAll('챙겨 드려요'), '챙$_j겨 $_j드$_j려$_j요');
       expect(keepAll('다시 입력'), '다$_j시 입$_j력');
     });
 
@@ -110,11 +110,11 @@ void main() {
       expect(_lines(text, 80), after, reason: '붙인 뒤');
     }
 
-    test('알려 / 드려요', () {
+    test('챙겨 / 드려요', () {
       expectLines(
-        '그날 알려 드려요.',
-        ['그날 알려', '드려요.'],
-        ['그날', '알려 드려요.'],
+        '그날 챙겨 드려요.',
+        ['그날 챙겨', '드려요.'],
+        ['그날', '챙겨 드려요.'],
       );
     });
 

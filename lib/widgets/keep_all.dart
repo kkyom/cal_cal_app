@@ -53,7 +53,7 @@ bool bindsToNextWord(String prev, String next) {
   if (_isSingleSyllable(prev)) return true;
   // 의존명사는 앞 말에 붙는다: "먹을 때", "할 줄".
   if (_dependentNouns.contains(next)) return true;
-  // 보조용언은 본용언과 붙인다: "알려 드려요", "허용해 주세요", "켜져 있어요".
+  // 보조용언은 본용언과 붙인다: "챙겨 드려요", "허용해 주세요", "켜져 있어요".
   if (_endsWithConnective(prev) && _startsWithAuxiliary(next)) return true;
   // 숫자와 단위: "1,200 kcal", "3 끼".
   if (_endsWithDigit(prev) && next.characters.length <= 4) return true;
