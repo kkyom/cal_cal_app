@@ -1890,8 +1890,25 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       );
     }
 
+    // 이 화면은 키보드가 올라와도 줄어들지 않아(하단 버튼을 제자리에 두려고)
+    // 목록 끝이 키보드 밑에 깔린다. 키보드만큼 아래 여백을 더해 끝까지 올릴 수
+    // 있게 한다. 키보드가 없으면 홈 표시줄만큼 띄운다.
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom > media.padding.bottom
+        ? media.viewInsets.bottom
+        : media.padding.bottom;
+
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      // 목록을 끌면 키보드를 내린다. 앱 전체의 "빈 곳을 누르면 내리기"는 키보드
+      // 바로 위 띠(다른 화면의 키보드 완료 바 자리)를 건너뛰어, 그 자리에서
+      // 시작한 짧은 스크롤로는 키보드가 내려가지 않았다.
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm + bottomInset,
+      ),
       itemCount: _results.length,
       separatorBuilder: (_, index) => const SizedBox(height: 8),
       itemBuilder: (ctx, index) {
