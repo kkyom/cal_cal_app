@@ -181,7 +181,7 @@ void main() {
     expect(calls, 2);
   });
 
-  testWidgets('만드는 동안에는 버튼이 스피너로 바뀌고 다시 눌리지 않는다', (tester) async {
+  testWidgets('만드는 동안에는 버튼 모양 그대로 다시 눌리지 않는다(스피너 없음)', (tester) async {
     final gate = Completer<bool>();
     var calls = 0;
     await _open(
@@ -194,12 +194,14 @@ void main() {
     await tester.tap(find.text('이미지 공유하기'));
     await tester.pump();
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('이미지 공유하기'), findsNothing);
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('이미지 공유하기'), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNull);
+    // 눌림만 막고 면 색은 그대로다(옅어지지 않는다).
+    expect(button.style, same(AppButtonStyles.primaryCtaBusy));
+    await tester.tap(find.text('이미지 공유하기'));
+    await tester.pump();
     // 처리 중에는 모양도 바꾸지 못한다(찍는 것과 보이는 것이 달라지지 않게).
     await tester.tap(find.text('게시물용'));
     await tester.pump();

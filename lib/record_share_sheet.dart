@@ -45,7 +45,8 @@ String recordShareFileName(MonthRecordSummary summary) {
 /// 기록 탭 "공유하기"를 누르면 뜨는 미리보기 시트(Figma 14절 마, 215:4134).
 ///
 /// 나갈 이미지를 그대로 보여 주고, 모양(스토리용·게시물용)을 고른 뒤 "이미지
-/// 공유하기"를 누르면 그 미리보기를 찍어 [send]로 넘긴다. 내보내면 시트를 닫고,
+/// 공유하기"를 누르면 그 미리보기를 찍어 [send]로 넘긴다. 찍는 동안 버튼은 글자와
+/// 색을 그대로 두고 누름만 막는다(스피너를 쓰지 않는다). 내보내면 시트를 닫고,
 /// 공유 창을 그냥 닫았으면 시트는 남는다. [summary]는 기록한 날이 하루 이상이어야
 /// 한다(빈 달은 호출부가 버튼을 숨긴다).
 Future<void> showRecordShareSheet(
@@ -197,15 +198,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                     ? AppButtonStyles.primaryCtaBusy
                     : AppButtonStyles.primaryCta,
                 onPressed: _busy ? null : _share,
-                child: _busy
-                    ? const SizedBox.square(
-                        dimension: AppSizes.iconMd,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: AppColors.textOnDark,
-                        ),
-                      )
-                    : const Text('이미지 공유하기'),
+                child: const Text('이미지 공유하기'),
               ),
             ),
           ],

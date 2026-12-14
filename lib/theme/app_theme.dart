@@ -118,8 +118,8 @@ abstract final class AppButtonStyles {
   );
 
   /// [primaryCta]의 처리 중 모양. 처리 중은 비활성이 아니다: 눌림은 막되
-  /// (`onPressed: null`) 색은 그대로 두고 버튼 안에 스피너를 둔다. 옅게 바꾸면
-  /// "방금 누른 게 안 먹혔나" 하고 다시 누르게 된다.
+  /// (`onPressed: null`) 색과 글자는 그대로 둔다. 옅게 바꾸면 "방금 누른 게 안
+  /// 먹혔나" 하고 다시 누르게 된다. 스피너는 두지 않는다(11절 "기다림 표시").
   /// `style: busy ? AppButtonStyles.primaryCtaBusy : AppButtonStyles.primaryCta`.
   static final ButtonStyle primaryCtaBusy = primaryCta.copyWith(
     backgroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
