@@ -74,10 +74,14 @@ class CalorieDashboardPage extends StatefulWidget {
     super.key,
     this.selectedDate,
     this.homeController,
+    this.guideTargets,
   });
 
   final SelectedDateNotifier? selectedDate;
   final HomeTabController? homeController;
+
+  /// 불꽃이 안내가 짚을 자리. 셸이 넘기면 주간 줄과 목표 버튼에 키를 단다.
+  final HomeGuideTargets? guideTargets;
 
   @override
   State<CalorieDashboardPage> createState() => _CalorieDashboardPageState();
@@ -332,7 +336,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     _showToast('간식 칸을 추가했어요', kind: AppToastKind.success);
   }
 
-  /// 홈의 안내 배너·첫 기록 카드·기록 버튼 메뉴·홈 화면 위젯에서 여는
+  /// 홈의 안내 배너·기록 버튼 메뉴·홈 화면 위젯에서 여는
   /// 음식 사진 AI 기록. 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을
   /// 한 번에 추가한다. [quota]는 기록 버튼 메뉴가 이미 조회를 시작한 남은 횟수.
   ///
@@ -409,14 +413,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     await _reveal.whenSettled();
     if (!mounted) return;
     await maybeShowReminderPrompt(context);
-  }
-
-  /// 첫 기록 카드의 "검색해서 기록": 지금 시간대에 맞는 끼니의 검색 화면을 연다.
-  void _openFirstRecordSearch() {
-    if (_meals.isEmpty) return;
-    final hour = DateTime.now().hour;
-    final byTime = hour < 11 ? 0 : (hour < 16 ? 1 : 2);
-    unawaited(_openFoodSearch(byTime.clamp(0, _meals.length - 1)));
   }
 
   /// 목표 카드에서 여는 온보딩(목표 설정). 저장이 끝나면 대시보드로 돌아오고,
@@ -549,8 +545,15 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   }
 
   @override
-  void scrollToTop() {
+  Future<void> openGoalSetup() => _openGoalSetup();
+
+  @override
+  void scrollToTop({bool animate = true}) {
     if (!_scroll.hasClients) return;
+    if (!animate) {
+      _scroll.jumpTo(0);
+      return;
+    }
     _scroll.animateTo(
       0,
       duration: const Duration(milliseconds: 300),
@@ -640,6 +643,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   Widget _buildWeekStrip({FlameMarkTransition? markTransition}) {
     final today = DateTime.now();
     return WeekFlameStrip(
+      key: widget.guideTargets?.weekStrip,
       days: sundayWeekOf(_selectedDate),
       today: today,
       selected: _selectedDate,
@@ -776,8 +780,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       fat: totalFat,
       totalKcal: _totalKcal,
     );
-    // 목표도 기록도 없는 첫 진입: 대시보드 카드 자리에 "첫 기록" 카드를 둔다.
-    final showFirstRecord = !_hasGoal && !FirestoreService.hasAnyRecord();
     // 안내 배너는 한 번에 하나만: 사진 AI 배너가 끝난 뒤에 백업 배너를 보여준다.
     final showBackupBanner =
         _photoAiIntroDone &&
@@ -891,22 +893,18 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 목표가 있으면 주간 줄과 카드를 함께 그린다(기록 직후 연출).
-                      if (!showFirstRecord)
-                        if (_hasGoal)
-                          _buildFlameCard(
-                              data, totalCarb, totalProtein, totalFat)
-                        else
-                          _buildWeekStrip(),
+                      // 목표도 기록도 없는 첫 진입도 같은 홈이다(주간 줄 + 목표 없는
+                      // 카드). 처음이면 셸이 그 위에 불꽃이 안내를 띄운다.
+                      if (_hasGoal)
+                        _buildFlameCard(data, totalCarb, totalProtein, totalFat)
+                      else
+                        _buildWeekStrip(),
                       // 시안 79:3248: 주간 줄과 카드 사이 12. 목표일 줄은 목표 수정
                       // 화면으로 옮겼다.
                       if (!_hasGoal) const SizedBox(height: AppSpacing.sm),
-                      if (showFirstRecord)
-                        _FirstRecordCard(
-                          onPhoto: _openPhotoAi,
-                          onSearch: _openFirstRecordSearch,
-                        )
-                      else if (!_hasGoal)
+                      if (!_hasGoal)
                         _NoGoalCard(
+                          buttonKey: widget.guideTargets?.goalButton,
                           headerLabel: _intakeHeaderLabel(),
                           intakeKcal: data.intakeKcal,
                           carbGram: totalCarb,
@@ -915,7 +913,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                           onSetGoal: _openGoalSetup,
                         ),
 
-                      if (!_photoAiIntroDone && !showFirstRecord) ...[
+                      if (!_photoAiIntroDone) ...[
                         const SizedBox(height: 16),
                         _PhotoAiBanner(
                           onTap: _openPhotoAi,
@@ -1051,121 +1049,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   }
 }
 
-// --- 첫 기록 안내 ---
-/// 목표도 기록도 없는 첫 진입에서 대시보드 카드 자리에 두는 안내.
-/// 카드 없이 제목만 두고, 사진·검색 두 가지 시작 방법을 나란히 보여준다.
-class _FirstRecordCard extends StatelessWidget {
-  final VoidCallback onPhoto;
-  final VoidCallback onSearch;
-
-  const _FirstRecordCard({required this.onPhoto, required this.onSearch});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 14),
-        const Text(
-          '오늘 먹은 음식을\n기록해 보세요',
-          style: TextStyle(
-            color: AppColors.textInk,
-            fontSize: AppFontSize.display,
-            height: 1.25,
-            fontWeight: AppFontWeight.heavy,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: _FirstRecordTile(
-                icon: Icons.photo_camera_outlined,
-                label: '사진으로 기록',
-                caption: 'AI가 칼로리 계산',
-                filled: true,
-                onTap: onPhoto,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _FirstRecordTile(
-                icon: Icons.search,
-                label: '검색해서 기록',
-                caption: '음식 이름으로 찾기',
-                filled: false,
-                onTap: onSearch,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-class _FirstRecordTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String caption;
-  final bool filled;
-  final VoidCallback onTap;
-
-  const _FirstRecordTile({
-    required this.icon,
-    required this.label,
-    required this.caption,
-    required this.filled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fg = filled ? AppColors.textOnDark : AppColors.textInk;
-    return Material(
-      color: filled ? AppColors.brandPrimary : AppColors.bgSurface,
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                icon,
-                size: AppSizes.iconLg,
-                color: filled ? AppColors.textOnDark : AppColors.brandPrimary,
-              ),
-              const SizedBox(height: 22),
-              Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: AppFontSize.body,
-                  fontWeight: AppFontWeight.heavy,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                caption,
-                style: TextStyle(
-                  color: fg.withValues(alpha: 0.6),
-                  fontSize: AppFontSize.caption,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // --- 목표 미설정 카드 ---
-/// 기록은 있지만 아직 목표를 정하지 않았을 때의 대시보드 카드.
+/// 아직 목표를 정하지 않았을 때의 대시보드 카드(기록이 없는 첫 진입도 같다).
 /// 목표 대비 달성률 없이 섭취량만 보여주고, 목표 계산(온보딩)을 권한다.
 class _NoGoalCard extends StatelessWidget {
   final String headerLabel;
@@ -1175,7 +1060,11 @@ class _NoGoalCard extends StatelessWidget {
   final double fatGram;
   final VoidCallback onSetGoal;
 
+  /// "내 목표 계산하기" 버튼에 다는 키(불꽃이 안내가 짚는다).
+  final Key? buttonKey;
+
   const _NoGoalCard({
+    this.buttonKey,
     required this.headerLabel,
     required this.intakeKcal,
     required this.carbGram,
@@ -1244,6 +1133,7 @@ class _NoGoalCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           FilledButton(
+            key: buttonKey,
             onPressed: onSetGoal,
             // 밤색 면 위에서 가장 먼저 눈에 띄도록 흰 면 + 밤색 글자로 둔다.
             style: AppButtonStyles.primaryCta.merge(

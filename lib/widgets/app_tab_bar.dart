@@ -33,6 +33,7 @@ class AppTabBar extends StatelessWidget {
     required this.onRecord,
     required this.recordLabel,
     this.recordOpen = false,
+    this.recordButtonKey,
   });
 
   final List<AppTabBarItem> items;
@@ -48,6 +49,9 @@ class AppTabBar extends StatelessWidget {
 
   /// 기록 버튼 메뉴(`RecordMenu`)가 펼쳐져 있는지. 펼쳐지면 + 가 × 로 돈다.
   final bool recordOpen;
+
+  /// 기록 버튼에 다는 키. 불꽃이 안내가 버튼 자리를 읽는다.
+  final Key? recordButtonKey;
 
   static const TextStyle _labelStyle = TextStyle(
     fontSize: AppFontSize.caption,
@@ -114,6 +118,7 @@ class AppTabBar extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerRight,
                   child: _RecordButton(
+                    key: recordButtonKey,
                     label: recordLabel,
                     open: recordOpen,
                     onTap: onRecord,
@@ -224,6 +229,7 @@ class _TabItem extends StatelessWidget {
 /// 바 위에 뜬 주황 원. 화면을 바꾸지 않고 기록 메뉴만 펼치고 접는다.
 class _RecordButton extends StatelessWidget {
   const _RecordButton({
+    super.key,
     required this.label,
     required this.open,
     required this.onTap,

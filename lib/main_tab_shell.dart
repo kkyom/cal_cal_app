@@ -15,6 +15,7 @@ import 'meal_picker_sheet.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'settings_screen.dart';
+import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
 /// 하단 메뉴바로 오가는 화면. 메뉴바 위 기록 버튼(+)은 화면이 아니라 메뉴라 없다.
@@ -26,6 +27,8 @@ class MainShellScope {
     required this.selectedDate,
     required this.home,
     required this.showDayOnHome,
+    required this.guideTargets,
+    required this.replayHomeGuide,
   });
 
   /// 홈과 캘린더가 함께 보는 날짜.
@@ -36,7 +39,19 @@ class MainShellScope {
 
   /// 그 날짜로 바꾸고 홈 탭으로 간다(캘린더에서 날짜를 눌렀을 때).
   final ValueChanged<DateTime> showDayOnHome;
+
+  /// 불꽃이 안내가 짚을 홈 안의 자리. 홈이 주간 줄·목표 버튼에 키를 단다.
+  final HomeGuideTargets guideTargets;
+
+  /// 홈 탭으로 가서 불꽃이 안내를 처음부터 다시 보여 준다(설정의 "다시 보기").
+  final VoidCallback replayHomeGuide;
 }
+
+/// 첫 홈의 불꽃이 안내를 띄울 계정인지: 목표도 기록도 없고 아직 본 적이 없다.
+bool shouldShowHomeGuide() =>
+    !FirestoreService.loadOnboardingCompleted() &&
+    !FirestoreService.hasAnyRecord() &&
+    !FirestoreService.loadHomeGuideSeen();
 
 typedef MainTabBuilder = Widget Function(
   BuildContext context,
@@ -51,6 +66,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
       return CalorieDashboardPage(
         selectedDate: scope.selectedDate,
         homeController: scope.home,
+        guideTargets: scope.guideTargets,
       );
     case MainTab.calendar:
       // 기록이 바뀌면(이 기기·다른 기기) 달성 점을 다시 그린다.
@@ -72,7 +88,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
         },
       );
     case MainTab.settings:
-      return const SettingsScreen();
+      return SettingsScreen(onReplayGuide: scope.replayHomeGuide);
   }
 }
 
@@ -89,6 +105,8 @@ class MainTabShell extends StatefulWidget {
     this.widgetActions,
     this.takeInitialWidgetAction,
     this.fetchScanQuota,
+    this.shouldShowHomeGuide,
+    this.markHomeGuideSeen,
   });
 
   final MainTabBuilder tabBuilder;
@@ -102,6 +120,13 @@ class MainTabShell extends StatefulWidget {
   /// 남은 사진 인식 횟수 조회(기본: [fetchNutritionScanQuotaStatus]). 기록 버튼
   /// 메뉴를 펼칠 때 부른다. 테스트에서 바꿔 넣는다.
   final Future<NutritionScanQuotaStatus> Function()? fetchScanQuota;
+
+  /// 첫 홈의 불꽃이 안내를 띄울지(기본: [shouldShowHomeGuide]). 셸이 처음 그려진
+  /// 뒤 한 번 묻는다. 테스트에서 바꿔 넣는다.
+  final bool Function()? shouldShowHomeGuide;
+
+  /// 안내가 뜬 것을 남긴다(기본: [FirestoreService.markHomeGuideSeen]).
+  final VoidCallback? markHomeGuideSeen;
 
   @override
   State<MainTabShell> createState() => MainTabShellState();
@@ -125,6 +150,13 @@ class MainTabShellState extends State<MainTabShell> {
   /// 기록 버튼 메뉴가 펼쳐져 있는지.
   bool _recordMenuOpen = false;
 
+  /// 불꽃이 안내가 짚을 자리: 홈 안의 둘과 메뉴바 위 기록 버튼.
+  final HomeGuideTargets _guideTargets = HomeGuideTargets();
+  final GlobalKey _recordButtonKey = GlobalKey(debugLabel: 'guide-record');
+
+  /// 지금 보이는 안내 단계([_guideSteps]의 번호). 안내가 없으면 null.
+  int? _guideIndex;
+
   /// 메뉴를 펼칠 때 조회를 시작한 남은 사진 인식 횟수. 메뉴에 한 줄로 보여 주고,
   /// 사진을 고르면 홈에 그대로 넘겨 다시 조회하지 않는다.
   Future<NutritionScanQuotaStatus>? _recordQuota;
@@ -141,6 +173,8 @@ class MainTabShellState extends State<MainTabShell> {
     selectedDate: _date,
     home: _home,
     showDayOnHome: _showDayOnHome,
+    guideTargets: _guideTargets,
+    replayHomeGuide: _replayGuide,
   );
   StreamSubscription<HomeWidgetAction>? _widgetSub;
 
@@ -166,6 +200,8 @@ class MainTabShellState extends State<MainTabShell> {
     FoodSearchWarmup.attach();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // 목표도 기록도 없는 계정이 첫 홈에 들어온 직후: 불꽃이 안내를 한 번 띄운다.
+      if ((widget.shouldShowHomeGuide ?? shouldShowHomeGuide)()) _startGuide();
       final take =
           widget.takeInitialWidgetAction ?? HomeWidgetService.takeInitialAction;
       final action = await take();
@@ -276,6 +312,82 @@ class MainTabShellState extends State<MainTabShell> {
         ),
       ];
 
+  // --- 불꽃이 안내 ---
+
+  /// 안내 순서: 주간 줄 → 목표 버튼 → 기록 버튼. 문구는 Figma 섹션 11 표 F.
+  late final List<HomeGuideStep> _guideSteps = [
+    HomeGuideStep(
+      target: _guideTargets.weekStrip,
+      text: '반가워, 난 불꽃이야!\n기록한 날마다 불씨가 켜져',
+      holePadding: AppSpacing.xs,
+      holeRadius: AppRadius.lg,
+    ),
+    HomeGuideStep(
+      target: _guideTargets.goalButton,
+      text: '목표를 정하면\n불꽃을 키울 수 있어',
+      holePadding: _goalHolePadding,
+      holeRadius: AppRadius.lg + _goalHolePadding,
+      targetLabel: '내 목표 계산하기',
+      onTargetTap: () {
+        _endGuide();
+        unawaited(_home.actions?.openGoalSetup());
+      },
+    ),
+    HomeGuideStep(
+      target: _recordButtonKey,
+      text: '여기서 먹은 음식을 기록해\n이름이나 사진 한 장이면 돼',
+      holePadding: AppSpacing.xs,
+      placement: HomeGuidePlacement.beside,
+      targetLabel: _recordLabel,
+      onTargetTap: () {
+        _endGuide();
+        _toggleRecordMenu();
+      },
+    ),
+  ];
+
+  /// 목표 버튼 구멍이 버튼보다 큰 만큼. 카드 안쪽 여백(24)을 넘지 않게 좁게 둔다.
+  static const double _goalHolePadding = 6;
+
+  /// [from]부터 짚을 것이 화면에 있는 첫 단계. 없으면 null.
+  int? _guideIndexFrom(int from) {
+    for (var i = from; i < _guideSteps.length; i++) {
+      if (_guideSteps[i].target.currentContext != null) return i;
+    }
+    return null;
+  }
+
+  /// 처음부터 띄운다. 홈이 아직 그려지지 않아 첫 단계(주간 줄)를 짚을 수 없으면
+  /// 띄우지 않고, 본 것으로 남기지도 않는다.
+  void _startGuide() {
+    if (_guideTargets.weekStrip.currentContext == null) return;
+    final first = _guideIndexFrom(0);
+    if (first == null) return;
+    (widget.markHomeGuideSeen ?? FirestoreService.markHomeGuideSeen)();
+    setState(() {
+      _recordMenuOpen = false;
+      _guideIndex = first;
+    });
+  }
+
+  void _nextGuideStep() {
+    final current = _guideIndex;
+    if (current == null) return;
+    setState(() => _guideIndex = _guideIndexFrom(current + 1));
+  }
+
+  void _endGuide() {
+    if (_guideIndex == null) return;
+    setState(() => _guideIndex = null);
+  }
+
+  /// 설정의 "불꽃이 안내 다시 보기": 홈 탭 맨 위로 가서 처음부터 보여 준다.
+  void _replayGuide() {
+    _selectTab(MainTab.home);
+    _home.actions?.scrollToTop(animate: false);
+    _startGuide();
+  }
+
   void _onItemTap(int index) {
     // 메뉴가 펼쳐진 채 칸을 누르면 메뉴를 접고 그 칸으로 간다.
     _closeRecordMenu();
@@ -325,6 +437,7 @@ class MainTabShellState extends State<MainTabShell> {
     );
     if (!mounted) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
+    _endGuide();
     _closeRecordMenu();
     _date.goToToday();
     _selectTab(MainTab.home);
@@ -336,63 +449,80 @@ class MainTabShellState extends State<MainTabShell> {
   @override
   Widget build(BuildContext context) {
     final barHeight = AppTabBar.heightFor(MediaQuery.textScalerOf(context));
+    final guideIndex = _guideIndex;
     return PopScope(
-      // 뒤로 가기: 기록 메뉴가 펼쳐져 있으면 접고, 홈이 아닌 탭에서는 홈으로,
-      // 홈에서는 앱을 나간다.
-      canPop: _tab == MainTab.home && !_recordMenuOpen,
+      // 뒤로 가기: 불꽃이 안내가 떠 있으면 끝내고, 기록 메뉴가 펼쳐져 있으면
+      // 접고, 홈이 아닌 탭에서는 홈으로, 홈에서는 앱을 나간다.
+      canPop: _tab == MainTab.home && !_recordMenuOpen && guideIndex == null,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_recordMenuOpen) {
+        if (guideIndex != null) {
+          _endGuide();
+        } else if (_recordMenuOpen) {
           _closeRecordMenu();
         } else {
           _selectTab(MainTab.home);
         }
       },
-      child: Scaffold(
-        // 메뉴바가 내용 위에 뜬다: 본문을 바 밑까지 잇고, 바 높이는 본문의 아래
-        // 안전 영역(MediaQuery.padding.bottom)으로 내려간다.
-        extendBody: true,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            AppToastScope(
-              bottomInset: barHeight,
-              child: IndexedStack(
-                index: _tab.index,
-                children: [
-                  for (final tab in MainTab.values)
-                    _opened.contains(tab)
-                        ? TickerMode(
-                            enabled: tab == _tab,
-                            child: KeyedSubtree(
-                              key: ValueKey(tab),
-                              child: _buildTab(context, tab),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                ],
-              ),
+      // 불꽃이 안내는 메뉴바까지 덮어야 해서 Scaffold 위에 한 층 더 둔다.
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Scaffold(
+            // 메뉴바가 내용 위에 뜬다: 본문을 바 밑까지 잇고, 바 높이는 본문의 아래
+            // 안전 영역(MediaQuery.padding.bottom)으로 내려간다.
+            extendBody: true,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                AppToastScope(
+                  bottomInset: barHeight,
+                  child: IndexedStack(
+                    index: _tab.index,
+                    children: [
+                      for (final tab in MainTab.values)
+                        _opened.contains(tab)
+                            ? TickerMode(
+                                enabled: tab == _tab,
+                                child: KeyedSubtree(
+                                  key: ValueKey(tab),
+                                  child: _buildTab(context, tab),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                    ],
+                  ),
+                ),
+                // 기록 버튼 메뉴. 덮개가 탭 내용을 가리고, 하단 메뉴바와 기록 버튼은
+                // (Scaffold 가 본문 위에 그려) 그대로 남는다.
+                Positioned.fill(
+                  child: RecordMenu(
+                    open: _recordMenuOpen,
+                    items: _recordMenuItems(),
+                    notices: _recordMenuNotices(),
+                    onDismiss: _closeRecordMenu,
+                  ),
+                ),
+              ],
             ),
-            // 기록 버튼 메뉴. 덮개가 탭 내용을 가리고, 하단 메뉴바와 기록 버튼은
-            // (Scaffold 가 본문 위에 그려) 그대로 남는다.
-            Positioned.fill(
-              child: RecordMenu(
-                open: _recordMenuOpen,
-                items: _recordMenuItems(),
-                notices: _recordMenuNotices(),
-                onDismiss: _closeRecordMenu,
-              ),
+            bottomNavigationBar: AppTabBar(
+              items: _items,
+              selectedIndex: _tab.index,
+              onTap: _onItemTap,
+              onRecord: _toggleRecordMenu,
+              recordLabel: _recordMenuOpen ? _recordCloseLabel : _recordLabel,
+              recordOpen: _recordMenuOpen,
+              recordButtonKey: _recordButtonKey,
             ),
-          ],
-        ),
-        bottomNavigationBar: AppTabBar(
-          items: _items,
-          selectedIndex: _tab.index,
-          onTap: _onItemTap,
-          onRecord: _toggleRecordMenu,
-          recordLabel: _recordMenuOpen ? _recordCloseLabel : _recordLabel,
-          recordOpen: _recordMenuOpen,
-        ),
+          ),
+          if (guideIndex != null)
+            HomeGuideOverlay(
+              step: _guideSteps[guideIndex],
+              last: _guideIndexFrom(guideIndex + 1) == null,
+              onNext: _nextGuideStep,
+              onClose: _endGuide,
+            ),
+        ],
       ),
     );
   }

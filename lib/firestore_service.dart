@@ -313,6 +313,7 @@ class FirestoreService {
     'onboardingCompleted',
     'myDiet',
     _photoAiIntroKey,
+    _homeGuideSeenKey,
     'reminderPromptSeen',
     'reminderPromptLaterAt',
     'reminderPromptRetried',
@@ -699,6 +700,29 @@ class FirestoreService {
     };
     _userDoc = {..._userDoc, ...patch};
     _writeUser(patch);
+  }
+
+  // --- 불꽃이 안내(첫 홈) ---
+
+  static const String _homeGuideSeenKey = 'homeGuideSeen';
+
+  /// 첫 홈의 불꽃이 안내를 본 적이 있는지. 안내가 뜨는 순간 저장한다.
+  static bool loadHomeGuideSeen() =>
+      _userDoc[_homeGuideSeenKey] as bool? ?? false;
+
+  static Future<void> markHomeGuideSeen() async {
+    if (loadHomeGuideSeen()) return;
+    _userDoc = {..._userDoc, _homeGuideSeenKey: true};
+    final uid = _uid;
+    if (uid == null) return;
+    try {
+      await _userRef(uid).set(
+        {_homeGuideSeenKey: true},
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('FirestoreService: 불꽃이 안내 상태 저장 실패: $e');
+    }
   }
 
   // --- 사진 AI 기록 안내 배너 ---

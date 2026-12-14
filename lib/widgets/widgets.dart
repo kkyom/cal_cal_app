@@ -9,6 +9,7 @@ export 'app_tab_bar.dart';
 export 'app_text_field.dart';
 export 'app_toast.dart';
 export 'flame_mascot.dart';
+export 'home_guide.dart';
 export 'keep_all.dart';
 export 'record_menu.dart';
 export 'social_login_button.dart';

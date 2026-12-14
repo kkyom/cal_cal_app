@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:cal_cal_app/flame_dashboard.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/home_widget_service.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
@@ -122,7 +123,10 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
   Future<void> recordFood(FoodRecord record, {required String method}) async {}
 
   @override
-  void scrollToTop() => _scroll.jumpTo(0);
+  Future<void> openGoalSetup() async {}
+
+  @override
+  void scrollToTop({bool animate = true}) => _scroll.jumpTo(0);
 
   @override
   Widget build(BuildContext context) {
@@ -862,8 +866,13 @@ void main() {
     Widget realShell({
       Stream<HomeWidgetAction>? actions,
       Future<NutritionScanQuotaStatus> Function()? fetchScanQuota,
+      bool guide = false,
     }) =>
         MainTabShell(
+          // 테스트의 빈 계정은 목표도 기록도 없어 불꽃이 안내가 뜬다. 안내를 보는
+          // 테스트만 켠다.
+          shouldShowHomeGuide: () => guide,
+          markHomeGuideSeen: () {},
           tabBuilder: (context, tab, scope) => tab == MainTab.settings
               ? const Scaffold(body: Center(child: Text('가짜 설정')))
               : buildMainTab(context, tab, scope),
@@ -871,6 +880,45 @@ void main() {
           takeInitialWidgetAction: () async => null,
           fetchScanQuota: fetchScanQuota,
         );
+
+    testWidgets('불꽃이 안내가 실제 주간 줄과 목표 버튼을 짚는다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(realShell(guide: true)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      Rect hole() => (tester
+              .widget<CustomPaint>(
+                find.byWidgetPredicate(
+                  (w) => w is CustomPaint && w.painter is ScrimHolePainter,
+                ),
+              )
+              .painter! as ScrimHolePainter)
+          .hole
+          .outerRect;
+
+      // ① 주간 줄. 목표도 기록도 없는 계정도 처음부터 일반 홈이다.
+      expect(find.text(keepAll('반가워, 난 불꽃이야!\n기록한 날마다 불씨가 켜져')), findsOneWidget);
+      expect(hole(), tester.getRect(find.byType(WeekFlameStrip)).inflate(8));
+
+      // ② 목표 없는 카드의 버튼.
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+      expect(
+        hole(),
+        tester
+            .getRect(find.widgetWithText(FilledButton, '내 목표 계산하기 · 1분'))
+            .inflate(6),
+      );
+
+      // ③ 기록 버튼.
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+      expect(hole(), tester.getRect(find.byTooltip('기록 추가')).inflate(8));
+      await tester.tap(find.text('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeGuideOverlay), findsNothing);
+    });
 
     testWidgets('머리줄은 날짜 이동만, 기록 버튼은 메뉴바의 하나뿐, 탭 영역 48', (tester) async {
       _useNarrowView(tester);
