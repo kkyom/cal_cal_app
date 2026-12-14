@@ -52,41 +52,6 @@ const TextStyle _linkStyle = TextStyle(
   fontWeight: AppFontWeight.semibold,
 );
 
-/// 화면 하단에 두는 "이용약관 및 개인정보 처리방침" 링크 한 줄.
-class LegalLinksFooter extends StatelessWidget {
-  const LegalLinksFooter({super.key, required this.prefix});
-
-  /// 링크 앞에 붙는 말(예: '시작 전 ').
-  final String prefix;
-
-  @override
-  Widget build(BuildContext context) {
-    const plain = TextStyle(fontSize: AppFontSize.caption, color: AppColors.textTertiary);
-    const link = TextStyle(
-      fontSize: AppFontSize.caption,
-      color: AppColors.brandPrimary,
-      fontWeight: AppFontWeight.semibold,
-    );
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(prefix, style: plain),
-        _TapTarget(
-          onTap: () => _openLegal(context, LegalLinks.openTermsOfService),
-          child: const Text('이용약관', style: link),
-        ),
-        const Text(' 및 ', style: plain),
-        _TapTarget(
-          onTap: () => _openLegal(context, LegalLinks.openPrivacyPolicy),
-          child: const Text('개인정보 처리방침', style: link),
-        ),
-        const Text('을 미리 확인할 수 있어요.', style: plain),
-      ],
-    );
-  }
-}
-
 /// 글자 링크의 탭 영역을 최소 높이까지 넓힌다. 글자만 감싸면 손가락으로
 /// 누르기 어려울 만큼 작아서, 보이는 모양은 그대로 두고 탭 영역만 키운다.
 class _TapTarget extends StatelessWidget {

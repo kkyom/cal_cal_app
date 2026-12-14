@@ -1,9 +1,10 @@
 import 'package:flutter/animation.dart';
 
-/// 움직임 토큰. 기록 직후 연출(`lib/record_reveal.dart`)의 시간표와 곡선, 그리고
-/// 기록 버튼 메뉴가 펼쳐지는 움직임이다. 연출의 시점은 홈이 보인 순간(0)부터
-/// 잰다. 화면 코드에 시간·곡선 숫자를 쓰지 않고 이 값을 쓴다. 끝나지 않는
-/// 애니메이션은 두지 않는다.
+/// 움직임 토큰. 기록 직후 연출(`lib/record_reveal.dart`)과 웰컴 등장 연출
+/// (`lib/welcome_screen.dart`)의 시간표와 곡선, 그리고 기록 버튼 메뉴가 펼쳐지는
+/// 움직임이다. 기록 직후 연출은 홈이 보인 순간(0)부터, 웰컴 등장은 웰컴 화면이
+/// 처음 그려진 순간(0)부터 잰다. 화면 코드에 시간·곡선 숫자를 쓰지 않고 이 값을
+/// 쓴다. 끝나지 않는 애니메이션은 두지 않는다.
 abstract final class AppMotion {
   // --- 기록 버튼 메뉴(`lib/widgets/record_menu.dart`) ---
 
@@ -83,7 +84,58 @@ abstract final class AppMotion {
   /// 지연 없이 숫자·막대·불꽃이를 한꺼번에 옮기는 길이. Figma 변수 없음.
   static const Duration quiet = Duration(milliseconds: 400);
 
+  // --- 웰컴 등장 연출 ---
+  // 앱 시작 로딩 화면 불꽃이가 작아지며 불꽃이 왕국의 왕 자리로 가고, 성과
+  // 신하들이 나타난 뒤 왕관이 내려앉는다.
+
+  /// 웰컴 등장 전체 길이. 아래 구간이 모두 이 안에서 끝난다. Figma 변수 없음.
+  static const Duration welcomeIntro = Duration(milliseconds: 1400);
+
+  /// 로딩 불꽃이가 왕 자리로 날아가며 작아지는 길이(0부터). Figma 변수 없음.
+  static const Duration welcomeFlight = Duration(milliseconds: 700);
+
+  /// 성(벽·창·탑 깃발)이 나타나는 시점과 길이. Figma 변수 없음.
+  static const Duration welcomeCastleStart = Duration(milliseconds: 250);
+  static const Duration welcomeCastleFade = Duration(milliseconds: 500);
+
+  /// 왕 방석이 가로로 펴지며 나타나는 시점과 길이. Figma 변수 없음.
+  static const Duration welcomeCushionStart = Duration(milliseconds: 450);
+  static const Duration welcomeCushionGrow = Duration(milliseconds: 300);
+
+  /// 신하 여섯이 차례로 튀어나오는 시작·간격·한 마리 길이와 시작 크기(→ 1).
+  /// Figma 변수 없음.
+  static const Duration welcomeSubjectsStart = Duration(milliseconds: 500);
+  static const Duration welcomeSubjectStagger = Duration(milliseconds: 70);
+  static const Duration welcomeSubjectPop = Duration(milliseconds: 350);
+  static const double welcomeSubjectFromScale = 0.6;
+
+  /// 왕관이 위에서 내려와 앉는 시점·길이와 내려오는 거리(136×120 상자 단위).
+  /// Figma 변수 없음.
+  static const Duration welcomeCrownStart = Duration(milliseconds: 750);
+  static const Duration welcomeCrownDrop = Duration(milliseconds: 400);
+  static const double welcomeCrownLift = 14;
+
+  /// 왕관이 닿을 때 왕이 한 번 눌렸다 돌아오는 시점·길이와 가장 눌린 세로 배율.
+  /// Figma 변수 없음.
+  static const Duration welcomeKingSettleStart = Duration(milliseconds: 1000);
+  static const Duration welcomeKingSettle = Duration(milliseconds: 250);
+  static const double welcomeKingSquash = 0.95;
+
+  /// 불티가 나타나는 시점과 길이. Figma 변수 없음.
+  static const Duration welcomeSparksStart = Duration(milliseconds: 1000);
+  static const Duration welcomeSparksFade = Duration(milliseconds: 400);
+
+  /// 제목·버튼이 나타나며 떠오르는 시점·길이와 떠오르는 거리(논리 픽셀).
+  /// Figma 변수 없음.
+  static const Duration welcomeTextStart = Duration(milliseconds: 600);
+  static const Duration welcomeTextFade = Duration(milliseconds: 400);
+  static const double welcomeTextRise = 8;
+
   // --- 곡선 ---
+
+  /// 한 자리에서 다른 자리로 옮겨 가는 움직임(웰컴 불꽃이 비행). 천천히 떠나
+  /// 천천히 닿는다. Figma 변수 없음.
+  static const Curve travel = Curves.easeInOutCubic;
 
   /// 숫자·막대·조용한 연출. 넘치지 않고 끝에서 느려진다. Figma 변수 없음.
   static const Curve settle = Curves.easeOutCubic;

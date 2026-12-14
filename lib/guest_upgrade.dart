@@ -201,99 +201,28 @@ class _GuestUpgradeSheet extends StatelessWidget {
               style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
-            _UpgradeButton(
-              label: 'Google로 로그인',
-              icon: Icons.g_mobiledata_rounded,
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black87,
-              borderColor: AppColors.borderStrong,
+            SocialLoginButton(
+              provider: SocialLoginProvider.google,
               onPressed: () => Navigator.pop(context, 'google'),
             ),
-            const SizedBox(height: 10),
-            _UpgradeButton(
-              label: 'Apple로 로그인',
-              icon: Icons.apple,
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
+            const SizedBox(height: AppSpacing.sm),
+            SocialLoginButton(
+              provider: SocialLoginProvider.apple,
               onPressed: () => Navigator.pop(context, 'apple'),
             ),
-            const SizedBox(height: 10),
-            _UpgradeButton(
-              label: '카카오로 로그인',
-              icon: Icons.chat_bubble_rounded,
-              backgroundColor: AppColors.kakaoYellow,
-              foregroundColor: Colors.black87,
+            const SizedBox(height: AppSpacing.sm),
+            SocialLoginButton(
+              provider: SocialLoginProvider.kakao,
               onPressed: () => Navigator.pop(context, 'kakao'),
             ),
             if (laterLabel != null) ...[
-              const SizedBox(height: 10),
-              _UpgradeButton(
-                label: laterLabel,
-                backgroundColor: AppColors.bgField,
-                foregroundColor: AppColors.brandPrimary,
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                style: AppButtonStyles.secondaryCta,
                 onPressed: () => Navigator.pop(context),
+                child: Text(laterLabel),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _UpgradeButton extends StatelessWidget {
-  const _UpgradeButton({
-    required this.label,
-    this.icon,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    this.borderColor,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData? icon;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final Color? borderColor;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final borderColor = this.borderColor;
-    return SizedBox(
-      height: AppSizes.primaryButtonHeight,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            side: borderColor != null
-                ? BorderSide(color: borderColor)
-                : BorderSide.none,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 22),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: AppFontSize.body,
-                  fontWeight: AppFontWeight.bold,
-                ),
-              ),
-            ),
           ],
         ),
       ),

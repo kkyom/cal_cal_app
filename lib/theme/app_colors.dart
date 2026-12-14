@@ -282,6 +282,18 @@ abstract final class AppColors {
   /// Google "G" 파랑.
   static const Color googleBlue = Color(0xFF4285F4);
 
+  /// Google "G" 빨강(위쪽 호). 로고 그림(`GoogleLogo`) 안에서만.
+  static const Color googleRed = Color(0xFFEA4335);
+
+  /// Google "G" 노랑(왼쪽 호). 로고 그림(`GoogleLogo`) 안에서만.
+  static const Color googleYellow = Color(0xFFFBBC05);
+
+  /// Google "G" 초록(아래쪽 호). 로고 그림(`GoogleLogo`) 안에서만.
+  static const Color googleGreen = Color(0xFF34A853);
+
+  /// Apple로 로그인 버튼 검정(Apple 가이드의 검정 버튼).
+  static const Color appleBlack = Color(0xFF000000);
+
   /// 로그인 제공자를 모를 때의 회색 배지 바탕. Figma 변수 없음.
   static const Color bgBadgeNeutral = Color(0xFFE8E8E8);
 
