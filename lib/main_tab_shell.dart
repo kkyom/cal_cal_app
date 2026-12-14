@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'analytics_service.dart';
+import 'auth_service.dart';
 import 'calendar_tab_screen.dart';
 import 'calorie_dashboard.dart';
 import 'firestore_service.dart';
@@ -47,11 +48,16 @@ class MainShellScope {
   final VoidCallback replayHomeGuide;
 }
 
-/// 첫 홈의 불꽃이 안내를 띄울 계정인지: 목표도 기록도 없고 아직 본 적이 없다.
-bool shouldShowHomeGuide() =>
-    !FirestoreService.loadOnboardingCompleted() &&
-    !FirestoreService.hasAnyRecord() &&
-    !FirestoreService.loadHomeGuideSeen();
+/// 첫 홈에서 불꽃이 안내를 띄울지: 이 계정이 아직 안내를 본 적이 없거나, 웰컴
+/// 로그인 시트로 방금 로그인했다([AuthService.takeSheetSignIn]). 목표·기록과는
+/// 상관없다. 목표가 있으면 목표 버튼이 화면에 없어 그 단계만 건너뛴다.
+///
+/// 로그인 표시는 안내를 띄우든 말든 여기서 꺼내 지운다. 남겨 두면 나중에 다른
+/// 계정의 첫 홈에서 잘못 쓰인다.
+bool shouldShowHomeGuide() {
+  final signedInFromSheet = AuthService.takeSheetSignIn();
+  return signedInFromSheet || !FirestoreService.loadHomeGuideSeen();
+}
 
 typedef MainTabBuilder = Widget Function(
   BuildContext context,
@@ -200,7 +206,7 @@ class MainTabShellState extends State<MainTabShell> {
     FoodSearchWarmup.attach();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      // 목표도 기록도 없는 계정이 첫 홈에 들어온 직후: 불꽃이 안내를 한 번 띄운다.
+      // 안내를 처음 보는 계정이거나 방금 로그인했으면 불꽃이 안내를 한 번 띄운다.
       if ((widget.shouldShowHomeGuide ?? shouldShowHomeGuide)()) _startGuide();
       final take =
           widget.takeInitialWidgetAction ?? HomeWidgetService.takeInitialAction;
