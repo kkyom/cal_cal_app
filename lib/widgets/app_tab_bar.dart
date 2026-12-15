@@ -22,8 +22,9 @@ class AppTabBarItem {
 ///
 /// 바와 버튼 밖의 빈 자리는 누름을 받지 않고 밑의 내용으로 넘긴다.
 ///
-/// 높이는 [heightFor] 하나로 정한다. 토스트는 이 높이를 비키지 않고 바와 겹쳐
-/// 바닥에 뜬다.
+/// 높이는 [heightFor] 하나로 정한다. 셸은 기록 버튼 몫을 뺀 값
+/// (`showRecordButton: false`)을 `AppToastScope.bottomInset` 에 넘겨, 토스트가
+/// 모든 탭에서 바 바로 위 12 에 뜨게 한다.
 ///
 /// 기록 버튼은 [showRecordButton] 이 false 인 탭(설정)에서 숨는다. 숨겨도 버튼
 /// 자리는 비워 둔 채 이 위젯 높이를 바꾸지 않는다: 높이가 바뀌면 [IndexedStack]
