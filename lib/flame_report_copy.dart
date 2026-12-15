@@ -1,0 +1,204 @@
+import 'flame_report.dart';
+import 'home_meal_list.dart' show withObjectParticle;
+
+/// 불꽃이 리포트의 문구 조립(숫자 넣기)을 한곳에 둔다. 계산은 `flame_report.dart`,
+/// 그리기는 `flame_report_screen.dart`와 달 요약 카드다.
+
+/// 천 단위 쉼표("1,840").
+String withThousands(int n) {
+  final digits = n.abs().toString();
+  final out = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return out.toString();
+}
+
+/// 아무 규칙도 안 걸린 달의 말풍선(달 요약 카드의 기존 문구).
+String flameReportReadCopy(int month) => '$month월 기록, 내가 읽어봤어';
+
+/// 기록한 날이 [recordSummaryReadDays]보다 적은 달의 리포트 말풍선.
+const String flameReportLowDataBubble = '조금만 더 모아줘';
+
+/// 리포트 화면의 말풍선.
+String flameReportBubble(FlameReport report) {
+  if (report.isLowData) return flameReportLowDataBubble;
+  return report.bubbleRule?.bubble ?? flameReportReadCopy(report.month.month);
+}
+
+/// 달 요약 카드의 말풍선으로 쓸 코칭 첫 줄. 기록이 적은 달이나 아무 규칙도 안
+/// 걸린 달은 null 이라 카드가 기존 문구를 쓴다.
+String? flameReportCardBubble(FlameReport report) =>
+    report.isLowData ? null : report.bubbleRule?.bubble;
+
+/// 찾은 것 한 줄: 본문(존댓말)과 그 아래 보조 줄.
+class FlameReportLine {
+  const FlameReportLine(this.text, [this.sub]);
+
+  final String text;
+  final String? sub;
+
+  /// 읽기 도구에 넘길 보조 줄. 화살표(→)를 "에서"로 읽힌다.
+  String? get subLabel => sub?.replaceAll(' → ', '에서 ');
+}
+
+/// 한마디 카드에 보이는 줄 수의 최대.
+const int flameReportMaxLines = 3;
+
+/// 리포트 한마디 카드의 줄들. 기록이 적은 달은 안내 한 줄이다. 그 밖에는 걸린
+/// 규칙의 줄을 먼저 놓고, [flameReportMaxLines]에 모자라면 규칙과 상관없이 그 달
+/// 기록에서 읽은 것([flameReportFacts])으로 채운다. 걸린 규칙이 없는 달에도
+/// 리포트가 비어 보이지 않게 하려는 것이다.
+List<FlameReportLine> flameReportLines(FlameReport report) {
+  if (report.isLowData) {
+    return [
+      FlameReportLine(
+        '$recordSummaryReadDays일 이상 기록하면 불꽃이가 찾은 것을 알려줘요',
+        '지금은 ${report.current.recordedDays}일이에요',
+      ),
+    ];
+  }
+  final lines = [
+    for (final rule in report.findings) flameReportLine(report, rule),
+  ];
+  for (final fact in flameReportFacts(report)) {
+    if (lines.length >= flameReportMaxLines) break;
+    lines.add(fact);
+  }
+  if (lines.isEmpty) {
+    return const [FlameReportLine('기록이 더 쌓이면 찾은 것을 알려줄게요')];
+  }
+  return lines;
+}
+
+/// 규칙에 걸리지 않아도 그 달 기록에서 읽어 줄 수 있는 것. 잘잘못을 가리지 않고
+/// 있는 그대로 말한다. 같은 내용을 이미 말한 규칙이 [FlameReport.findings]에
+/// 있으면 그 줄은 뺀다.
+List<FlameReportLine> flameReportFacts(FlameReport report) {
+  final m = report.current;
+  final said = report.findings.toSet();
+  final top = m.foods.isEmpty ? null : m.foods.first;
+  final weekday = m.weekdayKcal;
+  final weekend = m.weekendKcal;
+  final weekGap = weekday == null || weekend == null
+      ? null
+      : weekend.round() - weekday.round();
+  return [
+    if (top != null && !said.contains(FlameReportRule.oneFood))
+      FlameReportLine(
+        '${withObjectParticle(top.name)} 가장 자주 먹었어요',
+        '${top.count}번 기록했어요',
+      ),
+    if (m.longestStreak >= 2 && !said.contains(FlameReportRule.longStreak))
+      FlameReportLine('가장 길게 ${m.longestStreak}일을 이어서 기록했어요'),
+    if (weekGap != null &&
+        weekGap != 0 &&
+        !said.contains(FlameReportRule.weekendSteady) &&
+        !said.contains(FlameReportRule.weekendOver))
+      FlameReportLine(
+        '주말에 평일보다 하루 ${withThousands(weekGap.abs())}kcal '
+            '${weekGap > 0 ? '더' : '덜'} 먹었어요',
+        '평일 ${flameReportKcal(weekday!)}kcal · 주말 ${flameReportKcal(weekend!)}kcal',
+      ),
+  ];
+}
+
+/// 규칙 하나의 본문·보조 줄.
+FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
+  final m = report.current;
+  final p = report.previous;
+  final month = m.month.month;
+  final previousMonth = p.month.month;
+  final macros = m.macros;
+  final goals = report.goals;
+  switch (rule) {
+    case FlameReportRule.proteinLow:
+      final food = report.proteinSuggestion;
+      return FlameReportLine(
+        '단백질이 목표보다 하루 ${report.proteinShortfall ?? 0}g 모자라요',
+        food == null ? null : '${food.name} 한 번이면 채워져요',
+      );
+    case FlameReportRule.underMany:
+      return const FlameReportLine(
+        '목표보다 한참 적게 먹은 날이 많아요',
+        '한 끼를 거르지 않는 것부터 해보세요',
+      );
+    case FlameReportRule.weekendOver:
+      return FlameReportLine(
+        '주말에는 목표를 넘는 날이 많아요',
+        '토·일 ${m.weekendDays}일 가운데 ${m.weekendOver}일을 넘었어요',
+      );
+    case FlameReportRule.fatHigh:
+      final over = goals == null || macros == null
+          ? 0
+          : (macros.fat - goals.fat).round();
+      return FlameReportLine(
+        '지방이 목표보다 하루 ${over}g 많아요',
+        '튀긴 것 대신 구운 것을 골라보세요',
+      );
+    case FlameReportRule.carbHigh:
+      final over = goals == null || macros == null
+          ? 0
+          : (macros.carb - goals.carb).round();
+      return FlameReportLine(
+        '탄수화물이 목표보다 하루 ${over}g 많아요',
+        '탄수화물 많은 음식을 조금 덜어보세요',
+      );
+    case FlameReportRule.oneFood:
+      final top = m.foods.isEmpty ? null : m.foods.first;
+      return FlameReportLine(
+        top == null
+            ? '한 음식을 자주 먹었어요'
+            : '${withObjectParticle(top.name)} ${top.count}번 먹었어요',
+        '다른 음식도 섞어보세요',
+      );
+    case FlameReportRule.nearMost:
+      return const FlameReportLine('기록한 날 대부분이 목표 근처였어요', '지금처럼만 이어가면 돼요');
+    case FlameReportRule.longStreak:
+      return FlameReportLine(
+        '${m.longestStreak}일을 이어서 기록했어요',
+        report.isOngoing ? '이번 달 가장 긴 기록이에요' : '$month월 가장 긴 기록이에요',
+      );
+    case FlameReportRule.proteinGood:
+      return FlameReportLine(
+        '단백질을 목표만큼 먹었어요',
+        '하루 평균 ${withThousands((macros?.protein ?? 0).round())}g이에요',
+      );
+    case FlameReportRule.weekendSteady:
+      final diff = ((m.weekendKcal ?? 0) - (m.weekdayKcal ?? 0)).round();
+      return FlameReportLine(
+        '평일과 주말이 비슷했어요',
+        diff == 0
+            ? '주말 평균이 평일과 같아요'
+            : '주말 평균이 평일보다 ${withThousands(diff.abs())}kcal '
+                  '${diff > 0 ? '많아요' : '적어요'}',
+      );
+    case FlameReportRule.moreDays:
+      return FlameReportLine(
+        '기록한 날이 지난달보다 ${m.recordedDays - p.recordedDays}일 늘었어요',
+        '$previousMonth월 ${p.recordedDays}일 → $month월 ${m.recordedDays}일',
+      );
+    case FlameReportRule.moreNear:
+      return FlameReportLine(
+        '목표 근처인 날이 ${m.near - p.near}일 늘었어요',
+        '$previousMonth월 ${p.near}일 → $month월 ${m.near}일',
+      );
+    case FlameReportRule.proteinUp:
+      final before = (p.macros?.protein ?? 0).round();
+      final now = (macros?.protein ?? 0).round();
+      return FlameReportLine(
+        '단백질이 지난달보다 하루 ${now - before}g 늘었어요',
+        '$previousMonth월 ${before}g → $month월 ${now}g',
+      );
+  }
+}
+
+/// 하루 평균 카드의 "목표와 차이" 값. [diff]는 반올림한 평균 − 반올림한 목표.
+String flameReportKcalDiff(int diff) {
+  if (diff == 0) return '목표와 같아요';
+  return '${withThousands(diff.abs())}kcal ${diff > 0 ? '많아요' : '적어요'}';
+}
+
+/// "1,840 kcal"처럼 쓰는 kcal 숫자(반올림, 천 단위 쉼표).
+String flameReportKcal(double kcal) => withThousands(kcal.round());

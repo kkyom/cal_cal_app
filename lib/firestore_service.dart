@@ -24,6 +24,21 @@ enum GoalsSource { auto, manual }
 /// 없는(이 기능 출시 이전 기록) 경우로, 점을 표시하지 않는다.
 enum GoalAchievement { none, good, warn, bad }
 
+/// 기록한 날 하루의 달성 정도. [goalKcal](저장 당시 목표 스냅샷)이 없으면
+/// [GoalAchievement.none], 먹은 kcal 과의 차이가 ±100 이내면 good, ±300 이내면
+/// warn, 그 밖이면 bad. 달력([FirestoreService.achievementForDate])과 불꽃이
+/// 리포트가 같은 기준을 쓰도록 여기 하나만 둔다.
+GoalAchievement goalAchievementFor({
+  required double intakeKcal,
+  required double? goalKcal,
+}) {
+  if (goalKcal == null) return GoalAchievement.none;
+  final diff = (intakeKcal - goalKcal).abs();
+  if (diff <= 100) return GoalAchievement.good;
+  if (diff <= 300) return GoalAchievement.warn;
+  return GoalAchievement.bad;
+}
+
 /// 불꽃이 도감 장부의 한 줄: 뱃지를 모은 날, 그 뒤 도감을 열어 보았는지([seen]),
 /// 모았다고 알려 주었는지([told], 기록 탭의 새 불꽃이 시트).
 typedef FlameDexRecord = ({DateTime earnedOn, bool seen, bool told});
@@ -547,12 +562,10 @@ class FirestoreService {
   static GoalAchievement achievementForDate(DateTime date) {
     if (!hasRecordForDate(date)) return GoalAchievement.none;
     final key = dateStorageKey(date);
-    final goalKcal = _goalKcalCache[key];
-    if (goalKcal == null) return GoalAchievement.none;
-    final diff = (_intakeKcalForKey(key) - goalKcal).abs();
-    if (diff <= 100) return GoalAchievement.good;
-    if (diff <= 300) return GoalAchievement.warn;
-    return GoalAchievement.bad;
+    return goalAchievementFor(
+      intakeKcal: _intakeKcalForKey(key),
+      goalKcal: _goalKcalCache[key],
+    );
   }
 
   // --- 마이 식단 (자주 먹는 음식 즐겨찾기) ---

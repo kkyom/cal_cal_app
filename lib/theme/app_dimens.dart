@@ -66,6 +66,22 @@ abstract final class AppSizes {
   /// 기록 방법 시트의 선택지 한 줄 최소 높이. Figma Sheet Option v2.
   static const double sheetOptionMinHeight = 76;
 
+  // --- 음식 검색 (Figma 19절) ---
+
+  /// 검색창 높이(알약). 탭 영역 하한과 같다.
+  static const double searchFieldHeight = 48;
+
+  /// 직접 기록 시트의 "먹은 양" 칸 폭(음식명 칸 옆, 단위 g 포함).
+  static const double directAmountFieldWidth = 104;
+
+  /// 검색 전 안내의 옅은 돋보기.
+  static const double emptyStateIcon = 40;
+
+  /// 검색 결과 스켈레톤: 이름 막대 두께 / 나머지 막대 두께 / 막대 사이.
+  static const double skeletonTitleHeight = 16;
+  static const double skeletonLineHeight = 12;
+  static const double skeletonGap = 8;
+
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
   /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 타일의 한 변.
@@ -162,6 +178,11 @@ abstract final class AppSizes {
   /// 불꽃이 높이. Figma 시안 '가'(폭 320에서 카드 높이 약 168). Figma 변수 없음.
   static const double summaryHeaderMinHeight = 24;
   static const double summaryMascotHeight = 40;
+
+  /// 불꽃이 리포트 화면(구독 전용): 한마디 카드의 말풍선 옆 불꽃이 높이와, 막대를
+  /// 조각으로 나눌 때 조각 사이 틈. Figma 18절. Figma 변수 없음.
+  static const double reportMascotHeight = 56;
+  static const double reportBarGap = 2;
 
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;

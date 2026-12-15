@@ -2,6 +2,8 @@ import 'package:cal_cal_app/app_date_picker.dart';
 import 'package:cal_cal_app/calendar_tab_screen.dart';
 import 'package:cal_cal_app/flame_dex.dart';
 import 'package:cal_cal_app/flame_dex_screen.dart';
+import 'package:cal_cal_app/flame_report.dart';
+import 'package:cal_cal_app/flame_report_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/meal_picker_sheet.dart';
@@ -13,6 +15,7 @@ import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// 메뉴바 탭 화면과 식사 고르기 시트. Firebase 없이 띄울 수 있는 것만 본다.
 
@@ -474,6 +477,101 @@ void main() {
         expect(find.text('${lastMonth.month}월 리포트'), findsOneWidget);
         expect(find.text('1,500 kcal'), findsOneWidget);
         expect(tester.getRect(find.byType(FlameDexRow)).top, dexTop);
+        // 리포트 기록 함수를 주지 않으면 누를 수 없다(지금과 같다).
+        expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.byIcon(LucideIcons.chevronRight),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('구독자: 기록 있는 달 카드를 누르면 그 달 리포트가 열리고, 빈 달은 누를 수 없다',
+          (tester) async {
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(
+          _app(
+            CalendarTabScreen(
+              selectedDate: selected,
+              onDaySelected: (_) {},
+              markKindFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? FlameMarkKind.big
+                  : FlameMarkKind.empty,
+              intakeKcalFor: (_) => null,
+              dex: dex,
+              isPro: true,
+              dayIntakeFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? DayIntake(kcal: 2000, carb: 250, protein: 80, fat: 60)
+                  : null,
+              reportDayFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? ReportDay.ofMeals(
+                      [
+                        MealEntry(
+                          name: '점심',
+                          isFixed: true,
+                          foods: const [
+                            FoodRecord(
+                              name: '비빔밥',
+                              carb: 250,
+                              protein: 80,
+                              fat: 60,
+                            ),
+                          ],
+                        ),
+                      ],
+                      goalKcal: 2000,
+                    )
+                  : null,
+              reportGoals: const ReportGoals(carb: 250, protein: 80, fat: 60),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final card = find.byType(RecordSummaryCard);
+        final chevron = find.descendant(
+          of: card,
+          matching: find.byIcon(LucideIcons.chevronRight),
+        );
+        expect(chevron, findsOneWidget);
+        // 3일뿐이라 말풍선은 기존 문구다(지난달이라 '읽어봤어').
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                w.semanticsLabel == '${lastMonth.month}월 기록, 내가 읽어봤어',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('${lastMonth.month}월 리포트'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(keepAll('조금만 더 모아줘')), findsOneWidget);
+        expect(find.text(keepAll('비빔밥')), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsNothing);
+
+        // 빈 달(두 달 전)은 꺾쇠가 없고 눌러도 열리지 않는다.
+        await tester.tap(find.byIcon(Icons.chevron_left));
+        await tester.pumpAndSettle();
+        expect(find.text(keepAll('이 달은 모인 기록이 없어요')), findsOneWidget);
+        expect(chevron, findsNothing);
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsNothing);
       });
     });
 

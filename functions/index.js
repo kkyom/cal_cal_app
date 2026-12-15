@@ -1142,7 +1142,10 @@ const NUTRITION_LABEL_RESPONSE_SCHEMA = {
 // 조작할 수 없게 한다.) 구독 결제 연동 전까지는 모든 사용자가 free 등급이고,
 // 나중에 결제 웹훅이 tier를 "subscribed"로 바꿔주면 무제한이 된다.
 const NUTRITION_SCAN_QUOTA_COLLECTION = "nutritionScanQuota";
-const FREE_DAILY_SCAN_LIMIT = 10;
+// lib/nutrition_scan_quota.dart의 kFreeDailyScanLimit과 같아야 한다. 이 값을 바꿔
+// 배포하면 이미 나가 있는 앱(옛 한도를 화면에 보여 주는)에도 바로 적용되므로,
+// 배포는 새 한도를 담은 앱 출시에 맞춘다.
+const FREE_DAILY_SCAN_LIMIT = 5;
 
 /** Asia/Seoul 기준 오늘 날짜(YYYY-MM-DD). 하루 한도 리셋 기준. */
 function todayInSeoul() {

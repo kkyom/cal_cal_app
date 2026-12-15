@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'flame_report.dart';
+import 'flame_report_copy.dart';
 import 'flame_status.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 이번 달에 기록한 날이 이보다 적으면 불꽃이가 아직 지켜보는 중이라고 말한다.
-const int recordSummaryReadDays = 7;
+// 이번 달에 기록한 날이 이보다 적으면 불꽃이가 아직 지켜보는 중이라고 말한다.
+// 리포트 계산(`flame_report.dart`)과 같은 값을 쓰려고 거기 두고 여기서 내보낸다.
+export 'flame_report.dart' show recordSummaryReadDays;
 
 const String _watchingCopy = '이번 달도 지켜보는 중이야';
 
-String _readCopy(int month) => '$month월 기록, 내가 읽어 봤어';
-
-/// 달 요약 카드의 불꽃이 한마디. 숫자를 넣지 않는다.
-///
-/// 임시 문구다: 리포트 화면이 붙는 다음 작업에서 코칭 첫 줄로 바뀐다. 공유
-/// 이미지 말풍선(`recordShareBubbleCopy`)과 같은 문구를 쓰지 않는다.
+/// 리포트 규칙이 하나도 안 걸렸거나 기록이 적은 달의 불꽃이 한마디. 숫자를
+/// 넣지 않는다. 그 밖의 달은 리포트의 말풍선(`flameReportCardBubble`)을 쓴다.
+/// 공유 이미지 말풍선(`recordShareBubbleCopy`)과 같은 문구를 쓰지 않는다.
 ///
 /// "지켜보는 중"은 [today]가 든 달(아직 끝나지 않은 달)에만 쓴다. 지난달은
 /// 기록한 날이 적어도 끝난 달이라 읽어 봤다고 말한다.
@@ -25,14 +26,16 @@ String recordSummaryBubbleCopy(MonthRecordSummary summary, DateTime today) {
   final ongoing = month.year == today.year && month.month == today.month;
   return ongoing && summary.recordedDays < recordSummaryReadDays
       ? _watchingCopy
-      : _readCopy(month.month);
+      : flameReportReadCopy(month.month);
 }
 
-/// 말풍선이 자리를 잡는 문구들. 달 이름이 두 자리인 달(10~12월)까지 넣어, 문구와
-/// 달이 바뀌어도 말풍선 크기(그래서 카드 높이)가 그대로다.
-final List<String> _bubbleReserve = [
+/// 말풍선이 자리를 잡는 문구들. 달 이름이 두 자리인 달(10~12월)과 리포트 규칙의
+/// 말풍선을 모두 넣어, 문구와 달이 바뀌어도 말풍선 크기(그래서 카드 높이)가
+/// 그대로다. 가장 넓은 것은 '전보다 단백질 장작이 늘었어'다.
+final List<String> recordSummaryBubbleReserve = [
   _watchingCopy,
-  for (final m in [10, 11, 12]) _readCopy(m),
+  for (final m in [10, 11, 12]) flameReportReadCopy(m),
+  for (final rule in FlameReportRule.values) rule.bubble,
 ];
 
 /// 기록한 날이 없는 달의 카드 본문 한 줄. [month]가 [today]의 달보다 뒤면 앞날의
@@ -45,25 +48,16 @@ String recordSummaryEmptyCopy(DateTime month, DateTime today) {
   return '이 달은 모인 기록이 없어요';
 }
 
-/// 천 단위 쉼표("1,840").
-String _withCommas(int n) {
-  final digits = n.abs().toString();
-  final out = StringBuffer(n < 0 ? '-' : '');
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
-    out.write(digits[i]);
-  }
-  return out.toString();
-}
-
 /// 기록 탭의 달 요약 카드(구독 전용, Figma 시안 '가').
 ///
 /// 보고 있는 달의 "N월 리포트" 머리줄, 불꽃이 한마디, 기록한 날 수와 기록한 날의
 /// 하루 평균 kcal 을 보여 준다. 기록 없는 날은 숫자로 드러내지 않는다(기록 없는 날
 /// 수·분모·퍼센트·목표 대비·"0일"을 쓰지 않는다). 종류별 일수는 리포트 화면 몫이다.
 ///
-/// 표시만 하고 기록을 직접 읽지 않는다. 아직 리포트 화면이 없어 누를 수 없고,
-/// 그래서 꺾쇠도 그리지 않는다.
+/// 표시만 하고 기록을 직접 읽지 않는다. 기록 탭이 불꽃이 리포트를 계산해 말풍선
+/// 문구([bubbleCopy], 코칭 첫 줄)와 누르기([onTap], 리포트 화면 열기)를 넘긴다.
+/// [onTap]이 있으면 머리줄 오른쪽에 꺾쇠를 두고 카드 전체를 누를 수 있다. 기록한
+/// 날이 없는 달은 리포트가 없어 [onTap]이 있어도 누를 수 없다.
 ///
 /// 기록한 날이 없는 달은 머리줄을 그대로 두고 본문 자리에 한 줄
 /// ([recordSummaryEmptyCopy])만 둔다. 본문은 보이지 않게 자리만 잡아 두므로, 글자
@@ -75,6 +69,8 @@ class RecordSummaryCard extends StatelessWidget {
     required this.summary,
     required this.average,
     required this.today,
+    this.bubbleCopy,
+    this.onTap,
   });
 
   final MonthRecordSummary summary;
@@ -85,13 +81,22 @@ class RecordSummaryCard extends StatelessWidget {
   /// 빈 달 문구(이번 달·지난달·앞날의 달)를 고르는 기준.
   final DateTime today;
 
+  /// 말풍선 문구(리포트 코칭 첫 줄). null 이면 [recordSummaryBubbleCopy]를 쓴다.
+  /// [recordSummaryBubbleReserve]에 든 문구여야 카드 높이가 그대로다.
+  final String? bubbleCopy;
+
+  /// 리포트 화면을 연다. null 이면 누를 수 없고 꺾쇠도 없다.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final month = summary.month;
     final average = this.average;
+    final empty = summary.isEmpty || average == null;
+    final onTap = empty ? null : this.onTap;
     final Widget body;
-    if (summary.isEmpty || average == null) {
-      final empty = recordSummaryEmptyCopy(month, today);
+    if (empty) {
+      final emptyCopy = recordSummaryEmptyCopy(month, today);
       body = Stack(
         children: [
           // 기록 있는 달의 본문과 같은 자리를 잡는다. 값은 보이지도 읽히지도 않는다.
@@ -101,7 +106,7 @@ class RecordSummaryCard extends StatelessWidget {
             maintainAnimation: true,
             maintainState: true,
             child: _SummaryBody(
-              copy: _readCopy(month.month),
+              copy: flameReportReadCopy(month.month),
               recordedDays: 31,
               averageKcal: 9999,
             ),
@@ -109,8 +114,8 @@ class RecordSummaryCard extends StatelessWidget {
           Positioned.fill(
             child: Center(
               child: Text(
-                keepAll(empty),
-                semanticsLabel: empty,
+                keepAll(emptyCopy),
+                semanticsLabel: emptyCopy,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textSecondary,
@@ -122,43 +127,59 @@ class RecordSummaryCard extends StatelessWidget {
       );
     } else {
       body = _SummaryBody(
-        copy: recordSummaryBubbleCopy(summary, today),
+        copy: bubbleCopy ?? recordSummaryBubbleCopy(summary, today),
         recordedDays: summary.recordedDays,
         averageKcal: average.kcal,
       );
     }
-    return Semantics(
-      container: true,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              constraints: const BoxConstraints(
-                minHeight: AppSizes.summaryHeaderMinHeight,
-              ),
-              alignment: AlignmentDirectional.centerStart,
-              // 따로 노드를 둬야 아래 말풍선 글자와 합쳐져 제목으로 읽히지 않는다.
-              child: Semantics(
-                container: true,
-                header: true,
-                child: Text(
-                  '${month.month}월 리포트',
-                  style: AppTextStyles.bodyStrong.copyWith(
-                    color: AppColors.textStrong,
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            constraints: const BoxConstraints(
+              minHeight: AppSizes.summaryHeaderMinHeight,
+            ),
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              children: [
+                Expanded(
+                  // 따로 노드를 둬야 아래 말풍선 글자와 합쳐져 제목으로 읽히지 않는다.
+                  child: Semantics(
+                    container: true,
+                    header: true,
+                    child: Text(
+                      '${month.month}월 리포트',
+                      style: AppTextStyles.bodyStrong.copyWith(
+                        color: AppColors.textStrong,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                // 꺾쇠(24)는 머리줄 최소 높이(24)를 넘지 않아 카드 높이가 그대로다.
+                if (onTap != null)
+                  const Icon(
+                    LucideIcons.chevronRight,
+                    size: AppSizes.iconNav,
+                    color: AppColors.textTertiary,
+                  ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-            body,
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          body,
+        ],
+      ),
+    );
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      child: Material(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
       ),
     );
   }
@@ -195,7 +216,9 @@ class _SummaryBody extends StatelessWidget {
               height: AppSizes.summaryMascotHeight,
             ),
             const SizedBox(width: AppSpacing.xxs),
-            Flexible(child: LightBubble(copy, reserve: _bubbleReserve)),
+            Flexible(
+              child: LightBubble(copy, reserve: recordSummaryBubbleReserve),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -235,7 +258,7 @@ class _SummaryBody extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                   child: ExcludeSemantics(
-                    child: _StatValue(number: _withCommas(kcal), unit: ' kcal'),
+                    child: _StatValue(number: withThousands(kcal), unit: ' kcal'),
                   ),
                 ),
               ],
