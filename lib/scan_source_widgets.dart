@@ -253,4 +253,4 @@ Future<ImageSource?> showNutritionLabelSourceSheet(
 }
 
 const String _labelSheetGuide =
-    '제품 뒷면의 영양성분표를 찍으면 영양 정보를 읽어 와요. 음식 사진은 읽지 못해요.';
+    '제품 뒷면의 영양성분표를 찍으면 영양 정보를 읽어 와요.\n음식 사진은 읽지 못해요.';

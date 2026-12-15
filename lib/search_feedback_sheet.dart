@@ -233,7 +233,7 @@ class _CategoryRow extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? AppColors.brandPrimaryTint : AppColors.bgFieldTint,
+        color: selected ? AppColors.bgChoiceSelected : AppColors.bgFieldTint,
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,

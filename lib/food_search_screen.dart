@@ -1281,7 +1281,6 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
 
     if (_results.isEmpty) {
       return _NoResults(
-        query: _resultQuery,
         onDirectRecord: widget.onDirectRecord,
         onReportMissing: widget.onReportMissing,
       );
@@ -1425,21 +1424,19 @@ class _SkeletonBar extends StatelessWidget {
   }
 }
 
-/// 결과 없음(Figma 19절 D): 무엇이 없는지 한 줄 → 직접 기록 → 없다고 알리기.
+/// 결과 없음(Figma 19절 D): 결과가 없다는 한 줄 → 직접 기록 → 없다고 알리기.
 class _NoResults extends StatelessWidget {
   const _NoResults({
-    required this.query,
     required this.onDirectRecord,
     required this.onReportMissing,
   });
 
-  final String query;
   final VoidCallback onDirectRecord;
   final VoidCallback onReportMissing;
 
   @override
   Widget build(BuildContext context) {
-    final title = "'$query' 검색 결과가 없어요";
+    const title = '검색 결과가 없어요';
     const guide = '영양 정보를 알면 직접 기록할 수 있어요';
     return Center(
       child: SingleChildScrollView(

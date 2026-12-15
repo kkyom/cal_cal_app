@@ -259,7 +259,7 @@ void main() {
       await _typeQuery(tester, '곤약젤리밥');
 
       expect(find.byTooltip(_feedbackTooltip), findsNothing);
-      expect(find.text(keepAll("'곤약젤리밥' 검색 결과가 없어요")), findsOneWidget);
+      expect(find.text(keepAll('검색 결과가 없어요')), findsOneWidget);
 
       await tester.tap(find.text('찾는 음식이 없다고 알려주기'));
       await tester.pumpAndSettle();
