@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'food_item.dart';
 import 'keyboard_actions_config.dart';
 import 'theme/theme.dart';
@@ -12,10 +13,15 @@ class FoodDetailScreen extends StatefulWidget {
   /// 기록에서 다시 열 때 등, 텍스트필드·비례 계산의 초기 섭취량.
   final double? initialInputAmount;
 
+  /// 이미 담은 음식의 양을 고치려고 열었는지(검색 화면의 담은 목록, 사진 분석
+  /// 결과의 수정). true면 하단 버튼이 '양 바꾸기'다.
+  final bool editing;
+
   const FoodDetailScreen({
     super.key,
     required this.food,
     this.initialInputAmount,
+    this.editing = false,
   });
 
   @override
@@ -31,9 +37,9 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   static const double _minServings = 0.5;
   static const double _maxServings = 99;
 
-  /// 하단 "기록에 추가하기" 버튼 아래 여백(안전 영역 위). 토스트가 이 버튼을
-  /// 비킬 때도 같은 값을 쓴다.
-  static const double _buttonBottomGap = AppSpacing.md;
+  /// 하단 주요 버튼 아래 여백(안전 영역 위, 음식 검색 '기록 완료'와 같다).
+  /// 토스트가 이 버튼을 비킬 때도 같은 값을 쓴다.
+  static const double _buttonBottomGap = AppSpacing.lg;
 
   FoodItem get _food => widget.food;
 
@@ -124,7 +130,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     if (_inputAmount <= 0) {
       showAppToast(
         context,
-        '섭취량은 1 이상으로 입력해 주세요',
+        '섭취량을 0보다 큰 숫자로 입력해주세요',
         kind: AppToastKind.error,
         // 방금 누른 하단 버튼을 가리지 않게 그 위로 띄운다. 키보드가 올라오면
         // 이 화면은 줄어들지 않아 버튼이 키보드 밑에 가려지므로 더하지 않는다.
@@ -135,6 +141,66 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     }
     final record = _food.toRecord(_inputAmount);
     Navigator.pop(context, record);
+  }
+
+  Widget _buildAmountField() {
+    return TextField(
+      controller: _ctrl,
+      focusNode: _amountFocus,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        fontSize: AppFontSize.hero,
+        fontWeight: AppFontWeight.bold,
+        color: AppColors.textStrong,
+      ),
+      onChanged: _onAmountChanged,
+      decoration: const InputDecoration(
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(
+            color: AppColors.borderDefault,
+            width: AppSizes.detailAmountLine,
+          ),
+        ),
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(
+            color: AppColors.brandPrimary,
+            width: AppSizes.detailAmountLineFocused,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 숫자 아래 한 줄: "2개 · 1개 105g". 1개 용량이 없으면 개수 없이 용량만.
+  Widget _buildServingLine() {
+    final count = _servingCount;
+    final raw = _food.rawServingSize.trim();
+    final secondary = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+    );
+    if (count == null) {
+      if (raw.isEmpty) return const SizedBox.shrink();
+      return Text('1개 용량 $raw', style: secondary);
+    }
+    return Text.rich(
+      TextSpan(
+        style: secondary,
+        children: [
+          TextSpan(
+            text: '${_formatAmount(count)}개',
+            style: const TextStyle(
+              fontWeight: AppFontWeight.bold,
+              color: AppColors.textStrong,
+            ),
+          ),
+          if (raw.isNotEmpty) TextSpan(text: ' · 1개 $raw'),
+        ],
+      ),
+    );
   }
 
   @override
@@ -151,15 +217,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       config: buildKeyboardActionsConfig([_amountFocus]),
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: Colors.white,
           leading: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios,
-              color: Colors.black87,
-              size: 20,
-            ),
+            icon: const Icon(LucideIcons.chevronLeft),
+            iconSize: AppSizes.iconNav,
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
@@ -173,199 +235,136 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 20,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.xxl,
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.lg,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 상품 1개 용량 안내
-                    Center(
-                      child: Text(
-                        '1개 용량: ${_food.rawServingSize}',
-                        style: const TextStyle(
-                          fontSize: AppFontSize.small,
-                          color: Colors.black45,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-
                     // ── 섭취량 입력 ──────────────────────────────
-                    Center(
+                    // 숫자 칸을 화면 가운데 축에 두고 단위는 그 오른쪽에 붙인다
+                    // (Figma 21절 E′). −/+ 는 양 끝에서 같은 거리.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           _StepButton(
-                            icon: Icons.remove,
+                            icon: LucideIcons.minus,
+                            tooltip: '줄이기',
                             onTap: _canDecrement
                                 ? () => _stepServing(-1)
                                 : null,
                           ),
-                          const SizedBox(width: 8),
+                          const Spacer(),
                           SizedBox(
-                            width: 110,
-                            child: TextField(
-                              controller: _ctrl,
-                              focusNode: _amountFocus,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9.,]'),
-                                ),
-                              ],
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: AppFontSize.hero,
-                                fontWeight: AppFontWeight.bold,
-                                color: Colors.black87,
+                            width: AppSizes.detailAmountFieldWidth,
+                            child: _buildAmountField(),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: AppSpacing.xs,
                               ),
-                              onChanged: _onAmountChanged,
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                                enabledBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: Colors.black26,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                focusedBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.accentBlue,
-                                    width: 2,
-                                  ),
+                              child: Text(
+                                _food.servingUnit,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.headline.copyWith(
+                                  fontWeight: AppFontWeight.bold,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _food.servingUnit,
-                            style: const TextStyle(
-                              fontSize: AppFontSize.headline,
-                              fontWeight: AppFontWeight.semibold,
-                              color: Colors.black54,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
                           _StepButton(
-                            icon: Icons.add,
+                            icon: LucideIcons.plus,
+                            tooltip: '늘리기',
                             onTap: () => _stepServing(1),
                           ),
                         ],
                       ),
                     ),
-                    if (_servingCount != null) ...[
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(
-                          '${_formatAmount(_servingCount!)}개',
-                          style: const TextStyle(
-                            fontSize: AppFontSize.small,
-                            color: Colors.black45,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 40),
+                    const SizedBox(height: AppSpacing.sm),
+                    Center(child: _buildServingLine()),
+                    const SizedBox(height: AppSpacing.xxl),
 
                     // ── 영양성분 카드 ──────────────────────────────
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 20,
-                      ),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       decoration: BoxDecoration(
-                        color: AppColors.bgSubtle,
+                        color: AppColors.bgSurface,
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            '영양성분',
-                            style: TextStyle(
-                              fontSize: AppFontSize.small,
-                              fontWeight: AppFontWeight.semibold,
-                              color: Colors.black45,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '영양성분',
+                                  style: AppTextStyles.small.copyWith(
+                                    fontWeight: AppFontWeight.bold,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              // 아래 수치가 지금 고른 양 기준임을 알린다.
+                              Text(
+                                '${_formatAmount(_inputAmount)}'
+                                '${_food.servingUnit} 기준',
+                                style: AppTextStyles.small.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 14),
-
-                          // 에너지
+                          const SizedBox(height: AppSpacing.sm),
                           _NutrientRow(
                             label: '에너지',
                             value: _formatNutrient(kcal),
                             unit: 'kcal',
                             isHighlight: true,
                           ),
-
                           const _Divider(),
-
-                          // 탄수화물 + 식이섬유 + 순탄수화물
                           _NutrientRow(
                             label: '탄수화물',
+                            dot: AppColors.macroCarbOnLight,
                             value: _formatNutrient(carb),
                             unit: 'g',
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: 16,
-                              top: 4,
-                              bottom: 4,
-                            ),
-                            child: Text(
-                              '식이섬유  ${_formatNutrient(fiber)}g',
-                              style: const TextStyle(
-                                fontSize: AppFontSize.small,
-                                color: Colors.black38,
-                              ),
-                            ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          _SubNutrientRow(
+                            label: '식이섬유',
+                            value: '${_formatNutrient(fiber)} g',
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: 16,
-                              top: 4,
-                              bottom: 4,
-                            ),
-                            child: Text(
-                              '순탄수화물  ${_formatNutrient(netCarb)}g',
-                              style: const TextStyle(
-                                fontSize: AppFontSize.small,
-                                color: Colors.black38,
-                              ),
-                            ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          _SubNutrientRow(
+                            label: '순탄수화물',
+                            value: '${_formatNutrient(netCarb)} g',
                           ),
-
                           const _Divider(),
-
-                          // 단백질
                           _NutrientRow(
                             label: '단백질',
+                            dot: AppColors.macroProteinOnLight,
                             value: _formatNutrient(protein),
                             unit: 'g',
                           ),
-
                           const _Divider(),
-
-                          // 지방
                           _NutrientRow(
                             label: '지방',
+                            dot: AppColors.macroFatOnLight,
                             value: _formatNutrient(fat),
                             unit: 'g',
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
                   ],
                 ),
               ),
@@ -375,29 +374,24 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, _buttonBottomGap),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.sm,
+                  AppSpacing.screenHorizontal,
+                  _buttonBottomGap,
+                ),
                 // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
                 child: SizedBox(
                   width: double.infinity,
                   height: AppSizes.primaryButtonHeight,
-                  child: ElevatedButton(
+                  child: FilledButton(
                     onPressed: _addRecord,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: const Text(
-                      '기록에 추가하기',
-                      style: TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight: AppFontWeight.bold,
-                      ),
-                    ),
+                    // 새로 담을 때(기록에 추가하기)는 기록으로 이어지는 핵심 동작이라
+                    // 밤색이다(2026-12-16 사용자 결정). 양 바꾸기는 남색 그대로.
+                    style: widget.editing
+                        ? AppButtonStyles.primaryCta
+                        : AppButtonStyles.primaryCtaNight,
+                    child: Text(widget.editing ? '양 바꾸기' : '기록에 추가하기'),
                   ),
                 ),
               ),
@@ -411,97 +405,132 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
 
 // ── 재사용 위젯 ──────────────────────────────────────────────
 
+/// 영양성분 한 줄. 에너지([isHighlight])는 굵은 이름과 큰 숫자(카드의 대표
+/// 숫자), 탄단지는 색 점 + 보통 이름. 숫자는 굵게, 단위는 회색(Figma 21절 E′).
 class _NutrientRow extends StatelessWidget {
   final String label;
   final String value;
   final String unit;
   final bool isHighlight;
 
+  /// 이름 앞 탄단지 색 점. null 이면 점 없이.
+  final Color? dot;
+
   const _NutrientRow({
     required this.label,
     required this.value,
     required this.unit,
     this.isHighlight = false,
+    this.dot,
   });
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isHighlight ? Colors.black87 : Colors.black87;
-    final valueSize = isHighlight ? AppFontSize.display : AppFontSize.title;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: AppFontSize.body,
-                fontWeight: isHighlight
-                    ? AppFontWeight.semibold
-                    : AppFontWeight.regular,
-                color: textColor,
-              ),
+    final dot = this.dot;
+    return Row(
+      children: [
+        if (dot != null) ...[
+          Container(
+            width: AppSizes.legendDot,
+            height: AppSizes.legendDot,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: _SubNutrientRow.dotGap),
+        ],
+        Expanded(
+          child: Text(
+            label,
+            style: AppTextStyles.body.copyWith(
+              fontWeight: isHighlight
+                  ? AppFontWeight.bold
+                  : AppFontWeight.regular,
+              color: AppColors.textStrong,
             ),
           ),
-          RichText(
-            text: TextSpan(
-              style: TextStyle(
-                fontSize: valueSize,
-                fontWeight: isHighlight ? AppFontWeight.bold : AppFontWeight.semibold,
-                color: textColor,
-              ),
-              children: [
-                TextSpan(text: value),
-                TextSpan(
-                  text: ' $unit',
-                  style: TextStyle(
-                    fontSize: AppFontSize.small,
-                    fontWeight: AppFontWeight.regular,
-                    color: Colors.black54,
-                  ),
+        ),
+        // RichText 는 기기 글자 크기 설정을 따르지 않아 Text.rich 로 쓴다.
+        Text.rich(
+          TextSpan(
+            style: TextStyle(
+              fontSize: isHighlight ? AppFontSize.display : AppFontSize.body,
+              fontWeight: AppFontWeight.bold,
+              color: AppColors.textStrong,
+            ),
+            children: [
+              TextSpan(text: value),
+              TextSpan(
+                text: ' $unit',
+                style: AppTextStyles.small.copyWith(
+                  fontWeight: AppFontWeight.regular,
+                  color: AppColors.textSecondary,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 탄수화물 아래 식이섬유 · 순탄수화물 줄. 이름은 위 줄 이름 글자와 같은 왼쪽.
+class _SubNutrientRow extends StatelessWidget {
+  const _SubNutrientRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  /// 점과 이름 사이. 아래 줄은 점 + 이 틈만큼 들여 위 이름과 줄을 맞춘다.
+  static const double dotGap = AppSpacing.xs;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTextStyles.small.copyWith(color: AppColors.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSizes.legendDot + dotGap),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
         ],
       ),
     );
   }
 }
 
+/// −/+ 버튼. 흰 면 + 테두리의 둥근 네모(48). 못 누르면 테두리·아이콘을 옅게.
 class _StepButton extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final VoidCallback? onTap;
 
-  const _StepButton({required this.icon, this.onTap});
+  const _StepButton({required this.icon, required this.tooltip, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: enabled ? Colors.black26 : Colors.black12,
-              width: 1.5,
-            ),
+    final radius = BorderRadius.circular(AppRadius.md);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppColors.bgSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: enabled ? AppColors.borderDefault : AppColors.borderSubtle,
           ),
-          child: Icon(
-            icon,
-            size: 22,
-            color: enabled ? Colors.black87 : Colors.black26,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: AppSizes.minTouch,
+            height: AppSizes.minTouch,
+            child: Icon(
+              icon,
+              size: AppSizes.iconMd,
+              color: enabled ? AppColors.textStrong : AppColors.textMuted,
+            ),
           ),
         ),
       ),
@@ -509,11 +538,15 @@ class _StepButton extends StatelessWidget {
   }
 }
 
+/// 영양성분 묶음 사이 선. 위아래로 `sm` 틈을 둔다.
 class _Divider extends StatelessWidget {
   const _Divider();
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(height: 1, thickness: 1, color: AppColors.borderSubtle);
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Divider(height: 1, thickness: 1, color: AppColors.borderSubtle),
+    );
   }
 }

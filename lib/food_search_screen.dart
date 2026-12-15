@@ -571,6 +571,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         builder: (_) => FoodDetailScreen(
           food: item,
           initialInputAmount: old.sourceLoggedAmount,
+          editing: true,
         ),
       ),
     );
@@ -737,7 +738,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                       height: AppSizes.primaryButtonHeight,
                       child: FilledButton(
                         onPressed: _completeAndLeave,
-                        style: AppButtonStyles.primaryCta,
+                        // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
+                        style: AppButtonStyles.primaryCtaNight,
                         child: const Text('기록 완료'),
                       ),
                     ),

@@ -838,7 +838,7 @@ class FirestoreService {
   /// 보도록, 이전 테스트 중 기록된 `photoAiIntroDone` 대신 새 키를 쓴다.
   static const String _photoAiIntroKey = 'photoAiIntroDoneV2';
 
-  /// 홈의 "사진으로 AI 기록" 배너를 닫았거나 사진으로 한 번 기록했는지.
+  /// 홈의 "사진으로 기록" 배너를 닫았거나 사진으로 한 번 기록했는지.
   /// true면 배너 대신 우하단 플로팅 버튼만 보여준다.
   static bool loadPhotoAiIntroDone() =>
       _userDoc[_photoAiIntroKey] as bool? ?? false;
