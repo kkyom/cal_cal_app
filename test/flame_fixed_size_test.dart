@@ -314,7 +314,7 @@ void main() {
       }
     });
 
-    test('크기 고정을 끄면 상태마다 몸통 크기가 다르다(홈 카드 그대로)', () async {
+    test('크기 고정을 끄면 달성은 원래대로 1.0배이고, 켜고 끄면 다시 그린다', () async {
       final reached = await _paint(FlameMascotPainter(FlameState.reached).paint);
       // 달성 몸통은 1.0배(108 높이)다.
       expect(reached.bounds(_isBody)!.height, closeTo(108, 0.3));
@@ -325,6 +325,45 @@ void main() {
         ).shouldRepaint(FlameMascotPainter(FlameState.reached)),
         isTrue,
       );
+    });
+
+    test('크기 고정을 꺼도 밝은 바탕이면 깃발 틀·달력 테두리가 잉크색이다', () async {
+      Future<Color> sample(FlameState s, Offset at, {required bool light}) async =>
+          (await _paint(
+            FlameMascotPainter(s, onLightSurface: light).paint,
+          )).atBox(at.dx, at.dy);
+
+      // 원래 그림의 깃대(x 110~113)와 첫 칸(흰 칸), 달력 종이(86~112 × 93~116).
+      const pole = Offset(111.5, 30);
+      const whiteCell = Offset(115.75, 11);
+      const paperEdge = Offset(86.75, 105);
+      const paperMiddle = Offset(99, 109);
+
+      for (final (state, at) in [
+        (FlameState.reached, pole),
+        (FlameState.missedYesterday, paperEdge),
+      ]) {
+        expect(
+          await sample(state, at, light: false),
+          AppColors.flameProp,
+          reason: '$state 어두움',
+        );
+        expect(
+          await sample(state, at, light: true),
+          AppColors.flameInk,
+          reason: '$state 밝음',
+        );
+      }
+      for (final light in [false, true]) {
+        expect(
+          await sample(FlameState.reached, whiteCell, light: light),
+          AppColors.flameProp,
+        );
+        expect(
+          await sample(FlameState.missedYesterday, paperMiddle, light: light),
+          AppColors.flameProp,
+        );
+      }
     });
 
     testWidgets('위젯은 6상태 × 두 바탕 × 여러 크기를 예외 없이, 비율 그대로 그린다', (
