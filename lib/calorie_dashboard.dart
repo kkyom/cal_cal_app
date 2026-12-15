@@ -625,7 +625,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     FirestoreService.markPhotoAiIntroDone();
   }
 
-  /// 하단 메뉴바 위에 뜬다(셸의 AppToastScope). 이 화면에는 하단 고정 버튼이 없다.
+  /// 다른 화면과 같이 바닥에 하단 메뉴바와 겹쳐 뜬다. 이 화면에는 하단 고정 버튼이 없다.
   void _showToast(String message, {AppToastKind kind = AppToastKind.info}) {
     showAppToast(context, message, kind: kind);
   }

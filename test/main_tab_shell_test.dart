@@ -901,23 +901,17 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3]) {
-      testWidgets('글자 $scale배: 탭 안의 토스트는 기록 버튼 위 12에 뜬다', (tester) async {
+      testWidgets('글자 $scale배: 탭 안의 토스트도 메뉴바와 겹쳐 안전 영역 위 12에 뜬다',
+          (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls()), textScale: scale));
         await tester.tap(_inTab(find.text('홈 토스트 띄우기')));
         await tester.pump();
 
-        // 메뉴바 위젯의 맨 위가 기록 버튼의 위쪽이다.
-        final bar = tester.getRect(find.byType(AppTabBar));
-        final button = tester.getRect(
-          find.ancestor(
-            of: find.byIcon(LucideIcons.plus),
-            matching: find.byType(InkWell),
-          ),
+        expect(
+          tester.getRect(find.byType(AppToastBar)).bottom,
+          780 - 34 - AppSpacing.sm,
         );
-        final toast = tester.getRect(find.byType(AppToastBar));
-        expect(button.top, moreOrLessEquals(bar.top));
-        expect(toast.bottom, moreOrLessEquals(button.top - AppSpacing.sm));
       });
     }
 
@@ -993,7 +987,7 @@ void main() {
         }
       });
 
-      testWidgets('설정 목록은 바 바로 위까지 내려오고, 토스트는 바 위 12에 뜬다',
+      testWidgets('설정 목록은 바 바로 위까지 내려오고, 토스트는 바와 겹쳐 바닥에 뜬다',
           (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls())));
@@ -1013,7 +1007,7 @@ void main() {
         await tester.pump();
         expect(
           tester.getRect(find.byType(AppToastBar)).bottom,
-          moreOrLessEquals(barTop(tester) - AppSpacing.sm),
+          780 - 34 - AppSpacing.sm,
         );
       });
 
@@ -1029,25 +1023,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.getRect(find.text('홈 줄 39')), before);
       });
-
-      testWidgets('설정 탭에서 쓰던 토스트 높이는 다른 탭에서 기록 버튼 위로 돌아온다',
-          (tester) async {
-        _useNarrowView(tester);
-        await tester.pumpWidget(_app(_shell(_Calls())));
-        await tester.tap(_barItem('설정'));
-        await tester.pumpAndSettle();
-        await tester.tap(_barItem('홈'));
-        await tester.pumpAndSettle();
-        await tester.tap(_inTab(find.text('홈 토스트 띄우기')));
-        await tester.pump();
-        expect(
-          tester.getRect(find.byType(AppToastBar)).bottom,
-          moreOrLessEquals(tester.getRect(_recordButton()).top - AppSpacing.sm),
-        );
-      });
     });
 
-    testWidgets('탭 위로 연 화면은 메뉴바를 덮고, 그 화면의 토스트는 메뉴바 몫을 더하지 않는다',
+    testWidgets('탭 위로 연 화면은 메뉴바를 덮고, 그 화면의 토스트도 같은 자리에 뜬다',
         (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(_shell(_Calls())));
