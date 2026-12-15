@@ -272,9 +272,14 @@ class _MyDietScreenState extends State<MyDietScreen> {
       ),
     );
     if (result == null) return;
-    FirestoreService.updateMyDietItem(item.id, edited(result.record));
+    // 시트가 열린 동안 다른 기기에서 지웠으면 고칠 항목이 없다. 목록만 다시
+    // 읽어 사라진 것을 보이고, 고쳤다고 알리지 않는다.
+    final updated = FirestoreService.updateMyDietItem(
+      item.id,
+      edited(result.record),
+    );
     _reload();
-    toaster.show('수정했어요', kind: AppToastKind.success);
+    if (updated) toaster.show('수정했어요', kind: AppToastKind.success);
   }
 
   /// 삭제 확인(Figma 20절 H-1) 뒤 지우고 알린다(H-2). 기록한 식사는 그대로다.
