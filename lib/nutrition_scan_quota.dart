@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// functions/index.js의 FREE_DAILY_SCAN_LIMIT과 동일하게 맞춘다.
-const int kFreeDailyScanLimit = 10;
+const int kFreeDailyScanLimit = 5;
 
 /// Asia/Seoul 기준 오늘 날짜(YYYY-MM-DD). 서버의 `todayInSeoul()`과 동일한
 /// 기준이어야 한다. 한국은 서머타임이 없어 UTC+9 고정 오프셋으로 충분하다.
