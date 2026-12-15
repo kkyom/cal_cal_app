@@ -58,7 +58,7 @@ void main() {
           dailyReminderEnabled: false,
           habitReminders: [_habit(1, enabled: false)],
         ),
-        '알림이 모두 꺼져 있어요',
+        '알림이 모두 꺼져있어요',
       );
     });
   });

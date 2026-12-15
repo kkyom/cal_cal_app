@@ -31,7 +31,7 @@ String notificationSummary({
     if (dailyReminderEnabled) '저녁 8시 리마인더',
     if (habitCount > 0) '내 알림 $habitCount개',
   ];
-  return parts.isEmpty ? '알림이 모두 꺼져 있어요' : parts.join(' · ');
+  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join(' · ');
 }
 
 /// 하단 메뉴바의 설정 탭. 위에서부터 계정 카드(게스트면 로그인 권유, 로그인이면
