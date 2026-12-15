@@ -14,7 +14,8 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'widgets/widgets.dart';
 import 'app_identity.dart';
 import 'firestore_service.dart';
-import 'legal_links.dart';
+import 'legal_document.dart';
+import 'legal_document_screen.dart';
 import 'responsive_content.dart';
 import 'subscription_service.dart';
 import 'theme/theme.dart';
@@ -69,16 +70,6 @@ const List<String> _legalNotices = [
   '구독 후에는 App Store 또는 Google Play의 구독 관리 메뉴에서 언제든 확인하고 해지할 수 있습니다.',
   '미성년자가 구독을 신청하는 경우, 법정대리인의 구독 및 결제 동의가 있었음을 전제로 합니다.',
 ];
-
-Future<void> _openLegal(
-  BuildContext context,
-  Future<bool> Function() open,
-) async {
-  final ok = await open();
-  if (!ok && context.mounted) {
-    showAppToast(context, '문서를 열 수 없어요. 잠시 후 다시 시도해 주세요', kind: AppToastKind.error);
-  }
-}
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
@@ -316,9 +307,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => _openLegal(
+                      onTap: () => openLegalDocument(
                         context,
-                        LegalLinks.openTermsOfService,
+                        LegalDocument.terms,
                       ),
                       child: const SizedBox(
                         height: AppSizes.minTouchCompact,
@@ -337,9 +328,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => _openLegal(
+                      onTap: () => openLegalDocument(
                         context,
-                        LegalLinks.openPrivacyPolicy,
+                        LegalDocument.privacy,
                       ),
                       child: const SizedBox(
                         height: AppSizes.minTouchCompact,

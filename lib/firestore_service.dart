@@ -1045,7 +1045,13 @@ class FirestoreService {
       rethrow;
     }
     _userDoc = {..._userDoc, 'nickname': trimmed};
-    await FirebaseAuth.instance.currentUser?.reload();
+    // 서버가 바꾼 인증 이름(displayName)을 이 기기 사용자 정보에 받아 온다. 한
+    // 번 더 왕복이라 기다리지 않는다. 화면은 위 사용자 문서 값을 읽는다.
+    unawaited(
+      FirebaseAuth.instance.currentUser?.reload().catchError((Object e) {
+        debugPrint('닉네임 저장 뒤 사용자 정보 새로 읽기 실패: $e');
+      }),
+    );
   }
 
   // --- 사용자 프로필(온보딩 입력) ---

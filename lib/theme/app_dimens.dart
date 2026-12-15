@@ -226,4 +226,15 @@ abstract final class AppSizes {
   /// 설정 계정 줄의 로그인 수단 배지(지름 22) 안 Google 로고. 로고는 상자를
   /// 꽉 채워 그려서 Material 아이콘보다 한 단계 작게 둔다.
   static const double providerBadgeLogo = 14;
+
+  /// 설정 계정 카드의 로그인 수단 배지(원) 지름. Figma 17절 설정 시안.
+  static const double providerBadge = 22;
+
+  /// 설정 묶음(`SettingsGroup`) 한 행(`SettingsRow`)의 최소 높이. 글자를 키우면
+  /// 늘어난다. Figma 17절 설정 시안.
+  static const double settingsRowMinHeight = 56;
+
+  /// 설정 행(`SettingsRow`) 오른쪽 값 글자(앱 버전 등)의 최대 폭. 값은 이 폭
+  /// 안에서 오른쪽 끝에 붙고, 제목은 남은 폭을 모두 쓴다. 넘으면 값이 줄을 바꾼다.
+  static const double settingsRowValueMaxWidth = 160;
 }
