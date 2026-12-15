@@ -64,12 +64,36 @@ class RecordShareDecor {
   /// 불꽃이만 자라는 중으로 연다.
   final RecordShareStyle initial;
 
-  /// 칸을 눌러 꾸밈이 바뀔 때마다 부른다. 기억해 두는 것은 호출부 몫이다.
+  /// 칸을 눌러 꾸밈이 바뀔 때마다 기억해 둘 꾸밈을 넘긴다. 기억해 두는 것은
+  /// 호출부 몫이다. [initial]의 불꽃이를 고를 수 없어 자라는 중으로 열었으면,
+  /// 사용자가 불꽃이를 고르기 전까지는 넘기는 값에 [initial]의 불꽃이를 그대로
+  /// 둔다(도감을 다 읽기 전에 열어 바탕색만 바꿔도 기억해 둔 불꽃이가 지워지지
+  /// 않게).
   final ValueChanged<RecordShareStyle>? onChanged;
 
   /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다.
   bool canPick(FlameState state) =>
       state == FlameState.growing || collected.contains(state);
+}
+
+/// 구독자 시트에 넘길 꾸미기를 만든다: 도감 장부([dex])에서 모은 오늘의
+/// 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈. [dex]가 아직 없으면 모은
+/// 불꽃이가 없는 것으로 본다. [uid]가 없으면 기본 꾸밈으로 열고 기억하지 않는다.
+Future<RecordShareDecor> loadRecordShareDecor({
+  required FlameDexSnapshot? dex,
+  required String? uid,
+}) async {
+  final today = dex?.of(FlameBadgeGroup.today) ?? const <FlameDexEntry>[];
+  return RecordShareDecor(
+    collected: {
+      for (final e in today)
+        if (e.earned) e.badge.state!,
+    },
+    initial: uid == null
+        ? RecordShareStyle.standard
+        : await loadRecordShareStyle(uid),
+    onChanged: uid == null ? null : (style) => saveRecordShareStyle(uid, style),
+  );
 }
 
 /// 기록 탭 "공유하기"를 누르면 뜨는 미리보기 시트(Figma 14절 마, 215:4134).
@@ -124,6 +148,11 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
   final GlobalKey _buttonKey = GlobalKey();
   RecordShareShape _shape = RecordShareShape.story;
   late RecordShareStyle _style = _initialStyle();
+
+  /// 기억해 둘 불꽃이. 처음엔 기억해 둔 값이고, 사용자가 불꽃이를 고르면 그
+  /// 값으로 바뀐다([RecordShareDecor.onChanged]).
+  late FlameState _savedFlame =
+      widget.decor?.initial.flame ?? FlameState.growing;
   bool _busy = false;
 
   RecordShareStyle _initialStyle() {
@@ -137,8 +166,9 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
 
   void _pickStyle(RecordShareStyle next) {
     if (_busy || next == _style) return;
+    if (next.flame != _style.flame) _savedFlame = next.flame;
     setState(() => _style = next);
-    widget.decor?.onChanged?.call(next);
+    widget.decor?.onChanged?.call(next.copyWith(flame: _savedFlame));
   }
 
   Rect? _buttonRect() {
@@ -199,8 +229,10 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
     );
   }
 
-  /// 미리보기 양옆에 고르기 칸을 둔다(Figma 20절 시트 가). 칸 줄은 남은 폭의
-  /// 가운데에 오고, 폭이 모자란 화면은 미리보기를 줄여 칸 자리를 지킨다.
+  /// 미리보기 양옆에 고르기 칸을 둔다(Figma 20절 시트 가). 칸 줄은 옆 자리의
+  /// 가운데에 오고, 옆 자리는 [AppSizes.sharePickerSideWidth]를 넘지 않아 넓은
+  /// 시트에서도 미리보기 곁에 붙는다. 폭이 모자란 화면은 미리보기를 줄여 칸 자리를
+  /// 지킨다.
   Widget _decoratedPreview(RecordShareDecor decor) {
     final onChanged = _busy ? null : _pickStyle;
     return LayoutBuilder(
@@ -210,9 +242,15 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
           (constraints.maxWidth - AppSizes.sharePickerFlameTile * 2) /
               AppSizes.shareImageWidth,
         );
+        final side = math.min(
+          AppSizes.sharePickerSideWidth,
+          (constraints.maxWidth - AppSizes.shareImageWidth * scale) / 2,
+        );
         return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Expanded(
+            SizedBox(
+              width: side,
               child: Center(
                 child: _FlamePicker(
                   selected: _style.flame,
@@ -224,7 +262,8 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
               ),
             ),
             _preview(scale),
-            Expanded(
+            SizedBox(
+              width: side,
               child: Center(
                 child: _PalettePicker(
                   selected: _style.palette,
@@ -491,9 +530,11 @@ class _FlameOption extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      enabled: collected,
+      enabled: collected && onTap != null,
       inMutuallyExclusiveGroup: true,
       label: FlameBadge.ofState(state).name,
+      // 도감 칸과 같은 말로 왜 못 고르는지 알린다.
+      hint: collected ? null : '아직 못 모았어요',
       child: _PickerCell(
         size: AppSizes.sharePickerFlameTile,
         selected: selected,
@@ -538,6 +579,7 @@ class _PalettePicker extends StatelessWidget {
           Semantics(
             button: true,
             selected: palette == selected,
+            enabled: onChanged != null,
             inMutuallyExclusiveGroup: true,
             label: '${palette.label} 바탕',
             child: _PickerCell(
