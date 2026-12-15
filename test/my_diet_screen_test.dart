@@ -167,8 +167,9 @@ void main() {
   });
 
   group('음식 검색', () {
-    testWidgets('결과를 누르면 상세 없이 바로 저장해 "저장됨"으로 바뀌고, 이미 '
-        '저장한 음식은 처음부터 "저장됨"이다. 식사에는 기록하지 않는다', (tester) async {
+    testWidgets('결과를 누르면 상세 없이 바로 저장해 "저장됨"으로 바뀌고, 다시 '
+        '누르면 저장을 취소한다. 이미 저장한 음식은 처음부터 "저장됨"이다. 식사에는 '
+        '기록하지 않는다', (tester) async {
       FirestoreService.debugReset(
         myDietDoc: _doc([
           MyDietItem(
@@ -213,7 +214,30 @@ void main() {
       expect(saved.map((e) => e.food.name), ['닭가슴살 샐러드', '닭가슴살']);
       expect(saved.last.isManual, isFalse);
 
-      // 저장한 줄은 다시 눌러도 아무 일 없다.
+      await _waitToast(tester);
+      // 읽기 도구에는 '저장됨' 카드도 버튼이고, 누르면 취소된다고 알린다.
+      expect(
+        tester.getSemantics(inResults(find.text('닭가슴살'))),
+        isSemantics(isButton: true, hint: '누르면 저장을 취소해요'),
+      );
+
+      // '저장됨'을 다시 누르면 저장을 취소한다(식사 검색의 별과 같은 문구).
+      await tester.tap(inResults(find.text('닭가슴살')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('마이 식단에서 삭제했어요'), findsOneWidget);
+      expect(FirestoreService.loadMyDiet().map((e) => e.food.name), [
+        '닭가슴살 샐러드',
+      ]);
+      expect(inResults(find.text('저장됨')), findsOneWidget);
+      expect(inResults(find.byIcon(LucideIcons.plus)), findsOneWidget);
+      await _waitToast(tester);
+
+      // 처음부터 '저장됨'이던 음식도 같다. 한 번 더 누르면 다시 저장한다.
+      await tester.tap(inResults(find.text('닭가슴살 샐러드')));
+      await tester.pump();
+      expect(FirestoreService.loadMyDiet(), isEmpty);
+      await tester.tap(inResults(find.text('닭가슴살 샐러드')));
       await tester.tap(inResults(find.text('닭가슴살')));
       await tester.pump();
       expect(FirestoreService.loadMyDiet(), hasLength(2));
