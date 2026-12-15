@@ -1,4 +1,5 @@
 import 'package:cal_cal_app/direct_record_sheet.dart';
+import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/keyboard_actions_config.dart';
@@ -9,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 음식 검색 화면의 나가기(왼쪽 스와이프·뒤로 가기), 기록 방법 알약, 검색 결과에
-/// 따른 문의 아이콘, 직접 기록 시트의 입력 확인.
+/// 따른 문의 아이콘, 직접 기록 시트의 입력 확인과 '마이 식단에도 저장' 스위치.
 
 void _useNarrowView(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -106,6 +107,9 @@ void main() {
   });
 
   group('직접 기록', () {
+    setUp(FirestoreService.debugReset);
+    tearDown(FirestoreService.debugReset);
+
     Future<void> openSheet(WidgetTester tester) async {
       await _pushSearch(tester);
       await tester.tap(find.text('직접 기록'));
@@ -210,6 +214,14 @@ void main() {
       expect(_inSheet(find.text('232 kcal')), findsOneWidget);
     });
 
+    testWidgets('먹은 양이 비면 "먹은 양을" 짚는다', (tester) async {
+      await openSheet(tester);
+      await tester.enterText(field(0), '닭가슴살');
+      await submit(tester);
+      expect(find.text(keepAll('먹은 양을 숫자로 입력해주세요')), findsOneWidget);
+      expect(hasFocus(tester, 1), isTrue);
+    });
+
     testWidgets('입력이 맞으면 시트를 닫고 음식을 담는다', (tester) async {
       await openSheet(tester);
       await tester.enterText(field(0), '닭가슴살');
@@ -221,6 +233,69 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('닭가슴살'), findsOneWidget);
       // 토스트가 사라질 때까지 흘려보낸다(남은 타이머가 없게).
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    Future<void> fillChicken(WidgetTester tester) async {
+      await tester.enterText(field(0), '닭가슴살');
+      await tester.enterText(field(1), '150');
+      await tester.enterText(field(2), '2');
+      await tester.enterText(field(3), '33');
+      await tester.enterText(field(4), '3');
+    }
+
+    Finder saveSwitch() => _inSheet(find.byType(AppSwitch));
+
+    testWidgets('"마이 식단에도 저장"은 버튼 위에 꺼진 채로 있고, 끈 채 담으면 '
+        '마이 식단은 그대로다', (tester) async {
+      await openSheet(tester);
+      expect(_inSheet(find.text(keepAll('마이 식단에도 저장'))), findsOneWidget);
+      expect(tester.widget<AppSwitch>(saveSwitch()).value, isFalse);
+      expect(
+        tester.getTopLeft(saveSwitch()).dy,
+        lessThan(tester.getTopLeft(_inSheet(find.text('기록에 추가하기'))).dy),
+      );
+
+      await fillChicken(tester);
+      await submit(tester);
+      // 시트가 닫힐 만큼만 진행한다(pumpAndSettle 은 토스트 2초까지 다 돌린다).
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('닭가슴살'), findsOneWidget);
+      expect(FirestoreService.loadMyDiet(), isEmpty);
+      expect(find.text('음식을 추가했어요'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('켜고 담으면 식사에 담기면서 마이 식단에도 직접 입력으로 저장되고, '
+        '토스트는 한 번만 뜬다', (tester) async {
+      await openSheet(tester);
+      await fillChicken(tester);
+      // 글자를 눌러도 켜진다.
+      await tester.ensureVisible(_inSheet(find.text(keepAll('마이 식단에도 저장'))));
+      await tester.tap(_inSheet(find.text(keepAll('마이 식단에도 저장'))));
+      await tester.pump();
+      expect(tester.widget<AppSwitch>(saveSwitch()).value, isTrue);
+
+      await submit(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 식사에 담겼다.
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('닭가슴살'), findsOneWidget);
+      // 마이 식단에는 먹은 양이 기준량인 직접 입력 음식으로 들어갔다.
+      final saved = FirestoreService.loadMyDiet().single;
+      expect(saved.isManual, isTrue);
+      expect(saved.food.name, '닭가슴살');
+      expect(saved.food.servingAmount, 150);
+      expect(saved.food.protein, 33);
+      // 담은 목록의 별도 저장됨으로 바뀐다.
+      expect(find.byTooltip('마이 식단에서 삭제'), findsOneWidget);
+      // 토스트는 한 번(담았다는 토스트는 따로 띄우지 않는다).
+      expect(find.text('마이 식단에도 저장했어요'), findsOneWidget);
+      expect(find.text('음식을 추가했어요'), findsNothing);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     });

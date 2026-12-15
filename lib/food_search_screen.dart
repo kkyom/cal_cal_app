@@ -351,12 +351,25 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return shown.items;
   }
 
+  /// 직접 기록 시트. '마이 식단에도 저장'을 켰으면 담으면서 마이 식단에도
+  /// 직접 입력한 음식으로 저장하고, 토스트는 그 한 번만 띄운다.
   Future<void> _openDirectMemo() async {
     _searchFocus.unfocus();
-    final record = await showDirectRecordSheet(context);
-    if (!mounted) return;
-    if (record != null) {
-      _addFood(record, method: AnalyticsService.logMethodManual);
+    final result = await showDirectRecordSheet(context);
+    if (!mounted || result == null) return;
+    _addFood(
+      result.record,
+      method: AnalyticsService.logMethodManual,
+      toast: !result.saveToMyDiet,
+    );
+    if (result.saveToMyDiet) {
+      FirestoreService.addToMyDiet(
+        FoodItem.fromFoodRecordAtLoggedAmount(result.record),
+        source: MyDietSource.manual,
+      );
+      // 담은 목록의 별을 채운 별로 다시 그린다.
+      setState(() {});
+      _showAddedToast('마이 식단에도 저장했어요');
     }
   }
 
