@@ -87,25 +87,35 @@ void main() {
     }
 
     Future<void> submit(WidgetTester tester) async {
-      await tester.ensureVisible(_inSheet(find.text('기록 완료')));
-      await tester.tap(_inSheet(find.text('기록 완료')));
+      await tester.ensureVisible(_inSheet(find.text('기록에 추가하기')));
+      await tester.tap(_inSheet(find.text('기록에 추가하기')));
       await tester.pump();
     }
 
+    /// 음식명 0, 먹은 양 1, 탄수화물 2, 단백질 3, 지방 4, (펼치면) 식이섬유 5.
     Finder field(int index) => _inSheet(find.byType(TextField)).at(index);
+
+    bool hasFocus(WidgetTester tester, int index) =>
+        tester.widget<TextField>(field(index)).focusNode!.hasFocus;
+
+    Future<void> openFiber(WidgetTester tester) async {
+      await tester.ensureVisible(_inSheet(find.text('식이섬유')));
+      await tester.tap(_inSheet(find.text('식이섬유')));
+      await tester.pumpAndSettle();
+    }
 
     testWidgets('빈 채로 누르면 무엇이 빠졌는지 알리고, 고치면 문구를 지운다', (tester) async {
       await openSheet(tester);
       await submit(tester);
-      expect(find.text(keepAll('음식명을 입력해 주세요')), findsOneWidget);
+      expect(find.text(keepAll('음식명을 입력해주세요')), findsOneWidget);
       expect(find.byType(BottomSheet), findsOneWidget);
 
       await tester.enterText(field(0), '닭가슴살');
       await tester.pump();
-      expect(find.text(keepAll('음식명을 입력해 주세요')), findsNothing);
+      expect(find.text(keepAll('음식명을 입력해주세요')), findsNothing);
 
       await submit(tester);
-      expect(find.text(keepAll('먹은 양을 숫자로 입력해 주세요')), findsOneWidget);
+      expect(find.text(keepAll('먹은 양을 숫자로 입력해주세요')), findsOneWidget);
     });
 
     testWidgets('탄단지가 모두 0이거나 식이섬유가 탄수화물보다 많으면 알린다', (tester) async {
@@ -114,17 +124,64 @@ void main() {
       await tester.enterText(field(1), '100');
       await submit(tester);
       expect(
-        find.text(keepAll('탄수화물·단백질·지방 중 하나는 입력해 주세요')),
+        find.text(keepAll('탄수화물·단백질·지방 중 하나는 입력해주세요')),
         findsOneWidget,
       );
 
       await tester.enterText(field(2), '3');
+      await openFiber(tester);
       await tester.enterText(field(5), '5');
       await submit(tester);
       expect(
         find.text(keepAll('식이섬유는 탄수화물보다 많을 수 없어요')),
         findsOneWidget,
       );
+      expect(hasFocus(tester, 5), isTrue);
+    });
+
+    testWidgets('식이섬유 칸은 접혀 있다가 누르면 펼쳐지고 그 칸으로 옮긴다', (tester) async {
+      await openSheet(tester);
+      expect(_inSheet(find.text('식이섬유 (선택)')), findsNothing);
+      expect(_inSheet(find.byType(TextField)), findsNWidgets(5));
+
+      await openFiber(tester);
+      expect(_inSheet(find.text('식이섬유 (선택)')), findsOneWidget);
+      expect(_inSheet(find.byType(TextField)), findsNWidgets(6));
+      expect(hasFocus(tester, 5), isTrue);
+      // 한 번 펼치면 다시 접지 않는다(펼치는 버튼이 없어진다).
+      expect(_inSheet(find.text('식이섬유')), findsNothing);
+    });
+
+    testWidgets('칸 안 안내 글자 없이 레이블만 두고, 먹은 양은 "먹은 양"이다', (tester) async {
+      await openSheet(tester);
+      expect(_inSheet(find.text('먹은 양')), findsOneWidget);
+      expect(_inSheet(find.text('먹은양')), findsNothing);
+      for (final f in tester.widgetList<TextField>(
+        _inSheet(find.byType(TextField)),
+      )) {
+        expect(f.decoration?.hintText, isNull);
+      }
+    });
+
+    testWidgets('탄단지를 쓸 때마다 칼로리를 다시 셈한다', (tester) async {
+      await openSheet(tester);
+      expect(_inSheet(find.text('0 kcal')), findsOneWidget);
+
+      await tester.enterText(field(2), '12');
+      await tester.pump();
+      expect(_inSheet(find.text('48 kcal')), findsOneWidget);
+
+      await tester.enterText(field(3), '30');
+      await tester.enterText(field(4), '8');
+      await tester.pump();
+      // 12×4 + 30×4 + 8×9
+      expect(_inSheet(find.text('240 kcal')), findsOneWidget);
+
+      // 식이섬유는 순탄수화물에서 빠진다(기록의 kcal 과 같은 식).
+      await openFiber(tester);
+      await tester.enterText(field(5), '2');
+      await tester.pump();
+      expect(_inSheet(find.text('232 kcal')), findsOneWidget);
     });
 
     testWidgets('입력이 맞으면 시트를 닫고 음식을 담는다', (tester) async {
