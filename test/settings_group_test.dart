@@ -88,6 +88,40 @@ void main() {
     expect(semantics.flagsCollection.isButton, isFalse);
   });
 
+  testWidgets('값은 행 오른쪽 끝에 붙고 제목은 남은 폭을 모두 쓴다', (tester) async {
+    _useNarrowView(tester);
+    await tester.pumpWidget(
+      _app(
+        SettingsGroup(
+          children: [
+            SettingsRow(
+              icon: LucideIcons.bug,
+              // 시험 글꼴은 한 글자가 글자 크기만큼 넓어 10자 = 160. 행 안
+              // 남은 폭(약 240)에는 들어가고 절반(약 130)에는 안 들어간다.
+              title: '구독 상태 미리 보기',
+              value: '끔',
+              showChevron: false,
+              onTap: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final row = tester.getRect(_row('구독 상태 미리 보기'));
+    final value = tester.getRect(find.text('끔'));
+    expect(value.right, closeTo(row.right - SettingsRow.rightPadding, 0.5));
+    // 제목이 한 줄에 들어간다(전에는 값과 폭을 반씩 나눠 두 줄이 됐다).
+    final title = tester.getRect(
+      find.descendant(
+        of: _row('구독 상태 미리 보기'),
+        matching: find.byType(Text),
+      ).first,
+    );
+    // 값 글자(같은 크기 한 줄)를 한 줄 높이의 기준으로 쓴다.
+    expect(title.height, lessThan(value.height * 1.5));
+  });
+
   testWidgets('꺾쇠: 기본은 보이고 showChevron: false 면 숨긴다', (tester) async {
     _useNarrowView(tester);
     await tester.pumpWidget(

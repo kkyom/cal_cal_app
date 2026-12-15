@@ -155,7 +155,13 @@ class SettingsRow extends StatelessWidget {
                 ),
                 if (value != null) ...[
                   const SizedBox(width: AppSpacing.xs),
-                  Flexible(
+                  // 값은 폭을 나눠 갖지 않는다. Flexible 로 두면 제목(Expanded)과
+                  // 남은 폭을 반씩 나눠, 값이 짧아도 제목이 절반 폭에서 줄을 바꾸고
+                  // 값이 행 가운데쯤에 붙는다.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSizes.settingsRowValueMaxWidth,
+                    ),
                     child: Text(
                       value,
                       textAlign: TextAlign.end,
