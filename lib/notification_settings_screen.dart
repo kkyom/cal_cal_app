@@ -388,7 +388,7 @@ class _HabitReminderCard extends StatelessWidget {
 class _DeviceNotificationsOffCard extends StatelessWidget {
   const _DeviceNotificationsOffCard();
 
-  static const String _title = '기기 알림이 꺼져 있어요';
+  static const String _title = '기기 알림이 꺼져있어요';
   static const String _message = '알림을 받으려면 기기 설정에서 허용해주세요';
 
   @override
