@@ -46,6 +46,11 @@
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="false" />
+        <!-- 광고 식별자는 쓰지 않는다(개인정보 처리방침 1·10절). Android 에서는
+             Analytics 가 기본으로 광고 ID 를 읽으므로 끈다. -->
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
         <!-- AdMob 앱 ID. 아래 값은 Google 공식 테스트용 ID이며,
              실제 배포 전 AdMob 콘솔에서 발급받은 값으로 교체해야 함. -->
         <meta-data
