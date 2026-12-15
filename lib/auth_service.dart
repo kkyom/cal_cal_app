@@ -410,6 +410,27 @@ class AuthService {
     debugPrint('회원 탈퇴 완료');
   }
 
+  /// 앱을 다시 설치해 키체인에서 되살아난 게스트를 지운다(`guest_reinstall_reset.dart`).
+  /// 서버 기록은 기록 삭제와 같은 `deleteAccount` 함수로 지운다. 앱 시작을 오래
+  /// 붙잡지 않도록 [timeout]만 기다리고, 실패해도(오프라인 등) 로그아웃은 한다.
+  /// 그때 남은 서버 기록은 미사용 게스트 파기 대상이다.
+  static Future<void> discardRestoredGuest({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    try {
+      await FirebaseFunctions.instanceFor(
+        region: 'asia-northeast3',
+      ).httpsCallable('deleteAccount').call().timeout(timeout);
+    } catch (e) {
+      debugPrint('되살아난 게스트 서버 기록 삭제 실패(로그아웃만 함): $e');
+    }
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      // 서버에서 이미 지워진 계정이면 signOut 이 실패할 수 있다.
+    }
+  }
+
   static Future<void> _clearProviderSessions(
     List<String> providerIds, {
     bool unlinkKakao = false,
