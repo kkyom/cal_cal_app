@@ -27,6 +27,8 @@ import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
+part 'my_diet_search_screen.dart';
+
 const Duration _kSearchDebounce = Duration(milliseconds: 500);
 
 /// `searchFood`가 배포된 리전(콘솔과 동일).
@@ -775,11 +777,15 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.hasQuery,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool hasQuery;
+
+  /// 화면이 열리자마자 키보드를 올린다(마이 식단 '음식 검색').
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -803,6 +809,7 @@ class _SearchField extends StatelessWidget {
             child: TextField(
               controller: controller,
               focusNode: focusNode,
+              autofocus: autofocus,
               textInputAction: TextInputAction.search,
               cursorColor: AppColors.brandPrimary,
               style: AppTextStyles.body.copyWith(color: AppColors.textStrong),

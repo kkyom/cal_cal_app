@@ -1,0 +1,390 @@
+import 'package:cal_cal_app/firestore_service.dart';
+import 'package:cal_cal_app/food_detail_screen.dart';
+import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/food_search_screen.dart';
+import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/my_diet_screen.dart';
+import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cal_cal_app/widgets/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+/// 마이 식단 탭에서 음식 더하기: 빈 상태 '음식 추가', 제목 줄 '추가' 메뉴
+/// ('음식 검색'·'직접 입력'), '마이 식단에 추가' 검색에서 바로 저장, 직접 입력
+/// 저장과 '직접 입력' 꼬리표, 예전 데이터 읽기.
+
+void _useNarrowView(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+Finder _inSheet(Finder matching) =>
+    find.descendant(of: find.byType(BottomSheet), matching: matching);
+
+Finder _pill(String label) => find.widgetWithText(MenuPill, label);
+
+FoodItem _item(String name, {String kcal = '77'}) => FoodItem.fromApiRow({
+  'FOOD_NM_KR': name,
+  'AMT_NUM1': kcal,
+  'AMT_NUM6': '20',
+}, name);
+
+Map<String, dynamic> _doc(List<MyDietItem> items) => {
+  'items': [for (final e in items) e.toMap()],
+};
+
+/// 탭으로 연 마이 식단. 식사에 기록한 것을 돌려준다(이 화면의 더하기는 식사에
+/// 기록하지 않아야 한다).
+Future<List<FoodRecord>> _pumpTab(
+  WidgetTester tester, {
+  FoodSearchRequest? search,
+}) async {
+  _useNarrowView(tester);
+  final recorded = <FoodRecord>[];
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light(),
+      home: MyDietScreen(
+        onRecord: (record) async => recorded.add(record),
+        search: search,
+      ),
+    ),
+  );
+  return recorded;
+}
+
+Future<void> _tapAndSettle(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// 검색창에 쓰고 디바운스·검색이 끝날 때까지 흘린다.
+Future<void> _typeQuery(WidgetTester tester, String query) async {
+  await tester.enterText(find.byType(TextField).first, query);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump();
+  await tester.pump();
+}
+
+/// 토스트가 사라질 때까지 흘려보낸다(남은 타이머가 없게).
+Future<void> _waitToast(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
+}
+
+/// 시트 칸: 음식명 0, 기준량(먹은 양) 1, 탄수화물 2, 단백질 3, 지방 4.
+Finder _field(int index) => _inSheet(find.byType(TextField)).at(index);
+
+Future<void> _fill(
+  WidgetTester tester, {
+  String? name,
+  required String amount,
+  required String carb,
+  required String protein,
+  required String fat,
+}) async {
+  if (name != null) await tester.enterText(_field(0), name);
+  await tester.enterText(_field(1), amount);
+  await tester.enterText(_field(2), carb);
+  await tester.enterText(_field(3), protein);
+  await tester.enterText(_field(4), fat);
+}
+
+Future<void> _submitMyDiet(WidgetTester tester) async {
+  final button = _inSheet(find.text('마이 식단에 저장'));
+  await tester.ensureVisible(button);
+  await tester.tap(button);
+  await tester.pump();
+}
+
+void main() {
+  setUp(FirestoreService.debugReset);
+  tearDown(FirestoreService.debugReset);
+
+  group('빈 상태', () {
+    testWidgets('한 줄과 "음식 추가"만 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
+        '가운데에 "음식 검색"·"직접 입력"이 뜬다', (tester) async {
+      await _pumpTab(tester);
+      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.byIcon(Icons.star_border), findsNothing);
+      expect(find.text('추가'), findsNothing);
+      final button = find.widgetWithText(FilledButton, '음식 추가');
+      expect(button, findsOneWidget);
+      final buttonRect = tester.getRect(button);
+
+      await _tapAndSettle(tester, button);
+      expect(_pill('음식 검색'), findsOneWidget);
+      expect(_pill('직접 입력'), findsOneWidget);
+      final first = tester.getRect(_pill('음식 검색'));
+      expect(first.top, greaterThan(buttonRect.bottom));
+      expect(first.center.dx, closeTo(buttonRect.center.dx, 0.5));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('제목 줄 "추가"', () {
+    testWidgets('저장한 음식이 있으면 보이고, 메뉴를 바로 아래 오른쪽 끝에 맞춰 '
+        '띄운다. "추가" 자리를 다시 누르면 메뉴만 닫힌다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
+      );
+      await _pumpTab(tester);
+      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsNothing);
+      final add = find.widgetWithText(TextButton, '추가');
+      expect(add, findsOneWidget);
+      final addRect = tester.getRect(add);
+      expect(addRect.height, greaterThanOrEqualTo(AppSizes.minTouch));
+      // 읽기 도구에는 빈 상태 버튼과 같은 이름으로 읽힌다.
+      expect(find.bySemanticsLabel('음식 추가'), findsOneWidget);
+
+      await _tapAndSettle(tester, add);
+      final pill = tester.getRect(_pill('음식 검색'));
+      expect(pill.top, greaterThan(addRect.bottom));
+      expect(pill.right, closeTo(addRect.right, 0.5));
+
+      await tester.tapAt(addRect.center);
+      await tester.pumpAndSettle();
+      expect(_pill('음식 검색'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(MyDietSearchScreen), findsNothing);
+    });
+
+    testWidgets('검색 화면에서 push 한 마이 식단에는 "추가"가 없다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
+      );
+      _useNarrowView(tester);
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const MyDietScreen()),
+      );
+      expect(find.text('닭가슴살'), findsOneWidget);
+      expect(find.text('추가'), findsNothing);
+      expect(find.byType(AppPageTitle), findsNothing);
+    });
+  });
+
+  group('음식 검색', () {
+    testWidgets('결과를 누르면 상세 없이 바로 저장해 "저장됨"으로 바뀌고, 이미 '
+        '저장한 음식은 처음부터 "저장됨"이다. 식사에는 기록하지 않는다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          MyDietItem(
+            id: '1',
+            food: _item('닭가슴살 샐러드', kcal: '245'),
+          ),
+        ]),
+      );
+      final recorded = await _pumpTab(
+        tester,
+        search: (q) async => (
+          items: [
+            _item('닭가슴살'),
+            _item('닭가슴살 샐러드', kcal: '245'),
+          ],
+          error: null,
+        ),
+      );
+      await _tapAndSettle(tester, find.widgetWithText(TextButton, '추가'));
+      await _tapAndSettle(tester, _pill('음식 검색'));
+      expect(find.byType(MyDietSearchScreen), findsOneWidget);
+      expect(find.text('마이 식단에 추가'), findsOneWidget);
+      // 고르고 들어왔으니 검색창에 바로 쓸 수 있다.
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+
+      await _typeQuery(tester, '닭가슴살');
+      Finder inResults(Finder f) =>
+          find.descendant(of: find.byType(ListView), matching: f);
+      expect(inResults(find.text('저장됨')), findsOneWidget);
+      expect(inResults(find.byIcon(LucideIcons.plus)), findsOneWidget);
+
+      await tester.tap(inResults(find.text('닭가슴살')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(FoodDetailScreen), findsNothing);
+      expect(inResults(find.text('저장됨')), findsNWidgets(2));
+      expect(find.text('마이 식단에 저장했어요'), findsOneWidget);
+      final saved = FirestoreService.loadMyDiet();
+      expect(saved.map((e) => e.food.name), ['닭가슴살 샐러드', '닭가슴살']);
+      expect(saved.last.isManual, isFalse);
+
+      // 저장한 줄은 다시 눌러도 아무 일 없다.
+      await tester.tap(inResults(find.text('닭가슴살')));
+      await tester.pump();
+      expect(FirestoreService.loadMyDiet(), hasLength(2));
+      await _waitToast(tester);
+
+      // 돌아가면 탭 목록에 보이고, 식사에는 아무것도 기록하지 않았다.
+      await _tapAndSettle(tester, find.byTooltip('Back'));
+      expect(find.byType(MyDietSearchScreen), findsNothing);
+      expect(find.text('닭가슴살'), findsOneWidget);
+      expect(recorded, isEmpty);
+    });
+
+    testWidgets('결과가 없으면 검색어를 넣어 알리고, "직접 입력"은 검색어를 음식명에 '
+        '채운 시트를 연다', (tester) async {
+      final recorded = await _pumpTab(
+        tester,
+        search: (q) async => (items: const <FoodItem>[], error: null),
+      );
+      await _tapAndSettle(tester, find.widgetWithText(FilledButton, '음식 추가'));
+      await _tapAndSettle(tester, _pill('음식 검색'));
+      await _typeQuery(tester, '엄마표 된장찌개');
+      expect(find.text(keepAll("'엄마표 된장찌개' 검색 결과가 없어요")), findsOneWidget);
+
+      await _tapAndSettle(tester, find.widgetWithText(FilledButton, '직접 입력'));
+      expect(_inSheet(find.text('직접 입력')), findsOneWidget);
+      expect(tester.widget<TextField>(_field(0)).controller!.text, '엄마표 된장찌개');
+      expect(_inSheet(find.text('기준량')), findsOneWidget);
+      expect(_inSheet(find.text('먹은 양')), findsNothing);
+      // 기록이 아니라 남색 주 버튼이고, '마이 식단에도 저장' 스위치는 없다.
+      final submit = find.ancestor(
+        of: _inSheet(find.text('마이 식단에 저장')),
+        matching: find.byType(FilledButton),
+      );
+      expect(
+        tester.widget<FilledButton>(submit).style,
+        same(AppButtonStyles.primaryCta),
+      );
+      expect(_inSheet(find.byType(AppSwitch)), findsNothing);
+
+      await _fill(tester, amount: '300', carb: '14', protein: '13', fat: '8');
+      await _submitMyDiet(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('마이 식단에 저장했어요'), findsOneWidget);
+      final saved = FirestoreService.loadMyDiet().single;
+      expect(saved.food.name, '엄마표 된장찌개');
+      expect(saved.food.servingAmount, 300);
+      expect(saved.isManual, isTrue);
+      expect(recorded, isEmpty);
+      await _waitToast(tester);
+    });
+  });
+
+  group('직접 입력', () {
+    Future<void> openManual(WidgetTester tester, String menuButton) async {
+      await _tapAndSettle(tester, find.text(menuButton));
+      await _tapAndSettle(tester, _pill('직접 입력'));
+    }
+
+    testWidgets('저장하면 목록에 "직접 입력" 꼬리표가 붙는다. 기준량이 비거나 같은 '
+        '음식이 이미 있으면 시트에서 막는다', (tester) async {
+      final recorded = await _pumpTab(tester);
+      await openManual(tester, '음식 추가');
+      expect(_inSheet(find.text('직접 입력')), findsOneWidget);
+
+      await tester.enterText(_field(0), '회사 앞 포케');
+      await _submitMyDiet(tester);
+      expect(find.text(keepAll('기준량을 숫자로 입력해주세요')), findsOneWidget);
+
+      await _fill(tester, amount: '350', carb: '52', protein: '28', fat: '14');
+      await _submitMyDiet(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('회사 앞 포케'), findsOneWidget);
+      expect(find.text('직접 입력'), findsOneWidget);
+      expect(recorded, isEmpty);
+      await _waitToast(tester);
+
+      await openManual(tester, '추가');
+      await _fill(
+        tester,
+        name: '회사 앞 포케',
+        amount: '350',
+        carb: '52',
+        protein: '28',
+        fat: '14',
+      );
+      await _submitMyDiet(tester);
+      expect(find.text(keepAll('마이 식단에 같은 음식이 이미 있어요')), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(FirestoreService.loadMyDiet(), hasLength(1));
+    });
+
+    testWidgets('들어온 길이 없는 예전 항목은 꼬리표 없이 보인다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: {
+          'items': [
+            {'id': '1', 'food': _item('그릭요거트').toJson()},
+            {'id': '2', 'food': _item('엄마표 된장찌개').toJson(), 'source': 'manual'},
+          ],
+        },
+      );
+      await _pumpTab(tester);
+      expect(find.text('그릭요거트'), findsOneWidget);
+      expect(find.text('엄마표 된장찌개'), findsOneWidget);
+      expect(find.text('직접 입력'), findsOneWidget);
+      final tagY = tester.getCenter(find.text('직접 입력')).dy;
+      expect(tagY, closeTo(tester.getCenter(find.text('엄마표 된장찌개')).dy, 1));
+    });
+  });
+
+  group('360×640·큰 글자', () {
+    Future<void> pumpSmall(
+      WidgetTester tester,
+      double scale, {
+      FoodSearchRequest? search,
+    }) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: MyDietScreen(onRecord: (_) async {}, search: search),
+        ),
+      );
+    }
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('글자 $scale배: 빈 상태·목록·검색·결과 없음이 잘리지 않는다', (tester) async {
+        await pumpSmall(
+          tester,
+          scale,
+          search: (q) async => q == '없음'
+              ? (items: const <FoodItem>[], error: null)
+              : (
+                  items: [_item('아주 긴 이름의 닭가슴살 훈제 슬라이스 오리지널'), _item('그릭요거트')],
+                  error: null,
+                ),
+        );
+        expect(find.text('음식 추가'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        FirestoreService.addToMyDiet(
+          _item('회사 앞 포케 연어 아보카도 큰 사이즈'),
+          source: MyDietSource.manual,
+        );
+        FirestoreService.addToMyDiet(_item('그릭요거트'));
+        await _tapAndSettle(tester, find.text('음식 추가'));
+        await _tapAndSettle(tester, _pill('음식 검색'));
+        expect(tester.takeException(), isNull);
+
+        await _typeQuery(tester, '닭가슴살');
+        expect(find.text('저장됨'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await _typeQuery(tester, '없음');
+        expect(find.widgetWithText(FilledButton, '직접 입력'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await _tapAndSettle(tester, find.byTooltip('Back'));
+        expect(find.text('직접 입력'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, '추가'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

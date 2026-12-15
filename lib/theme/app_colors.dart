@@ -240,6 +240,11 @@ abstract final class AppColors {
   /// `v2/neutral-button` 흰 카드 위 진행 막대의 빈 바탕(검색 화면 탄단지 비율).
   static const Color barTrackLight = Color(0xFFEEF1F5);
 
+  /// `v2/neutral-button` 흰 카드 위 회색 꼬리표 바탕(마이 식단 '직접 입력').
+  /// 글자는 [textSecondary]. 값은 [bgNeutralButton] 과 같지만 누르는 면이
+  /// 아니라 따로 둔다.
+  static const Color tagNeutral = Color(0xFFEEF1F5);
+
   // --- 반투명 변형 ---
   // 화면 코드에서 `.withValues(alpha: ...)` 를 직접 붙이지 않도록 자주 쓰는
   // 조합을 미리 만들어 둔다. 이름 끝 숫자는 불투명도(%).

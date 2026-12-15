@@ -35,6 +35,8 @@ class AnchoredMenuItem<T> {
 /// 밝은 덮개([AppColors.scrimMenu]) 위, 누른 자리([anchor], 전역 좌표) 바로
 /// 아래(자리가 모자라면 바로 위)에 [MenuPill] 묶음을 띄운다. 누른 것
 /// ([anchorChild])은 덮개 위 그 자리에 그대로 그려 무엇을 눌렀는지 보이게 한다.
+/// 버튼을 넘겨도 되며(켜진 색 그대로 보이게 `onPressed`는 null 이 아닌 것으로),
+/// 덮개 위에서는 눌리지 않고 그 자리를 누르면 메뉴가 닫힌다.
 ///
 /// 덮개·누른 것·뒤로 가기는 null. 알약은 그림자 없이 1px 선만 둔다(디자인 규칙
 /// 0절 5: 그림자는 기록 메뉴의 알약만). 덮개는 [AppMotion.mealMenu] 동안 옅어지며
@@ -105,10 +107,13 @@ class _AnchoredMenuPage<T> extends StatelessWidget {
         children: [
           Positioned.fromRect(
             rect: anchor,
+            // 누른 것이 버튼이어도 그 자리를 누르면 메뉴만 닫는다(버튼 동작을
+            // 다시 하지 않는다).
             child: ExcludeSemantics(
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => Navigator.pop(context),
-                child: anchorChild,
+                child: IgnorePointer(child: anchorChild),
               ),
             ),
           ),
