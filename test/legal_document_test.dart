@@ -118,13 +118,18 @@ void main() {
       });
     }
 
-    test('개인정보 처리방침의 표: 4칸·3칸·2칸', () {
+    test('개인정보 처리방침의 표: 제3자 제공 4칸·위탁 3칸·국외 이전 7칸', () {
       final tables = parseLegalMarkdown(
         _source(LegalDocument.privacy),
       ).whereType<LegalTable>().toList();
-      expect([for (final t in tables) t.headers.length], [4, 3, 2]);
+      expect([for (final t in tables) t.headers.length], [4, 3, 7]);
       expect(tables[0].rows, hasLength(3));
-      expect(tables[2].rows.first, ['이전받는 자', 'Google LLC (Google Firebase)']);
+      expect(tables[1].rows, hasLength(2));
+      expect(tables[2].headers.first, '이전받는 자');
+      expect(
+        [for (final row in tables[2].rows) row.first],
+        ['Google LLC (Google Firebase)', 'Google LLC (Gemini API)'],
+      );
     });
   });
 
