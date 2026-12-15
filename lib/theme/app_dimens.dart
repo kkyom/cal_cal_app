@@ -82,6 +82,25 @@ abstract final class AppSizes {
   static const double skeletonLineHeight = 12;
   static const double skeletonGap = 8;
 
+  // --- 음식 상세(섭취량 조절기) ---
+
+  /// 섭취량 숫자 칸의 폭(+/− 버튼 사이, 단위 글자 제외).
+  static const double detailAmountFieldWidth = 110;
+
+  /// 섭취량 칸 밑줄과 +/− 원 테두리의 굵기 / 칸을 누르고 있을 때 밑줄 굵기.
+  static const double detailAmountLine = 1.5;
+  static const double detailAmountLineFocused = 2;
+
+  // --- 사진 인식 화면(Figma 21절 다듬은 안) ---
+
+  /// 사진 오른쪽 아래 "크게 보기" 흰 원의 지름(안에 `iconXs` 아이콘). 사진 전체가
+  /// 누름 영역이라 이 원은 표시일 뿐이다.
+  static const double photoExpandBadge = 32;
+
+  /// 인식이 잘 됐을 때 결과 면(요약 카드·첫 입력칸) 윗선에 걸쳐 빼꼼 내민
+  /// 불꽃이([FlamePeek])의 자르기 전 상자 높이. 보이는 높이는 이것의 0.62배다.
+  static const double scanResultPeekHeight = 80;
+
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
   /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 타일의 한 변.

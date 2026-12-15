@@ -1055,6 +1055,12 @@ const GEMINI_MODEL = "gemini-3.1-flash-lite";
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // callable 페이로드·비용 상한
 
+// 생각(thinking) 수준을 직접 고정한다. 3.1 Flash-Lite는 기본값이 minimal이라
+// 지금은 결과가 같지만, 모델마다 기본값이 달라(예: 3.5 Flash는 MEDIUM) 모델만
+// 바꾸면 비용과 대기 시간이 몇 배로 늘 수 있다. 2026-12-16 성분표 실측:
+// minimal 생각 토큰 0·약 2.5초, high 생각 토큰 610·약 17초, 인식 결과는 같았다.
+const GEMINI_THINKING_CONFIG = { thinkingLevel: "minimal" };
+
 const NUTRITION_LABEL_PROMPT = `You read a Korean packaged-food nutrition facts label (영양성분표) from a photo.
 Return ONLY JSON with this exact schema:
 {
@@ -1342,6 +1348,7 @@ exports.parseNutritionLabel = functions
             temperature: 0,
             responseMimeType: "application/json",
             responseSchema: NUTRITION_LABEL_RESPONSE_SCHEMA,
+            thinkingConfig: GEMINI_THINKING_CONFIG,
           },
         },
         {
@@ -1391,6 +1398,7 @@ exports.parseNutritionLabel = functions
         ms: Date.now() - started,
         promptTokens: usage?.promptTokenCount,
         outputTokens: usage?.candidatesTokenCount,
+        thoughtsTokens: usage?.thoughtsTokenCount ?? 0,
         totalTokens: usage?.totalTokenCount,
       });
 
@@ -1516,6 +1524,7 @@ exports.analyzeFoodPhoto = functions
             temperature: 0,
             responseMimeType: "application/json",
             responseSchema: FOOD_PHOTO_RESPONSE_SCHEMA,
+            thinkingConfig: GEMINI_THINKING_CONFIG,
           },
         },
         {
@@ -1563,6 +1572,7 @@ exports.analyzeFoodPhoto = functions
         foods: Array.isArray(parsed.foods) ? parsed.foods.length : 0,
         promptTokens: usage?.promptTokenCount,
         outputTokens: usage?.candidatesTokenCount,
+        thoughtsTokens: usage?.thoughtsTokenCount ?? 0,
         totalTokens: usage?.totalTokenCount,
       });
 
