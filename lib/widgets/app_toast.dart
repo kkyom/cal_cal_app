@@ -18,8 +18,8 @@ enum AppToastKind { info, success, error }
 ///
 /// [extraBottomInset] 는 이 화면에만 있는 하단 버튼(고정 주요 버튼, 플로팅 버튼)을
 /// 비키는 높이(버튼 높이 + 버튼 아래 여백)다. 토스트가 방금 누른 버튼을 가리지
-/// 않게, 하단 고정 버튼이 있는 화면은 반드시 넘긴다. 하단 메뉴바는 비키지 않는다:
-/// 탭 안에서 띄워도 다른 화면과 같이 안전 영역 바로 위에 메뉴바와 겹쳐 뜬다.
+/// 않게, 하단 고정 버튼이 있는 화면은 반드시 넘긴다. 화면 State 의 `context` 는
+/// 그 화면이 build 하는 [AppToastScope] 보다 위에 있어 스코프를 읽을 수 없다.
 ///
 /// 키보드가 올라와 있으면 기준선이 "키보드 + 완료 바" 위로 바뀌고, 그 위에
 /// [extraBottomInsetWithKeyboard](기본값 [extraBottomInset])를 더한다. 버튼이
@@ -53,6 +53,7 @@ void showAppToast(
 class AppToaster {
   AppToaster._(
     this._overlay,
+    this._scopeInset,
     this._extraInset,
     this._extraInsetWithKeyboard,
   );
@@ -67,6 +68,7 @@ class AppToaster {
   }) {
     return AppToaster._(
       Overlay.of(context, rootOverlay: true),
+      AppToastScope.bottomInsetOf(context),
       extraBottomInset,
       extraBottomInsetWithKeyboard ?? extraBottomInset,
     );
@@ -74,6 +76,8 @@ class AppToaster {
 
   final OverlayState _overlay;
 
+  /// 메뉴바처럼 키보드가 올라오면 그 밑에 가려지는 높이. 키보드가 있으면 더하지 않는다.
+  final double _scopeInset;
   final double _extraInset;
   final double _extraInsetWithKeyboard;
 
@@ -92,6 +96,7 @@ class AppToaster {
       builder: (_) => _ToastLayer(
         message: message,
         kind: kind,
+        scopeInset: _scopeInset,
         extraInset: _extraInset,
         extraInsetWithKeyboard: _extraInsetWithKeyboard,
         onDone: () {
@@ -121,10 +126,34 @@ class AppToaster {
   }
 }
 
+/// 이 아래 화면에서 뜨는 토스트를 바닥에서 [bottomInset] 만큼 더 띄운다.
+///
+/// 하단 메뉴바가 생기면 메뉴바가 있는 셸의 본문을 이것으로 감싸고 메뉴바 높이
+/// (안전 영역 제외)를 넘긴다. 메뉴바가 없는 화면(셸 밖으로 push 한 화면)은 감싸지
+/// 않으므로 안전 영역 바로 위에 뜬다.
+class AppToastScope extends InheritedWidget {
+  const AppToastScope({
+    super.key,
+    required this.bottomInset,
+    required super.child,
+  });
+
+  final double bottomInset;
+
+  // 토스트는 버튼 콜백에서 띄우므로 의존성을 걸지 않고 값만 읽는다.
+  static double bottomInsetOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppToastScope>()?.bottomInset ?? 0;
+
+  @override
+  bool updateShouldNotify(AppToastScope oldWidget) =>
+      bottomInset != oldWidget.bottomInset;
+}
+
 class _ToastLayer extends StatefulWidget {
   const _ToastLayer({
     required this.message,
     required this.kind,
+    required this.scopeInset,
     required this.extraInset,
     required this.extraInsetWithKeyboard,
     required this.onDone,
@@ -132,6 +161,7 @@ class _ToastLayer extends StatefulWidget {
 
   final String message;
   final AppToastKind kind;
+  final double scopeInset;
   final double extraInset;
   final double extraInsetWithKeyboard;
   final VoidCallback onDone;
@@ -181,12 +211,15 @@ class _ToastLayerState extends State<_ToastLayer>
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
-    // 키보드가 올라오면 키보드 기준으로 띄운다. keyboard_actions 의 "완료" 바가 키보드 위에 한 겹 더 뜨는 화면이
+    // 키보드가 올라오면 메뉴바(스코프)는 키보드 밑에 가려지므로 키보드 기준으로
+    // 띄운다. keyboard_actions 의 "완료" 바가 키보드 위에 한 겹 더 뜨는 화면이
     // 많아 그 높이도 비켜 준다(바가 없는 화면에서는 조금 더 높이 뜰 뿐이다).
     // 매 build 마다 다시 계산해, 토스트가 떠 있는 동안 키보드가 내려가도 따라
     // 내려오다가 키보드가 없을 때 자리(하단 버튼 위)에서 멈추게 한다.
-    final restingBottom =
-        media.padding.bottom + widget.extraInset + AppSpacing.sm;
+    final restingBottom = media.padding.bottom +
+        widget.scopeInset +
+        widget.extraInset +
+        AppSpacing.sm;
     final bottom = keyboard > 0
         ? math.max(
             restingBottom,
