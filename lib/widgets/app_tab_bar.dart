@@ -24,6 +24,12 @@ class AppTabBarItem {
 ///
 /// 높이는 [heightFor] 하나로 정한다. 셸은 같은 값을 `AppToastScope.bottomInset`
 /// 에 넘겨 토스트가 기록 버튼 위 12 에 뜨게 한다.
+///
+/// 기록 버튼은 [showRecordButton] 이 false 인 탭(설정)에서 숨는다. 숨겨도 버튼
+/// 자리는 비워 둔 채 이 위젯 높이를 바꾸지 않는다: 높이가 바뀌면 [IndexedStack]
+/// 에 남은 모든 탭의 아래 여백이 함께 바뀌어, 끝까지 내려 둔 탭의 스크롤이
+/// 줄어든 끝으로 당겨졌다가 돌아와서 [recordButtonSpace] 만큼 어긋난다. 버튼을
+/// 숨기는 탭만 아래 여백에서 [recordButtonSpace] 를 뺀다(셸이 한다).
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     super.key,
@@ -33,6 +39,7 @@ class AppTabBar extends StatelessWidget {
     required this.onRecord,
     required this.recordLabel,
     this.recordOpen = false,
+    this.showRecordButton = true,
     this.recordButtonKey,
   });
 
@@ -50,7 +57,12 @@ class AppTabBar extends StatelessWidget {
   /// 기록 버튼 메뉴(`RecordMenu`)가 펼쳐져 있는지. 펼쳐지면 + 가 × 로 돈다.
   final bool recordOpen;
 
-  /// 기록 버튼에 다는 키. 불꽃이 안내가 버튼 자리를 읽는다.
+  /// 기록 버튼을 보일지. false 면 버튼이 줄며 사라지고(동작 줄이기에서는 바로)
+  /// 누름·읽기 도구에서 빠진다. 버튼 자리는 그대로 비워 둔다.
+  final bool showRecordButton;
+
+  /// 기록 버튼 자리에 다는 키. 불꽃이 안내가 버튼 자리를 읽는다. 크기가 변하는
+  /// 버튼이 아니라 늘 같은 크기의 자리에 달아, 나타나는 도중에도 자리가 같다.
   final Key? recordButtonKey;
 
   static const TextStyle _labelStyle = TextStyle(
@@ -94,12 +106,22 @@ class AppTabBar extends StatelessWidget {
     return math.max(AppSizes.tabBarItemMinHeight, content);
   }
 
+  /// 기록 버튼 몫: 버튼 + 바와의 사이. 버튼을 숨기는 탭은 아래 여백에서 이만큼
+  /// 뺀다.
+  static const double recordButtonSpace = AppSizes.recordButton + _recordGap;
+
   /// 전체 높이에서 아래 안전 영역([safeBottom])을 뺀 값: 기록 버튼 + 사이 + 바
   /// + 바 아래 여백 - 안전 영역. 글자를 키우면 레이블 줄 높이만큼 늘어나므로,
   /// 화면 상태(글자 배율·안전 영역)만으로 계산해 토스트 위치와 어긋나지 않게 한다.
-  static double heightFor(TextScaler textScaler, {required double safeBottom}) =>
-      AppSizes.recordButton +
-      _recordGap +
+  ///
+  /// [showRecordButton] 이 false 면 보이는 높이(바까지)로, [recordButtonSpace]
+  /// 를 뺀다. 이 위젯이 차지하는 높이는 버튼을 숨겨도 기본값 그대로다.
+  static double heightFor(
+    TextScaler textScaler, {
+    required double safeBottom,
+    bool showRecordButton = true,
+  }) =>
+      (showRecordButton ? recordButtonSpace : 0) +
       _barPadding * 2 +
       _itemHeightFor(textScaler) +
       _bottomPaddingFor(safeBottom) -
@@ -108,6 +130,9 @@ class AppTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final itemHeight = _itemHeightFor(MediaQuery.textScalerOf(context));
+    final recordMotion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMotion.recordMenu;
     // 아래 안전 영역은 SafeArea 로 통째 비우지 않고 [_bottomPaddingFor] 로 줄여
     // 비운다. 좌우 안전 영역(가로 화면의 노치)은 그대로 비킨다.
     return SafeArea(
@@ -131,11 +156,40 @@ class AppTabBar extends StatelessWidget {
               children: [
                 Align(
                   alignment: Alignment.centerRight,
-                  child: _RecordButton(
+                  // 버튼 자리. 버튼을 숨겨도 남아 바 높이가 탭마다 같다.
+                  child: SizedBox.square(
                     key: recordButtonKey,
-                    label: recordLabel,
-                    open: recordOpen,
-                    onTap: onRecord,
+                    dimension: AppSizes.recordButton,
+                    // 사라지는 동안에도 누름·읽기 도구에서 바로 뺀다.
+                    child: IgnorePointer(
+                      ignoring: !showRecordButton,
+                      child: ExcludeSemantics(
+                        excluding: !showRecordButton,
+                        child: AnimatedSwitcher(
+                          duration: recordMotion,
+                          switchInCurve: AppMotion.settle,
+                          switchOutCurve: AppMotion.settle,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(
+                              scale: Tween<double>(
+                                begin: AppMotion.recordButtonHiddenScale,
+                                end: 1,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          ),
+                          child: showRecordButton
+                              ? _RecordButton(
+                                  label: recordLabel,
+                                  open: recordOpen,
+                                  onTap: onRecord,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: _recordGap),
@@ -243,7 +297,6 @@ class _TabItem extends StatelessWidget {
 /// 바 위에 뜬 주황 원. 화면을 바꾸지 않고 기록 메뉴만 펼치고 접는다.
 class _RecordButton extends StatelessWidget {
   const _RecordButton({
-    super.key,
     required this.label,
     required this.open,
     required this.onTap,
