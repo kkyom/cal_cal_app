@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode;
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 
@@ -21,8 +22,8 @@ import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
+import 'search_feedback_service.dart';
 import 'support_screen.dart';
-import 'support_service.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -287,6 +288,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
   late final List<FoodRecord> _recordedFoods;
 
+  /// 지금 떠 있는 검색 결과와 그 검색어. 문의에 같이 보내려고 붙들어 둔다.
+  /// 화면을 다시 그릴 일이 아니라 setState 없이 바꾼다.
+  ({String query, List<FoodItem> items})? _shownResults;
+
   /// 이 화면에서 새로 추가한 음식 → 추가 경로(`AnalyticsService.logMethod*`).
   /// 저장하고 나갈 때 최종 목록에 남은 것만 경로별로 세어 Analytics 에 보낸다.
   /// 같은 내용의 음식도 따로 세야 하므로 identity 맵을 쓴다.
@@ -316,24 +321,36 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     }
   }
 
-  /// 검색 결과가 이상할 때 남기는 문의. 유형+메모를 받아 기존 문의 메일
-  /// 파이프라인([SupportService.composeMail])에 얹는다.
+  /// 검색 결과가 이상할 때 남기는 문의. 유형+메모를 받아 검색어·떠 있던 결과와
+  /// 함께 서버에 남긴다([SearchFeedbackService]). 메일 앱은 열지 않는다.
   Future<void> _openSearchFeedbackSheet() async {
     final query = _searchCtrl.text.trim();
-    final extraContent = await showModalBottomSheet<String>(
+    final shown = _shownResults;
+    // 검색어를 지웠거나 바꾼 뒤라면 떠 있던 결과는 이 문의와 상관없다.
+    final shownResults =
+        (query.isNotEmpty && shown != null && shown.query == query)
+            ? shown.items
+            : const <FoodItem>[];
+    final toaster = AppToaster.of(context);
+    final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) => _SearchFeedbackSheet(query: query),
+      builder: (ctx) => _SearchFeedbackSheet(
+        onSend: (category, note) => SearchFeedbackService.submit(
+          SearchFeedback(
+            category: category,
+            note: note,
+            query: query,
+            shownResults: shownResults,
+          ),
+        ),
+      ),
     );
 
-    if (extraContent == null || !mounted) return;
-    await composeSupportMail(
-      context,
-      SupportTopic.bug,
-      contextLabel: query.isEmpty ? '음식 검색' : '음식 검색 (검색어: "$query")',
-      extraContent: extraContent,
-    );
+    if (sent == true) {
+      toaster.show('문의를 보냈어요', kind: AppToastKind.success);
+    }
   }
 
   /// "마이 식단"(즐겨찾는 음식) 목록에서 골라 현재 식사에 추가한다.
@@ -525,10 +542,16 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return false;
   }
 
+  /// 버릴 것이 없어 확인 없이 나가도 되는가(음식이 없거나 바뀐 게 없다).
+  ///
+  /// 이때만 [PopScope]가 나가기를 풀어 준다. 늘 막아 두면 iOS 의 왼쪽 끝
+  /// 스와이프가 시작조차 되지 않는다(막힌 스와이프는 확인 창도 띄우지 못한다).
+  bool get _canLeaveFreely => _recordedFoods.isEmpty || !_hasChanges;
+
   /// 뒤로가기 / 스와이프: 저장하지 않고 나간다.
   /// 음식이 없거나 변경이 없으면 바로 닫고, 변경이 있으면 확인한다.
   Future<void> _discardAndLeave() async {
-    if (_recordedFoods.isEmpty || !_hasChanges) {
+    if (_canLeaveFreely) {
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -629,7 +652,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         ],
       ),
       body: PopScope(
-        canPop: false,
+        canPop: _canLeaveFreely,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _discardAndLeave();
         },
@@ -735,6 +758,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                         ? _SearchResults(
                             query: _searchCtrl.text,
                             onAdd: _addFood,
+                            onResults: (query, items) => _shownResults =
+                                (query: query, items: items),
                           )
                         : showRecordedList
                         ? _RecordedFoodList(
@@ -1064,6 +1089,16 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
 
   bool get _hasFieldFocus => _focusNodes.any((n) => n.hasFocus);
 
+  /// "기록 완료"를 눌렀는데 입력이 모자라거나 틀렸을 때 버튼 위에 보이는 문구.
+  /// 고치기 시작하면 지운다.
+  String? _error;
+
+  /// [_error]를 띄운 때의 입력값. 컨트롤러는 커서만 움직여도 알리므로(틀린
+  /// 칸으로 옮겨 줄 때도) 글자가 실제로 바뀌었는지는 이 값과 견줘서 안다.
+  String _inputAtError = '';
+
+  String get _inputSnapshot => _controllers.map((c) => c.text).join('\n');
+
   @override
   void initState() {
     super.initState();
@@ -1084,6 +1119,33 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
     for (final node in _focusNodes) {
       node.addListener(_onFocusChanged);
     }
+    for (final ctrl in _controllers) {
+      ctrl.addListener(_clearError);
+    }
+  }
+
+  List<TextEditingController> get _controllers => [
+    _nameCtrl,
+    _amountCtrl,
+    _carbCtrl,
+    _proteinCtrl,
+    _fatCtrl,
+    _fiberCtrl,
+  ];
+
+  void _clearError() {
+    if (_error == null || !mounted) return;
+    if (_inputSnapshot == _inputAtError) return;
+    setState(() => _error = null);
+  }
+
+  /// 틀린 곳을 알리고 그 칸으로 옮겨 준다.
+  void _reject(String message, FocusNode field) {
+    setState(() {
+      _error = message;
+      _inputAtError = _inputSnapshot;
+    });
+    field.requestFocus();
   }
 
   void _onFocusChanged() {
@@ -1119,13 +1181,31 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
     final fat = widget.tryParseGram(_fatCtrl.text);
     final fiber = widget.tryParseGram(_fiberCtrl.text);
 
-    if (name.isEmpty) return;
-    if (amount == null || amount <= 0) return;
-    if (carb == null || protein == null || fat == null || fiber == null) {
-      return;
+    // 예전에는 여기서 말없이 돌아가 버튼이 안 눌린 것처럼 보였다.
+    if (name.isEmpty) {
+      return _reject('음식명을 입력해 주세요', _nameFocus);
     }
-    if ((carb + protein + fat) <= 0) return;
-    if (fiber > carb) return;
+    if (amount == null || amount <= 0) {
+      return _reject('먹은 양을 숫자로 입력해 주세요', _amountFocus);
+    }
+    if (carb == null) {
+      return _reject('탄수화물은 숫자로 입력해 주세요', _carbFocus);
+    }
+    if (protein == null) {
+      return _reject('단백질은 숫자로 입력해 주세요', _proteinFocus);
+    }
+    if (fat == null) {
+      return _reject('지방은 숫자로 입력해 주세요', _fatFocus);
+    }
+    if (fiber == null) {
+      return _reject('식이섬유는 숫자로 입력해 주세요', _fiberFocus);
+    }
+    if ((carb + protein + fat) <= 0) {
+      return _reject('탄수화물·단백질·지방 중 하나는 입력해 주세요', _carbFocus);
+    }
+    if (fiber > carb) {
+      return _reject('식이섬유는 탄수화물보다 많을 수 없어요', _fiberFocus);
+    }
 
     FocusScope.of(context).unfocus();
     Navigator.pop(
@@ -1290,6 +1370,20 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submit(),
               ),
+              if (_error case final error?) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    keepAll(error),
+                    semanticsLabel: error,
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textDanger,
+                      fontWeight: AppFontWeight.semibold,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               SizedBox(
                 width: double.infinity,
@@ -1326,9 +1420,10 @@ class _DirectMemoSheetState extends State<_DirectMemoSheet> {
 
 /// "검색 결과가 이상해요" 문의 시트 — 유형 선택(필수) + 메모(선택).
 class _SearchFeedbackSheet extends StatefulWidget {
-  final String query;
+  /// 고른 유형과 메모를 보낸다. 보냈으면 true.
+  final Future<bool> Function(String category, String note) onSend;
 
-  const _SearchFeedbackSheet({required this.query});
+  const _SearchFeedbackSheet({required this.onSend});
 
   @override
   State<_SearchFeedbackSheet> createState() => _SearchFeedbackSheetState();
@@ -1346,20 +1441,33 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
   final _noteCtrl = TextEditingController();
   String? _selectedCategory;
 
+  /// 보내는 중. 버튼은 글자·색을 그대로 두고 누름만 막는다.
+  bool _sending = false;
+
   @override
   void dispose() {
     _noteCtrl.dispose();
     super.dispose();
   }
 
-  /// 시트는 메일을 직접 열지 않고, 조합한 내용만 호출부(부모 State)에
-  /// 반환한다 — pop 이후의 이 위젯 context로 비동기 작업을 이어가지 않기 위함.
-  void _submit() {
+  /// 보내는 동안 시트를 열어 둔다. 실패하면 적은 내용이 남아 있어 다시 보낼 수
+  /// 있다. 보냈으면 true 로 닫고, 보냈다는 토스트는 호출부가 띄운다.
+  Future<void> _submit() async {
     final category = _selectedCategory;
-    if (category == null) return;
-    final note = _noteCtrl.text.trim();
-    final extraContent = '[문의] $category${note.isEmpty ? '' : '\n$note'}';
-    Navigator.pop(context, extraContent);
+    if (category == null || _sending) return;
+    setState(() => _sending = true);
+    final sent = await widget.onSend(category, _noteCtrl.text.trim());
+    if (!mounted) return;
+    if (sent) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() => _sending = false);
+    showAppToast(
+      context,
+      '문의를 보내지 못했어요. 잠시 후 다시 시도해 주세요',
+      kind: AppToastKind.error,
+    );
   }
 
   @override
@@ -1397,14 +1505,22 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
                   child: _SearchFeedbackCategoryRow(
                     label: category,
                     selected: _selectedCategory == category,
-                    onTap: () => setState(() => _selectedCategory = category),
+                    onTap: _sending
+                        ? null
+                        : () => setState(() => _selectedCategory = category),
                   ),
                 ),
               const SizedBox(height: 8),
               TextField(
                 controller: _noteCtrl,
+                enabled: !_sending,
                 minLines: 2,
                 maxLines: 4,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(
+                    SearchFeedback.maxNoteLength,
+                  ),
+                ],
                 decoration: const InputDecoration(
                   hintText: '자세히 알려주시면 도움이 돼요 (선택)',
                   border: OutlineInputBorder(),
@@ -1412,7 +1528,11 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: _selectedCategory == null ? null : _submit,
+                onPressed:
+                    (_selectedCategory == null || _sending) ? null : _submit,
+                style: _sending
+                    ? AppButtonStyles.primaryCtaBusy
+                    : AppButtonStyles.primaryCta,
                 child: const Text('문의 보내기'),
               ),
             ],
@@ -1428,7 +1548,7 @@ class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
 class _SearchFeedbackCategoryRow extends StatelessWidget {
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _SearchFeedbackCategoryRow({
     required this.label,
@@ -1736,20 +1856,37 @@ class _EmptyState extends StatelessWidget {
 class _SearchResults extends StatelessWidget {
   final String query;
   final OnFoodRecordAdd onAdd;
+  final _OnSearchResults onResults;
 
-  const _SearchResults({required this.query, required this.onAdd});
+  const _SearchResults({
+    required this.query,
+    required this.onAdd,
+    required this.onResults,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return _RemoteSearchResults(query: query, onAdd: onAdd);
+    return _RemoteSearchResults(
+      query: query,
+      onAdd: onAdd,
+      onResults: onResults,
+    );
   }
 }
+
+/// 검색이 끝나 결과가 바뀔 때 알린다([query]는 앞뒤 공백을 뗀 검색어).
+typedef _OnSearchResults = void Function(String query, List<FoodItem> items);
 
 class _RemoteSearchResults extends StatefulWidget {
   final String query;
   final OnFoodRecordAdd onAdd;
+  final _OnSearchResults onResults;
 
-  const _RemoteSearchResults({required this.query, required this.onAdd});
+  const _RemoteSearchResults({
+    required this.query,
+    required this.onAdd,
+    required this.onResults,
+  });
 
   @override
   State<_RemoteSearchResults> createState() => _RemoteSearchResultsState();
@@ -1823,6 +1960,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
         _results = parsed.items;
         _error = parsed.error;
       });
+      widget.onResults(q, parsed.items);
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1884,8 +2022,25 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       );
     }
 
+    // 이 화면은 키보드가 올라와도 줄어들지 않아(하단 버튼을 제자리에 두려고)
+    // 목록 끝이 키보드 밑에 깔린다. 키보드만큼 아래 여백을 더해 끝까지 올릴 수
+    // 있게 한다. 키보드가 없으면 홈 표시줄만큼 띄운다.
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom > media.padding.bottom
+        ? media.viewInsets.bottom
+        : media.padding.bottom;
+
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      // 목록을 끌면 키보드를 내린다. 앱 전체의 "빈 곳을 누르면 내리기"는 키보드
+      // 바로 위 띠(다른 화면의 키보드 완료 바 자리)를 건너뛰어, 그 자리에서
+      // 시작한 짧은 스크롤로는 키보드가 내려가지 않았다.
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm + bottomInset,
+      ),
       itemCount: _results.length,
       separatorBuilder: (_, index) => const SizedBox(height: 8),
       itemBuilder: (ctx, index) {

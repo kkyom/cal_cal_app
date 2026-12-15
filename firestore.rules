@@ -32,6 +32,33 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 음식 검색 화면의 "검색 결과가 이상해요" 문의. 앱은 만들기만 하고, 읽기는
+    // 운영자가 콘솔(Admin)에서 한다. 누가 보냈는지는 담지 않는다(uid 없음):
+    // 받는 필드를 아래 목록으로 묶어 다른 값이 섞이지 않게 한다. 길이 제한은
+    // 앱의 SearchFeedback(lib/search_feedback_service.dart)과 같은 값이다.
+    match /searchFeedback/{feedbackId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(
+             ['category', 'note', 'query', 'results', 'appVersion', 'platform', 'createdAt'])
+        && request.resource.data.keys().hasAll(
+             ['category', 'note', 'query', 'results', 'createdAt'])
+        && request.resource.data.category is string
+        && request.resource.data.category.size() > 0
+        && request.resource.data.category.size() <= 40
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 500
+        && request.resource.data.query is string
+        && request.resource.data.query.size() <= 100
+        && request.resource.data.results is list
+        && request.resource.data.results.size() <= 5
+        && request.resource.data.get('appVersion', '') is string
+        && request.resource.data.get('appVersion', '').size() <= 40
+        && request.resource.data.get('platform', '') is string
+        && request.resource.data.get('platform', '').size() <= 20
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
     // 영양성분표 스캔 무료 한도(등급·일일 횟수): 조작 방지를 위해
     // Cloud Functions(Admin SDK)만 쓸 수 있다. 본인 건 읽기만 허용
     // (추후 "오늘 n/3 사용" 같은 UI에 쓸 수 있게).
