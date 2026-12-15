@@ -23,6 +23,7 @@ class FlameMascot extends StatelessWidget {
     this.overPose,
     this.onLightSurface = false,
     this.prop,
+    this.fixedBodySize = false,
   });
 
   final FlameState state;
@@ -31,13 +32,26 @@ class FlameMascot extends StatelessWidget {
   /// 상태와 상관없이 더 드는 소품. 비우면 상태 소품(쿠션·깃발·달력)만.
   final FlameMascotProp? prop;
 
-  /// 밝은 바탕(런치 화면·앱 시작 로딩 화면)에 놓일 때 켠다. 기록 전 불꽃이의
-  /// Zzz를 흰색 대신 얼굴과 같은 잉크색으로 그린다. 흰 Zzz는 남색 카드 위를
-  /// 전제로 한 색이라 밝은 바탕에서는 보이지 않는다.
+  /// 밝은 바탕(런치 화면·앱 시작 로딩 화면, 밝은 공유 이미지)에 놓일 때 켠다.
+  /// 흰 소품을 얼굴과 같은 잉크색으로 그린다: 기록 전 Zzz, 달성 깃대·깃봉·깃발
+  /// 테두리(흰 칸은 그대로). 어제 없음 달력은 흰 종이에 잉크 테두리를 두른다.
+  /// 흰 소품은 남색 카드 위를 전제로 한 색이라 밝은 바탕에서는 보이지 않는다.
   final bool onLightSurface;
 
   /// 목표 넘음 모양. 비우면 [FlameOverPose.session](앱을 켤 때 정한 모양)을 쓴다.
+  /// [fixedBodySize]를 켜면 보지 않는다.
   final FlameOverPose? overPose;
+
+  /// 상태와 상관없이 몸통을 자라는 중 크기(0.80배)로 그린다(Figma 25절 '불꽃이 ·
+  /// 크기 고정' 361:951). 공유 이미지와 그 꾸미기 고르기 칸처럼, 불꽃이를 바꿔도
+  /// 배치가 흔들리면 안 되는 곳에 쓴다. 얼굴은 몸통과 함께(선 굵기까지) 키우거나
+  /// 줄이고, 소품은 시안대로 옮기거나 키운다. 넘음은 안 2(기울어 굳음) 하나다.
+  /// 홈 카드처럼 상태마다 크기가 달라야 하는 곳은 끈다.
+  ///
+  /// 소품은 시안 상자(136×120) 안에 들지만, 위젯은 몸통 가운데를 폭 가운데에
+  /// 두므로 오른쪽 소품은 위젯 상자 밖으로 나간다(상자 높이 120 기준: 달력 4.2,
+  /// 깃발 1.35). 위젯은 자르지 않으니 놓는 쪽이 그만큼 자리를 둔다.
+  final bool fixedBodySize;
 
   /// 소품(쿠션·Zzz·깃발·달력)을 뺀 몸통의 세로 가운데가 상자 세로 가운데보다
   /// 얼마나 아래에 있는지(높이 [height]로 그렸을 때). 몸통은 상자 바닥에 붙어
@@ -70,6 +84,7 @@ class FlameMascot extends StatelessWidget {
           overPose: overPose ?? FlameOverPose.session,
           onLightSurface: onLightSurface,
           prop: prop,
+          fixedBodySize: fixedBodySize,
         ),
       ),
     );
@@ -290,6 +305,49 @@ const double _tiltedScaleY = _overScale * 1.08;
 // 이 점에 온다(Figma 회전 상자 9.71/-4.46, 96.59×120.46 에서 계산).
 const Offset _tiltedBottomCenter = Offset(69.12, 108.10);
 const double _tiltedAngle = -12 * math.pi / 180;
+
+// --- 크기 고정(Figma 25절 '불꽃이 · 크기 고정' 361:951) ---
+//
+// 상태마다 몸통·얼굴 묶음을 몸통 바닥 가운데 기준으로 [_fixedBodyScale] / 그
+// 상태 배율만큼 키우거나 줄인다(기록 전은 방석 위 (60, 107), 나머지는 (60, 116)).
+// 소품은 아래 값대로 옮기거나 키운다. 모든 변형이 시안 상자(136×120) 안에 든다.
+
+/// 크기 고정 그림의 몸통 배율(자라는 중과 같다).
+const double _fixedBodyScale = 0.80;
+
+/// 기록 전 방석: 바닥 가운데 (60, 117) 기준 1.3배.
+const double _fixedCushionScale = 1.3;
+const Offset _cushionBottomCenter = Offset(60, 117);
+
+/// 기록 전 Zzz: 키우지 않고 몸통 오른쪽 위로 옮긴다.
+const Offset _fixedZzzShift = Offset(11.5, -20.8);
+
+/// 달성 깃발: 키우지 않고 몸통 옆으로 내린다.
+const Offset _fixedFlagShift = Offset(-6.4, 14.3);
+
+/// 어제 없음 달력: 왼쪽 아래 (86, 116)을 기준으로 1.2배 키워 (101, 116)에 둔다.
+const double _fixedCalendarScale = 1.2;
+const Offset _calendarBottomLeft = Offset(86, 116);
+const Offset _fixedCalendarBottomLeft = Offset(101, 116);
+
+/// 기본 몸통(1.0배) 폭. path 의 가로 범위 14.21~105.79.
+const double _bodyWidth = 91.58;
+
+/// 안 2 몸통 76×107(시안 수치). 상태별 그림은 0.92배에 비율을 곱한 근사값
+/// (75.8×107.3, [_tiltedScaleX]·[_tiltedScaleY])을 쓰지만, 크기 고정 그림은
+/// 시안 좌표를 그대로 옮긴다. 묶음을 0.80/0.92배로 줄이면 시안의 66.09×93.04가 된다.
+const double _fixedTiltedScaleX = 76 / _bodyWidth;
+const double _fixedTiltedScaleY = 107 / _bodyHeight;
+
+/// 밝은 바탕의 달력 흰 종이 테두리 두께(안쪽으로 그린다).
+const double _lightPaperOutline = 1.5;
+
+/// [anchor]를 그대로 두고 [k]배로 키우거나 줄인다.
+void _scaleAbout(Canvas canvas, Offset anchor, double k) {
+  canvas.translate(anchor.dx, anchor.dy);
+  canvas.scale(k);
+  canvas.translate(-anchor.dx, -anchor.dy);
+}
 
 // --- 소품·얼굴 path (시안 좌표 그대로) ---
 
@@ -524,22 +582,36 @@ void _drawZzz(
   }
 }
 
-void _drawFlag(Canvas canvas, _Pens p) {
-  final prop = p.fill(AppColors.flameProp);
-  canvas.drawPath(_flagPole, prop);
-  canvas.drawPath(_flagKnob, prop);
+/// [onLight]면 깃대·깃봉·테두리를 잉크색으로 그린다. 흰 칸은 그대로 흰색이다.
+void _drawFlag(Canvas canvas, _Pens p, {bool onLight = false}) {
+  final white = p.fill(AppColors.flameProp);
+  final frame = onLight ? p.ink : white;
+  canvas.drawPath(_flagPole, frame);
+  canvas.drawPath(_flagKnob, frame);
   for (var i = 0; i < _flagCells.length; i++) {
-    canvas.drawPath(_flagCells[i], _flagCellIsWhite(i) ? prop : p.ink);
+    canvas.drawPath(_flagCells[i], _flagCellIsWhite(i) ? white : p.ink);
   }
-  canvas.drawPath(_flagOutline, p.line(AppColors.flameProp, 1.5));
+  canvas.drawPath(
+    _flagOutline,
+    p.line(onLight ? AppColors.flameInk : AppColors.flameProp, 1.5),
+  );
 }
 
-/// 흰 달력 한 장: 종이 + 머리 띠 + 고리 두 개.
-void _drawCalendar(Canvas canvas, _Pens p) {
-  canvas.drawRRect(
-    RRect.fromLTRBR(86, 93, 112, 116, const Radius.circular(4)),
-    p.fill(AppColors.flameProp),
-  );
+/// 흰 달력 한 장: 종이 + 머리 띠 + 고리 두 개. [onLight]면 흰 종이 안쪽에 잉크
+/// 테두리(두께 [outline])를 두른다.
+void _drawCalendar(
+  Canvas canvas,
+  _Pens p, {
+  bool onLight = false,
+  double outline = _lightPaperOutline,
+}) {
+  final paper = RRect.fromLTRBR(86, 93, 112, 116, const Radius.circular(4));
+  canvas.drawRRect(paper, p.fill(AppColors.flameProp));
+  if (onLight) {
+    final line = p.line(AppColors.flameInk, outline);
+    // 선 가운데를 굵기 반만큼 안으로 들여 바깥 크기가 그대로다.
+    canvas.drawRRect(paper.deflate(line.strokeWidth / 2), line);
+  }
   canvas.drawRect(const Rect.fromLTRB(86, 100, 112, 102), p.ink);
   for (final x in const [91.0, 104.0]) {
     canvas.drawRRect(
@@ -585,6 +657,7 @@ class FlameMascotPainter extends CustomPainter {
     this.overPose = FlameOverPose.tilted,
     this.onLightSurface = false,
     this.prop,
+    this.fixedBodySize = false,
   });
 
   /// 상태와 상관없이 더 그리는 소품.
@@ -592,11 +665,14 @@ class FlameMascotPainter extends CustomPainter {
 
   final FlameState state;
 
-  /// [state]가 [FlameState.over]일 때만 쓴다.
+  /// [state]가 [FlameState.over]일 때만 쓴다. [fixedBodySize]면 보지 않는다.
   final FlameOverPose overPose;
 
-  /// 밝은 바탕용. [FlameState.beforeRecord]의 Zzz를 잉크색으로 그린다.
+  /// 밝은 바탕용. 흰 소품(Zzz·깃발 틀)을 잉크색으로, 달력에 잉크 테두리를 그린다.
   final bool onLightSurface;
+
+  /// 몸통을 자라는 중 크기로 고정한다([FlameMascot.fixedBodySize]).
+  final bool fixedBodySize;
 
   // 넘음 세 모양. 시안에서 "헐" 글자 소품과 놀람 선은 빼고 몸통·얼굴만 옮겼다.
   void _paintOver(Canvas canvas, Paint body, _Pens pens) {
@@ -611,19 +687,86 @@ class FlameMascotPainter extends CustomPainter {
           body,
         );
       case FlameOverPose.tilted:
-        canvas.save();
-        canvas.translate(_tiltedBottomCenter.dx, _tiltedBottomCenter.dy);
-        canvas.rotate(_tiltedAngle);
-        // 여기부터 원점이 몸통 바닥 가운데다.
-        canvas.drawPath(
-          _scaledBody(_tiltedScaleX, Offset.zero, scaleY: _tiltedScaleY),
-          body,
-        );
-        canvas.restore();
+        _drawTiltedBody(canvas, body, _tiltedScaleX, _tiltedScaleY);
       case FlameOverPose.puffed:
         canvas.drawPath(_puffedBody, body);
     }
     _drawFace(canvas, _faceOf(FlameState.over, overPose), pens);
+  }
+
+  /// 안 2 몸통: 바닥 가운데를 [_tiltedBottomCenter]에 두고 기울인다.
+  static void _drawTiltedBody(
+    Canvas canvas,
+    Paint body,
+    double scaleX,
+    double scaleY,
+  ) {
+    canvas.save();
+    canvas.translate(_tiltedBottomCenter.dx, _tiltedBottomCenter.dy);
+    canvas.rotate(_tiltedAngle);
+    // 여기부터 원점이 몸통 바닥 가운데다.
+    canvas.drawPath(_scaledBody(scaleX, Offset.zero, scaleY: scaleY), body);
+    canvas.restore();
+  }
+
+  /// 크기 고정 그림(Figma 25절 361:951). 시안 층 순서대로 소품을 먼저, 몸통·얼굴을
+  /// 위에 그린다(둘은 겹치지 않는다). [s]는 시안 상자 1 의 화면 픽셀이다.
+  void _paintFixed(Canvas canvas, double s) {
+    final props = _Pens(s);
+    switch (state) {
+      case FlameState.beforeRecord:
+        canvas.save();
+        _scaleAbout(canvas, _cushionBottomCenter, _fixedCushionScale);
+        _drawCushion(canvas, props);
+        canvas.restore();
+        canvas.save();
+        canvas.translate(_fixedZzzShift.dx, _fixedZzzShift.dy);
+        _drawZzz(canvas, props, onLight: onLightSurface);
+        canvas.restore();
+      case FlameState.reached:
+        canvas.save();
+        canvas.translate(_fixedFlagShift.dx, _fixedFlagShift.dy);
+        _drawFlag(canvas, props, onLight: onLightSurface);
+        canvas.restore();
+      case FlameState.missedYesterday:
+        canvas.save();
+        canvas.translate(
+          _fixedCalendarBottomLeft.dx - _calendarBottomLeft.dx,
+          _fixedCalendarBottomLeft.dy - _calendarBottomLeft.dy,
+        );
+        _scaleAbout(canvas, _calendarBottomLeft, _fixedCalendarScale);
+        // 테두리는 키운 뒤 두께가 1.5 가 되게 줄여 넘긴다.
+        _drawCalendar(
+          canvas,
+          _Pens(s * _fixedCalendarScale),
+          onLight: onLightSurface,
+          outline: _lightPaperOutline / _fixedCalendarScale,
+        );
+        canvas.restore();
+      case FlameState.started || FlameState.growing || FlameState.over:
+        break;
+    }
+
+    // 몸통·얼굴 묶음을 바닥 가운데 기준으로 함께 키우거나 줄인다. 넘음은 안 1·2 의
+    // 바탕 배율(0.92)에서 줄인다.
+    final body = _bodyFor(state);
+    final k = _fixedBodyScale / body.scale;
+    canvas.save();
+    _scaleAbout(canvas, Offset(_bodyCenterX, body.bottom), k);
+    // 화면에서 잰 최소 선 굵기가 줄인 뒤에도 맞도록 붓도 같은 배율로 만든다.
+    final pens = _Pens(s * k);
+    final fill = pens.fill(AppColors.flameBody);
+    if (state == FlameState.over) {
+      _drawTiltedBody(canvas, fill, _fixedTiltedScaleX, _fixedTiltedScaleY);
+      _drawFace(canvas, _Face.tilted, pens);
+    } else {
+      canvas.drawPath(
+        _scaledBody(body.scale, Offset(_bodyCenterX, body.bottom)),
+        fill,
+      );
+      _drawFace(canvas, _faceOf(state, overPose), pens);
+    }
+    canvas.restore();
   }
 
   @override
@@ -633,6 +776,13 @@ class FlameMascotPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2 - _bodyCenterX * s, 0);
     canvas.scale(s);
+
+    if (fixedBodySize) {
+      _paintFixed(canvas, s);
+      _paintProp(canvas, _Pens(s));
+      canvas.restore();
+      return;
+    }
 
     final pens = _Pens(s);
     final body = _bodyFor(state);
@@ -653,19 +803,25 @@ class FlameMascotPainter extends CustomPainter {
       case FlameState.beforeRecord:
         _drawZzz(canvas, pens, onLight: onLightSurface);
       case FlameState.reached:
-        _drawFlag(canvas, pens);
+        _drawFlag(canvas, pens, onLight: onLightSurface);
       case FlameState.missedYesterday:
-        _drawCalendar(canvas, pens);
+        _drawCalendar(canvas, pens, onLight: onLightSurface);
       case FlameState.started || FlameState.growing || FlameState.over:
         break;
     }
+    _paintProp(canvas, pens);
+    canvas.restore();
+  }
+
+  /// 상태와 상관없이 드는 소품. 자라는 중 몸통에 맞춰 두어 크기 고정 그림에도
+  /// 그대로 맞는다.
+  void _paintProp(Canvas canvas, _Pens pens) {
     switch (prop) {
       case FlameMascotProp.camera:
         _drawCamera(canvas, pens);
       case null:
         break;
     }
-    canvas.restore();
   }
 
   @override
@@ -673,7 +829,8 @@ class FlameMascotPainter extends CustomPainter {
       oldDelegate.state != state ||
       oldDelegate.overPose != overPose ||
       oldDelegate.onLightSurface != onLightSurface ||
-      oldDelegate.prop != prop;
+      oldDelegate.prop != prop ||
+      oldDelegate.fixedBodySize != fixedBodySize;
 }
 
 // --- 기록 직후 연출: 상태 사이 보간 ---
