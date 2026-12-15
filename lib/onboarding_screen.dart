@@ -760,8 +760,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onSubmitted: (_) => _canProceed ? _goNext() : null,
             ),
           ],
-          const SizedBox(height: 22),
-          _HintText('다음에서 목표를 확인하고 완료할 수 있어요'),
         ],
       ),
     );
@@ -981,26 +979,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     height: AppSizes.primaryButtonHeight,
                     child: FilledButton(
                       onPressed: (_canProceed && !_submitting) ? _goNext : null,
-                      // 아직 못 누름(_canProceed 아님)은 테마의 옅은 남색, 처리 중은 색 유지.
-                      style: _submitting
-                          ? AppButtonStyles.primaryCtaBusy
-                          : AppButtonStyles.primaryCta,
-                      child: _submitting
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              buttonText,
-                              style: const TextStyle(
-                                fontSize: AppFontSize.title,
-                                fontWeight: AppFontWeight.heavy,
-                              ),
-                            ),
+                      // 신체 정보 "다음"은 다 입력하기 전까지 흰 면으로 덜 강조하고,
+                      // 마지막 "완료"는 핵심 동작이라 밤색이다(2026-12-16 사용자
+                      // 결정). 저장 중에는 글자·색을 그대로 둔다(스피너 없음).
+                      style: _isLastStep
+                          ? (_submitting
+                              ? AppButtonStyles.primaryCtaNightBusy
+                              : AppButtonStyles.primaryCtaNight)
+                          : AppButtonStyles.primaryCtaQuietDisabled,
+                      child: Text(
+                        buttonText,
+                        style: const TextStyle(
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.heavy,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1212,32 +1205,6 @@ class _BigOption<T> extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HintText extends StatelessWidget {
-  final String text;
-
-  const _HintText(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: AppFontSize.small,
-          height: 1.3,
         ),
       ),
     );
