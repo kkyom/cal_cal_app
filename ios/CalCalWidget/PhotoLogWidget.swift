@@ -11,7 +11,7 @@ struct PhotoLogWidget: Widget {
       PhotoLogEntryView()
     }
     .configurationDisplayName("사진으로 기록")
-    .description("탭하면 바로 음식 사진 AI 기록을 시작해요.")
+    .description("탭하면 바로 음식 사진 기록을 시작해요.")
     .supportedFamilies([.systemSmall, .accessoryCircular])
     // 카메라 든 불꽃이를 위젯 기준으로 놓으려고 여백을 직접 둔다.
     .contentMarginsDisabled()
@@ -67,7 +67,7 @@ struct PhotoLogEntryView: View {
             Text("사진으로 기록")
               .font(.headline)
               .foregroundStyle(.white)
-            Text("찍으면 AI가\n칼로리를 계산해요")
+            Text("찍으면 바로\n칼로리를 계산해요")
               .font(.footnote)
               .foregroundStyle(CalCalColor.muted)
           }

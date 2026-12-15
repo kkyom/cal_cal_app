@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'ai_scan_failure.dart';
 import 'analytics_service.dart';
@@ -14,6 +16,7 @@ import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 /// 업로드 크기를 줄이면서 음식 형태는 충분히 보이는 크기.
 /// (영양성분표 스캔과 같은 값. Gemini 3 계열은 이미지당 고정 토큰이라
@@ -21,94 +24,21 @@ import 'theme/theme.dart';
 const int _kPhotoMaxWidth = 1536;
 const int _kPhotoImageQuality = 90;
 
-/// 홈에서 "사진으로 기록"을 눌렀을 때 뜨는 촬영 방법 선택 시트.
+/// 홈에서 "사진으로 기록"을 눌렀을 때 뜨는 촬영 방법 선택 시트. 검색 화면의
+/// 사진으로 기록 시트에서 '음식 사진'을 고른 다음 단계와 같은 모양이다.
 /// 취소하거나 무료 한도를 다 썼으면 null.
 Future<ImageSource?> showFoodPhotoSourceSheet(
   BuildContext context,
   NutritionScanQuotaStatus quota,
-) {
-  return showModalBottomSheet<ImageSource>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.black12,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    '사진으로 기록하기',
-                    style: TextStyle(
-                      fontSize: AppFontSize.title,
-                      fontWeight: AppFontWeight.heavy,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  icon: const Icon(Icons.close, size: 20),
-                  color: Colors.black38,
-                  tooltip: '닫기',
-                ),
-              ],
-            ),
-            if (!quota.isExhausted) ScanQuotaRow(quota: quota),
-            const SizedBox(height: 20),
-            if (quota.isExhausted)
-              // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
-              ScanQuotaExhaustedNotice(
-                onWatchAd: () => closeSheetForPendingAdCharge(ctx),
-              )
-            else ...[
-              ScanSourceOption(
-                icon: Icons.photo_camera_outlined,
-                label: '사진 촬영',
-                description: '카메라로 바로 촬영해요',
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
-              ),
-              const SizedBox(height: 10),
-              ScanSourceOption(
-                icon: Icons.photo_library_outlined,
-                label: '앨범에서 선택',
-                description: '저장된 사진을 불러와요',
-                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-              ),
-              const SizedBox(height: 16),
-              const Row(
-                children: [
-                  Icon(Icons.info_outline, size: 16, color: Colors.black45),
-                  SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '음식이 잘 보이게 위에서 찍으면 더 정확해요',
-                      style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textTertiary),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    ),
+) async {
+  // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+  final choice = await showPhotoRecordSheet(
+    context,
+    quota: quota,
+    only: PhotoRecordKind.foodPhoto,
+    onWatchAd: closeSheetForPendingAdCharge,
   );
+  return choice?.source;
 }
 
 /// [FoodPhotoAnalysisScreen]이 기록을 마치고 돌려주는 값.
@@ -131,6 +61,7 @@ class FoodPhotoAnalysisScreen extends StatefulWidget {
     @visibleForTesting this.pickImage,
     @visibleForTesting this.analyze,
     @visibleForTesting this.now,
+    @visibleForTesting this.quotaStream,
   });
 
   final ImageSource initialSource;
@@ -151,6 +82,10 @@ class FoodPhotoAnalysisScreen extends StatefulWidget {
 
   /// 테스트에서 기본 식사 선택 시각을 고정하기 위한 시계. null이면 지금.
   final DateTime Function()? now;
+
+  /// 테스트에서 Firestore 대신 쓸 "오늘 남은 횟수" 스트림을 만드는 함수.
+  /// null이면 [nutritionScanQuotaStatusStream].
+  final Stream<NutritionScanQuotaStatus>? Function()? quotaStream;
 
   @override
   State<FoodPhotoAnalysisScreen> createState() =>
@@ -184,9 +119,21 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   /// 다시 촬영한 사진까지 모두 기억했다가 화면을 나갈 때 지운다.
   final Set<String> _capturedImagePaths = {};
 
+  /// 오늘 남은 횟수(사진 아래 줄). initState 에서 한 번 구독한다.
+  StreamSubscription<NutritionScanQuotaStatus>? _quotaSub;
+  NutritionScanQuotaStatus? _quota;
+
   @override
   void initState() {
     super.initState();
+    _quotaSub = (widget.quotaStream ?? nutritionScanQuotaStatusStream)()
+        ?.listen(
+          (quota) {
+            if (mounted) setState(() => _quota = quota);
+          },
+          // 횟수를 못 받아도 분석은 그대로 된다. 줄만 비운다.
+          onError: (Object e) => debugPrint('남은 횟수 구독 실패: $e'),
+        );
     _selectedMealId = widget.addToPendingList ? '' : _defaultMealId();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pickAndAnalyze(widget.initialSource, popIfCancelled: true);
@@ -195,6 +142,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
 
   @override
   void dispose() {
+    _quotaSub?.cancel();
     for (final path in _capturedImagePaths) {
       try {
         final file = File(path);
@@ -247,7 +195,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         Navigator.pop(context);
         return;
       }
-      setState(() => _error = '카메라·사진 접근 권한을 확인해 주세요.');
+      setState(() => _error = '카메라·사진 접근 권한을 확인해주세요.');
       return;
     }
 
@@ -300,9 +248,9 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         // App Check 거부는 같은 기기에서 다시 보내도 대개 풀리지 않는다.
         _retriable = failure != AiScanFailure.appCheck;
         _error = switch (failure) {
-          AiScanFailure.appCheck => '지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해 주세요.',
-          AiScanFailure.network => '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.',
-          _ => '지금은 분석이 원활하지 않아요. 잠시 후 다시 시도해 주세요.',
+          AiScanFailure.appCheck => '지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해주세요.',
+          AiScanFailure.network => '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해주세요.',
+          _ => '지금은 분석이 원활하지 않아요. 잠시 후 다시 시도해주세요.',
         };
       });
     } on SocketException catch (e) {
@@ -312,7 +260,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       setState(() {
         _busy = false;
         _retriable = true;
-        _error = '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.';
+        _error = '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해주세요.';
       });
     } catch (e) {
       debugPrint('음식 사진 분석 실패: $e');
@@ -321,7 +269,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       setState(() {
         _busy = false;
         _retriable = true;
-        _error = '사진을 분석하지 못했어요. 다시 시도하거나 다른 사진을 골라 주세요.';
+        _error = '사진을 분석하지 못했어요. 다시 시도하거나 다른 사진을 골라주세요.';
       });
     }
   }
@@ -347,6 +295,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         builder: (_) => FoodDetailScreen(
           food: FoodItem.fromFoodRecord(entry.record),
           initialInputAmount: entry.record.sourceLoggedAmount,
+          editing: true,
         ),
       ),
     );
@@ -384,58 +333,75 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     final entries = _busy || _error != null ? null : _entries;
-    final showResult = entries != null;
     return Scaffold(
       appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios, size: 20),
-          color: Colors.black87,
-          tooltip: '뒤로',
+          icon: const Icon(LucideIcons.chevronLeft),
+          iconSize: AppSizes.iconNav,
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         ),
-        titleSpacing: 0,
-        title: Text(
-          showResult ? '분석 결과' : '사진 분석',
-        ),
+        title: const Text('음식 분석'),
+        centerTitle: true,
       ),
-      bottomNavigationBar: entries != null && entries.isNotEmpty
+      bottomNavigationBar: _showsRetake
+          // 분석 실패 · 음식 없음: 다시 촬영(주요) · 앨범에서 선택(보조).
+          ? ScanRetakeBar(
+              onCamera: _quotaExceeded
+                  ? null
+                  : () => _pickAndAnalyze(ImageSource.camera),
+              onGallery: _quotaExceeded
+                  ? null
+                  : () => _pickAndAnalyze(ImageSource.gallery),
+            )
+          : entries != null && entries.isNotEmpty
           ? _buildBottomBar(entries)
           : null,
       body: _imagePath == null
           ? const SizedBox.shrink()
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              child: ResponsiveContent(
-                maxWidth: 420,
-                child: _busy
-                    ? _buildAnalyzing()
-                    : _error != null
-                    ? _buildError()
-                    : entries == null
-                    ? const SizedBox.shrink()
-                    : entries.isEmpty
-                    ? _buildNoFood()
-                    : _buildResult(entries),
-              ),
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.md,
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.xl,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: ResponsiveContent(
+                      maxWidth: 420,
+                      child: _busy
+                          ? _buildAnalyzing()
+                          : _error != null
+                          ? _buildError()
+                          : entries == null
+                          ? const SizedBox.shrink()
+                          : entries.isEmpty
+                          ? _buildNoFood()
+                          : _buildResult(entries),
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }
 
-  Widget _photo({double? height, bool dimmed = false, Widget? overlay}) {
-    final stack = Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.file(File(_imagePath!), fit: BoxFit.cover),
-        if (dimmed) Container(color: Colors.black.withValues(alpha: 0.45)),
-        ?overlay,
-      ],
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      child: height == null
-          ? AspectRatio(aspectRatio: 1, child: stack)
-          : SizedBox(height: height, child: stack),
+  /// 고른 사진(1:1, 누르면 크게 보기). 영양성분표 분석 화면과 같은 [ScanPhotoPreview].
+  /// [dimmed]·[overlay]는 분석 중 화면만 쓴다.
+  Widget _photo({bool dimmed = false, Widget? overlay}) {
+    return ScanPhotoPreview(
+      path: _imagePath!,
+      overlay: dimmed || overlay != null
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                if (dimmed) Container(color: Colors.black.withValues(alpha: 0.45)),
+                ?overlay,
+              ],
+            )
+          : null,
     );
   }
 
@@ -452,7 +418,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 Icon(Icons.auto_awesome, color: Colors.white, size: 36),
                 SizedBox(height: 8),
                 Text(
-                  'AI가 음식을 분석하고 있어요',
+                  '음식을 분석하고 있어요',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: AppFontSize.body,
@@ -501,39 +467,21 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     );
   }
 
-  Widget _buildRetakeButtons() {
-    final disabled = _quotaExceeded;
-    final style = OutlinedButton.styleFrom(
-      foregroundColor: AppColors.brandPrimary,
-      side: const BorderSide(color: AppColors.borderChip),
-      // 반폭 버튼이라 글자(16)가 들어가도록 좌우 여백을 기본보다 줄인다.
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      minimumSize: const Size(0, 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-    );
-    return Row(
+  /// 분석이 끝났는데 기록할 음식이 없는지(실패 · 음식 없음 · 모두 지움). 이때는
+  /// 하단에 다시 촬영 · 앨범 버튼을 붙인다. 불꽃이는 두지 않는다(2026-12-16 사용자
+  /// 결정: 빈 자리가 화면 아래로 밀려 내려야 보였다).
+  bool get _showsRetake =>
+      _imagePath != null &&
+      !_busy &&
+      (_error != null || (_entries?.isEmpty ?? false));
+
+  /// 사진과 그 바로 아래 오늘 남은 횟수(Figma 21절 C′ · D′).
+  Widget _photoWithQuota() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: disabled
-                ? null
-                : () => _pickAndAnalyze(ImageSource.camera),
-            icon: const Icon(Icons.photo_camera_outlined, size: 18),
-            label: const Text('다시 촬영'),
-            style: style,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: disabled
-                ? null
-                : () => _pickAndAnalyze(ImageSource.gallery),
-            icon: const Icon(Icons.photo_library_outlined, size: 18),
-            label: const Text('앨범에서 선택'),
-            style: style,
-          ),
-        ),
+        _photo(),
+        ScanQuotaUnderPhoto(quota: _quota),
       ],
     );
   }
@@ -542,26 +490,17 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _photo(),
-        const SizedBox(height: 16),
-        _Notice(icon: Icons.error_outline, text: _error!, color: AppColors.textDanger),
-        const SizedBox(height: 16),
-        if (_retriable) ...[
-          FilledButton.icon(
-            onPressed: _analyze,
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('다시 시도'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brandPrimary,
-              minimumSize: const Size(0, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-            ),
+        _photoWithQuota(),
+        const SizedBox(height: AppSpacing.xl),
+        ScanNotice(text: _error!, tone: ScanNoticeTone.error),
+        if (_retriable && !_quotaExceeded) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          ScanNoticeActions(
+            children: [
+              ScanNoticeAction(label: '다시 시도', onPressed: _analyze),
+            ],
           ),
-          const SizedBox(height: 10),
         ],
-        _buildRetakeButtons(),
       ],
     );
   }
@@ -570,139 +509,112 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _photo(),
-        const SizedBox(height: 16),
-        _Notice(
-          icon: Icons.no_food_outlined,
-          text: _removedAll
-              ? '기록할 음식을 모두 지웠어요. 다시 찍거나 뒤로 가서 취소해 주세요.'
-              : '사진에서 음식을 찾지 못했어요. 음식이 잘 보이게 다시 찍어 주세요.',
-          color: AppColors.brandPrimary,
-        ),
-        const SizedBox(height: 16),
-        _buildRetakeButtons(),
+        _photoWithQuota(),
+        const SizedBox(height: AppSpacing.xl),
+        // 못 찾음은 영양성분표 못 읽음과 같은 빨강 안내다. 모두 지움은 사용자가
+        // 한 일이라 오류가 아니므로 남색 그대로 둔다.
+        _removedAll
+            ? const ScanNotice(
+                icon: LucideIcons.utensilsCrossed,
+                text: '기록할 음식을 모두 지웠어요. 다시 찍거나 뒤로 가서 취소해주세요.',
+              )
+            : const ScanNotice(
+                tone: ScanNoticeTone.error,
+                text: '사진에서 음식을 찾지 못했어요. 음식이 잘 보이게 다시 찍어주세요.',
+              ),
       ],
     );
   }
 
+  /// 묶음 사이 `xl`, 사진 · 요약 사이와 목록 · 안내 사이 `md`, 목록 안 `xs`
+  /// (Figma 21절 C′).
   Widget _buildResult(List<_Entry> entries) {
     final records = [for (final e in entries) e.record];
     double sum(double Function(FoodRecord r) f) =>
         records.fold(0, (s, r) => s + f(r));
-    final kcal = sum((r) => r.kcal);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _photo(height: 160),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.borderDefault, width: 1.2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '이 사진의 예상 칼로리',
-                style: TextStyle(
-                  fontSize: AppFontSize.small,
-                  fontWeight: AppFontWeight.semibold,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: _fmt(kcal),
-                      style: const TextStyle(
-                        fontSize: AppFontSize.hero,
-                        fontWeight: AppFontWeight.bold,
-                        color: Colors.black,
-                      ),
-                    ),
-                    const TextSpan(
-                      text: ' kcal',
-                      style: TextStyle(fontSize: AppFontSize.headline, color: AppColors.textTertiary),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '탄 ${_fmt(sum((r) => r.netCarb))}g · '
-                '단 ${_fmt(sum((r) => r.protein))}g · '
-                '지 ${_fmt(sum((r) => r.fat))}g',
-                style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textTertiary),
-              ),
-            ],
+        _photoWithQuota(),
+        // 요약 카드 윗선에 빼꼼 불꽃이가 걸친다. 머리는 남은 횟수 줄 가운데 빈
+        // 곳에 들어가고, 그 줄이 없으면(로그인 전) 머리 높이만큼 비운다.
+        SizedBox(
+          height: _quota == null
+              ? FlamePeek.visibleHeight(AppSizes.scanResultPeekHeight) +
+                    AppSpacing.sm
+              : AppSpacing.xl,
+        ),
+        TopEdgeOverlay(
+          overlay: const FlamePeek(height: AppSizes.scanResultPeekHeight),
+          child: _SummaryCard(
+            kcal: sum((r) => r.kcal),
+            carb: sum((r) => r.netCarb),
+            protein: sum((r) => r.protein),
+            fat: sum((r) => r.fat),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.xl),
         Text(
           '인식된 음식 ${entries.length}개',
-          style: const TextStyle(
-            fontSize: AppFontSize.body,
-            fontWeight: AppFontWeight.semibold,
-            color: Colors.black,
+          style: AppTextStyles.body.copyWith(
+            fontWeight: AppFontWeight.bold,
+            color: AppColors.textStrong,
           ),
         ),
-        const SizedBox(height: 10),
         for (var i = 0; i < entries.length; i++) ...[
+          const SizedBox(height: AppSpacing.xs),
           Dismissible(
             key: ObjectKey(entries[i]),
             direction: DismissDirection.endToStart,
             onDismissed: (_) => _removeEntry(i),
             background: Container(
               alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 20),
+              padding: const EdgeInsets.only(right: AppSpacing.lg),
               decoration: BoxDecoration(
                 color: AppColors.statusOver,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
-              child: const Icon(Icons.delete_outline, color: Colors.white),
+              child: const Icon(
+                LucideIcons.trash2,
+                size: AppSizes.iconMd,
+                color: AppColors.textOnDark,
+              ),
             ),
             child: _FoodResultTile(
               entry: entries[i],
               onEdit: () => _editEntry(i),
             ),
           ),
-          const SizedBox(height: 10),
         ],
-        const SizedBox(height: 6),
-        const _Notice(
-          icon: Icons.info_outline,
-          text: 'AI가 추정한 값이에요. 양이 다르면 연필을 눌러 고치고, 빼고 싶은 음식은 왼쪽으로 밀어 지워 주세요.',
-          color: AppColors.brandPrimary,
+        const SizedBox(height: AppSpacing.md),
+        const ScanNotice(
+          icon: LucideIcons.circleCheck,
+          text: '사진 분석 완료! 음식을 누르면 양을 바꾸고, 왼쪽으로 밀면 빠져요.',
         ),
         if (!widget.addToPendingList) ...[
-        const SizedBox(height: 20),
-        const Text(
-          '어느 식사에 기록할까요?',
-          style: TextStyle(
-            fontSize: AppFontSize.body,
-            fontWeight: AppFontWeight.semibold,
-            color: Colors.black,
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            '어느 식사에 기록할까요?',
+            style: AppTextStyles.body.copyWith(
+              fontWeight: AppFontWeight.bold,
+              color: AppColors.textStrong,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final meal in widget.meals)
-              _MealChip(
-                label: meal.name,
-                selected: meal.id == _selectedMeal.id,
-                onTap: () => setState(() => _selectedMealId = meal.id),
-              ),
-          ],
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          // 식사가 많으면(간식 2·3 …) 다음 줄로 내린다. 좌우로 밀지 않는다.
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final meal in widget.meals)
+                _MealChip(
+                  label: meal.name,
+                  selected: meal.id == _selectedMeal.id,
+                  onTap: () => setState(() => _selectedMealId = meal.id),
+                ),
+            ],
+          ),
         ],
       ],
     );
@@ -710,35 +622,22 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
 
   Widget _buildBottomBar(List<_Entry> entries) {
     final kcal = entries.fold<double>(0, (s, e) => s + e.record.kcal);
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: AppColors.borderDefault)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+    // 음식 검색 '기록 완료'와 같은 자리: 바 면 없이 화면 바탕 위에 둔다.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          AppSpacing.sm,
+          AppSpacing.screenHorizontal,
+          AppSpacing.lg,
+        ),
+        child: SizedBox(
+          height: AppSizes.primaryButtonHeight,
           child: FilledButton(
             onPressed: _submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brandPrimary,
-              minimumSize: const Size.fromHeight(52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.body,
-                fontWeight: AppFontWeight.bold,
-              ),
-            ),
+            // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
+            style: AppButtonStyles.primaryCtaNight,
             child: Text(
               widget.addToPendingList
                   ? '기록에 추가하기 · ${_fmt(kcal)} kcal'
@@ -746,6 +645,161 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 숫자(굵게) + 단위(회색) 한 덩이. "616 kcal", "77g".
+TextSpan _numberUnit(
+  String number,
+  String unit, {
+  required double numberSize,
+  required double unitSize,
+}) {
+  return TextSpan(
+    children: [
+      TextSpan(
+        text: number,
+        style: TextStyle(
+          fontSize: numberSize,
+          fontWeight: AppFontWeight.bold,
+          color: AppColors.textStrong,
+        ),
+      ),
+      TextSpan(
+        text: unit,
+        style: TextStyle(
+          fontSize: unitSize,
+          fontWeight: AppFontWeight.regular,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    ],
+  );
+}
+
+/// 결과 맨 위 요약: 예상 칼로리와 탄단지 비율 막대 + 점 범례(Figma 21절 C′).
+/// 범례는 "탄수화물 77g"처럼 이름을 줄이지 않고 다 쓴다(2026-12-16 사용자 결정).
+/// 막대 몫은 kcal 기준(탄·단 4, 지 9)이라 칼로리 숫자와 같은 것을 나눠 보인다.
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.kcal,
+    required this.carb,
+    required this.protein,
+    required this.fat,
+  });
+
+  final double kcal;
+  final double carb;
+  final double protein;
+  final double fat;
+
+  static String _fmt(double v) => v.round().toString();
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      ('탄수화물', carb, carb * 4, AppColors.macroCarbOnLight),
+      ('단백질', protein, protein * 4, AppColors.macroProteinOnLight),
+      ('지방', fat, fat * 9, AppColors.macroFatOnLight),
+    ];
+    // 막대 몫. 반올림 뒤 0인 몫은 빼서 틈만 남지 않게 한다.
+    final flexes = [for (final p in parts) (p.$3 * 10).round()];
+    final hasBar = flexes.any((f) => f > 0);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '이 사진의 예상 칼로리',
+            style: AppTextStyles.small.copyWith(
+              fontWeight: AppFontWeight.bold,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text.rich(
+            _numberUnit(
+              _fmt(kcal),
+              ' kcal',
+              numberSize: AppFontSize.hero,
+              unitSize: AppFontSize.headline,
+            ),
+          ),
+          if (hasBar) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  AppSizes.compositionBarHeight / 2,
+                ),
+                child: SizedBox(
+                  height: AppSizes.compositionBarHeight,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < parts.length; i++)
+                        if (flexes[i] > 0)
+                          Expanded(
+                            flex: flexes[i],
+                            child: Container(
+                              color: parts[i].$4,
+                              // 몫 사이 틈은 카드 면(흰색)으로 둔다.
+                              margin: EdgeInsets.only(
+                                left: flexes.take(i).any((f) => f > 0)
+                                    ? AppSizes.reportBarGap
+                                    : 0,
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.xxs,
+            children: [
+              for (final p in parts)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ScanMacroDot(color: p.$4),
+                    const SizedBox(width: AppSpacing.xs),
+                    // 탄수화물 색은 글자 대비가 부족해 글자는 글자색으로 둔다.
+                    Text.rich(
+                      TextSpan(
+                        text: '${p.$1} ',
+                        style: AppTextStyles.small.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                        children: [
+                          _numberUnit(
+                            _fmt(p.$2),
+                            'g',
+                            numberSize: AppFontSize.small,
+                            unitSize: AppFontSize.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -763,16 +817,18 @@ class _FoodResultTile extends StatelessWidget {
     final r = entry.record;
     String g(double v) => v.round().toString();
     return Material(
-      color: Colors.white,
+      color: AppColors.bgSurface,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onEdit,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.borderDefault, width: 1.2),
+        child: Padding(
+          // 오른쪽은 연필 버튼의 탭 영역(48)이 여백을 대신한다.
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.xxs,
+            AppSpacing.sm,
           ),
           child: Row(
             children: [
@@ -782,42 +838,40 @@ class _FoodResultTile extends StatelessWidget {
                   children: [
                     Text(
                       r.name,
-                      style: const TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight: AppFontWeight.semibold,
-                        color: Colors.black,
+                      style: AppTextStyles.body.copyWith(
+                        fontWeight: AppFontWeight.bold,
+                        color: AppColors.textStrong,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       entry.amountLabel,
-                      style: const TextStyle(
-                        fontSize: AppFontSize.small,
-                        color: Colors.black45,
+                      style: AppTextStyles.small.copyWith(
+                        color: AppColors.textTertiary,
                       ),
                     ),
                     Text(
                       '탄 ${g(r.netCarb)}g · 단 ${g(r.protein)}g · 지 ${g(r.fat)}g',
-                      style: const TextStyle(
-                        fontSize: AppFontSize.small,
-                        color: Colors.black45,
+                      style: AppTextStyles.small.copyWith(
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Text(
-                '${g(r.kcal)} kcal',
-                style: const TextStyle(
-                  fontSize: AppFontSize.body,
-                  fontWeight: AppFontWeight.semibold,
-                  color: Colors.black87,
+              Text.rich(
+                _numberUnit(
+                  g(r.kcal),
+                  ' kcal',
+                  numberSize: AppFontSize.body,
+                  unitSize: AppFontSize.small,
                 ),
               ),
               IconButton(
                 onPressed: onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 20),
-                color: Colors.black38,
+                icon: const Icon(LucideIcons.pencil),
+                iconSize: AppSizes.iconSm,
+                color: AppColors.textTertiary,
                 tooltip: '양 수정',
               ),
             ],
@@ -828,7 +882,8 @@ class _FoodResultTile extends StatelessWidget {
   }
 }
 
-/// 어느 식사에 기록할지 고르는 단일 선택 칩(높이 44).
+/// 어느 식사에 기록할지 고르는 단일 선택 칩(높이 44, 칩이 여러 줄로 놓여
+/// 탭 영역 하한을 `minTouchCompact`로 둔다).
 class _MealChip extends StatelessWidget {
   const _MealChip({
     required this.label,
@@ -856,61 +911,25 @@ class _MealChip extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
+            constraints: const BoxConstraints(
+              minHeight: AppSizes.minTouchCompact,
+              minWidth: AppSizes.minTouch,
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: Center(
                 widthFactor: 1,
                 child: Text(
                   label,
-                  style: TextStyle(
-                    fontSize: AppFontSize.body,
+                  style: AppTextStyles.body.copyWith(
                     fontWeight: selected ? AppFontWeight.bold : AppFontWeight.semibold,
-                    color: selected ? Colors.white : Colors.black87,
+                    color: selected ? AppColors.textOnDark : AppColors.textPrimary,
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// 아이콘과 함께 보여주는 안내 박스.
-class _Notice extends StatelessWidget {
-  const _Notice({required this.icon, required this.text, required this.color});
-
-  final IconData icon;
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: AppFontSize.small,
-                fontWeight: AppFontWeight.semibold,
-                color: color,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

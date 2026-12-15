@@ -16,3 +16,4 @@ export 'light_bubble.dart';
 export 'menu_pill.dart';
 export 'record_menu.dart';
 export 'social_login_button.dart';
+export 'top_edge_overlay.dart';

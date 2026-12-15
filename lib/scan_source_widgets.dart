@@ -2,6 +2,8 @@
 /// 선택지와 하루 무료 횟수 관련 위젯.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,7 +12,12 @@ import 'nutrition_scan_quota.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// "오늘 남은 횟수" + 남색 칩("3 / 10회"). 구독 중이면 무제한 칩 하나만 둔다.
+/// 왼쪽 글자 + 오른쪽 남색 칩 한 줄. 무료는 "오늘 남은 횟수" + "3 / 5회",
+/// 구독 중은 "사진 인식" + "무제한"이다.
+///
+/// 구독 중에도 줄 모양을 바꾸지 않는다. 음식 분석 결과의 빼꼼 불꽃이 머리가
+/// 이 줄의 글자와 칩 사이 빈 가운데에 들어가기 때문이다. 긴 칩 하나를 왼쪽에
+/// 두면 머리가 칩 끝을 덮는다.
 class ScanQuotaRow extends StatelessWidget {
   const ScanQuotaRow({super.key, required this.quota});
 
@@ -18,19 +25,13 @@ class ScanQuotaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (quota.isSubscribed) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: _QuotaChip(text: scanQuotaLabel(quota)),
-      );
-    }
-    final count = '${quota.remaining} / $kFreeDailyScanLimit회';
+    final subscribed = quota.isSubscribed;
     return MergeSemantics(
       child: Row(
         children: [
           Expanded(
             child: Text(
-              '오늘 남은 횟수',
+              subscribed ? '사진 인식' : '오늘 남은 횟수',
               style: AppTextStyles.small.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -38,11 +39,37 @@ class ScanQuotaRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xs),
           _QuotaChip(
-            text: count,
-            semanticsLabel: '$kFreeDailyScanLimit회 중 ${quota.remaining}회',
+            text: subscribed
+                ? '무제한'
+                : '${quota.remaining} / $kFreeDailyScanLimit회',
+            semanticsLabel: subscribed
+                ? null
+                : '$kFreeDailyScanLimit회 중 ${quota.remaining}회',
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 사진 인식 화면의 사진 바로 아래 "오늘 남은 횟수" 줄. [quota]가 null(로그인 전,
+/// 아직 받지 못함)이면 아무것도 그리지 않고, 있으면 위에 `AppSpacing.sm` 틈을 둔다.
+///
+/// 화면은 [nutritionScanQuotaStatusStream]을 initState 에서 한 번 구독해 받은 값을
+/// 넘긴다. 인식하면 서버가 횟수 문서를 바꾸므로 바로 줄어든다. (StreamBuilder 를
+/// 여기 두면 화면 모양이 바뀌어 이 줄이 새로 생길 때마다 다시 구독해야 한다.)
+class ScanQuotaUnderPhoto extends StatelessWidget {
+  const ScanQuotaUnderPhoto({super.key, required this.quota});
+
+  final NutritionScanQuotaStatus? quota;
+
+  @override
+  Widget build(BuildContext context) {
+    final quota = this.quota;
+    if (quota == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: ScanQuotaRow(quota: quota),
     );
   }
 }
@@ -192,6 +219,10 @@ typedef PhotoRecordChoice = ({PhotoRecordKind kind, ImageSource source});
 /// 검색 화면 "사진으로 기록"이 여는 시트(Figma 19절 N·O). 먼저 영양성분표인지
 /// 음식 사진인지 고르고, 이어서 촬영·앨범을 고른다. 닫거나 횟수를 다 썼으면 null.
 ///
+/// [only]를 주면 첫 단계를 건너뛰고 그 종류의 촬영·앨범 선택지만 보인다(홈의
+/// 음식 사진 기록). 이때는 돌아갈 단계가 없어 뒤로 꺾쇠를 두지 않고, 제목은
+/// 첫 단계와 같은 '사진으로 기록하기'다.
+///
 /// [onSubscribe]·[onWatchAd]는 시트의 context 를 받는다(시트를 닫을지는
 /// 호출부가 정한다). [onSubscribe]가 null 이면 구독 안내를 뺀다.
 Future<PhotoRecordChoice?> showPhotoRecordSheet(
@@ -199,6 +230,7 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
   required NutritionScanQuotaStatus quota,
   required void Function(BuildContext sheetContext) onWatchAd,
   void Function(BuildContext sheetContext)? onSubscribe,
+  PhotoRecordKind? only,
 }) {
   return showModalBottomSheet<PhotoRecordChoice>(
     context: context,
@@ -215,6 +247,7 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
         ),
         child: _PhotoRecordSheet(
           quota: quota,
+          only: only,
           onWatchAd: () => onWatchAd(ctx),
           onSubscribe: onSubscribe == null ? null : () => onSubscribe(ctx),
         ),
@@ -226,11 +259,13 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
 class _PhotoRecordSheet extends StatefulWidget {
   const _PhotoRecordSheet({
     required this.quota,
+    required this.only,
     required this.onWatchAd,
     required this.onSubscribe,
   });
 
   final NutritionScanQuotaStatus quota;
+  final PhotoRecordKind? only;
   final VoidCallback onWatchAd;
   final VoidCallback? onSubscribe;
 
@@ -240,7 +275,7 @@ class _PhotoRecordSheet extends StatefulWidget {
 
 class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
   /// 고른 종류. null 이면 첫 단계(무엇을 찍는지).
-  PhotoRecordKind? _kind;
+  late PhotoRecordKind? _kind = widget.only;
 
   void _pick(ImageSource source) {
     Navigator.pop<PhotoRecordChoice>(context, (kind: _kind!, source: source));
@@ -250,8 +285,10 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
   Widget build(BuildContext context) {
     final kind = _kind;
     final isLabel = kind == PhotoRecordKind.nutritionLabel;
+    final fixed = widget.only != null;
     final title = switch (kind) {
       null => '사진으로 기록하기',
+      _ when fixed => '사진으로 기록하기',
       PhotoRecordKind.nutritionLabel => '영양성분표',
       PhotoRecordKind.foodPhoto => '음식 사진',
     };
@@ -261,7 +298,9 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
       children: [
         AppSheetHeader(
           title: title,
-          onBack: kind == null ? null : () => setState(() => _kind = null),
+          onBack: (kind == null || fixed)
+              ? null
+              : () => setState(() => _kind = null),
         ),
         const SizedBox(height: AppSpacing.xs),
         if (widget.quota.isExhausted)
@@ -306,6 +345,351 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// [ScanNotice]의 종류. 아이콘과 글자색만 바뀌고 면은 같다.
+enum ScanNoticeTone { info, warning, error }
+
+/// 사진 인식 화면(영양성분표 스캔·음식 사진 분석)의 안내 한 덩이.
+///
+/// 카드 없이 화면 바탕 위에 종류별 아이콘과 글자만 둔다(Figma 21절, 2026-12-15
+/// 사용자 결정: 흰 카드에 넣으면 입력칸·음식 카드와 같은 무게로 보인다). 색은
+/// 아이콘·제목에만 쓴다.
+///
+/// [text]의 첫 문장은 제목(굵게, 종류 색), 나머지는 그 아래 설명(보통 굵기,
+/// `textSecondary`)으로 나눠 그린다. 한 문단으로 이어 쓰면 무엇이 일어났는지와
+/// 어떻게 하면 되는지가 줄 가운데에서 이어져 읽히지 않기 때문이다. 문구에
+/// `\n`을 넣지 않고 문장 끝("요. ")에서 나누므로 폭이 바뀌어도 같다.
+class ScanNotice extends StatelessWidget {
+  const ScanNotice({
+    super.key,
+    required this.text,
+    this.tone = ScanNoticeTone.info,
+    this.icon,
+  });
+
+  final String text;
+  final ScanNoticeTone tone;
+
+  /// 비우면 종류별 기본 아이콘(정보 · 세모 느낌표 · 원 느낌표).
+  final IconData? icon;
+
+  /// 첫 문장(마침표·물음표·느낌표 다음 띄어쓰기까지)과 나머지로 나눈다.
+  /// 한 문장뿐이면 설명은 null.
+  static (String, String?) split(String text) {
+    final end = RegExp(r'[.?!]\s+').firstMatch(text);
+    if (end == null) return (text, null);
+    final body = text.substring(end.end).trim();
+    return (text.substring(0, end.start + 1), body.isEmpty ? null : body);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, defaultIcon) = switch (tone) {
+      ScanNoticeTone.info => (AppColors.brandPrimary, LucideIcons.info),
+      ScanNoticeTone.warning => (AppColors.textWarning, LucideIcons.triangleAlert),
+      ScanNoticeTone.error => (AppColors.textDanger, LucideIcons.circleAlert),
+    };
+    final (title, body) = split(text);
+    return Semantics(
+      // 화면 낭독기에는 나누기 전 원문을 한 번에 읽힌다.
+      container: true,
+      label: text,
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            // 14 글자 첫 줄 가운데에 아이콘을 맞춘다.
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              icon ?? defaultIcon,
+              size: AppSizes.iconSm,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  keepAll(title),
+                  style: AppTextStyles.small.copyWith(
+                    color: color,
+                    fontWeight: AppFontWeight.bold,
+                    height: AppLineHeight.normal,
+                  ),
+                ),
+                if (body != null)
+                  Text(
+                    keepAll(body),
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textSecondary,
+                      height: AppLineHeight.normal,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 안내 글자의 왼쪽 끝(아이콘 + 틈). [ScanNoticeAction]이 글자 줄에 맞춘다.
+  static const double textIndent = AppSizes.iconSm + AppSpacing.xs;
+}
+
+/// [ScanNotice] 바로 아래의 글자 버튼 줄. 안내 글자와 같은 왼쪽 줄에서 시작하고,
+/// 넘치면 다음 줄로 내린다. 버튼은 [ScanNoticeAction]이나 오류 신고 버튼.
+class ScanNoticeActions extends StatelessWidget {
+  const ScanNoticeActions({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: ScanNotice.textIndent),
+      child: Wrap(spacing: AppSpacing.md, children: children),
+    );
+  }
+}
+
+/// [ScanNoticeActions]에 넣는 글자 버튼("직접 입력하기 ›", "다시 시도 ›").
+class ScanNoticeAction extends StatelessWidget {
+  const ScanNoticeAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.brandPrimary,
+        minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouchCompact),
+        padding: EdgeInsets.zero,
+        textStyle: AppTextStyles.small.copyWith(
+          fontWeight: AppFontWeight.bold,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label),
+          const SizedBox(width: AppSpacing.xxs / 2),
+          const Icon(LucideIcons.chevronRight, size: AppSizes.iconXs),
+        ],
+      ),
+    );
+  }
+}
+
+/// 탄단지 색 점(범례·입력칸 레이블 앞). 색을 짚는 그래픽이라 글자보다 작다.
+class ScanMacroDot extends StatelessWidget {
+  const ScanMacroDot({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppSizes.legendDot,
+      height: AppSizes.legendDot,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+/// 사진 인식 화면(영양성분표 분석·음식 분석)에서 고른 사진. 폭에 맞춘 1:1 정사각형으로
+/// 보여주고, 누르면 전체 화면에서 크게(두 손가락으로 확대) 본다.
+///
+/// 사진이 불투명해 [InkWell]의 물결이 사진 밑에 가려지므로, 사진 위에 투명한 면을
+/// 한 겹 올려 거기에 그린다.
+class ScanPhotoPreview extends StatelessWidget {
+  const ScanPhotoPreview({super.key, required this.path, this.overlay});
+
+  final String path;
+
+  /// 사진 위에 덮는 것(인식 중 막 등). 덮여 있어도 누르면 크게 본다.
+  final Widget? overlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.lg);
+    final shape = RoundedRectangleBorder(borderRadius: radius);
+    return Semantics(
+      button: true,
+      label: '사진 크게 보기',
+      child: ClipRRect(
+        borderRadius: radius,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.file(File(path), fit: BoxFit.cover),
+              ?overlay,
+              // 누르면 크게 본다는 표시. 사진 전체가 누름 영역이라 표시만 한다.
+              const Positioned(
+                right: AppSpacing.sm,
+                bottom: AppSpacing.sm,
+                child: _ExpandBadge(),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                shape: shape,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _open(context),
+                  customBorder: shape,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _open(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => _ScanPhotoViewer(path: path),
+      ),
+    );
+  }
+}
+
+/// 사진 오른쪽 아래의 흰 원 + 크게 보기 아이콘.
+class _ExpandBadge extends StatelessWidget {
+  const _ExpandBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppSizes.photoExpandBadge,
+      height: AppSizes.photoExpandBadge,
+      decoration: const BoxDecoration(
+        color: AppColors.bgSurface,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        LucideIcons.maximize2,
+        size: AppSizes.iconXs,
+        color: AppColors.textStrong,
+      ),
+    );
+  }
+}
+
+/// [ScanPhotoPreview]를 누르면 여는 전체 화면 사진 보기. 검정 바탕에 사진을
+/// 가득 맞추고, 두 손가락으로 5배까지 키운다. 사진이나 왼쪽 위 X를 누르면 닫힌다.
+class _ScanPhotoViewer extends StatelessWidget {
+  const _ScanPhotoViewer({required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.photoViewerBackdrop,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 5,
+                  child: Center(child: Image.file(File(path))),
+                ),
+              ),
+            ),
+            Positioned(
+              top: AppSpacing.xxs,
+              left: AppSpacing.xxs,
+              child: IconButton(
+                icon: const Icon(LucideIcons.x),
+                iconSize: AppSizes.iconLg,
+                color: AppColors.textOnDark,
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 사진 인식이 안 됐을 때(영양성분표를 못 읽음 · 음식을 못 찾음 · 분석 실패)
+/// 화면 아래에 붙이는 "다시 촬영"(주요) · "앨범에서 선택"(보조) 두 줄.
+/// 다 읽은 화면에는 두지 않는다(다시 찍으려면 뒤로 간다, Figma 21절 다듬은 안).
+///
+/// `Scaffold.bottomNavigationBar`에 넣는다. [onCamera]·[onGallery]가 null 이면
+/// 그 버튼을 끈다(횟수 소진).
+class ScanRetakeBar extends StatelessWidget {
+  const ScanRetakeBar({
+    super.key,
+    required this.onCamera,
+    required this.onGallery,
+  });
+
+  final VoidCallback? onCamera;
+  final VoidCallback? onGallery;
+
+  @override
+  Widget build(BuildContext context) {
+    // ResponsiveContent 로 감싸지 않는다: 하단 자리는 화면 높이를 다 받으므로
+    // 그 최소 높이 맞춤 때문에 버튼 줄이 화면을 덮는다.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          AppSpacing.sm,
+          AppSpacing.screenHorizontal,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: AppSizes.primaryButtonHeight,
+              child: FilledButton.icon(
+                onPressed: onCamera,
+                style: AppButtonStyles.primaryCta,
+                icon: const Icon(LucideIcons.camera, size: AppSizes.iconSm),
+                label: const Text('다시 촬영'),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              height: AppSizes.primaryButtonHeight,
+              child: TextButton.icon(
+                onPressed: onGallery,
+                style: AppButtonStyles.secondaryCta,
+                icon: const Icon(LucideIcons.images, size: AppSizes.iconSm),
+                label: const Text('앨범에서 선택'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

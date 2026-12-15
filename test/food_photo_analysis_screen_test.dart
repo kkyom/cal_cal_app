@@ -4,9 +4,13 @@ import 'dart:io';
 import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/nutrition_scan_quota.dart';
+import 'package:cal_cal_app/scan_source_widgets.dart';
 import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -69,12 +73,19 @@ class _Harness {
     Future<XFile?> Function(ImageSource)? pickImage,
     this.hour = 12,
     this.addToPendingList = false,
+    this.quota = const NutritionScanQuotaStatus(
+      isSubscribed: false,
+      remaining: 3,
+    ),
   }) : pickImage = pickImage ?? ((_) async => _newPhoto());
 
   final Future<FoodPhotoAnalysis> Function(File) analyze;
   final Future<XFile?> Function(ImageSource) pickImage;
   final int hour;
   final bool addToPendingList;
+
+  /// 사진 아래 "오늘 남은 횟수". null 이면 로그인 전처럼 줄이 없다.
+  final NutritionScanQuotaStatus? quota;
   final List<FoodPhotoLogResult?> results = [];
   bool popped = false;
 
@@ -96,6 +107,8 @@ class _Harness {
                       pickImage: pickImage,
                       analyze: analyze,
                       now: () => DateTime(2026, 11, 14, hour),
+                      quotaStream: () =>
+                          quota == null ? null : Stream.value(quota!),
                     ),
                   ),
                 );
@@ -129,6 +142,22 @@ Future<void> _open(
 
 Finder _submitButton() => find.textContaining('에 기록하기');
 
+/// 글자가 실제로 끝나는 x. 레이블처럼 `Expanded` 안 글자는 칸 폭 전체를 차지하므로
+/// 글자 폭으로 센다.
+double _textRight(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(text);
+  return tester.getRect(text).left +
+      paragraph.getMaxIntrinsicWidth(double.infinity);
+}
+
+
+/// 안내 상자(`ScanNotice`)는 첫 문장과 나머지를 나눠 `keepAll`로 그리므로,
+/// 상자에 넘긴 원문에서 [text]를 찾는다.
+Finder _notice(String text) => find.byWidgetPredicate(
+      (w) => w is ScanNotice && w.text.contains(text),
+      description: 'ScanNotice containing "$text"',
+    );
+
 void main() {
   setUpAll(() {
     _tmpDir = Directory.systemTemp.createTempSync('food_photo_test');
@@ -143,14 +172,102 @@ void main() {
       final h = _Harness(analyze: (_) async => _twoFoods);
       await _open(tester, h);
 
-      expect(find.text('분석 결과'), findsOneWidget);
+      expect(find.text('음식 분석'), findsOneWidget);
       expect(find.text('인식된 음식 2개'), findsOneWidget);
       expect(find.text('김치찌개'), findsOneWidget);
       expect(find.text('1인분 · 400g'), findsOneWidget);
       expect(find.text('316 kcal'), findsOneWidget);
       expect(find.text('공기밥'), findsOneWidget);
-      expect(find.text('탄 77g · 단 28g · 지 21g'), findsOneWidget);
+      // 요약 카드의 탄단지는 비율 막대 아래 점 범례로 하나씩, 이름을 다 쓴다.
+      expect(find.text('탄수화물 77g'), findsOneWidget);
+      expect(find.text('단백질 28g'), findsOneWidget);
+      expect(find.text('지방 21g'), findsOneWidget);
       expect(find.text('점심에 기록하기 · 616 kcal'), findsOneWidget);
+    });
+
+    testWidgets('사진 바로 아래 오늘 남은 횟수를 보여준다', (tester) async {
+      final h = _Harness(analyze: (_) async => _twoFoods);
+      await _open(tester, h);
+
+      expect(find.text('오늘 남은 횟수'), findsOneWidget);
+      expect(find.text('3 / 5회'), findsOneWidget);
+      final photo = tester.getRect(find.byType(ScanPhotoPreview));
+      final quota = tester.getRect(find.byType(ScanQuotaRow));
+      expect(quota.top - photo.bottom, AppSpacing.sm);
+    });
+
+    // 남은 횟수 줄은 상태마다 글자가 다르다. 머리 자리는 상태마다 따로 잰다.
+    for (final (state, quota, label, chip) in [
+      (
+        '무료',
+        const NutritionScanQuotaStatus(isSubscribed: false, remaining: 3),
+        '오늘 남은 횟수',
+        '3 / 5회',
+      ),
+      (
+        '구독',
+        const NutritionScanQuotaStatus(isSubscribed: true, remaining: 5),
+        '사진 인식',
+        '무제한',
+      ),
+      ('로그인 전', null, null, null),
+    ]) {
+      testWidgets('요약 카드 윗선 가운데에 빼꼼 불꽃이가 걸친다($state)', (tester) async {
+        final h = _Harness(analyze: (_) async => _twoFoods, quota: quota);
+        await _open(tester, h);
+
+        final peek = tester.getRect(find.byType(FlamePeek));
+        final card = tester.getRect(find.byType(TopEdgeOverlay));
+        final photo = tester.getRect(find.byType(ScanPhotoPreview));
+        expect(peek.bottom, closeTo(card.top, 0.01));
+        expect(peek.center.dx, closeTo(card.center.dx, 0.01));
+        expect(peek.top - photo.bottom, greaterThanOrEqualTo(AppSpacing.xs));
+        if (label != null && chip != null) {
+          // 머리는 남은 횟수 줄의 글자와 칩 사이 빈 곳에 들어간다.
+          expect(peek.left, greaterThan(_textRight(tester, find.text(label))));
+          expect(peek.right, lessThan(tester.getRect(find.text(chip)).left));
+        }
+      });
+    }
+
+    testWidgets('기록 버튼은 기록으로 이어지는 핵심 동작이라 밤색이다', (tester) async {
+      final h = _Harness(analyze: (_) async => _twoFoods);
+      await _open(tester, h);
+
+      final button = tester.widget<FilledButton>(
+        find.ancestor(of: _submitButton(), matching: find.byType(FilledButton)),
+      );
+      expect(button.style, same(AppButtonStyles.primaryCtaNight));
+    });
+
+    testWidgets('결과 화면에는 다시 촬영 · 앨범 버튼이 없다', (tester) async {
+      final h = _Harness(analyze: (_) async => _twoFoods);
+      await _open(tester, h);
+
+      expect(find.byType(ScanRetakeBar), findsNothing);
+      expect(find.text('다시 촬영'), findsNothing);
+    });
+
+    testWidgets('결과의 사진은 1:1이고 누르면 전체 화면으로 크게 본다', (tester) async {
+      final h = _Harness(analyze: (_) async => _twoFoods);
+      await _open(tester, h);
+
+      final size = tester.getSize(find.byType(ScanPhotoPreview));
+      expect(size.width, size.height);
+
+      await tester.tap(find.byType(ScanPhotoPreview));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+    });
+
+    testWidgets('연필을 누르면 양을 고치는 상세가 "양 바꾸기"로 열린다', (tester) async {
+      final h = _Harness(analyze: (_) async => _twoFoods);
+      await _open(tester, h);
+
+      await tester.tap(find.byTooltip('양 수정').first);
+      await tester.pumpAndSettle();
+      expect(find.text('양 바꾸기'), findsOneWidget);
+      expect(find.text('기록에 추가하기'), findsNothing);
     });
 
     testWidgets('아침 시간이면 아침을 기본으로 고른다', (tester) async {
@@ -213,8 +330,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_submitButton(), findsNothing);
-      expect(find.textContaining('모두 지웠어요'), findsOneWidget);
-      expect(find.textContaining('찾지 못했어요'), findsNothing);
+      expect(_notice('모두 지웠어요'), findsOneWidget);
+      expect(_notice('찾지 못했어요'), findsNothing);
+      // 사용자가 지운 것이라 오류(빨강)가 아니다.
+      expect(
+        tester.widget<ScanNotice>(_notice('모두 지웠어요')).tone,
+        ScanNoticeTone.info,
+      );
     });
   });
 
@@ -248,10 +370,57 @@ void main() {
       );
       await _open(tester, h);
 
-      expect(find.textContaining('사진에서 음식을 찾지 못했어요'), findsOneWidget);
-      expect(find.text('다시 촬영'), findsOneWidget);
+      // 영양성분표 못 읽음과 같은 빨강 안내(원 느낌표 아이콘).
+      final notice = tester.widget<ScanNotice>(_notice('사진에서 음식을 찾지 못했어요'));
+      expect(notice.tone, ScanNoticeTone.error);
+      expect(notice.icon, isNull);
+      expect(find.text('3 / 5회'), findsOneWidget);
+      // 실패 화면에는 불꽃이를 두지 않는다. 빼꼼 불꽃이는 결과에만.
+      expect(find.byType(FlameMascot), findsNothing);
+      expect(find.byType(FlamePeek), findsNothing);
+      // 다시 촬영(주요) · 앨범에서 선택(보조)은 화면 아래에 붙는다.
+      expect(
+        find.descendant(
+          of: find.byType(ScanRetakeBar),
+          matching: find.text('다시 촬영'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('앨범에서 선택'), findsOneWidget);
       expect(_submitButton(), findsNothing);
+    });
+
+    testWidgets('앨범에서 선택을 누르면 앨범으로 다시 고른다', (tester) async {
+      final sources = <ImageSource>[];
+      var calls = 0;
+      final h = _Harness(
+        pickImage: (source) async {
+          sources.add(source);
+          return _newPhoto();
+        },
+        analyze: (_) async => calls++ == 0
+            ? const FoodPhotoAnalysis(isFood: false, foods: [])
+            : _twoFoods,
+      );
+      await _open(tester, h);
+
+      await tester.tap(find.text('앨범에서 선택'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(sources, [ImageSource.camera, ImageSource.gallery]);
+      expect(find.text('인식된 음식 2개'), findsOneWidget);
+    });
+
+    testWidgets('로그인 전이라 횟수를 모르면 그 줄을 비운다', (tester) async {
+      final h = _Harness(
+        analyze: (_) async => const FoodPhotoAnalysis(isFood: false, foods: []),
+        quota: null,
+      );
+      await _open(tester, h);
+
+      expect(find.text('오늘 남은 횟수'), findsNothing);
+      expect(_notice('사진에서 음식을 찾지 못했어요'), findsOneWidget);
     });
 
     testWidgets('무료 한도를 넘기면 다시 찍기를 막는다', (tester) async {
@@ -261,7 +430,7 @@ void main() {
       );
       await _open(tester, h);
 
-      expect(find.text('무료 이용은 하루 10회까지예요.'), findsOneWidget);
+      expect(_notice('무료 이용은 하루 10회까지예요.'), findsOneWidget);
       expect(find.text('다시 시도'), findsNothing);
       final retake = tester.widget<ButtonStyleButton>(
         find.ancestor(
@@ -283,7 +452,7 @@ void main() {
       );
       await _open(tester, h);
 
-      expect(find.textContaining('인터넷 연결이 불안정해요'), findsOneWidget);
+      expect(_notice('인터넷 연결이 불안정해요'), findsOneWidget);
       await tester.tap(find.text('다시 시도'));
       await tester.pump();
       await tester.pump();
@@ -302,7 +471,7 @@ void main() {
       await _open(tester, h);
 
       expect(
-        find.text('지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해 주세요.'),
+        _notice('지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해주세요.'),
         findsOneWidget,
       );
       expect(find.text('다시 시도'), findsNothing);
@@ -313,7 +482,7 @@ void main() {
       final h = _Harness(analyze: (_) => pending.future);
       await _open(tester, h);
 
-      expect(find.text('AI가 음식을 분석하고 있어요'), findsOneWidget);
+      expect(find.text('음식을 분석하고 있어요'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
       await tester.tap(find.text('취소'));

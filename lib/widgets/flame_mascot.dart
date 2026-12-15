@@ -22,10 +22,14 @@ class FlameMascot extends StatelessWidget {
     required this.height,
     this.overPose,
     this.onLightSurface = false,
+    this.prop,
   });
 
   final FlameState state;
   final double height;
+
+  /// 상태와 상관없이 더 드는 소품. 비우면 상태 소품(쿠션·깃발·달력)만.
+  final FlameMascotProp? prop;
 
   /// 밝은 바탕(런치 화면·앱 시작 로딩 화면)에 놓일 때 켠다. 기록 전 불꽃이의
   /// Zzz를 흰색 대신 얼굴과 같은 잉크색으로 그린다. 흰 Zzz는 남색 카드 위를
@@ -57,10 +61,98 @@ class FlameMascot extends StatelessWidget {
           state,
           overPose: overPose ?? FlameOverPose.session,
           onLightSurface: onLightSurface,
+          prop: prop,
         ),
       ),
     );
   }
+}
+
+/// 결과 면(카드·입력칸) 뒤에 숨어 위로 빼꼼 내민 불꽃이. 인식이 잘 됐을 때
+/// 결과 면 윗선에 걸친다(2026-12-16 사용자 요청, [TopEdgeOverlay]와 같이 쓴다).
+///
+/// 웃는 [FlameState.growing] 몸통·얼굴을 입 바로 아래에서 잘라 그리고, 두 손을
+/// 그 잘린 선에 걸친다. 위젯 크기는 선 위로 보이는 부분([visibleHeight])뿐이고
+/// 손은 바닥 아래로 넘쳐 그린다(그래서 아래 면 위에 손이 보인다). 장식이라
+/// 읽기 도구와 누르기에서 빠진다.
+class FlamePeek extends StatelessWidget {
+  const FlamePeek({super.key, required this.height});
+
+  /// 자르기 전 불꽃이 상자 높이([FlameMascot.height]와 같은 뜻).
+  final double height;
+
+  /// 면 윗선 위로 보이는 높이(꼭대기부터 잘린 선까지).
+  static double visibleHeight(double height) =>
+      (_peekCut - _peekTop) * height / _boxH;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: CustomPaint(
+          size: Size(height * FlameMascot.aspectRatio, visibleHeight(height)),
+          painter: const FlamePeekPainter(),
+        ),
+      ),
+    );
+  }
+}
+
+// 빼꼼 불꽃이는 growing 몸통(0.8배)의 꼭대기부터 입 아래(시안 y 104)까지 보인다.
+final double _peekTop =
+    _bodyBottom - _bodyFor(FlameState.growing).scale * _bodyHeight;
+const double _peekCut = 104;
+
+// 잘린 선에 걸친 두 손(몸통색 타원). 몸통 옆선(선 위치에서 x 31·89)에 반쯤 걸친다.
+const double _peekHandWidth = 20;
+const double _peekHandHeight = 14;
+const List<double> _peekHandX = [29, 91];
+
+class FlamePeekPainter extends CustomPainter {
+  const FlamePeekPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 위젯 높이가 꼭대기~잘린 선이다. 몸통 가운데(60)를 폭 가운데에 둔다.
+    final s = size.height / (_peekCut - _peekTop);
+    canvas.save();
+    canvas.translate(size.width / 2 - _bodyCenterX * s, -_peekTop * s);
+    canvas.scale(s);
+
+    final pens = _Pens(s);
+    final body = pens.fill(AppColors.flameBody);
+    final growing = _bodyFor(FlameState.growing);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(0, 0, _boxW, _peekCut));
+    canvas.drawPath(
+      _scaledBody(growing.scale, Offset(_bodyCenterX, growing.bottom)),
+      body,
+    );
+    _drawFace(canvas, _Face.growing, pens);
+    canvas.restore();
+
+    for (final x in _peekHandX) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x, _peekCut),
+          width: _peekHandWidth,
+          height: _peekHandHeight,
+        ),
+        body,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(FlamePeekPainter oldDelegate) => false;
+}
+
+/// [FlameMascot]이 상태와 상관없이 드는 소품.
+enum FlameMascotProp {
+  /// 카메라. 밝은 바탕 전용(잉크색 몸체), [FlameState.growing] 몸통에 맞췄다.
+  /// 사진 인식 실패 화면에 두었다가 뺐고(2026-12-16), 분석 중 화면에 쓸지 정하는 중.
+  camera,
 }
 
 /// 목표 넘음 불꽃이의 세 모양(Figma F7-0 101:2124). 같은 상태라도 앱을 켤
@@ -448,12 +540,46 @@ void _drawCalendar(Canvas canvas, _Pens p) {
   }
 }
 
+/// 카메라 소품: 몸통 오른쪽 아래 가장자리에 걸쳐 든 모양. 잉크색 몸체 + 위
+/// 뷰파인더 혹, 흰 렌즈 테 + 잉크 렌즈 + 흰 반짝임, 흰 플래시 점. 조금 기울여
+/// 들고 있는 느낌을 낸다. growing 몸통(0.8배, 오른쪽 끝 x≈97)을 기준으로 둔다.
+void _drawCamera(Canvas canvas, _Pens p) {
+  final ink = p.ink;
+  final white = p.fill(AppColors.flameProp);
+  canvas.save();
+  canvas.translate(93, 101);
+  canvas.rotate(-10 * math.pi / 180);
+  // 여기부터 원점이 카메라 몸체 가운데다.
+  canvas.drawRRect(
+    RRect.fromLTRBR(-11, -14.5, -1, -9, const Radius.circular(2)),
+    ink,
+  );
+  canvas.drawRRect(
+    RRect.fromLTRBR(-17, -11, 17, 11, const Radius.circular(5)),
+    ink,
+  );
+  canvas.drawCircle(const Offset(2, 0.5), 8, white);
+  canvas.drawCircle(const Offset(2, 0.5), 5, ink);
+  canvas.drawCircle(const Offset(3.8, -1.3), 1.6, white);
+  canvas.drawCircle(const Offset(-12, -5.5), 1.6, white);
+  // 몸체 왼쪽 아래를 감싼 몸통색 손.
+  canvas.drawOval(
+    Rect.fromCenter(center: const Offset(-16, 3), width: 9, height: 13),
+    p.fill(AppColors.flameBody),
+  );
+  canvas.restore();
+}
+
 class FlameMascotPainter extends CustomPainter {
   FlameMascotPainter(
     this.state, {
     this.overPose = FlameOverPose.tilted,
     this.onLightSurface = false,
+    this.prop,
   });
+
+  /// 상태와 상관없이 더 그리는 소품.
+  final FlameMascotProp? prop;
 
   final FlameState state;
 
@@ -524,6 +650,12 @@ class FlameMascotPainter extends CustomPainter {
       case FlameState.started || FlameState.growing || FlameState.over:
         break;
     }
+    switch (prop) {
+      case FlameMascotProp.camera:
+        _drawCamera(canvas, pens);
+      case null:
+        break;
+    }
     canvas.restore();
   }
 
@@ -531,7 +663,8 @@ class FlameMascotPainter extends CustomPainter {
   bool shouldRepaint(FlameMascotPainter oldDelegate) =>
       oldDelegate.state != state ||
       oldDelegate.overPose != overPose ||
-      oldDelegate.onLightSurface != onLightSurface;
+      oldDelegate.onLightSurface != onLightSurface ||
+      oldDelegate.prop != prop;
 }
 
 // --- 기록 직후 연출: 상태 사이 보간 ---

@@ -125,14 +125,16 @@ class SheetOption extends StatelessWidget {
                       width: AppSizes.minTouch,
                       height: AppSizes.minTouch,
                       alignment: Alignment.center,
+                      // 채운 남색 타일 + 흰 아이콘. 옅은 면 위 옅은 타일보다 눈에
+                      // 잘 띈다(2026-12-16 사용자 결정, Figma 22절 C).
                       decoration: BoxDecoration(
-                        color: AppColors.brandPrimaryTint,
+                        color: AppColors.brandPrimary,
                         borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
                       child: Icon(
                         icon,
                         size: AppSizes.iconNav,
-                        color: AppColors.brandPrimary,
+                        color: AppColors.textOnDark,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
