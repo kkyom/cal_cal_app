@@ -57,6 +57,10 @@ class FlameMascot extends StatelessWidget {
   /// 얼마나 아래에 있는지(높이 [height]로 그렸을 때). 몸통은 상자 바닥에 붙어
   /// 있어 상자를 가운데에 두면 불꽃이가 낮아 보인다. 몸통을 가운데에 두려면
   /// 상자를 이만큼 올린다. 넘음은 안 1·2의 바탕 크기로 센다.
+  ///
+  /// 상태마다 크기가 다른 그림 기준이라 [fixedBodySize] 그림에는 맞지 않는다.
+  /// 그 그림은 몸통이 늘 자라는 중 크기이므로 [FlameState.growing]으로 부른다
+  /// (기록 전만 방석 위라 몸통이 9 높다).
   static double bodyCenterOffset(FlameState state, double height) {
     final body = _bodyFor(state);
     final center = body.bottom - body.scale * _bodyHeight / 2;
@@ -317,7 +321,7 @@ const double _fixedBodyScale = 0.80;
 
 /// 기록 전 방석: 바닥 가운데 (60, 117) 기준 1.3배.
 const double _fixedCushionScale = 1.3;
-const Offset _cushionBottomCenter = Offset(60, 117);
+const Offset _cushionBottomCenter = Offset(_bodyCenterX, _cushionBottom);
 
 /// 기록 전 Zzz: 키우지 않고 몸통 오른쪽 위로 옮긴다.
 const Offset _fixedZzzShift = Offset(11.5, -20.8);
@@ -325,7 +329,8 @@ const Offset _fixedZzzShift = Offset(11.5, -20.8);
 /// 달성 깃발: 키우지 않고 몸통 옆으로 내린다.
 const Offset _fixedFlagShift = Offset(-6.4, 14.3);
 
-/// 어제 없음 달력: 왼쪽 아래 (86, 116)을 기준으로 1.2배 키워 (101, 116)에 둔다.
+/// 어제 없음 달력: 종이 왼쪽 아래(86, 116)를 기준으로 1.2배 키워 (101, 116)에
+/// 둔다. [_calendarBottomLeft]는 [_drawCalendar]의 종이 자리이기도 하다.
 const double _fixedCalendarScale = 1.2;
 const Offset _calendarBottomLeft = Offset(86, 116);
 const Offset _fixedCalendarBottomLeft = Offset(101, 116);
@@ -605,7 +610,13 @@ void _drawCalendar(
   bool onLight = false,
   double outline = _lightPaperOutline,
 }) {
-  final paper = RRect.fromLTRBR(86, 93, 112, 116, const Radius.circular(4));
+  final paper = RRect.fromLTRBR(
+    _calendarBottomLeft.dx,
+    93,
+    112,
+    _calendarBottomLeft.dy,
+    const Radius.circular(4),
+  );
   canvas.drawRRect(paper, p.fill(AppColors.flameProp));
   if (onLight) {
     final line = p.line(AppColors.flameInk, outline);
@@ -813,8 +824,8 @@ class FlameMascotPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// 상태와 상관없이 드는 소품. 자라는 중 몸통에 맞춰 두어 크기 고정 그림에도
-  /// 그대로 맞는다.
+  /// 상태와 상관없이 드는 소품. 자라는 중 몸통(바닥 116, 0.80배)에 맞춰 두었다.
+  /// 크기 고정 그림에서도 바닥이 116 인 상태(기록 전·넘음 빼고)에만 맞는다.
   void _paintProp(Canvas canvas, _Pens pens) {
     switch (prop) {
       case FlameMascotProp.camera:
