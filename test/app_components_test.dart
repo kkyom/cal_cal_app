@@ -909,6 +909,73 @@ void main() {
       expect(materialOf(tester, '저장').color, AppColors.brandPrimary40);
       expect(materialOf(tester, '취소').color, AppColors.bgNeutralButton);
     });
+
+    testWidgets('대화창: 처리 중 버튼은 글자·색 그대로이고 눌러도 부르지 않는다', (tester) async {
+      _useNarrowView(tester);
+      var taps = 0;
+      await tester.pumpWidget(
+        _app(
+          _launcher(
+            (c) => showDialog<void>(
+              context: c,
+              builder: (_) => AppDialog(
+                title: '닉네임 수정',
+                actions: [
+                  AppDialogAction(
+                    label: '취소',
+                    variant: AppDialogActionVariant.neutral,
+                    busy: true,
+                    onPressed: () => taps++,
+                  ),
+                  AppDialogAction(
+                    label: '저장',
+                    busy: true,
+                    onPressed: () => taps++,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(materialOf(tester, '저장').color, AppColors.brandPrimary);
+      expect(materialOf(tester, '취소').color, AppColors.bgNeutralButton);
+      expect(find.bySemanticsLabel('저장'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.bySemanticsLabel('저장'));
+      await tester.tap(find.bySemanticsLabel('취소'));
+      await tester.pump();
+      expect(taps, 0);
+    });
+
+    testWidgets('입력창: 빈 helperText 는 결과 줄 한 줄 자리를 미리 잡는다', (tester) async {
+      _useNarrowView(tester);
+      Future<double> heightWith({String? helper, String? error}) async {
+        await tester.pumpWidget(
+          _app(
+            Scaffold(
+              body: Center(
+                child: AppTextField(
+                  key: const ValueKey('field'),
+                  helperText: helper,
+                  errorText: error,
+                ),
+              ),
+            ),
+            textScale: 1.3,
+          ),
+        );
+        return tester.getSize(find.byKey(const ValueKey('field'))).height;
+      }
+
+      final blank = await heightWith(helper: '');
+      expect(await heightWith(helper: '사용할 수 있는 닉네임이에요'), blank);
+      expect(await heightWith(error: '이미 사용 중인 닉네임이에요'), blank);
+      expect(await heightWith(), lessThan(blank));
+    });
   });
 
   test('keepAll 은 띄어쓰기만 남기고 단어 안을 붙인다', () {
