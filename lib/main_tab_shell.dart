@@ -93,6 +93,8 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
             onDexOpened: FirestoreService.markFlameDexSeen,
             isPro: isProUser(),
             dayIntakeFor: recordedDayIntake,
+            reportDayFor: recordedReportDay,
+            reportGoals: currentReportGoals(),
           ),
         ),
       );

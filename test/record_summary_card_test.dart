@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:cal_cal_app/flame_report.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
@@ -6,7 +9,9 @@ import 'package:cal_cal_app/record_summary_card.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// 기록 탭 달 요약 카드(구독 전용).
 
@@ -32,13 +37,20 @@ void _useNarrowView(WidgetTester tester) {
 }
 
 /// 기록 탭과 같은 폭(360 - 좌우 20)에 카드 하나를 둔다.
-Widget _app(Widget card, double textScale) => MaterialApp(
-  theme: AppTheme.light(),
+Widget _app(Widget card, double textScale, {String? fontFamily}) => MaterialApp(
+  theme: fontFamily == null
+      ? AppTheme.light()
+      : AppTheme.light().copyWith(
+          textTheme: AppTheme.light().textTheme.apply(fontFamily: fontFamily),
+        ),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(
       context,
     ).copyWith(textScaler: TextScaler.linear(textScale)),
-    child: child!,
+    child: DefaultTextStyle.merge(
+      style: TextStyle(fontFamily: fontFamily),
+      child: child!,
+    ),
   ),
   home: Scaffold(
     body: ListView(
@@ -175,6 +187,129 @@ void main() {
       }
       semantics.dispose();
     });
+  });
+
+  group('리포트와 이어진 달 요약 카드', () {
+    final recorded = _summary(DateTime(2026, 11), 9);
+
+    RecordSummaryCard card({String? bubble, VoidCallback? onTap}) =>
+        RecordSummaryCard(
+          summary: recorded,
+          average: _average(recorded, 1840.4),
+          today: _today,
+          bubbleCopy: bubble,
+          onTap: onTap,
+        );
+
+    testWidgets('누를 수 있으면 머리줄 오른쪽에 꺾쇠가 있고 누르면 연다', (tester) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      var opened = 0;
+      await tester.pumpWidget(
+        _app(card(bubble: '단백질 장작이 모자라', onTap: () => opened++), 1),
+      );
+      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+      // 꺾쇠는 머리줄 오른쪽 끝, 제목과 같은 줄이다.
+      final box = tester.getRect(find.byType(RecordSummaryCard));
+      final chevron = tester.getRect(find.byIcon(LucideIcons.chevronRight));
+      final title = tester.getRect(find.text('11월 리포트'));
+      expect(chevron.right, moreOrLessEquals(box.right - AppSpacing.md));
+      expect(chevron.center.dy, moreOrLessEquals(title.center.dy, epsilon: 2));
+      // 말풍선은 넘긴 코칭 첫 줄이다.
+      expect(find.bySemanticsLabel('단백질 장작이 모자라'), findsOneWidget);
+      expect(find.bySemanticsLabel('11월 기록, 내가 읽어 봤어'), findsNothing);
+      await tester.tap(find.byType(RecordSummaryCard));
+      expect(opened, 1);
+      expect(
+        tester.getSemantics(find.byType(RecordSummaryCard)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('빈 달은 onTap 이 있어도 누를 수 없고 꺾쇠가 없다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(
+        _app(
+          RecordSummaryCard(
+            summary: _summary(DateTime(2026, 9), 0),
+            average: null,
+            today: _today,
+            onTap: () {},
+          ),
+          1,
+        ),
+      );
+      expect(find.byType(InkWell), findsNothing);
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+    });
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('글자 $scale배: 어느 코칭 문구여도, 누를 수 있어도 카드 높이가 같다', (
+        tester,
+      ) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(card(), scale));
+        final expected = tester.getSize(find.byType(RecordSummaryCard)).height;
+        for (final rule in FlameReportRule.values) {
+          await tester.pumpWidget(
+            _app(card(bubble: rule.bubble, onTap: () {}), scale),
+          );
+          expect(tester.takeException(), isNull, reason: rule.name);
+          expect(
+            tester.getSize(find.byType(RecordSummaryCard)).height,
+            expected,
+            reason: rule.name,
+          );
+        }
+      });
+    }
+
+    test('말풍선 자리에는 모든 코칭 문구가 들어 있다', () {
+      for (final rule in FlameReportRule.values) {
+        expect(recordSummaryBubbleReserve, contains(rule.bubble));
+      }
+    });
+
+    // 테스트 기본 글꼴은 모든 글자가 1em 네모라 실제 폭과 다르다. 이 기기에 한글
+    // 시스템 글꼴(Apple SD Gothic Neo)이 있으면 그것으로 잰다. 없으면(리눅스 CI 등)
+    // 건너뛴다.
+    final korean = [
+      '/System/Library/Fonts/AppleSDGothicNeo.ttc',
+      '/System/Library/Fonts/Supplemental/AppleGothic.ttf',
+    ].map(File.new).where((f) => f.existsSync()).firstOrNull;
+    testWidgets(
+      '폭 320 카드에서 코칭 문구는 모두 불꽃이 옆 한 줄에 들어간다(한글 글꼴)',
+      skip: korean == null,
+      (tester) async {
+        _useNarrowView(tester);
+        final loader = FontLoader('KoreanTest')
+          ..addFont(
+            Future.value(ByteData.sublistView(korean!.readAsBytesSync())),
+          );
+        await loader.load();
+        for (final copy in recordSummaryBubbleReserve) {
+          await tester.pumpWidget(
+            _app(card(bubble: copy, onTap: () {}), 1, fontFamily: 'KoreanTest'),
+          );
+          expect(
+            tester.getSize(find.byType(RecordSummaryCard)).width,
+            320,
+          );
+          // 보이는 말풍선 글자(읽기 라벨이 붙은 것)가 한 줄이다. 줄 높이는 테마와
+          // 합쳐져 약 20, 두 줄이면 약 40 이다.
+          final label = find.byWidgetPredicate(
+            (w) => w is Text && w.semanticsLabel == copy,
+          );
+          final lineHeight = AppFontSize.small * 1.5;
+          expect(
+            tester.getSize(label).height,
+            lessThan(lineHeight * 1.5),
+            reason: copy,
+          );
+        }
+      },
+    );
   });
 
   group('달 요약 카드 문구', () {
