@@ -12,7 +12,12 @@ import 'nutrition_scan_quota.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// "오늘 남은 횟수" + 남색 칩("3 / 10회"). 구독 중이면 무제한 칩 하나만 둔다.
+/// 왼쪽 글자 + 오른쪽 남색 칩 한 줄. 무료는 "오늘 남은 횟수" + "3 / 5회",
+/// 구독 중은 "사진 인식" + "무제한"이다.
+///
+/// 구독 중에도 줄 모양을 바꾸지 않는다. 음식 분석 결과의 빼꼼 불꽃이 머리가
+/// 이 줄의 글자와 칩 사이 빈 가운데에 들어가기 때문이다. 긴 칩 하나를 왼쪽에
+/// 두면 머리가 칩 끝을 덮는다.
 class ScanQuotaRow extends StatelessWidget {
   const ScanQuotaRow({super.key, required this.quota});
 
@@ -20,19 +25,13 @@ class ScanQuotaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (quota.isSubscribed) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: _QuotaChip(text: scanQuotaLabel(quota)),
-      );
-    }
-    final count = '${quota.remaining} / $kFreeDailyScanLimit회';
+    final subscribed = quota.isSubscribed;
     return MergeSemantics(
       child: Row(
         children: [
           Expanded(
             child: Text(
-              '오늘 남은 횟수',
+              subscribed ? '사진 인식' : '오늘 남은 횟수',
               style: AppTextStyles.small.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -40,8 +39,12 @@ class ScanQuotaRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xs),
           _QuotaChip(
-            text: count,
-            semanticsLabel: '$kFreeDailyScanLimit회 중 ${quota.remaining}회',
+            text: subscribed
+                ? '무제한'
+                : '${quota.remaining} / $kFreeDailyScanLimit회',
+            semanticsLabel: subscribed
+                ? null
+                : '$kFreeDailyScanLimit회 중 ${quota.remaining}회',
           ),
         ],
       ),

@@ -486,5 +486,43 @@ void main() {
         AppSpacing.sm,
       );
     });
+
+    testWidgets('구독 중에도 왼쪽 글자 + 오른쪽 칩 모양 그대로 "사진 인식" + "무제한"이다', (
+      tester,
+    ) async {
+      Future<(Rect, Rect)> rowParts(NutritionScanQuotaStatus quota) async {
+        await _pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 320, child: ScanQuotaRow(quota: quota)),
+          ),
+        );
+        final row = tester.getRect(find.byType(ScanQuotaRow));
+        final texts = find.descendant(
+          of: find.byType(ScanQuotaRow),
+          matching: find.byType(Text),
+        );
+        return (
+          tester.getRect(texts.first).shift(-row.topLeft),
+          tester.getRect(texts.last).shift(-row.topLeft),
+        );
+      }
+
+      final free = await rowParts(
+        const NutritionScanQuotaStatus(isSubscribed: false, remaining: 2),
+      );
+      final subscribed = await rowParts(
+        const NutritionScanQuotaStatus(isSubscribed: true, remaining: 5),
+      );
+
+      expect(find.text('사진 인식'), findsOneWidget);
+      expect(find.text('무제한'), findsOneWidget);
+      // 긴 칩 하나("사진 인식 무제한 이용 중")를 왼쪽에 두지 않는다.
+      expect(find.text('사진 인식 무제한 이용 중'), findsNothing);
+      // 글자는 왼쪽 끝, 칩 글자는 오른쪽에 있어 가운데가 빈다(빼꼼 불꽃이 머리 자리).
+      expect(subscribed.$1.left, free.$1.left);
+      expect(subscribed.$2.right, closeTo(free.$2.right, 0.01));
+    });
   });
 }

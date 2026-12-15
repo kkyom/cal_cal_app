@@ -196,16 +196,24 @@ void main() {
       expect(quota.top - photo.bottom, AppSpacing.sm);
     });
 
-    for (final loggedIn in [true, false]) {
-      testWidgets('요약 카드 윗선 가운데에 빼꼼 불꽃이가 걸친다(로그인 $loggedIn)', (
-        tester,
-      ) async {
-        final h = _Harness(
-          analyze: (_) async => _twoFoods,
-          quota: loggedIn
-              ? const NutritionScanQuotaStatus(isSubscribed: false, remaining: 3)
-              : null,
-        );
+    // 남은 횟수 줄은 상태마다 글자가 다르다. 머리 자리는 상태마다 따로 잰다.
+    for (final (state, quota, label, chip) in [
+      (
+        '무료',
+        const NutritionScanQuotaStatus(isSubscribed: false, remaining: 3),
+        '오늘 남은 횟수',
+        '3 / 5회',
+      ),
+      (
+        '구독',
+        const NutritionScanQuotaStatus(isSubscribed: true, remaining: 5),
+        '사진 인식',
+        '무제한',
+      ),
+      ('로그인 전', null, null, null),
+    ]) {
+      testWidgets('요약 카드 윗선 가운데에 빼꼼 불꽃이가 걸친다($state)', (tester) async {
+        final h = _Harness(analyze: (_) async => _twoFoods, quota: quota);
         await _open(tester, h);
 
         final peek = tester.getRect(find.byType(FlamePeek));
@@ -214,13 +222,10 @@ void main() {
         expect(peek.bottom, closeTo(card.top, 0.01));
         expect(peek.center.dx, closeTo(card.center.dx, 0.01));
         expect(peek.top - photo.bottom, greaterThanOrEqualTo(AppSpacing.xs));
-        if (loggedIn) {
+        if (label != null && chip != null) {
           // 머리는 남은 횟수 줄의 글자와 칩 사이 빈 곳에 들어간다.
-          expect(
-            peek.left,
-            greaterThan(_textRight(tester, find.text('오늘 남은 횟수'))),
-          );
-          expect(peek.right, lessThan(tester.getRect(find.text('3 / 5회')).left));
+          expect(peek.left, greaterThan(_textRight(tester, find.text(label))));
+          expect(peek.right, lessThan(tester.getRect(find.text(chip)).left));
         }
       });
     }
