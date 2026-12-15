@@ -17,3 +17,4 @@ export 'menu_pill.dart';
 export 'record_menu.dart';
 export 'settings_group.dart';
 export 'social_login_button.dart';
+export 'top_edge_overlay.dart';

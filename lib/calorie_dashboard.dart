@@ -1378,7 +1378,7 @@ class _PhotoAiBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '사진으로 AI 기록',
+                      '사진으로 기록',
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
                       ),

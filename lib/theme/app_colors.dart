@@ -318,6 +318,10 @@ abstract final class AppColors {
   /// 로그인 제공자를 모를 때의 회색 배지 바탕. Figma 변수 없음.
   static const Color bgBadgeNeutral = Color(0xFFE8E8E8);
 
+  /// 찍은 사진을 전체 화면으로 크게 보는 화면의 바탕(검정). 사진 밖이 눈에 띄지
+  /// 않게 한다. 위 닫기 아이콘은 [textOnDark]. Figma 변수 없음.
+  static const Color photoViewerBackdrop = Color(0xFF000000);
+
   // --- 공용 컴포넌트(토스트·확인 창) ---
 
   /// `bg/inverse`(= `navy/950`) 토스트 같은 가장 짙은 남색 면. 흰 글자 대비 15:1.
