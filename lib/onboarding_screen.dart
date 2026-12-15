@@ -786,6 +786,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     final ratioLabel = NutritionCalculator.macroRatioLabel(purpose);
     final proteinPerKg = targets.proteinGrams / startW;
+    final paceLabel = NutritionCalculator.recommendedPaceLabel(purpose);
+    final proteinNote = targets.proteinCapped
+        ? '단백질은 체중 1kg당 2.2g을 넘지 않도록 조정했고, 남은 칼로리는 탄수화물과 지방에 비율대로 나눴어요'
+        : '단백질은 체중 1kg당 ${proteinPerKg.toStringAsFixed(1)}g으로 계산했어요';
+    // 두 줄이 되면 "의료 조언이 아닙니다."가 통째로 둘째 줄에 오게 줄바꿈 없는
+    // 띄어쓰기로 잇는다. 402폭에서 "아닙니다."만 혼자 남았다(2026-12-16).
+    const disclaimer =
+        '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료\u00A0조언이\u00A0아닙니다.';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
@@ -803,11 +811,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (!isMaintain) ...[
             const SizedBox(height: 8),
             Text(
-              NutritionCalculator.recommendedPaceLabel(purpose),
-              style: TextStyle(
-                fontSize: AppFontSize.small,
-                height: 1.35,
-                color: Colors.black.withValues(alpha: 0.45),
+              keepAll(paceLabel),
+              semanticsLabel: paceLabel,
+              style: AppTextStyles.small.copyWith(
+                height: AppLineHeight.normal,
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 18),
@@ -895,12 +903,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  targets.proteinCapped
-                      ? '단백질은 체중 1kg 당 2.2g을 넘지 않도록 조정했고, 남은 칼로리는 탄수화물과 지방에 비율대로 나눴어요'
-                      : '단백질은 체중 1kg 당 ${proteinPerKg.toStringAsFixed(1)} g으로 계산했어요',
-                  style: TextStyle(
-                    fontSize: AppFontSize.small,
-                    height: 1.4,
+                  keepAll(proteinNote),
+                  semanticsLabel: proteinNote,
+                  style: AppTextStyles.small.copyWith(
+                    height: AppLineHeight.normal,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -909,12 +915,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 20),
           Text(
-            '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.',
+            keepAll(disclaimer),
+            semanticsLabel: disclaimer,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppFontSize.caption,
-              height: 1.35,
-              color: Colors.black.withValues(alpha: 0.38),
+            style: AppTextStyles.caption.copyWith(
+              height: AppLineHeight.normal,
+              color: AppColors.textMuted,
             ),
           ),
         ],
