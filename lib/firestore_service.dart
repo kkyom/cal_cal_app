@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'food_item.dart';
 import 'home_widget_service.dart';
@@ -134,6 +135,47 @@ bool shouldShowBackupNudge({
   return now.difference(lastDismissedAt) >= snooze;
 }
 
+/// `meals/{날짜}` 문서에 저장 시각(서버 시각)을 남기는 필드. 앱을 켤 때 이
+/// 시각으로 "지난번 뒤에 바뀐 날"만 서버에서 받는다.
+const String kMealUpdatedAtField = 'updatedAt';
+
+/// 기기 캐시만 믿지 않고 서버에서 식단 기록 전체를 다시 읽는 간격. 캐시가
+/// 일부 지워졌거나, 옛 버전 앱이 [kMealUpdatedAtField] 없이 쓴 기록이 있어도
+/// 이 간격 안에 바로잡힌다.
+const Duration kMealsFullSyncInterval = Duration(days: 7);
+
+/// 바뀐 기록을 받을 때 기준 시각에서 앞으로 더 당겨 보는 여유. 경계에 걸친
+/// 쓰기를 놓치지 않게 하며, 그만큼 겹쳐 받는 기록은 몇 개뿐이다.
+const Duration kMealsWatchMargin = Duration(minutes: 10);
+
+/// 이번에 앱을 켤 때 식단 기록 전체를 서버에서 다시 읽어야 하는지.
+/// 이 기기에서 전체를 읽은 적이 없거나, [kMealsFullSyncInterval]이 지났거나,
+/// 기기 시계가 그 시각보다 앞으로 돌아갔으면 전체를 읽는다.
+bool mealsNeedFullSync({
+  required DateTime? lastFullSyncAt,
+  required DateTime now,
+}) {
+  if (lastFullSyncAt == null) return true;
+  if (now.isBefore(lastFullSyncAt)) return true;
+  return now.difference(lastFullSyncAt) >= kMealsFullSyncInterval;
+}
+
+/// 읽어 둔 식단 기록 다음부터 서버에서 지켜볼 기준 시각. 가장 늦은
+/// [kMealUpdatedAtField]에서 [kMealsWatchMargin]을 뺀다. 저장 시각이 남은
+/// 기록이 하나도 없으면 처음(1970년)부터 본다. 저장 시각이 아직 서버에서 정해지지
+/// 않은(오프라인에서 쓴) 기록은 값이 null 이라 건너뛴다.
+Timestamp mealsWatchFrom(Iterable<Map<String, dynamic>> docs) {
+  DateTime? latest;
+  for (final data in docs) {
+    final stamp = data[kMealUpdatedAtField];
+    if (stamp is! Timestamp) continue;
+    final at = stamp.toDate();
+    if (latest == null || at.isAfter(latest)) latest = at;
+  }
+  if (latest == null) return Timestamp.fromMillisecondsSinceEpoch(0);
+  return Timestamp.fromDate(latest.subtract(kMealsWatchMargin));
+}
+
 /// Firestore 기반 데이터 레이어. [StorageService](구 Hive 버전)대체
 ///
 /// 화면 코드는 대부분 동기 함수(`loadXxx`/`saveXxx`)를 그대로 호출할 수 있도록,
@@ -246,12 +288,61 @@ class FirestoreService {
     }
   }
 
+  /// 이 기기에서 그 사용자의 식단 기록 전체를 서버에서 마지막으로 읽은 시각
+  /// (SharedPreferences, 사용자마다 따로).
+  static const String _mealsFullSyncPrefPrefix = 'mealsFullSyncAt.';
+
+  /// 식단 기록 전체를 읽어 온다. 서버에서 전체를 읽는 건 [mealsNeedFullSync]일
+  /// 때뿐이고, 그 밖에는 기기 캐시에서 읽는다(서버 읽기 없음). 캐시 다음에 바뀐
+  /// 기록은 [init]의 리스너가 [mealsWatchFrom]부터 받아 온다.
+  ///
+  /// 캐시가 비어 있으면 믿지 않고 서버에서 읽는다. 서버에서 읽었는데 오프라인이라
+  /// 캐시 결과가 왔으면 전체를 읽은 것으로 치지 않는다.
+  static Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _loadMeals(
+    String uid,
+    CollectionReference<Map<String, dynamic>> meals,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final prefKey = '$_mealsFullSyncPrefPrefix$uid';
+    final lastMs = prefs.getInt(prefKey);
+    final now = DateTime.now();
+    final needFull = mealsNeedFullSync(
+      lastFullSyncAt:
+          lastMs == null ? null : DateTime.fromMillisecondsSinceEpoch(lastMs),
+      now: now,
+    );
+    if (!needFull) {
+      final cached = await meals.get(const GetOptions(source: Source.cache));
+      if (cached.docs.isNotEmpty) return cached.docs;
+    }
+    final snap = await meals.get();
+    if (!snap.metadata.isFromCache) {
+      await prefs.setInt(prefKey, now.millisecondsSinceEpoch);
+    }
+    return snap.docs;
+  }
+
+  /// 식단 기록 문서 하나를 캐시에 넣는다(목표 스냅샷이 없으면 지운다).
+  static void _putMealDoc(String key, Map<String, dynamic> data) {
+    _mealsCache[key] = _decodeMeals(data);
+    final goalKcal = _decodeGoalKcal(data);
+    if (goalKcal != null) {
+      _goalKcalCache[key] = goalKcal;
+    } else {
+      _goalKcalCache.remove(key);
+    }
+  }
+
   /// 로그인 직후 호출. 사용자 문서와 식사 기록을 모두 읽어와 캐시를 채우고,
   /// 이후 변경 사항을 실시간으로 반영하는 리스너를 등록한다.
+  ///
+  /// 식사 기록은 대개 기기 캐시에서 읽고, 서버에서는 지난번 뒤에 바뀐 날만
+  /// 받는다([_loadMeals]). 기록이 쌓여도 앱을 켤 때의 서버 읽기가 늘지 않는다.
   static Future<void> init(String uid) async {
     await dispose();
     _uid = uid;
     final ref = _userRef(uid);
+    final mealsRef = ref.collection('meals');
     final authProvider = resolveAuthProvider();
 
     final authNickname =
@@ -264,7 +355,7 @@ class FirestoreService {
     // 먼저 보내 두고 사용자 문서를 처리한 뒤 결과를 받는다. ignore() 는 사용자
     // 문서 단계가 먼저 실패해 아래 await 까지 못 갈 때 이 둘의 오류가 "처리 안 된
     // 오류"로 따로 보고되지 않게 할 뿐, 아래 await 은 오류를 그대로 받는다.
-    final mealsRead = ref.collection('meals').get()..ignore();
+    final mealsRead = _loadMeals(uid, mealsRef)..ignore();
     final subRead = _subscriptionRef(uid).get()..ignore();
     // 마이 식단·도감 장부(`data` 문서들)도 같은 까닭으로 먼저 보낸다.
     final dataRead = _dataRef(uid).get()..ignore();
@@ -304,14 +395,13 @@ class FirestoreService {
     // 실패할 수 있다(사용자 문서 읽기가 재시도하는 이유와 같다). 사용자 문서를
     // 읽어 낸 지금은 토큰이 준비됐을 것이므로 실패했으면 한 번 더 읽는다. 그래도
     // 실패하면 init 이 실패하고 호출부(부트스트랩)가 처음부터 다시 시도한다.
-    final mealsSnap = await mealsRead.catchError(
-      (Object _) => ref.collection('meals').get(),
+    final mealDocs = await mealsRead.catchError(
+      (Object _) => _loadMeals(uid, mealsRef),
     );
-    for (final doc in mealsSnap.docs) {
-      _mealsCache[doc.id] = _decodeMeals(doc.data());
-      final goalKcal = _decodeGoalKcal(doc.data());
-      if (goalKcal != null) _goalKcalCache[doc.id] = goalKcal;
+    for (final doc in mealDocs) {
+      _putMealDoc(doc.id, doc.data());
     }
+    final mealsWatchStart = mealsWatchFrom(mealDocs.map((d) => d.data()));
 
     final subSnap = await subRead.catchError(
       (Object _) => _subscriptionRef(uid).get(),
@@ -337,17 +427,19 @@ class FirestoreService {
         debugPrint('FirestoreService: 사용자 문서 listen 오류: $e');
       },
     );
-    _mealsSub = ref.collection('meals').snapshots().listen(
+    // 전체 기록이 아니라 읽어 둔 기록 다음에 바뀐 날만 지켜본다. 첫 결과가 곧
+    // "지난번 뒤에 다른 기기에서 바뀐 기록"이다. 저장 시각은 늘기만 하므로 한 번
+    // 걸린 날이 조건에서 빠지는 일은 없다.
+    _mealsSub = mealsRef
+        .where(kMealUpdatedAtField, isGreaterThanOrEqualTo: mealsWatchStart)
+        .snapshots()
+        .listen(
       (qs) {
         for (final change in qs.docChanges) {
-          final data = change.doc.data() ?? {};
-          _mealsCache[change.doc.id] = _decodeMeals(data);
-          final goalKcal = _decodeGoalKcal(data);
-          if (goalKcal != null) {
-            _goalKcalCache[change.doc.id] = goalKcal;
-          } else {
-            _goalKcalCache.remove(change.doc.id);
-          }
+          // 조건에서 빠진 날(옛 버전 앱이 저장 시각 없이 다시 쓴 날 등)은 마지막
+          // 내용을 그대로 둔다. 다음 전체 읽기 때 바로잡힌다.
+          if (change.type == DocumentChangeType.removed) continue;
+          _putMealDoc(change.doc.id, change.doc.data() ?? {});
         }
         _changesController.add(null);
       },
@@ -596,7 +688,10 @@ class FirestoreService {
       ops++;
     }
     for (final entry in pending.mealDocs.entries) {
-      batch.set(ref.collection('meals').doc(entry.key), entry.value);
+      batch.set(ref.collection('meals').doc(entry.key), {
+        ...entry.value,
+        kMealUpdatedAtField: FieldValue.serverTimestamp(),
+      });
       ops++;
       if (ops >= 400) {
         await batch.commit();
@@ -608,11 +703,7 @@ class FirestoreService {
 
     _userDoc = {..._userDoc, ...pending.userFields};
     dataDocs.forEach(_putDataDoc);
-    pending.mealDocs.forEach((key, data) {
-      _mealsCache[key] = _decodeMeals(data);
-      final goalKcal = _decodeGoalKcal(data);
-      if (goalKcal != null) _goalKcalCache[key] = goalKcal;
-    });
+    pending.mealDocs.forEach(_putMealDoc);
     _pendingImport = null;
     _lastImportOutcome = GuestImportOutcome.imported;
     debugPrint('FirestoreService: 게스트 기록 ${pending.mealDocs.length}일치 이전 완료');
@@ -696,6 +787,7 @@ class FirestoreService {
         .set({
           'entries': meals.map((m) => m.toMap()).toList(),
           'goalKcal': ?goalKcal,
+          kMealUpdatedAtField: FieldValue.serverTimestamp(),
         })
         .catchError((Object e) {
           debugPrint('FirestoreService: 식사 기록 저장 실패: $e');
