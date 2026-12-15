@@ -83,6 +83,12 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # 이용약관·개인정보 처리방침. 저장소의 원본을 그대로 묶어 앱 안 화면에 글로
+  # 보여 준다(lib/legal_document.dart). 사본을 두지 않는다.
+  assets:
+    - docs/terms_of_service.md
+    - docs/privacy_policy.md
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

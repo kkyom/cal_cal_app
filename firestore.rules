@@ -17,6 +17,12 @@ service cloud.firestore {
       match /meals/{date} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
+
+      // 마이 식단(data/myDiet)·도감 장부(data/flameDex)처럼 커지는 앱 데이터.
+      // 사용자 문서에는 기본 정보만 둔다(lib/firestore_service.dart).
+      match /data/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
     }
 
     // 닉네임 중복확인용 고유 인덱스({normalized nickname}: uid). 실시간 중복

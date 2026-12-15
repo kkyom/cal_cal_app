@@ -30,7 +30,7 @@ const List<int> flameRecordDayMilestones = [7, 15, 30, 60, 100, 365];
 /// 눈 맞은 불꽃이를 만나는 겨울 연속 기록 일수.
 const int snowRunDays = 7;
 
-/// 도감 뱃지 하나. [id]는 사용자 문서 `flameDex`의 키라 바꾸지 않는다.
+/// 도감 뱃지 하나. [id]는 도감 장부(`users/{uid}/data/flameDex` 문서)의 키라 바꾸지 않는다.
 @immutable
 class FlameBadge {
   const FlameBadge._(this.id, this.group, {this.state, this.days, this.secret});
