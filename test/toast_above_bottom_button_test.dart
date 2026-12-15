@@ -169,15 +169,15 @@ void main() {
         of: find.byType(BottomSheet),
         matching: find.byType(TextField),
       );
-      // 음식명, 먹은양, 탄수화물, 단백질, 지방, 식이섬유 순.
-      const values = ['현미밥', '210', '65', '6', '2', '3'];
+      // 음식명, 먹은 양, 탄수화물, 단백질, 지방 순(식이섬유는 접혀 있다).
+      const values = ['현미밥', '210', '65', '6', '2'];
       for (var i = 0; i < values.length; i++) {
         await tester.enterText(sheetFields.at(i), values[i]);
       }
       await tester.pump();
       final submit = find.descendant(
         of: find.byType(BottomSheet),
-        matching: _elevated('기록 완료'),
+        matching: _elevated('기록에 추가하기'),
       );
       await tester.ensureVisible(submit);
       await tester.tap(submit);

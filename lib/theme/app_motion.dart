@@ -52,6 +52,13 @@ abstract final class AppMotion {
   /// 순서 바꾸기에서 끄는 카드가 커지는 크기. Figma 15절 E-A.
   static const double dragLiftScale = 1.03;
 
+  // --- 키보드 완료 바가 있는 시트(`lib/direct_record_sheet.dart`) ---
+
+  /// 키보드가 내려갈 때 완료 바 자리만큼 시트를 내리는 시간과 곡선(올라올 때는
+  /// 바로 붙인다). Figma 변수 없음.
+  static const Duration keyboardBarDismiss = Duration(milliseconds: 110);
+  static const Curve keyboardBarDismissCurve = Curves.easeOut;
+
   // --- 기록 직후 연출(`lib/record_reveal.dart`) 시간표 ---
   // 홈이 보인 순간(0)부터 잰다.
 

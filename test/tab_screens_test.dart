@@ -1,14 +1,21 @@
 import 'package:cal_cal_app/app_date_picker.dart';
 import 'package:cal_cal_app/calendar_tab_screen.dart';
+import 'package:cal_cal_app/flame_dex.dart';
+import 'package:cal_cal_app/flame_dex_screen.dart';
+import 'package:cal_cal_app/flame_report.dart';
+import 'package:cal_cal_app/flame_report_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/my_diet_screen.dart';
+import 'package:cal_cal_app/record_summary_card.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// 메뉴바 탭 화면과 식사 고르기 시트. Firebase 없이 띄울 수 있는 것만 본다.
 
@@ -346,6 +353,226 @@ void main() {
         ),
       );
       expect(find.text('공유하기'), findsNothing);
+    });
+
+    group('달 요약 카드', () {
+      // 화면이 실제 오늘을 기준으로 앞날을 가리므로 날짜를 오늘에서 계산한다.
+      final now = DateTime.now();
+      final lastMonth = DateTime(now.year, now.month - 1, 10);
+      final twoMonthsAgo = DateTime(now.year, now.month - 2);
+      final nextMonth = DateTime(now.year, now.month + 1, 10);
+      const dex = FlameDexSnapshot(entries: [], recordedDays: 0);
+
+      bool inLastMonth(DateTime d) =>
+          d.year == lastMonth.year && d.month == lastMonth.month;
+
+      // 지난달 1~3일에만 기록이 있다.
+      Widget screen(SelectedDateNotifier selected, {required bool isPro}) =>
+          _app(
+            CalendarTabScreen(
+              selectedDate: selected,
+              onDaySelected: (_) {},
+              markKindFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? FlameMarkKind.big
+                  : FlameMarkKind.empty,
+              intakeKcalFor: (_) => null,
+              dex: dex,
+              isPro: isPro,
+              dayIntakeFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? DayIntake(
+                      kcal: 1000.0 + d.day * 250,
+                      carb: 0,
+                      protein: 0,
+                      fat: 0,
+                    )
+                  : null,
+            ),
+          );
+
+      // 360폭 그대로, 도감 줄까지 한 화면에 그려지게 높이만 늘린다.
+      void useTallNarrowView(WidgetTester tester) {
+        _useNarrowView(tester);
+        tester.view.physicalSize = const Size(1080, 3600);
+      }
+
+      double calendarCardBottom(WidgetTester tester) =>
+          tester.getRect(find.byType(AppMonthCalendar)).bottom + AppSpacing.md;
+
+      testWidgets('구독하지 않았으면 카드도 여백도 없고 범례·"공유하기"는 그대로다',
+          (tester) async {
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(screen(selected, isPro: false));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(RecordSummaryCard), findsNothing);
+        expect(find.textContaining('리포트'), findsNothing);
+        for (final label in ['달성', '근접', '기록만', '기록 없음']) {
+          expect(find.text(label), findsOneWidget);
+        }
+        expect(find.widgetWithText(TextButton, '공유하기'), findsOneWidget);
+        // 도감 줄은 달력 카드 바로 아래 12에 붙는다(지금과 같다).
+        expect(
+          tester.getRect(find.byType(FlameDexRow)).top,
+          moreOrLessEquals(calendarCardBottom(tester) + AppSpacing.sm),
+        );
+      });
+
+      testWidgets('구독자: 달력과 도감 줄 사이에 보고 있는 달 요약이 있고 달을 따라간다',
+          (tester) async {
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(screen(selected, isPro: true));
+        expect(tester.takeException(), isNull);
+
+        final card = find.byType(RecordSummaryCard);
+        expect(card, findsOneWidget);
+        // 달력 카드 → 12 → 요약 카드 → 12 → 도감 줄.
+        expect(
+          tester.getRect(card).top,
+          moreOrLessEquals(calendarCardBottom(tester) + AppSpacing.sm),
+        );
+        final dexTop = tester.getRect(find.byType(FlameDexRow)).top;
+        expect(
+          dexTop,
+          moreOrLessEquals(tester.getRect(card).bottom + AppSpacing.sm),
+        );
+        final cardHeight = tester.getSize(card).height;
+        // 범례와 "공유하기"도 그대로 있다.
+        expect(find.text('기록 없음'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, '공유하기'), findsOneWidget);
+
+        // 지난달: 1~3일 기록, 평균 (1250 + 1500 + 1750) / 3 = 1500.
+        expect(find.text('${lastMonth.month}월 리포트'), findsOneWidget);
+        expect(find.text('3일'), findsOneWidget);
+        expect(find.text('1,500 kcal'), findsOneWidget);
+
+        // 사용자가 이전 달로 넘기면 그 달 요약으로 바뀐다(기록 없는 지난달).
+        await tester.tap(find.byIcon(Icons.chevron_left));
+        await tester.pumpAndSettle();
+        expect(find.text('${twoMonthsAgo.month}월 리포트'), findsOneWidget);
+        expect(find.text(keepAll('이 달은 모인 기록이 없어요')), findsOneWidget);
+        expect(find.text('1,500 kcal'), findsNothing);
+        // 빈 달도 카드 높이가 같다(달력 카드는 "공유하기"가 빠져 줄어든다).
+        expect(tester.getSize(card).height, cardHeight);
+        expect(
+          tester.getRect(find.byType(FlameDexRow)).top,
+          moreOrLessEquals(tester.getRect(card).bottom + AppSpacing.sm),
+        );
+
+        // 홈 날짜가 다른 달로 바뀌면 카드도 그 달로 간다.
+        selected.value = DateTime(now.year, now.month, 1);
+        await tester.pumpAndSettle();
+        expect(find.text('${now.month}월 리포트'), findsOneWidget);
+        expect(find.text(keepAll('첫 기록을 남기면 여기에 모여요')), findsOneWidget);
+
+        selected.value = nextMonth;
+        await tester.pumpAndSettle();
+        expect(find.text('${nextMonth.month}월 리포트'), findsOneWidget);
+        expect(find.text(keepAll('아직 오지 않은 달이에요')), findsOneWidget);
+
+        selected.value = lastMonth;
+        await tester.pumpAndSettle();
+        expect(find.text('${lastMonth.month}월 리포트'), findsOneWidget);
+        expect(find.text('1,500 kcal'), findsOneWidget);
+        expect(tester.getRect(find.byType(FlameDexRow)).top, dexTop);
+        // 리포트 기록 함수를 주지 않으면 누를 수 없다(지금과 같다).
+        expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.byIcon(LucideIcons.chevronRight),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('구독자: 기록 있는 달 카드를 누르면 그 달 리포트가 열리고, 빈 달은 누를 수 없다',
+          (tester) async {
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(
+          _app(
+            CalendarTabScreen(
+              selectedDate: selected,
+              onDaySelected: (_) {},
+              markKindFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? FlameMarkKind.big
+                  : FlameMarkKind.empty,
+              intakeKcalFor: (_) => null,
+              dex: dex,
+              isPro: true,
+              dayIntakeFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? DayIntake(kcal: 2000, carb: 250, protein: 80, fat: 60)
+                  : null,
+              reportDayFor: (d) => inLastMonth(d) && d.day <= 3
+                  ? ReportDay.ofMeals(
+                      [
+                        MealEntry(
+                          name: '점심',
+                          isFixed: true,
+                          foods: const [
+                            FoodRecord(
+                              name: '비빔밥',
+                              carb: 250,
+                              protein: 80,
+                              fat: 60,
+                            ),
+                          ],
+                        ),
+                      ],
+                      goalKcal: 2000,
+                    )
+                  : null,
+              reportGoals: const ReportGoals(carb: 250, protein: 80, fat: 60),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final card = find.byType(RecordSummaryCard);
+        final chevron = find.descendant(
+          of: card,
+          matching: find.byIcon(LucideIcons.chevronRight),
+        );
+        expect(chevron, findsOneWidget);
+        // 3일뿐이라 말풍선은 기존 문구다(지난달이라 '읽어봤어').
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                w.semanticsLabel == '${lastMonth.month}월 기록, 내가 읽어봤어',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('${lastMonth.month}월 리포트'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(keepAll('조금만 더 모아줘')), findsOneWidget);
+        expect(find.text(keepAll('비빔밥')), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsNothing);
+
+        // 빈 달(두 달 전)은 꺾쇠가 없고 눌러도 열리지 않는다.
+        await tester.tap(find.byIcon(Icons.chevron_left));
+        await tester.pumpAndSettle();
+        expect(find.text(keepAll('이 달은 모인 기록이 없어요')), findsOneWidget);
+        expect(chevron, findsNothing);
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsNothing);
+      });
     });
 
     testWidgets('캘린더 탭: 아래 안전 영역만큼 목록 아래를 더 띄운다', (tester) async {

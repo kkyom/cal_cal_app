@@ -39,6 +39,10 @@ abstract final class AppColors {
   /// `navy/100` 보다 한 단계 짙게 둔다(글자 [textStrong] 대비 약 11.5:1).
   static const Color bgPressed = Color(0xFFDCE1EF);
 
+  /// 여럿 중 고른 줄의 면(문의 유형 등). `navy/200` — [brandPrimaryTint]보다 한 단계
+  /// 진해 고르지 않은 줄([bgFieldTint])과 또렷이 갈린다. [brandPrimary] 글자 대비 약 5:1.
+  static const Color bgChoiceSelected = Color(0xFFDCE1EF);
+
   /// 키보드 위 완료 바 바탕. Figma 변수 없음.
   static const Color bgKeyboardBar = Color(0xFFE7ECF3);
 
@@ -224,6 +228,13 @@ abstract final class AppColors {
 
   /// 사진 자리표시 같은 중립 회색 면. Figma 변수 없음.
   static const Color fillPlaceholder = Color(0xFFE2E5EA);
+
+  /// `v2/neutral-button` 흰 카드 위 불러오는 중 틀(스켈레톤) 막대. 값은
+  /// [bgNeutralButton] 과 같지만 뜻이 달라 따로 둔다.
+  static const Color skeletonFill = Color(0xFFEEF1F5);
+
+  /// `v2/neutral-button` 흰 카드 위 진행 막대의 빈 바탕(검색 화면 탄단지 비율).
+  static const Color barTrackLight = Color(0xFFEEF1F5);
 
   // --- 반투명 변형 ---
   // 화면 코드에서 `.withValues(alpha: ...)` 를 직접 붙이지 않도록 자주 쓰는
