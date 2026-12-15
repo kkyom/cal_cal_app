@@ -572,7 +572,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
           CircularProgressIndicator(strokeWidth: 2.5),
           SizedBox(height: 16),
           Text(
-            '영양성분표를 AI로 인식하는 중…',
+            '영양성분표를 읽는 중…',
             style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
           ),
         ],

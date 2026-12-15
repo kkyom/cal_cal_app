@@ -477,7 +477,7 @@ void main() {
       final h = _Harness(analyze: (_) => pending.future);
       await _open(tester, h);
 
-      expect(find.text('AI가 음식을 분석하고 있어요'), findsOneWidget);
+      expect(find.text('음식을 분석하고 있어요'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
       await tester.tap(find.text('취소'));

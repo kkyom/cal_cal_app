@@ -77,7 +77,7 @@ Stream<NutritionScanQuotaStatus>? nutritionScanQuotaStatusStream() {
 /// 스트림 구독 없이 한 번만 조회한다. 스캔 화면 진입 전 즉시 체크할 때 쓴다.
 /// 남은 사진 인식 횟수를 알리는 한 줄. 사진 출처 시트의 칩과 기록 버튼 메뉴가 쓴다.
 String scanQuotaLabel(NutritionScanQuotaStatus quota) => quota.isSubscribed
-    ? 'AI 인식 무제한 이용 중'
+    ? '사진 인식 무제한 이용 중'
     : '오늘 남은 무료 인식 ${quota.remaining}/$kFreeDailyScanLimit회';
 
 Future<NutritionScanQuotaStatus> fetchNutritionScanQuotaStatus() async {

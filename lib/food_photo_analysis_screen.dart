@@ -418,7 +418,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 Icon(Icons.auto_awesome, color: Colors.white, size: 36),
                 SizedBox(height: 8),
                 Text(
-                  'AI가 음식을 분석하고 있어요',
+                  '음식을 분석하고 있어요',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: AppFontSize.body,
@@ -590,7 +590,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
         const SizedBox(height: AppSpacing.md),
         const ScanNotice(
           icon: LucideIcons.circleCheck,
-          text: 'AI 사진 분석 완료! 음식을 누르면 양을 바꾸고, 왼쪽으로 밀면 빠져요.',
+          text: '사진 분석 완료! 음식을 누르면 양을 바꾸고, 왼쪽으로 밀면 빠져요.',
         ),
         if (!widget.addToPendingList) ...[
           const SizedBox(height: AppSpacing.xl),
