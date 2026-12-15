@@ -69,10 +69,13 @@ Future<ImageSource?> showFoodPhotoSourceSheet(
                 ),
               ],
             ),
-            if (!quota.isExhausted) ScanQuotaChip(quota: quota),
+            if (!quota.isExhausted) ScanQuotaRow(quota: quota),
             const SizedBox(height: 20),
             if (quota.isExhausted)
-              ScanQuotaExhaustedNotice(onSubscribeTap: () => Navigator.pop(ctx))
+              // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+              ScanQuotaExhaustedNotice(
+                onWatchAd: () => closeSheetForPendingAdCharge(ctx),
+              )
             else ...[
               ScanSourceOption(
                 icon: Icons.photo_camera_outlined,

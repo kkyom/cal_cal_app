@@ -4,7 +4,6 @@ import 'dart:convert' show jsonDecode;
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
@@ -354,12 +353,18 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   Future<void> _openNutritionLabelScan() async {
     _searchFocus.unfocus();
 
-    // 다이얼로그에서 남은 횟수를 보여주므로, 다 썼어도 다이얼로그는 그대로
-    // 띄운다 — 소진 여부는 화면 안에서 실제로 막는다.
+    // 시트에서 남은 횟수를 보여주므로, 다 썼어도 시트는 그대로 띄운다 —
+    // 다 썼으면 시트가 선택지 대신 안내를 보인다.
     final quota = await fetchNutritionScanQuotaStatus();
     if (!mounted) return;
 
-    final source = await _pickNutritionScanSource(quota);
+    final source = await showNutritionLabelSourceSheet(
+      context,
+      quota: quota,
+      // 결제 비활성화: 구독 화면(SubscriptionScreen)이 주석 처리돼 있어 "구독하기"를
+      // 두지 않는다. 복구하면 onSubscribe 로 그 화면을 연다.
+      onWatchAd: closeSheetForPendingAdCharge,
+    );
     if (source == null || !mounted) return;
 
     final record = await Navigator.push<FoodRecord>(
@@ -373,85 +378,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (record != null) {
       _addFood(record, method: AnalyticsService.logMethodLabelScan);
     }
-  }
-
-  /// "사진 촬영"/"앨범에서 선택"을 고르는 다이얼로그. 남은 무료 횟수도
-  /// 같이 보여준다. 취소하면 null.
-  Future<ImageSource?> _pickNutritionScanSource(
-    NutritionScanQuotaStatus quota,
-  ) {
-    return showDialog<ImageSource>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Padding(
-          // 닫기 버튼 탭 영역(48)만큼 위 여백을 줄여 제목 위치를 유지한다.
-          padding: const EdgeInsets.fromLTRB(22, 6, 14, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      '이미지로 간편 기록하기',
-                      style: TextStyle(
-                        fontSize: AppFontSize.title,
-                        fontWeight: AppFontWeight.heavy,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20),
-                    color: Colors.black38,
-                    tooltip: '닫기',
-                  ),
-                ],
-              ),
-              if (!quota.isExhausted) ...[
-                const SizedBox(height: 8),
-                ScanQuotaChip(quota: quota),
-              ],
-              const SizedBox(height: 20),
-              if (quota.isExhausted)
-                ScanQuotaExhaustedNotice(
-                  onSubscribeTap: () {
-                    Navigator.pop(ctx);
-                    // 결제 비활성화로 구독 화면 이동 임시 제거
-                    // if (!mounted) return;
-                    // Navigator.push(
-                    //   context,
-                    //   MaterialPageRoute(
-                    //     builder: (_) => const SubscriptionScreen(),
-                    //   ),
-                    // );
-                  },
-                )
-              else ...[
-                ScanSourceOption(
-                  icon: Icons.photo_camera_outlined,
-                  label: '사진 촬영',
-                  description: '카메라로 바로 촬영해요',
-                  onTap: () => Navigator.pop(ctx, ImageSource.camera),
-                ),
-                const SizedBox(height: 10),
-                ScanSourceOption(
-                  icon: Icons.photo_library_outlined,
-                  label: '앨범에서 선택',
-                  description: '저장된 사진을 불러와요',
-                  onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   double get _totalKcal => _recordedFoods.fold(0, (sum, f) => sum + f.kcal);
