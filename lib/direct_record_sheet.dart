@@ -13,6 +13,9 @@ Future<FoodRecord?> showDirectRecordSheet(BuildContext context) {
   return showModalBottomSheet<FoodRecord>(
     context: context,
     isScrollControlled: true,
+    // 상태 표시줄 아래에서 멈춘다. 작은 화면에서 키보드가 올라와 시트가 화면을
+    // 다 채워도 손잡이·제목이 상태 표시줄 밑으로 들어가지 않는다.
+    useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 560),
     builder: (_) => const DirectRecordSheet(),
   );
@@ -241,149 +244,175 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
           config: buildKeyboardActionsConfig(_visibleFocusNodes),
           child: SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.xs,
-                AppSpacing.xl,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const AppSheetHeader(title: '직접 기록'),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: AppTextField(
-                          label: '음식명',
-                          controller: _nameCtrl,
-                          focusNode: _nameFocus,
-                          textInputAction: TextInputAction.next,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      SizedBox(
-                        width: AppSizes.directAmountFieldWidth,
-                        child: _gramField(
-                          label: '먹은 양',
-                          controller: _amountCtrl,
-                          focusNode: _amountFocus,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _gramField(
-                          label: '탄수화물',
-                          dot: AppColors.macroCarbOnLight,
-                          controller: _carbCtrl,
-                          focusNode: _carbFocus,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: _gramField(
-                          label: '단백질',
-                          dot: AppColors.macroProteinOnLight,
-                          controller: _proteinCtrl,
-                          focusNode: _proteinFocus,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: _gramField(
-                          label: '지방',
-                          dot: AppColors.macroFatOnLight,
-                          controller: _fatCtrl,
-                          focusNode: _fatFocus,
-                          action: _fiberOpen
-                              ? TextInputAction.next
-                              : TextInputAction.done,
-                          onSubmitted: _fiberOpen ? null : (_) => _submit(),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_fiberOpen) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    _gramField(
-                      label: '식이섬유 (선택)',
-                      dot: AppColors.macroFiber,
-                      controller: _fiberCtrl,
-                      focusNode: _fiberFocus,
-                      action: TextInputAction.done,
-                      onSubmitted: (_) => _submit(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 자리가 모자라면(작은 화면 + 키보드) 칸만 스크롤하고 아래
+                // 버튼 줄은 남긴다. 누른 칸은 스크롤이 보이는 곳으로 옮긴다.
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      AppSpacing.xs,
+                      AppSpacing.xl,
+                      0,
                     ),
-                  ],
-                  const SizedBox(height: AppSpacing.xs),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: AppSizes.minTouch,
-                    ),
-                    child: Row(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!_fiberOpen)
-                          TextButton.icon(
-                            onPressed: _openFiber,
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.brandPrimary,
-                              textStyle: AppTextStyles.small.copyWith(
-                                fontWeight: AppFontWeight.bold,
+                        const AppSheetHeader(title: '직접 기록'),
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: AppTextField(
+                                label: '음식명',
+                                controller: _nameCtrl,
+                                focusNode: _nameFocus,
+                                textInputAction: TextInputAction.next,
                               ),
                             ),
-                            icon: const Icon(
-                              LucideIcons.plus,
-                              size: AppSizes.iconSm,
+                            const SizedBox(width: AppSpacing.xs),
+                            SizedBox(
+                              width: AppSizes.directAmountFieldWidth,
+                              child: _gramField(
+                                label: '먹은 양',
+                                controller: _amountCtrl,
+                                focusNode: _amountFocus,
+                              ),
                             ),
-                            label: const Text('식이섬유'),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _gramField(
+                                label: '탄수화물',
+                                dot: AppColors.macroCarbOnLight,
+                                controller: _carbCtrl,
+                                focusNode: _carbFocus,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: _gramField(
+                                label: '단백질',
+                                dot: AppColors.macroProteinOnLight,
+                                controller: _proteinCtrl,
+                                focusNode: _proteinFocus,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: _gramField(
+                                label: '지방',
+                                dot: AppColors.macroFatOnLight,
+                                controller: _fatCtrl,
+                                focusNode: _fatFocus,
+                                action: _fiberOpen
+                                    ? TextInputAction.next
+                                    : TextInputAction.done,
+                                onSubmitted: _fiberOpen
+                                    ? null
+                                    : (_) => _submit(),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_fiberOpen) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          _gramField(
+                            label: '식이섬유 (선택)',
+                            dot: AppColors.macroFiber,
+                            controller: _fiberCtrl,
+                            focusNode: _fiberFocus,
+                            action: TextInputAction.done,
+                            onSubmitted: (_) => _submit(),
                           ),
-                        const Spacer(),
-                        Semantics(
-                          liveRegion: true,
-                          label: '계산된 칼로리 $kcal 킬로칼로리',
-                          excludeSemantics: true,
-                          child: Text(
-                            '$kcal kcal',
-                            style: AppTextStyles.body.copyWith(
-                              color: AppColors.textStrong,
-                              fontWeight: AppFontWeight.bold,
-                            ),
+                        ],
+                        const SizedBox(height: AppSpacing.xs),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSizes.minTouch,
+                          ),
+                          child: Row(
+                            children: [
+                              if (!_fiberOpen)
+                                TextButton.icon(
+                                  onPressed: _openFiber,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.brandPrimary,
+                                    textStyle: AppTextStyles.small.copyWith(
+                                      fontWeight: AppFontWeight.bold,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    LucideIcons.plus,
+                                    size: AppSizes.iconSm,
+                                  ),
+                                  label: const Text('식이섬유'),
+                                ),
+                              const Spacer(),
+                              Semantics(
+                                liveRegion: true,
+                                label: '계산된 칼로리 $kcal 킬로칼로리',
+                                excludeSemantics: true,
+                                child: Text(
+                                  '$kcal kcal',
+                                  style: AppTextStyles.body.copyWith(
+                                    color: AppColors.textStrong,
+                                    fontWeight: AppFontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (_error case final error?) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        keepAll(error),
-                        semanticsLabel: error,
-                        style: AppTextStyles.small.copyWith(
-                          color: AppColors.textDanger,
-                          fontWeight: AppFontWeight.semibold,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    onPressed: _submit,
-                    // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
-                    style: AppButtonStyles.primaryCtaNight,
-                    child: const Text('기록에 추가하기'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    0,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
                   ),
-                ],
-              ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_error case final error?) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            keepAll(error),
+                            semanticsLabel: error,
+                            style: AppTextStyles.small.copyWith(
+                              color: AppColors.textDanger,
+                              fontWeight: AppFontWeight.semibold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.md),
+                      FilledButton(
+                        onPressed: _submit,
+                        // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
+                        style: AppButtonStyles.primaryCtaNight,
+                        child: const Text('기록에 추가하기'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

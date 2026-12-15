@@ -1,5 +1,7 @@
+import 'package:cal_cal_app/direct_record_sheet.dart';
 import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
+import 'package:cal_cal_app/keyboard_actions_config.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -222,6 +224,55 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     });
+
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('360×640·글자 $scale배: 키보드가 올라와도 버튼이 키보드 위에 '
+          '보이고, 시트는 상태 표시줄 아래에서 멈춘다', (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 3;
+        tester.view.padding = const FakeViewPadding(top: 24 * 3);
+        tester.view.viewPadding = const FakeViewPadding(top: 24 * 3);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => showDirectRecordSheet(context),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(field(0));
+        const keyboard = 300.0;
+        tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
+        await tester.pumpAndSettle();
+
+        final barTop = 640 - keyboard - kKeyboardActionsBarHeight;
+        final button = find.ancestor(
+          of: _inSheet(find.text('기록에 추가하기')),
+          matching: find.byType(FilledButton),
+        );
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(barTop));
+        expect(tester.getTopLeft(find.byType(BottomSheet)).dy, 24);
+        expect(tester.takeException(), isNull);
+        tester.view.resetViewInsets();
+      });
+    }
   });
 
   group('기록 방법 알약', () {
