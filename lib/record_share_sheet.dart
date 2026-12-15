@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'flame_dex.dart';
+import 'flame_status.dart';
 import 'month_record_summary.dart';
 import 'record_share_image.dart';
+import 'record_share_style.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -42,6 +47,55 @@ String recordShareFileName(MonthRecordSummary summary) {
   return 'meokdeunmaldeun-${m.year}-${m.month.toString().padLeft(2, '0')}.png';
 }
 
+/// 구독자에게 여는 공유 이미지 꾸미기(Figma 20절 시트 가 291:903). 주면 시트의
+/// 미리보기 왼쪽에 불꽃이 칸, 오른쪽에 바탕색 칸을 둔다.
+@immutable
+class RecordShareDecor {
+  const RecordShareDecor({
+    required this.collected,
+    this.initial = RecordShareStyle.standard,
+    this.onChanged,
+  });
+
+  /// 도감 장부에서 모은 오늘의 불꽃이(기록을 지워도 남는다).
+  final Set<FlameState> collected;
+
+  /// 시트를 열 때의 꾸밈(이 기기에 기억해 둔 값). 그 불꽃이를 고를 수 없으면
+  /// 불꽃이만 자라는 중으로 연다.
+  final RecordShareStyle initial;
+
+  /// 칸을 눌러 꾸밈이 바뀔 때마다 기억해 둘 꾸밈을 넘긴다. 기억해 두는 것은
+  /// 호출부 몫이다. [initial]의 불꽃이를 고를 수 없어 자라는 중으로 열었으면,
+  /// 사용자가 불꽃이를 고르기 전까지는 넘기는 값에 [initial]의 불꽃이를 그대로
+  /// 둔다(도감을 다 읽기 전에 열어 바탕색만 바꿔도 기억해 둔 불꽃이가 지워지지
+  /// 않게).
+  final ValueChanged<RecordShareStyle>? onChanged;
+
+  /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다.
+  bool canPick(FlameState state) =>
+      state == FlameState.growing || collected.contains(state);
+}
+
+/// 구독자 시트에 넘길 꾸미기를 만든다: 도감 장부([dex])에서 모은 오늘의
+/// 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈. [dex]가 아직 없으면 모은
+/// 불꽃이가 없는 것으로 본다. [uid]가 없으면 기본 꾸밈으로 열고 기억하지 않는다.
+Future<RecordShareDecor> loadRecordShareDecor({
+  required FlameDexSnapshot? dex,
+  required String? uid,
+}) async {
+  final today = dex?.of(FlameBadgeGroup.today) ?? const <FlameDexEntry>[];
+  return RecordShareDecor(
+    collected: {
+      for (final e in today)
+        if (e.earned) e.badge.state!,
+    },
+    initial: uid == null
+        ? RecordShareStyle.standard
+        : await loadRecordShareStyle(uid),
+    onChanged: uid == null ? null : (style) => saveRecordShareStyle(uid, style),
+  );
+}
+
 /// 기록 탭 "공유하기"를 누르면 뜨는 미리보기 시트(Figma 14절 마, 215:4134).
 ///
 /// 나갈 이미지를 그대로 보여 주고, 모양(전체 화면·카드)을 고른 뒤 "이미지
@@ -49,9 +103,13 @@ String recordShareFileName(MonthRecordSummary summary) {
 /// 색을 그대로 두고 누름만 막는다(스피너를 쓰지 않는다). 내보내면 시트를 닫고,
 /// 공유 창을 그냥 닫았으면 시트는 남는다. [summary]는 기록한 날이 하루 이상이어야
 /// 한다(빈 달은 호출부가 버튼을 숨긴다).
+///
+/// [decor]를 주면(구독자) 미리보기 양옆에서 불꽃이와 바탕색을 고른다(Figma 20절).
+/// 비우면 기본 그림(밤 + 자라는 중)이고 고르기 칸도 없다.
 Future<void> showRecordShareSheet(
   BuildContext context, {
   required MonthRecordSummary summary,
+  RecordShareDecor? decor,
   RecordShareSender send = sendRecordShareImage,
   RecordShareCapture capture = captureRecordShareImage,
 }) {
@@ -59,19 +117,25 @@ Future<void> showRecordShareSheet(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) =>
-        _RecordShareSheet(summary: summary, send: send, capture: capture),
+    builder: (_) => _RecordShareSheet(
+      summary: summary,
+      decor: decor,
+      send: send,
+      capture: capture,
+    ),
   );
 }
 
 class _RecordShareSheet extends StatefulWidget {
   const _RecordShareSheet({
     required this.summary,
+    required this.decor,
     required this.send,
     required this.capture,
   });
 
   final MonthRecordSummary summary;
+  final RecordShareDecor? decor;
   final RecordShareSender send;
   final RecordShareCapture capture;
 
@@ -83,7 +147,29 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
   final GlobalKey _boundaryKey = GlobalKey();
   final GlobalKey _buttonKey = GlobalKey();
   RecordShareShape _shape = RecordShareShape.story;
+  late RecordShareStyle _style = _initialStyle();
+
+  /// 기억해 둘 불꽃이. 처음엔 기억해 둔 값이고, 사용자가 불꽃이를 고르면 그
+  /// 값으로 바뀐다([RecordShareDecor.onChanged]).
+  late FlameState _savedFlame =
+      widget.decor?.initial.flame ?? FlameState.growing;
   bool _busy = false;
+
+  RecordShareStyle _initialStyle() {
+    final decor = widget.decor;
+    if (decor == null) return RecordShareStyle.standard;
+    final initial = decor.initial;
+    return decor.canPick(initial.flame)
+        ? initial
+        : initial.copyWith(flame: FlameState.growing);
+  }
+
+  void _pickStyle(RecordShareStyle next) {
+    if (_busy || next == _style) return;
+    if (next.flame != _style.flame) _savedFlame = next.flame;
+    setState(() => _style = next);
+    widget.decor?.onChanged?.call(next.copyWith(flame: _savedFlame));
+  }
 
   Rect? _buttonRect() {
     final box = _buttonKey.currentContext?.findRenderObject();
@@ -117,11 +203,87 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
     }
   }
 
+  /// 나갈 이미지를 [scale]배로 줄여 보인다. 찍는 것은 줄이기 전 크기다.
+  Widget _preview(double scale) {
+    final size = _shape.logicalSize;
+    return Semantics(
+      image: true,
+      label: recordShareImageLabel(widget.summary),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: SizedBox(
+          width: size.width * scale,
+          height: size.height * scale,
+          child: FittedBox(
+            child: RepaintBoundary(
+              key: _boundaryKey,
+              child: RecordShareImage(
+                summary: widget.summary,
+                shape: _shape,
+                style: _style,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 미리보기 양옆에 고르기 칸을 둔다(Figma 20절 시트 가). 칸 줄은 옆 자리의
+  /// 가운데에 오고, 옆 자리는 [AppSizes.sharePickerSideWidth]를 넘지 않아 넓은
+  /// 시트에서도 미리보기 곁에 붙는다. 폭이 모자란 화면은 미리보기를 줄여 칸 자리를
+  /// 지킨다.
+  Widget _decoratedPreview(RecordShareDecor decor) {
+    final onChanged = _busy ? null : _pickStyle;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = math.min(
+          AppSizes.sharePreviewScale,
+          (constraints.maxWidth - AppSizes.sharePickerFlameTile * 2) /
+              AppSizes.shareImageWidth,
+        );
+        final side = math.min(
+          AppSizes.sharePickerSideWidth,
+          (constraints.maxWidth - AppSizes.shareImageWidth * scale) / 2,
+        );
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: side,
+              child: Center(
+                child: _FlamePicker(
+                  selected: _style.flame,
+                  canPick: decor.canPick,
+                  onChanged: onChanged == null
+                      ? null
+                      : (f) => onChanged(_style.copyWith(flame: f)),
+                ),
+              ),
+            ),
+            _preview(scale),
+            SizedBox(
+              width: side,
+              child: Center(
+                child: _PalettePicker(
+                  selected: _style.palette,
+                  onChanged: onChanged == null
+                      ? null
+                      : (p) => onChanged(_style.copyWith(palette: p)),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
+    final decor = widget.decor;
     final title = '나의 ${summary.month.month}월 기록';
-    final size = _shape.logicalSize;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -159,28 +321,9 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
             // 모양을 바꿔도 시트 높이가 변하지 않게 자리를 고정한다.
             SizedBox(
               height: AppSizes.sharePreviewHeight,
-              child: Center(
-                child: Semantics(
-                  image: true,
-                  label: recordShareImageLabel(summary),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: SizedBox(
-                      width: size.width * AppSizes.sharePreviewScale,
-                      height: size.height * AppSizes.sharePreviewScale,
-                      child: FittedBox(
-                        child: RepaintBoundary(
-                          key: _boundaryKey,
-                          child: RecordShareImage(
-                            summary: summary,
-                            shape: _shape,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: decor == null
+                  ? Center(child: _preview(AppSizes.sharePreviewScale))
+                  : _decoratedPreview(decor),
             ),
             const SizedBox(height: AppSpacing.md),
             _ShapePicker(
@@ -305,6 +448,190 @@ class _ShapeOption extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 못 모은 불꽃이를 옅게 그리는 불투명도(Figma 291:1128 레이어 25%).
+const double _lockedFlameOpacity = 0.25;
+
+/// 고른 칸 둘레의 테. 누르는 칸 안쪽에 그린다.
+const BoxDecoration _pickedRing = BoxDecoration(
+  shape: BoxShape.circle,
+  border: Border.fromBorderSide(
+    BorderSide(color: AppColors.brandPrimary, width: AppSizes.sharePickerRing),
+  ),
+);
+
+/// 불꽃이 고르기: 오늘의 불꽃이 여섯을 도감 순서대로 세로로 놓는다. 모은 것은
+/// 밤색 원(도감 뱃지와 같은 문법), 못 모은 것은 옅은 원에 옅게 그리고 누를 수
+/// 없다. 불꽃이는 공유 이미지와 같은 크기 고정 그림이다.
+class _FlamePicker extends StatelessWidget {
+  const _FlamePicker({
+    required this.selected,
+    required this.canPick,
+    required this.onChanged,
+  });
+
+  final FlameState selected;
+  final bool Function(FlameState state) canPick;
+
+  /// null 이면 누를 수 없다(이미지를 만드는 중).
+  final ValueChanged<FlameState>? onChanged;
+
+  static final List<FlameState> _states = [
+    for (final b in FlameBadge.all)
+      if (b.group == FlameBadgeGroup.today) b.state!,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, state) in _states.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSizes.sharePickerFlameGap),
+          _FlameOption(
+            state: state,
+            selected: state == selected,
+            collected: canPick(state),
+            onTap: onChanged == null ? null : () => onChanged!(state),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _FlameOption extends StatelessWidget {
+  const _FlameOption({
+    required this.state,
+    required this.selected,
+    required this.collected,
+    required this.onTap,
+  });
+
+  final FlameState state;
+  final bool selected;
+  final bool collected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final flame = FlameMascot(
+      state: state,
+      height: AppSizes.sharePickerMascotHeight,
+      fixedBodySize: true,
+      // 못 모은 칸은 밝은 원이라 흰 소품이 보이지 않는다.
+      onLightSurface: !collected,
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: collected && onTap != null,
+      inMutuallyExclusiveGroup: true,
+      label: FlameBadge.ofState(state).name,
+      // 도감 칸과 같은 말로 왜 못 고르는지 알린다.
+      hint: collected ? null : '아직 못 모았어요',
+      child: _PickerCell(
+        size: AppSizes.sharePickerFlameTile,
+        selected: selected,
+        onTap: collected ? onTap : null,
+        child: Ink(
+          width: AppSizes.sharePickerFlameDisc,
+          height: AppSizes.sharePickerFlameDisc,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: collected
+                ? AppColors.flameNight
+                : AppColors.shareFlameLockedTile,
+          ),
+          child: Center(
+            child: collected
+                ? flame
+                : Opacity(opacity: _lockedFlameOpacity, child: flame),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 바탕색 고르기: 여섯 색 원을 세로로 놓는다. 밝은 색 원에는 옅은 테를 둘러
+/// 흰 시트와 가른다.
+class _PalettePicker extends StatelessWidget {
+  const _PalettePicker({required this.selected, required this.onChanged});
+
+  final RecordSharePalette selected;
+
+  /// null 이면 누를 수 없다(이미지를 만드는 중).
+  final ValueChanged<RecordSharePalette>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, palette) in RecordSharePalette.values.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.xs),
+          Semantics(
+            button: true,
+            selected: palette == selected,
+            enabled: onChanged != null,
+            inMutuallyExclusiveGroup: true,
+            label: '${palette.label} 바탕',
+            child: _PickerCell(
+              size: AppSizes.minTouchCompact,
+              selected: palette == selected,
+              onTap: onChanged == null ? null : () => onChanged!(palette),
+              child: Ink(
+                width: AppSizes.sharePickerSwatch,
+                height: AppSizes.sharePickerSwatch,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: palette.background,
+                  border: palette.isLight
+                      ? Border.all(color: AppColors.divider)
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 고르기 칸 하나: [size] 원 안 가운데에 [child]를 두고, 고른 칸이면 둘레에 테를
+/// 두른다. 누름 물결은 원 안에서만 퍼진다.
+class _PickerCell extends StatelessWidget {
+  const _PickerCell({
+    required this.size,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final double size;
+  final bool selected;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      foregroundDecoration: selected ? _pickedRing : null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Center(child: child),
         ),
       ),
     );

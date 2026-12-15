@@ -1,0 +1,173 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'flame_status.dart';
+import 'theme/theme.dart';
+
+/// 공유 이미지 바탕색(Figma 20절 291:902). 순서는 미리보기 시트 고르기 칸의
+/// 위→아래다. 밤(기본)은 누구나 쓰고 나머지는 구독자가 고른다.
+enum RecordSharePalette {
+  night(
+    '밤',
+    AppColors.flameNight,
+    bubble: AppColors.navyRaised,
+    onBubble: AppColors.textOnDark,
+    appName: AppColors.textOnDarkMuted,
+  ),
+  winterGreen(
+    '겨울 초록',
+    AppColors.shareWinterGreen,
+    bubble: AppColors.shareWinterGreenBubble,
+    onBubble: AppColors.textOnDark,
+    appName: AppColors.shareWinterGreenName,
+  ),
+  winterBurgundy(
+    '겨울 버건디',
+    AppColors.shareWinterBurgundy,
+    bubble: AppColors.shareWinterBurgundyBubble,
+    onBubble: AppColors.textOnDark,
+    appName: AppColors.shareWinterBurgundyName,
+  ),
+  pink(
+    '분홍',
+    AppColors.sharePink,
+    bubble: AppColors.bgSurface,
+    onBubble: AppColors.shareInkOnLight,
+    appName: AppColors.shareInkOnLight,
+    isLight: true,
+  ),
+  mint(
+    '민트',
+    AppColors.shareMint,
+    bubble: AppColors.bgSurface,
+    onBubble: AppColors.shareInkOnLight,
+    appName: AppColors.shareInkOnLight,
+    isLight: true,
+  ),
+  sky(
+    '하늘',
+    AppColors.shareSky,
+    bubble: AppColors.bgSurface,
+    onBubble: AppColors.shareInkOnLight,
+    appName: AppColors.shareInkOnLight,
+    isLight: true,
+  );
+
+  const RecordSharePalette(
+    this.label,
+    this.background, {
+    required this.bubble,
+    required this.onBubble,
+    required this.appName,
+    this.isLight = false,
+  });
+
+  /// 고르기 칸을 읽기 도구에 읽힐 때 쓰는 이름.
+  final String label;
+
+  /// 이미지 바탕.
+  final Color background;
+
+  /// 불꽃이 옆 말풍선 면과 그 글자.
+  final Color bubble;
+  final Color onBubble;
+
+  /// 맨 아래 앱 이름 줄.
+  final Color appName;
+
+  /// 밝은 바탕. 흰 소품이 보이지 않아 불꽃이 소품을 잉크로 그리고
+  /// (`FlameMascot.onLightSurface`), 고르기 칸의 색 원에 옅은 테를 두른다.
+  final bool isLight;
+}
+
+/// 공유 이미지 꾸밈: 바탕색과 불꽃이. 기본([standard])은 지금까지의 그림(밤 +
+/// 자라는 중)이다.
+@immutable
+class RecordShareStyle {
+  const RecordShareStyle({
+    this.palette = RecordSharePalette.night,
+    this.flame = FlameState.growing,
+  });
+
+  static const RecordShareStyle standard = RecordShareStyle();
+
+  final RecordSharePalette palette;
+
+  /// 오늘의 불꽃이 여섯 상태 중 하나. 공유 이미지는 크기 고정 그림
+  /// (`FlameMascot.fixedBodySize`)으로 그린다.
+  final FlameState flame;
+
+  RecordShareStyle copyWith({RecordSharePalette? palette, FlameState? flame}) =>
+      RecordShareStyle(
+        palette: palette ?? this.palette,
+        flame: flame ?? this.flame,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecordShareStyle &&
+      other.palette == palette &&
+      other.flame == flame;
+
+  @override
+  int get hashCode => Object.hash(palette, flame);
+
+  @override
+  String toString() => 'RecordShareStyle(${palette.name}, ${flame.name})';
+}
+
+/// 고른 꾸밈은 이 기기에만, 계정마다 따로 기억한다(서버에 올리지 않는다).
+@visibleForTesting
+String recordShareStylePrefKey(String uid) => 'recordShareStyle.$uid';
+
+/// 저장하는 글자: '바탕,불꽃이' 이름(예: 'pink,reached').
+@visibleForTesting
+String encodeRecordShareStyle(RecordShareStyle style) =>
+    '${style.palette.name},${style.flame.name}';
+
+/// [encodeRecordShareStyle]로 저장한 글자를 읽는다. 모르는 이름(다음 버전에서
+/// 지운 색 등)은 그 칸만 기본값으로 둔다.
+@visibleForTesting
+RecordShareStyle decodeRecordShareStyle(String? raw) {
+  if (raw == null) return RecordShareStyle.standard;
+  final parts = raw.split(',');
+  T byName<T extends Enum>(List<T> values, int i, T fallback) {
+    if (i >= parts.length) return fallback;
+    for (final v in values) {
+      if (v.name == parts[i]) return v;
+    }
+    return fallback;
+  }
+
+  return RecordShareStyle(
+    palette: byName(RecordSharePalette.values, 0, RecordSharePalette.night),
+    flame: byName(FlameState.values, 1, FlameState.growing),
+  );
+}
+
+/// [uid] 계정이 이 기기에서 마지막으로 고른 꾸밈. 없거나 읽지 못하면 기본값.
+Future<RecordShareStyle> loadRecordShareStyle(String uid) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    return decodeRecordShareStyle(
+      prefs.getString(recordShareStylePrefKey(uid)),
+    );
+  } catch (e) {
+    debugPrint('공유 꾸밈을 읽지 못함: $e');
+    return RecordShareStyle.standard;
+  }
+}
+
+/// [uid] 계정이 고른 꾸밈을 기억한다. 저장하지 못해도 공유는 막지 않는다.
+Future<void> saveRecordShareStyle(String uid, RecordShareStyle style) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      recordShareStylePrefKey(uid),
+      encodeRecordShareStyle(style),
+    );
+  } catch (e) {
+    debugPrint('공유 꾸밈을 저장하지 못함: $e');
+  }
+}
