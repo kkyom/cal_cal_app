@@ -163,7 +163,7 @@ void main() {
       _app(FlameReportScreen(report: reports['7일 미만 달']!), 1),
     );
     expect(find.bySemanticsLabel('조금만 더 모아줘'), findsOneWidget);
-    expect(_text('7일을 기록하면 찾은 것을 알려줄게요'), findsOneWidget);
+    expect(_text('7일 이상 기록하면 불꽃이가 찾은 것을 알려줘요'), findsOneWidget);
     expect(_text('지금은 5일이에요'), findsOneWidget);
     // 단백질이 모자라도 찾은 것으로 보이지 않는다.
     expect(_text('단백질이 목표보다 하루 30g 모자라요'), findsNothing);

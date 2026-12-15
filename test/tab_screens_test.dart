@@ -537,12 +537,12 @@ void main() {
           matching: find.byIcon(LucideIcons.chevronRight),
         );
         expect(chevron, findsOneWidget);
-        // 3일뿐이라 말풍선은 기존 문구다(지난달이라 '읽어 봤어').
+        // 3일뿐이라 말풍선은 기존 문구다(지난달이라 '읽어봤어').
         expect(
           find.byWidgetPredicate(
             (w) =>
                 w is Text &&
-                w.semanticsLabel == '${lastMonth.month}월 기록, 내가 읽어 봤어',
+                w.semanticsLabel == '${lastMonth.month}월 기록, 내가 읽어봤어',
           ),
           findsOneWidget,
         );

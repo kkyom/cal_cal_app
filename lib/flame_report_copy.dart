@@ -16,7 +16,7 @@ String withThousands(int n) {
 }
 
 /// 아무 규칙도 안 걸린 달의 말풍선(달 요약 카드의 기존 문구).
-String flameReportReadCopy(int month) => '$month월 기록, 내가 읽어 봤어';
+String flameReportReadCopy(int month) => '$month월 기록, 내가 읽어봤어';
 
 /// 기록한 날이 [recordSummaryReadDays]보다 적은 달의 리포트 말풍선.
 const String flameReportLowDataBubble = '조금만 더 모아줘';
@@ -54,7 +54,7 @@ List<FlameReportLine> flameReportLines(FlameReport report) {
   if (report.isLowData) {
     return [
       FlameReportLine(
-        '$recordSummaryReadDays일을 기록하면 찾은 것을 알려줄게요',
+        '$recordSummaryReadDays일 이상 기록하면 불꽃이가 찾은 것을 알려줘요',
         '지금은 ${report.current.recordedDays}일이에요',
       ),
     ];

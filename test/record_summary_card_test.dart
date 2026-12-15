@@ -146,7 +146,7 @@ void main() {
       expect(find.text('9일'), findsOneWidget);
       // 반올림한 정수에 천 단위 쉼표.
       expect(find.text('1,840 kcal'), findsOneWidget);
-      expect(find.bySemanticsLabel('11월 기록, 내가 읽어 봤어'), findsOneWidget);
+      expect(find.bySemanticsLabel('11월 기록, 내가 읽어봤어'), findsOneWidget);
       expect(find.bySemanticsLabel('기록한 날 9일'), findsOneWidget);
       expect(find.bySemanticsLabel('기록한 날 평균 1840 킬로칼로리'), findsOneWidget);
       // 말풍선 크기를 잡는 문구는 읽히지 않는다.
@@ -180,7 +180,7 @@ void main() {
           reason: name,
         );
         expect(
-          find.bySemanticsLabel(RegExp('읽어 봤어|지켜보는')),
+          find.bySemanticsLabel(RegExp('읽어봤어|지켜보는')),
           findsNothing,
           reason: name,
         );
@@ -217,7 +217,7 @@ void main() {
       expect(chevron.center.dy, moreOrLessEquals(title.center.dy, epsilon: 2));
       // 말풍선은 넘긴 코칭 첫 줄이다.
       expect(find.bySemanticsLabel('단백질 장작이 모자라'), findsOneWidget);
-      expect(find.bySemanticsLabel('11월 기록, 내가 읽어 봤어'), findsNothing);
+      expect(find.bySemanticsLabel('11월 기록, 내가 읽어봤어'), findsNothing);
       await tester.tap(find.byType(RecordSummaryCard));
       expect(opened, 1);
       expect(
@@ -326,11 +326,11 @@ void main() {
       );
       expect(
         recordSummaryBubbleCopy(_summary(month, 7), inMonth),
-        '11월 기록, 내가 읽어 봤어',
+        '11월 기록, 내가 읽어봤어',
       );
       expect(
         recordSummaryBubbleCopy(_summary(month, 30), inMonth),
-        '11월 기록, 내가 읽어 봤어',
+        '11월 기록, 내가 읽어봤어',
       );
     });
 
@@ -340,13 +340,13 @@ void main() {
       for (final days in [1, 6, 7]) {
         expect(
           recordSummaryBubbleCopy(_summary(month, days), later),
-          '11월 기록, 내가 읽어 봤어',
+          '11월 기록, 내가 읽어봤어',
         );
       }
       // 해가 달라도 달 숫자만 같다고 이번 달로 보지 않는다.
       expect(
         recordSummaryBubbleCopy(_summary(month, 2), DateTime(2027, 11, 3)),
-        '11월 기록, 내가 읽어 봤어',
+        '11월 기록, 내가 읽어봤어',
       );
     });
 

@@ -650,7 +650,7 @@ void main() {
       expect(flameReportCardBubble(r), isNull);
       final lines = flameReportLines(r);
       expect(lines.length, 1);
-      expect(lines.single.text, '7일을 기록하면 찾은 것을 알려줄게요');
+      expect(lines.single.text, '7일 이상 기록하면 불꽃이가 찾은 것을 알려줘요');
       expect(lines.single.sub, '지금은 5일이에요');
     });
 
@@ -666,7 +666,7 @@ void main() {
     test('규칙이 하나도 안 걸려도 기록에서 읽은 것을 보인다', () {
       final r = _report(_base());
       expect(r.findings, isEmpty);
-      expect(flameReportBubble(r), '11월 기록, 내가 읽어 봤어');
+      expect(flameReportBubble(r), '11월 기록, 내가 읽어봤어');
       expect(flameReportCardBubble(r), isNull);
       final lines = flameReportLines(r);
       expect(lines, isNotEmpty);
