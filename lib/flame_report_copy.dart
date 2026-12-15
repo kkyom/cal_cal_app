@@ -122,7 +122,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
     case FlameReportRule.underMany:
       return const FlameReportLine(
         '목표보다 한참 적게 먹은 날이 많아요',
-        '한 끼를 거르지 않는 것부터 해 보세요',
+        '한 끼를 거르지 않는 것부터 해보세요',
       );
     case FlameReportRule.weekendOver:
       return FlameReportLine(
@@ -135,7 +135,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
           : (macros.fat - goals.fat).round();
       return FlameReportLine(
         '지방이 목표보다 하루 ${over}g 많아요',
-        '튀긴 것 대신 구운 것을 골라 보세요',
+        '튀긴 것 대신 구운 것을 골라보세요',
       );
     case FlameReportRule.carbHigh:
       final over = goals == null || macros == null
@@ -143,7 +143,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
           : (macros.carb - goals.carb).round();
       return FlameReportLine(
         '탄수화물이 목표보다 하루 ${over}g 많아요',
-        '탄수화물 많은 음식을 조금 덜어 보세요',
+        '탄수화물 많은 음식을 조금 덜어보세요',
       );
     case FlameReportRule.oneFood:
       final top = m.foods.isEmpty ? null : m.foods.first;
@@ -151,7 +151,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
         top == null
             ? '한 음식을 자주 먹었어요'
             : '${withObjectParticle(top.name)} ${top.count}번 먹었어요',
-        '다른 음식도 섞어 보세요',
+        '다른 음식도 섞어보세요',
       );
     case FlameReportRule.nearMost:
       return const FlameReportLine('기록한 날 대부분이 목표 근처였어요', '지금처럼만 이어가면 돼요');
