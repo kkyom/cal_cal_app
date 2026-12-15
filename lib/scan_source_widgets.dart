@@ -255,11 +255,6 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
       PhotoRecordKind.nutritionLabel => '영양성분표',
       PhotoRecordKind.foodPhoto => '음식 사진',
     };
-    final guide = switch (kind) {
-      null => '무엇을 찍을지 골라주세요.',
-      PhotoRecordKind.nutritionLabel => '제품 뒷면의 영양성분표가 다 보이게 찍어주세요.',
-      PhotoRecordKind.foodPhoto => '음식이 잘 보이게 위에서 찍으면 더 정확해요.',
-    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,22 +263,13 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
           title: title,
           onBack: kind == null ? null : () => setState(() => _kind = null),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.xs),
         if (widget.quota.isExhausted)
           ScanQuotaExhaustedNotice(
             onWatchAd: widget.onWatchAd,
             onSubscribe: widget.onSubscribe,
           )
         else ...[
-          Text(
-            keepAll(guide),
-            semanticsLabel: guide,
-            style: AppTextStyles.small.copyWith(
-              color: AppColors.textSecondary,
-              height: AppLineHeight.normal,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
           ScanQuotaRow(quota: widget.quota),
           const SizedBox(height: AppSpacing.sm),
           if (kind == null) ...[
@@ -305,7 +291,9 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
             ScanSourceOption(
               icon: LucideIcons.camera,
               label: '사진 촬영',
-              description: isLabel ? '지금 성분표를 찍어요' : '지금 음식을 찍어요',
+              // 안내 줄을 따로 두지 않고 여기서 찍는 요령을 알린다. 그래야 두 단계의
+              // 시트 높이가 같아 넘어갈 때 시트가 출렁이지 않는다.
+              description: isLabel ? '표가 다 보이게 찍어주세요' : '음식이 잘 보이게 위에서 찍어주세요',
               onTap: () => _pick(ImageSource.camera),
             ),
             const SizedBox(height: AppSpacing.xs),

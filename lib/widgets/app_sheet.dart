@@ -29,8 +29,11 @@ class AppSheetHeader extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
+        const SizedBox(height: AppSpacing.xs),
+        // 뒤로 꺾쇠(탭 영역 48)가 있든 없든 제목이 같은 자리에 오도록 줄 높이를 고정한다.
+        SizedBox(
+          height: AppSizes.minTouch,
+          child: Row(
           children: [
             if (onBack != null)
               // 꺾쇠 그림이 제목 왼쪽 선에 맞도록 탭 영역(48)의 남는 폭만큼 당긴다.
@@ -58,6 +61,8 @@ class AppSheetHeader extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.headline.copyWith(
                     color: AppColors.textStrong,
                     fontWeight: AppFontWeight.bold,
@@ -66,6 +71,7 @@ class AppSheetHeader extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ],
     );

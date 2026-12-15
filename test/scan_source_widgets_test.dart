@@ -113,7 +113,7 @@ void main() {
 
       await tester.tap(find.text('영양성분표'));
       await tester.pumpAndSettle();
-      expect(find.text('지금 성분표를 찍어요'), findsOneWidget);
+      expect(find.text('표가 다 보이게 찍어주세요'), findsOneWidget);
       expect(find.text('찍어 둔 사진에서 골라요'), findsOneWidget);
 
       await tester.tap(find.text('앨범에서 선택'));
@@ -136,7 +136,7 @@ void main() {
 
       await tester.tap(find.text('음식 사진'));
       await tester.pumpAndSettle();
-      expect(find.text('지금 음식을 찍어요'), findsOneWidget);
+      expect(find.text('음식이 잘 보이게 위에서 찍어주세요'), findsOneWidget);
 
       await tester.tap(find.text('사진 촬영'));
       await tester.pumpAndSettle();
