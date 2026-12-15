@@ -50,7 +50,7 @@ void main() async {
         kDebugMode ? AppleDebugProvider() : AppleAppAttestProvider(),
   );
   // 앱을 지웠다 다시 깐 기기에서 되살아난 게스트를 웰컴 화면 전에 버린다.
-  // 서버 함수가 App Check 토큰을 요구하므로 App Check 를 켠 뒤에 부른다.
+  // 서버 함수 호출에 App Check 토큰이 함께 가도록 App Check 를 켠 뒤에 부른다.
   await discardGuestRestoredAfterReinstall();
   KakaoSdk.init(nativeAppKey: _kakaoNativeAppKey);
   // await MobileAds.instance.initialize(); // 광고 비활성화
