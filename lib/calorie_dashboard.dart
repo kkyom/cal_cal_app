@@ -42,26 +42,26 @@ const double _proteinKcal = 4;
 const double _fatKcal = 9;
 
 // --- 대시보드용 매크로 집계 모델 ---
+/// [intakeKcal]은 음식별 kcal 합([MealEntry.kcal])이다. 탄단지로 다시 셈하지
+/// 않아야 식사 목록·불꽃이 상태·캘린더 달성 판정과 같은 숫자가 보인다(검색은
+/// 식품 DB 열량, 사진은 추정 열량이라 탄단지 환산과 다를 수 있다).
 class MacroData {
   final double carb;
   final double protein;
   final double fat;
+  final double intakeKcal;
   final int totalKcal;
 
   const MacroData({
     required this.carb,
     required this.protein,
     required this.fat,
+    required this.intakeKcal,
     required this.totalKcal,
   });
 
-  double get intakeKcal =>
-      carb * _carbKcal + protein * _proteinKcal + fat * _fatKcal;
-
   double get remainKcal =>
       (totalKcal - intakeKcal).clamp(0.0, totalKcal.toDouble());
-
-  bool get isOverGoal => intakeKcal > totalKcal;
 
   double get overKcal => (intakeKcal - totalKcal).clamp(0.0, double.infinity);
 }
@@ -807,8 +807,8 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     );
   }
 
-  /// 확정 대시보드 카드. 불꽃이 상태는 음식별 kcal 합(식사 목록·캘린더 달성
-  /// 판정과 같은 기준)으로 고르고, 큰 숫자는 지금처럼 탄단지로 계산한 값을 둔다.
+  /// 확정 대시보드 카드. 불꽃이 상태와 큰 숫자 모두 음식별 kcal 합
+  /// ([MacroData.intakeKcal], 식사 목록·캘린더 달성 판정과 같은 기준)이다.
   /// 위의 주간 줄과 함께 기록 직후 연출([RecordRevealHost])로 감싼다.
   Widget _buildFlameCard(
     MacroData data,
@@ -817,7 +817,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     double fat,
   ) {
     final goal = _totalKcal.toDouble();
-    final intakeByFood = _meals.fold<double>(0, (sum, m) => sum + m.kcal);
     final yesterday = DateTime(
       _selectedDate.year,
       _selectedDate.month,
@@ -826,7 +825,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     final hasRecord = _meals.any((m) => m.foods.isNotEmpty);
     final state = flameStateFor(
       hasRecord: hasRecord,
-      intakeKcal: intakeByFood,
+      intakeKcal: data.intakeKcal,
       goalKcal: goal,
       yesterdayHasRecord: FirestoreService.hasRecordForDate(yesterday),
     );
@@ -923,6 +922,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       carb: totalCarb,
       protein: totalProtein,
       fat: totalFat,
+      intakeKcal: _meals.fold<double>(0, (sum, m) => sum + m.kcal),
       totalKcal: _totalKcal,
     );
     // 안내 배너는 한 번에 하나만: 사진 AI 배너가 끝난 뒤에 백업 배너를 보여준다.
