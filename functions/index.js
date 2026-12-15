@@ -960,8 +960,9 @@ exports.deleteAccount = functions
     const userRef = db.collection("users").doc(uid);
 
     try {
-      const [mealsSnap, userSnap] = await Promise.all([
+      const [mealsSnap, dataSnap, userSnap] = await Promise.all([
         userRef.collection("meals").get(),
+        userRef.collection("data").get(),
         userRef.get(),
       ]);
       const userData = userSnap.data();
@@ -977,7 +978,7 @@ exports.deleteAccount = functions
         ops = 0;
       };
 
-      for (const doc of mealsSnap.docs) {
+      for (const doc of [...mealsSnap.docs, ...dataSnap.docs]) {
         batch.delete(doc.ref);
         ops += 1;
         await commitIfNeeded();
