@@ -28,6 +28,8 @@ List<Map<String, Object?>> _captureWrites({Object? failWith}) {
   return written;
 }
 
+/// 문의 아이콘은 검색 결과가 떠 있을 때만 보이므로, 정해 둔 결과를 내는 검색
+/// 함수로 '바나나'를 검색해 둔다.
 Future<void> _pumpSearch(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 3;
@@ -35,9 +37,19 @@ Future<void> _pumpSearch(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
-      home: const FoodSearchScreen(mealName: '아침'),
+      home: FoodSearchScreen(
+        mealName: '아침',
+        search: (q) async => (
+          items: [_item('바나나맛우유', brand: '빙그레'), _item('바나나')],
+          error: null,
+        ),
+      ),
     ),
   );
+  await tester.pump();
+  await tester.enterText(find.byType(TextField).first, '바나나');
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
   await tester.pump();
 }
 
@@ -175,7 +187,8 @@ void main() {
 
       expect(written.single['category'], '찾는 음식이 없어요');
       expect(written.single['note'], '곤약젤리');
-      expect(written.single['results'], isEmpty);
+      expect(written.single['query'], '바나나');
+      expect(written.single['results'], ['빙그레 바나나맛우유', '바나나']);
       expect(written.single['appVersion'], '2.0.0 (30)');
       expect(written.single.keys, isNot(contains('uid')));
       expect(find.byType(BottomSheet), findsNothing);
@@ -228,7 +241,7 @@ void main() {
         expect(find.text(category), findsOneWidget);
         expect(category.length, lessThanOrEqualTo(SearchFeedback.maxCategoryLength));
       }
-      expect(find.text(keepAll('검색어를 함께 보내요')), findsOneWidget);
+      expect(find.text(keepAll('검색어와 보인 결과 2개를 함께 보내요')), findsOneWidget);
       expect(find.text('0/${SearchFeedback.maxNoteLength}'), findsOneWidget);
     });
   });

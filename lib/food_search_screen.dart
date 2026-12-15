@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode;
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
@@ -31,7 +32,7 @@ const Duration _kSearchDebounce = Duration(milliseconds: 500);
 const String _kFirebaseFunctionsRegion = 'asia-northeast3';
 
 const String _kSearchUserError =
-    '식품 정보를 불러오지 못했어요.\n잠시 후 다시 시도해 주세요.';
+    '식품 정보를 불러오지 못했어요.\n잠시 후 다시 시도해주세요.';
 
 typedef OnFoodRecordAdd = void Function(FoodRecord food, {bool clearSearch});
 
@@ -259,15 +260,58 @@ FirebaseFunctions _firebaseFunctionsForSearch() {
   return FirebaseFunctions.instanceFor(region: r);
 }
 
+
+/// 검색어 하나로 식품을 찾는다. 실패는 던지지 않고 사용자 문구([String] error)로
+/// 돌려준다.
+typedef FoodSearchRequest = Future<({List<FoodItem> items, String? error})>
+    Function(String query);
+
+Future<({List<FoodItem> items, String? error})> _searchRemote(
+  String q,
+) async {
+  try {
+    // 깨우기가 아직 진행 중이면 끝난 뒤에 보낸다. 지금 보내면 준비 안 된
+    // 다른 인스턴스로 가서 더 오래 걸린다.
+    await FoodSearchWarmup.whenSettled();
+    final fn = _firebaseFunctionsForSearch();
+    final callable = fn.httpsCallable(
+      'searchFood',
+      options: HttpsCallableOptions(timeout: const Duration(seconds: 45)),
+    );
+    final res = await callable.call({'query': q, 'searchQuery': q});
+    return _parseSearchFoodPayload(res.data, q);
+  } on FirebaseFunctionsException catch (e) {
+    return (
+      items: const <FoodItem>[],
+      error: _searchErrorForUser(
+        '[${e.code}] ${e.message ?? '검색 중 오류가 발생했습니다.'}',
+      ),
+    );
+  } catch (e, st) {
+    return (
+      items: const <FoodItem>[],
+      error: _searchErrorForUser('검색 중 오류가 발생했습니다. $e\n$st'),
+    );
+  }
+}
+
+/// 검색 결과 카드·담은 음식 카드의 영양 줄. "77 kcal · 탄 20g · 단 1g · 지 0g".
+String _macroLine(double carb, double protein, double fat) =>
+    '탄 ${_fmt(carb)}g · 단 ${_fmt(protein)}g · 지 ${_fmt(fat)}g';
+
 // --- 음식 검색 화면 ---
 class FoodSearchScreen extends StatefulWidget {
   final String mealName;
   final List<FoodRecord> initialFoods;
 
+  /// 테스트에서 Cloud Function 대신 쓸 검색 함수. null 이면 `searchFood`.
+  final FoodSearchRequest? search;
+
   const FoodSearchScreen({
     super.key,
     required this.mealName,
     this.initialFoods = const [],
+    @visibleForTesting this.search,
   });
 
   @override
@@ -286,8 +330,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
   late final List<FoodRecord> _recordedFoods;
 
-  /// 지금 떠 있는 검색 결과와 그 검색어. 문의에 같이 보내려고 붙들어 둔다.
-  /// 화면을 다시 그릴 일이 아니라 setState 없이 바꾼다.
+  /// 지금 떠 있는 검색 결과와 그 검색어. 문의에 같이 보내고, 앱바의 문의
+  /// 아이콘을 결과가 있을 때만 보이는 데 쓴다.
   ({String query, List<FoodItem> items})? _shownResults;
 
   /// 이 화면에서 새로 추가한 음식 → 추가 경로(`AnalyticsService.logMethod*`).
@@ -295,9 +339,20 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   /// 같은 내용의 음식도 따로 세야 하므로 identity 맵을 쓴다.
   final Map<FoodRecord, String> _addMethods = Map.identity();
 
-  Future<void> _openDirectMemo() async {
-    final record = await showDirectRecordSheet(context);
+  /// 지금 검색어로 떠 있는 결과. 검색어를 지웠거나 바꾼 뒤(새 검색 중)라면 빈
+  /// 목록이다.
+  List<FoodItem> get _currentResults {
+    final query = _searchCtrl.text.trim();
+    final shown = _shownResults;
+    if (query.isEmpty || shown == null || shown.query != query) {
+      return const <FoodItem>[];
+    }
+    return shown.items;
+  }
 
+  Future<void> _openDirectMemo() async {
+    _searchFocus.unfocus();
+    final record = await showDirectRecordSheet(context);
     if (!mounted) return;
     if (record != null) {
       _addFood(record, method: AnalyticsService.logMethodManual);
@@ -306,18 +361,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
   /// 검색 결과가 이상할 때 남기는 문의. 유형+메모를 받아 검색어·떠 있던 결과와
   /// 함께 서버에 남긴다([SearchFeedbackService]). 메일 앱은 열지 않는다.
-  Future<void> _openSearchFeedbackSheet() async {
+  Future<void> _openSearchFeedbackSheet({String? initialCategory}) async {
+    _searchFocus.unfocus();
     final query = _searchCtrl.text.trim();
-    final shown = _shownResults;
-    // 검색어를 지웠거나 바꾼 뒤라면 떠 있던 결과는 이 문의와 상관없다.
-    final shownResults =
-        (query.isNotEmpty && shown != null && shown.query == query)
-            ? shown.items
-            : const <FoodItem>[];
+    final shownResults = _currentResults;
     final toaster = AppToaster.of(context);
     final sent = await showSearchFeedbackSheet(
       context,
       shownResultCount: shownResults.length,
+      initialCategory: initialCategory,
       onSend: (category, note) => SearchFeedbackService.submit(
         SearchFeedback(
           category: category,
@@ -523,271 +575,237 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     super.dispose();
   }
 
+  /// 앱바 오른쪽 문의 아이콘. 결과가 떠 있을 때만 보이고, 없을 때도 자리(48)는
+  /// 남겨 제목이 가운데에서 밀리지 않게 한다.
+  Widget _feedbackAction() {
+    if (_currentResults.isEmpty) {
+      return const SizedBox(width: AppSizes.minTouch);
+    }
+    return IconButton(
+      onPressed: _openSearchFeedbackSheet,
+      icon: const Icon(LucideIcons.messageCircleQuestion),
+      iconSize: AppSizes.iconNav,
+      color: AppColors.textSecondary,
+      tooltip: '검색 결과가 이상하면 알려주세요',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool hasFoods = _recordedFoods.isNotEmpty;
     final bool showRecordedList = hasFoods && !_hasQuery && !_isSearchFocused;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       // 검색창 포커스 시에도 하단 '기록 완료' 버튼이 제자리에 남도록 한다.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios,
-            color: Colors.black87,
-            size: 20,
-          ),
+          icon: const Icon(LucideIcons.chevronLeft),
+          iconSize: AppSizes.iconNav,
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: _discardAndLeave,
         ),
-        title: Text(
-          widget.mealName,
-        ),
+        title: Text(widget.mealName),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.error_outline,
-              color: Colors.black26,
-              size: 20,
-            ),
-            tooltip: '검색 결과가 이상하면 알려주세요',
-            onPressed: _openSearchFeedbackSheet,
-          ),
-        ],
+        actions: [_feedbackAction()],
       ),
       body: PopScope(
         canPop: _canLeaveFreely,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _discardAndLeave();
         },
-        child: Stack(
-          children: [
-            ResponsiveContent(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 검색바 + 액션 버튼
-                  Container(
-                    color: AppColors.bgApp,
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ResponsiveContent(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 검색창 + 기록 방법 알약
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.xs,
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SearchField(
+                      controller: _searchCtrl,
+                      focusNode: _searchFocus,
+                      hasQuery: _hasQuery,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      alignment: WrapAlignment.end,
                       children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            border: Border.all(color: AppColors.borderDefault),
-                          ),
-                          child: TextField(
-                            controller: _searchCtrl,
-                            focusNode: _searchFocus,
-                            textInputAction: TextInputAction.search,
-                            style: const TextStyle(
-                              fontSize: AppFontSize.body,
-                              color: Colors.black87,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '음식명을 검색하세요',
-                              hintStyle: const TextStyle(
-                                color: Colors.black38,
-                                fontSize: AppFontSize.body,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.search,
-                                color: Colors.black45,
-                                size: 22,
-                              ),
-                              suffixIcon: _hasQuery
-                                  ? IconButton(
-                                      icon: const Icon(
-                                        Icons.clear,
-                                        color: Colors.black38,
-                                        size: 20,
-                                      ),
-                                      onPressed: () => _searchCtrl.clear(),
-                                    )
-                                  : null,
-                              border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                            ),
-                          ),
+                        TextButton(
+                          onPressed: _openMyDiet,
+                          style: AppButtonStyles.pillTonal,
+                          child: const Text('마이 식단'),
                         ),
-
-                        const SizedBox(height: 10),
-
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            _MyDietButton(onPressed: _openMyDiet),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              alignment: WrapAlignment.end,
-                              children: [
-                                _SearchActionButton(
-                                  label: '이미지로 기록',
-                                  onPressed: _openNutritionLabelScan,
-                                ),
-                                _SearchActionButton(
-                                  label: '직접 기록',
-                                  onPressed: _openDirectMemo,
-                                ),
-                              ],
-                            ),
-                          ],
+                        TextButton(
+                          onPressed: _openNutritionLabelScan,
+                          style: AppButtonStyles.pillTonal,
+                          child: const Text('성분표 촬영'),
+                        ),
+                        TextButton(
+                          onPressed: _openDirectMemo,
+                          style: AppButtonStyles.pillTonal,
+                          child: const Text('직접 기록'),
                         ),
                       ],
                     ),
-                  ),
+                  ],
+                ),
+              ),
 
-                  // 영양 요약 (기록된 음식이 있을 때만; 목록과 동시에 표시)
-                  if (showRecordedList)
-                    _NutritionSummary(
-                      totalKcal: _totalKcal,
-                      carbPercent: _macroPercent(_carbKcal),
-                      proteinPercent: _macroPercent(_proteinKcal),
-                      fatPercent: _macroPercent(_fatKcal),
-                    ),
-
-                  // 검색 결과 / 기록 목록 / 빈 상태
-                  Expanded(
-                    child: _hasQuery
-                        ? _SearchResults(
-                            query: _searchCtrl.text,
-                            onAdd: _addFood,
-                            onResults: (query, items) => _shownResults =
-                                (query: query, items: items),
-                          )
-                        : showRecordedList
+              // 검색 결과 / 기록 목록 / 빈 상태
+              Expanded(
+                child: _hasQuery
+                    ? _RemoteSearchResults(
+                        query: _searchCtrl.text,
+                        search: widget.search ?? _searchRemote,
+                        onAdd: _addFood,
+                        onResults: (query, items) => setState(
+                          () => _shownResults = (query: query, items: items),
+                        ),
+                        onDirectRecord: _openDirectMemo,
+                        onReportMissing: () => _openSearchFeedbackSheet(
+                          initialCategory: SearchFeedbackCategory.missing,
+                        ),
+                      )
+                    : showRecordedList
                         ? _RecordedFoodList(
                             foods: _recordedFoods,
+                            summary: _NutritionSummary(
+                              totalKcal: _totalKcal,
+                              carbPercent: _macroPercent(_carbKcal),
+                              proteinPercent: _macroPercent(_proteinKcal),
+                              fatPercent: _macroPercent(_fatKcal),
+                            ),
                             onDelete: _removeFood,
                             onTapFood: _openRecordedFoodDetail,
                           )
                         : const _EmptyState(),
-                  ),
+              ),
 
-                  const SizedBox(height: 8),
-                  // Center(child: AdBannerWidget(adUnitId: AdUnitIds.foodSearch)), // 광고 비활성화
-                  const SizedBox(height: 8),
+              // Center(child: AdBannerWidget(adUnitId: AdUnitIds.foodSearch)), // 광고 비활성화
 
-                  // 기록 완료 버튼 (검색 결과 목록이 아닐 때만 표시)
-                  if (!_hasQuery)
-                    SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            20, 12, 20, _buttonBottomGap),
-                        // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: AppSizes.primaryButtonHeight,
-                          child: ElevatedButton(
-                            onPressed: _completeAndLeave,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.black,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppRadius.pill),
-                              ),
-                              padding: EdgeInsets.zero,
-                            ),
-                            child: const Text(
-                              '기록 완료',
-                              style: TextStyle(
-                                fontSize: AppFontSize.body,
-                                fontWeight: AppFontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
+              // 기록 완료 버튼 (검색 결과 목록이 아닐 때만 표시)
+              if (!_hasQuery)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenHorizontal,
+                      AppSpacing.sm,
+                      AppSpacing.screenHorizontal,
+                      _buttonBottomGap,
+                    ),
+                    // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
+                    child: SizedBox(
+                      height: AppSizes.primaryButtonHeight,
+                      child: FilledButton(
+                        onPressed: _completeAndLeave,
+                        style: AppButtonStyles.primaryCta,
+                        child: const Text('기록 완료'),
                       ),
                     ),
-                ],
-              ),
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 검색 화면 상단 액션 칩 (직접 기록 / 바코드 인식 / 이미지로 기록).
-class _SearchActionButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onPressed;
-
-  const _SearchActionButton({
-    required this.label,
-    required this.onPressed,
+/// 검색창: 높이 48 알약, 흰 면 + 옅은 테두리, 왼쪽 돋보기, 글자가 있으면 지우기.
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.hasQuery,
   });
 
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool hasQuery;
+
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.accentBlue,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+    return Container(
+      constraints: const BoxConstraints(minHeight: AppSizes.searchFieldHeight),
+      padding: const EdgeInsets.only(left: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: AppColors.divider),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: AppFontSize.small,
-          fontWeight: AppFontWeight.semibold,
-        ),
+      child: Row(
+        children: [
+          const Icon(
+            LucideIcons.search,
+            size: AppSizes.iconMd,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              textInputAction: TextInputAction.search,
+              cursorColor: AppColors.brandPrimary,
+              style: AppTextStyles.body.copyWith(color: AppColors.textStrong),
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText: '음식명을 검색하세요',
+                hintStyle: AppTextStyles.body.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+          ),
+          if (hasQuery)
+            IconButton(
+              onPressed: controller.clear,
+              icon: const Icon(LucideIcons.x),
+              iconSize: AppSizes.iconSm,
+              color: AppColors.textSecondary,
+              tooltip: '검색어 지우기',
+            )
+          else
+            const SizedBox(width: AppSpacing.md),
+        ],
       ),
     );
   }
 }
 
-/// 검색 화면 상단의 "마이 식단"(즐겨찾는 음식) 진입 버튼.
-class _MyDietButton extends StatelessWidget {
-  final VoidCallback onPressed;
+/// 흰 카드(모서리 16, 그림자 없음). 누를 수 있으면 [onTap].
+class _WhiteCard extends StatelessWidget {
+  const _WhiteCard({required this.child, this.onTap, this.padding});
 
-  const _MyDietButton({required this.onPressed});
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: const Icon(
-        Icons.star_border_rounded,
-        size: 18,
-        color: AppColors.accentStar,
-      ),
-      label: const Text(
-        '마이 식단',
-        style: TextStyle(
-          fontSize: AppFontSize.small,
-          fontWeight: AppFontWeight.semibold,
-          color: Colors.black87,
+    final radius = BorderRadius.circular(AppRadius.lg);
+    return Material(
+      color: AppColors.bgSurface,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: padding ?? const EdgeInsets.all(AppSpacing.md),
+          child: child,
         ),
-      ),
-      style: OutlinedButton.styleFrom(
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: AppColors.borderDefault),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
       ),
     );
   }
@@ -797,11 +815,7 @@ class _MyDietButton extends StatelessWidget {
 class _FavoriteStarButton extends StatefulWidget {
   final FoodItem food;
 
-  /// 삭제(−) 아이콘 등 옆에 붙을 때 아이콘을 조금 작게 그린다. 탭 영역은
-  /// 그대로 48 이다.
-  final bool compact;
-
-  const _FavoriteStarButton({required this.food, this.compact = false});
+  const _FavoriteStarButton({required this.food});
 
   @override
   State<_FavoriteStarButton> createState() => _FavoriteStarButtonState();
@@ -843,19 +857,18 @@ class _FavoriteStarButtonState extends State<_FavoriteStarButton> {
 
   @override
   Widget build(BuildContext context) {
+    // 채운 별(저장됨)이 있어야 해서 Lucide(선만 있음) 대신 Material 별을 쓴다.
     return IconButton(
       onPressed: _toggle,
-      icon: Icon(
-        _saved ? Icons.star_rounded : Icons.star_border_rounded,
-        color: AppColors.accentStar,
-        size: widget.compact ? 20 : 22,
-      ),
+      icon: Icon(_saved ? Icons.star_rounded : Icons.star_border_rounded),
+      iconSize: AppSizes.iconMd,
+      color: AppColors.accentStar,
       tooltip: _saved ? '마이 식단에서 삭제' : '마이 식단에 저장',
     );
   }
 }
 
-// --- 영양성분 요약 섹션 ---
+// --- 영양성분 요약 카드 ---
 class _NutritionSummary extends StatelessWidget {
   final double totalKcal;
   final double carbPercent;
@@ -871,33 +884,30 @@ class _NutritionSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+    return _WhiteCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '총 ${totalKcal.toStringAsFixed(0)}kcal',
-            style: const TextStyle(
-              fontSize: AppFontSize.body,
+            '총 ${totalKcal.toStringAsFixed(0)} kcal',
+            style: AppTextStyles.title.copyWith(
+              color: AppColors.textStrong,
               fontWeight: AppFontWeight.bold,
-              color: Colors.black87,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           _MacroBar(
             label: '탄수화물',
             percent: carbPercent,
             color: AppColors.macroCarbOnLight,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           _MacroBar(
             label: '단백질',
             percent: proteinPercent,
             color: AppColors.macroProteinOnLight,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           _MacroBar(
             label: '지방',
             percent: fatPercent,
@@ -924,58 +934,54 @@ class _MacroBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double ratio = (percent / 100).clamp(0.0, 1.0);
+    final labelStyle = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+    );
+    final radius = BorderRadius.circular(AppRadius.pill);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(label, style: labelStyle),
+              Text('${percent.toStringAsFixed(0)}%', style: labelStyle),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Container(
+            height: AppSizes.macroBarHeight,
+            decoration: BoxDecoration(
+              color: AppColors.barTrackLight,
+              borderRadius: radius,
             ),
-            Text(
-              '${percent.toStringAsFixed(0)}%',
-              style: const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Stack(
-          children: [
-            Container(
-              height: 14,
-              decoration: BoxDecoration(
-                color: AppColors.borderSubtle,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-            ),
-            FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
               widthFactor: ratio,
-              child: Container(
-                height: 14,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color, borderRadius: radius),
               ),
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-// --- 기록된 음식 목록 ---
+// --- 담은 음식 목록 (요약 카드 + 음식 카드) ---
 class _RecordedFoodList extends StatelessWidget {
   final List<FoodRecord> foods;
+  final Widget summary;
   final ValueChanged<int> onDelete;
   final ValueChanged<int> onTapFood;
 
   const _RecordedFoodList({
     required this.foods,
+    required this.summary,
     required this.onDelete,
     required this.onTapFood,
   });
@@ -983,67 +989,50 @@ class _RecordedFoodList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: foods.length,
-      separatorBuilder: (_, i) => const SizedBox(height: 8),
-      itemBuilder: (_, index) {
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenHorizontal,
+        0,
+        AppSpacing.screenHorizontal,
+        AppSpacing.sm,
+      ),
+      itemCount: foods.length + 1,
+      separatorBuilder: (_, i) => const SizedBox(height: AppSpacing.xs),
+      itemBuilder: (_, i) {
+        if (i == 0) return summary;
+        final index = i - 1;
         final food = foods[index];
         final unit =
             (food.sourceFoodItemJson?['servingUnit'] as String?) ?? 'g';
         final amount = food.sourceLoggedAmount;
-        final amountPrefix =
-            amount != null && amount > 0 ? '${_fmt(amount)}$unit · ' : '';
-        final nutritionLine =
-            '$amountPrefix${food.kcal.toStringAsFixed(0)} kcal  탄 ${food.carb.toStringAsFixed(0)}g  단 ${food.protein.toStringAsFixed(0)}g  지 ${food.fat.toStringAsFixed(0)}g';
-        return Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-          decoration: BoxDecoration(
-            color: AppColors.bgSubtle,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.borderSubtle),
+        final kcal = '${food.kcal.toStringAsFixed(0)} kcal';
+        final amountLine = amount != null && amount > 0
+            ? '${_fmt(amount)}$unit · $kcal'
+            : kcal;
+        return _WhiteCard(
+          onTap: () => onTapFood(index),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.xxs,
+            AppSpacing.sm,
           ),
           child: Row(
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: () => onTapFood(index),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          food.name,
-                          style: const TextStyle(
-                            fontSize: AppFontSize.body,
-                            fontWeight: AppFontWeight.semibold,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        Text(
-                          nutritionLine,
-                          style: const TextStyle(
-                            fontSize: AppFontSize.caption,
-                            color: Colors.black38,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                child: _FoodLines(
+                  name: food.name,
+                  lines: [amountLine],
+                  macroLine: _macroLine(food.carb, food.protein, food.fat),
                 ),
               ),
               _FavoriteStarButton(
                 food: FoodItem.fromFoodRecordAtLoggedAmount(food),
-                compact: true,
               ),
               IconButton(
                 onPressed: () => onDelete(index),
-                icon: const Icon(
-                  Icons.remove_circle_outline,
-                  color: Colors.redAccent,
-                  size: 20,
-                ),
+                icon: const Icon(LucideIcons.trash2),
+                iconSize: AppSizes.iconMd,
+                color: AppColors.textDanger,
                 tooltip: '삭제',
               ),
             ],
@@ -1054,53 +1043,98 @@ class _RecordedFoodList extends StatelessWidget {
   }
 }
 
-// --- 빈 상태 위젯 ---
+/// 음식 카드의 글자 묶음: (브랜드 작게) / 이름 굵게 / 보조 줄 / 탄단지 줄.
+class _FoodLines extends StatelessWidget {
+  const _FoodLines({
+    required this.name,
+    required this.lines,
+    required this.macroLine,
+    this.brand = '',
+  });
+
+  final String brand;
+  final String name;
+  final List<String> lines;
+  final String macroLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (brand.isNotEmpty)
+          Text(
+            brand,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.caption.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        Text(
+          name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.body.copyWith(
+            color: AppColors.textStrong,
+            fontWeight: AppFontWeight.bold,
+          ),
+        ),
+        for (final line in lines)
+          Text(
+            line,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: secondary,
+          ),
+        Text(
+          macroLine,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.caption.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// --- 검색 전 안내 ---
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.search, size: 56, color: AppColors.iconEmptyState),
-          SizedBox(height: 14),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              '찾고있는 음식명을 검색해보세요!',
+    const message = '찾고 있는 음식명을 검색해보세요';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenHorizontal,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              LucideIcons.search,
+              size: AppSizes.emptyStateIcon,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              keepAll(message),
+              semanticsLabel: message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textPlaceholder,
-                fontSize: AppFontSize.body,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    );
-  }
-}
-
-// --- 검색 결과 위젯 ---
-class _SearchResults extends StatelessWidget {
-  final String query;
-  final OnFoodRecordAdd onAdd;
-  final _OnSearchResults onResults;
-
-  const _SearchResults({
-    required this.query,
-    required this.onAdd,
-    required this.onResults,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _RemoteSearchResults(
-      query: query,
-      onAdd: onAdd,
-      onResults: onResults,
     );
   }
 }
@@ -1108,15 +1142,22 @@ class _SearchResults extends StatelessWidget {
 /// 검색이 끝나 결과가 바뀔 때 알린다([query]는 앞뒤 공백을 뗀 검색어).
 typedef _OnSearchResults = void Function(String query, List<FoodItem> items);
 
+// --- 검색 결과 ---
 class _RemoteSearchResults extends StatefulWidget {
   final String query;
+  final FoodSearchRequest search;
   final OnFoodRecordAdd onAdd;
   final _OnSearchResults onResults;
+  final VoidCallback onDirectRecord;
+  final VoidCallback onReportMissing;
 
   const _RemoteSearchResults({
     required this.query,
+    required this.search,
     required this.onAdd,
     required this.onResults,
+    required this.onDirectRecord,
+    required this.onReportMissing,
   });
 
   @override
@@ -1128,6 +1169,9 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
   bool _loading = false;
   String? _error;
   List<FoodItem> _results = const [];
+
+  /// 지금 떠 있는 [_results]·[_error]의 검색어.
+  String _resultQuery = '';
 
   @override
   void initState() {
@@ -1164,6 +1208,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
         _loading = false;
         _error = null;
         _results = const [];
+        _resultQuery = q;
       });
       return;
     }
@@ -1173,69 +1218,53 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       _error = null;
     });
 
-    try {
-      // 깨우기가 아직 진행 중이면 끝난 뒤에 보낸다. 지금 보내면 준비 안 된
-      // 다른 인스턴스로 가서 더 오래 걸린다.
-      await FoodSearchWarmup.whenSettled();
-      if (!mounted) return;
-      final fn = _firebaseFunctionsForSearch();
-      final callable = fn.httpsCallable(
-        'searchFood',
-        options: HttpsCallableOptions(timeout: const Duration(seconds: 45)),
-      );
-      final res = await callable.call({'query': q, 'searchQuery': q});
-      final parsed = _parseSearchFoodPayload(res.data, q);
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _results = parsed.items;
-        _error = parsed.error;
-      });
-      widget.onResults(q, parsed.items);
-    } on FirebaseFunctionsException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _results = const [];
-        _error = _searchErrorForUser(
-          '[${e.code}] ${e.message ?? '검색 중 오류가 발생했습니다.'}',
-        );
-      });
-    } catch (e, st) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _results = const [];
-        _error = _searchErrorForUser('검색 중 오류가 발생했습니다. $e\n$st');
-      });
-    }
+    final parsed = await widget.search(q);
+    // 그사이 검색어가 바뀌었으면 늦게 온 결과는 버린다(새 검색이 이어 온다).
+    if (!mounted || q != widget.query.trim()) return;
+    setState(() {
+      _loading = false;
+      _results = parsed.items;
+      _error = parsed.error;
+      _resultQuery = q;
+    });
+    if (parsed.error == null) widget.onResults(q, parsed.items);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (_loading) return const _SearchSkeleton();
 
-    if (_error != null) {
+    if (_error case final error?) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _error!,
+                keepAll(error),
+                semanticsLabel: error,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                  height: AppLineHeight.relaxed,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               Wrap(
                 alignment: WrapAlignment.center,
                 children: [
                   TextButton.icon(
                     onPressed: () => _fetch(widget.query.trim()),
-                    icon: const Icon(Icons.refresh, size: 18),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.brandPrimary,
+                    ),
+                    icon: const Icon(
+                      LucideIcons.rotateCw,
+                      size: AppSizes.iconSm,
+                    ),
                     label: const Text('다시 시도'),
                   ),
                   const SupportReportButton(contextLabel: '음식 검색'),
@@ -1247,9 +1276,14 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       );
     }
 
+    // 디바운스를 기다리는 동안(첫 검색 전)에는 아무것도 띄우지 않는다.
+    if (_resultQuery.isEmpty) return const SizedBox.shrink();
+
     if (_results.isEmpty) {
-      return const Center(
-        child: Text('검색 결과가 없어요', style: TextStyle(color: Colors.black45)),
+      return _NoResults(
+        query: _resultQuery,
+        onDirectRecord: widget.onDirectRecord,
+        onReportMissing: widget.onReportMissing,
       );
     }
 
@@ -1267,113 +1301,193 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       // 시작한 짧은 스크롤로는 키보드가 내려가지 않았다.
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
+        AppSpacing.screenHorizontal,
+        0,
+        AppSpacing.screenHorizontal,
         AppSpacing.sm + bottomInset,
       ),
       itemCount: _results.length,
-      separatorBuilder: (_, index) => const SizedBox(height: 8),
+      separatorBuilder: (_, index) => const SizedBox(height: AppSpacing.xs),
       itemBuilder: (ctx, index) {
         final item = _results[index];
-        final n = _fmt;
-        final servingLabel = item.servingLabel;
-        final nutritionLine =
-            '${n(item.kcal)}kcal · 탄 ${n(item.carb)}g · 단 ${n(item.protein)}g · 지 ${n(item.fat)}g';
-
-        return Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-          decoration: BoxDecoration(
-            color: AppColors.bgSubtle,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.borderSubtle),
+        return _WhiteCard(
+          onTap: () async {
+            final record = await Navigator.push<FoodRecord>(
+              ctx,
+              MaterialPageRoute(builder: (_) => FoodDetailScreen(food: item)),
+            );
+            if (record != null) {
+              widget.onAdd(record, clearSearch: true);
+            }
+          },
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.xxs,
+            AppSpacing.sm,
           ),
           child: Row(
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final record = await Navigator.push<FoodRecord>(
-                      ctx,
-                      MaterialPageRoute(
-                        builder: (_) => FoodDetailScreen(food: item),
-                      ),
-                    );
-                    if (record != null) {
-                      widget.onAdd(record, clearSearch: true);
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (item.brand.isNotEmpty) ...[
-                          Text(
-                            item.brand,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: AppFontSize.caption,
-                              fontWeight: AppFontWeight.semibold,
-                              color: Colors.black45,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                        ],
-                        Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: AppFontSize.body,
-                            fontWeight: AppFontWeight.semibold,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          servingLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: AppFontSize.small,
-                            color: Colors.black45,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          nutritionLine,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: AppFontSize.caption,
-                            color: Colors.black38,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                child: _FoodLines(
+                  brand: item.brand,
+                  name: item.name,
+                  lines: [item.servingLabel],
+                  macroLine:
+                      '${_fmt(item.kcal)} kcal · ${_macroLine(item.carb, item.protein, item.fat)}',
                 ),
               ),
-              _FavoriteStarButton(food: item, compact: true),
+              _FavoriteStarButton(food: item),
               IconButton(
                 onPressed: () => widget.onAdd(
                   item.toRecord(item.servingAmount),
                   clearSearch: true,
                 ),
-                icon: const Icon(
-                  Icons.add_circle_outline,
-                  color: AppColors.accentBlue,
-                  size: 22,
-                ),
+                icon: const Icon(LucideIcons.circlePlus),
+                iconSize: AppSizes.iconNav,
+                color: AppColors.brandPrimary,
                 tooltip: '바로 추가',
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// 검색 중: 결과 카드 모양의 틀 4장(Figma 19절 C). 움직이지 않는다.
+class _SearchSkeleton extends StatelessWidget {
+  const _SearchSkeleton();
+
+  /// 카드마다 이름 막대 폭(카드 안쪽 폭에 대한 비율). 같은 길이가 줄지어 서면
+  /// 틀이 아니라 무늬로 보여 조금씩 다르게 둔다.
+  static const List<double> _titleWidths = [0.52, 0.38, 0.59, 0.45];
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '검색하는 중',
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: ListView.separated(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+          ),
+          itemCount: _titleWidths.length,
+          separatorBuilder: (_, i) => const SizedBox(height: AppSpacing.xs),
+          itemBuilder: (_, i) => _WhiteCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBar(
+                  widthFactor: _titleWidths[i],
+                  height: AppSizes.skeletonTitleHeight,
+                ),
+                const SizedBox(height: AppSizes.skeletonGap),
+                const _SkeletonBar(
+                  widthFactor: 0.28,
+                  height: AppSizes.skeletonLineHeight,
+                ),
+                const SizedBox(height: AppSizes.skeletonGap),
+                const _SkeletonBar(
+                  widthFactor: 0.66,
+                  height: AppSizes.skeletonLineHeight,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkeletonBar extends StatelessWidget {
+  const _SkeletonBar({required this.widthFactor, required this.height});
+
+  final double widthFactor;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return FractionallySizedBox(
+      widthFactor: widthFactor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: AppColors.skeletonFill,
+          borderRadius: BorderRadius.circular(AppRadius.xs),
+        ),
+      ),
+    );
+  }
+}
+
+/// 결과 없음(Figma 19절 D): 무엇이 없는지 한 줄 → 직접 기록 → 없다고 알리기.
+class _NoResults extends StatelessWidget {
+  const _NoResults({
+    required this.query,
+    required this.onDirectRecord,
+    required this.onReportMissing,
+  });
+
+  final String query;
+  final VoidCallback onDirectRecord;
+  final VoidCallback onReportMissing;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = "'$query' 검색 결과가 없어요";
+    const guide = '영양 정보를 알면 직접 기록할 수 있어요';
+    return Center(
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenHorizontal,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              keepAll(title),
+              semanticsLabel: title,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textStrong,
+                fontWeight: AppFontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              keepAll(guide),
+              semanticsLabel: guide,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.small.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextButton(
+              onPressed: onDirectRecord,
+              style: AppButtonStyles.pillTonal,
+              child: const Text('직접 기록'),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            TextButton(
+              onPressed: onReportMissing,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.brandPrimary,
+                textStyle: AppTextStyles.small.copyWith(
+                  fontWeight: AppFontWeight.bold,
+                ),
+              ),
+              child: const Text('찾는 음식이 없다고 알려주기'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

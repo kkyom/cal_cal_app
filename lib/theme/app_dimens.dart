@@ -68,8 +68,19 @@ abstract final class AppSizes {
 
   // --- 음식 검색 (Figma 19절) ---
 
+  /// 검색창 높이(알약). 탭 영역 하한과 같다.
+  static const double searchFieldHeight = 48;
+
   /// 직접 기록 시트의 "먹은 양" 칸 폭(음식명 칸 옆, 단위 g 포함).
   static const double directAmountFieldWidth = 104;
+
+  /// 검색 전 안내의 옅은 돋보기.
+  static const double emptyStateIcon = 40;
+
+  /// 검색 결과 스켈레톤: 이름 막대 두께 / 나머지 막대 두께 / 막대 사이.
+  static const double skeletonTitleHeight = 16;
+  static const double skeletonLineHeight = 12;
+  static const double skeletonGap = 8;
 
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 

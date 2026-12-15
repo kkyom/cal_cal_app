@@ -1,3 +1,4 @@
+import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -5,7 +6,8 @@ import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 음식 검색 화면의 나가기(왼쪽 스와이프·뒤로 가기)와 직접 기록 시트의 입력 확인.
+/// 음식 검색 화면의 나가기(왼쪽 스와이프·뒤로 가기), 기록 방법 알약, 검색 결과에
+/// 따른 문의 아이콘, 직접 기록 시트의 입력 확인.
 
 void _useNarrowView(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -21,6 +23,7 @@ const _egg = FoodRecord(name: '계란', carb: 1, protein: 6, fat: 5);
 Future<void> _pushSearch(
   WidgetTester tester, {
   List<FoodRecord> initialFoods = const [],
+  FoodSearchRequest? search,
 }) async {
   _useNarrowView(tester);
   await tester.pumpWidget(
@@ -32,7 +35,11 @@ Future<void> _pushSearch(
   tester.state<NavigatorState>(find.byType(Navigator)).push(
         MaterialPageRoute<List<FoodRecord>>(
           builder: (_) =>
-              FoodSearchScreen(mealName: '아침', initialFoods: initialFoods),
+              FoodSearchScreen(
+            mealName: '아침',
+            initialFoods: initialFoods,
+            search: search,
+          ),
         ),
       );
   await tester.pumpAndSettle();
@@ -50,6 +57,23 @@ Future<void> _systemBack(WidgetTester tester) async {
 
 Finder _inSheet(Finder matching) =>
     find.descendant(of: find.byType(BottomSheet), matching: matching);
+
+FoodItem _item(String name) => FoodItem.fromApiRow(
+      {'FOOD_NM_KR': name, 'AMT_NUM1': '77', 'AMT_NUM6': '20'},
+      name,
+    );
+
+/// 검색창에 쓰고 디바운스·검색이 끝날 때까지 흘린다.
+Future<void> _typeQuery(WidgetTester tester, String query) async {
+  await tester.enterText(find.byType(TextField).first, query);
+  // 결과 칸이 그려지며 디바운스를 걸고, 그 시간이 지나야 검색한다.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump();
+  await tester.pump();
+}
+
+const _feedbackTooltip = '검색 결과가 이상하면 알려주세요';
 
 void main() {
   group('나가기', () {
@@ -197,6 +221,54 @@ void main() {
       // 토스트가 사라질 때까지 흘려보낸다(남은 타이머가 없게).
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('기록 방법 알약', () {
+    testWidgets('마이 식단 · 성분표 촬영 · 직접 기록 셋이다', (tester) async {
+      await _pushSearch(tester);
+      expect(find.widgetWithText(TextButton, '마이 식단'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, '성분표 촬영'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, '직접 기록'), findsOneWidget);
+      expect(find.text('이미지로 기록'), findsNothing);
+    });
+  });
+
+  group('검색 결과 문의 아이콘', () {
+    testWidgets('결과가 떠 있을 때만 보이고, 검색어를 지우면 숨는다', (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [_item('바나나')], error: null),
+      );
+      expect(find.byTooltip(_feedbackTooltip), findsNothing);
+
+      await _typeQuery(tester, '바나나');
+      expect(find.text('바나나'), findsWidgets);
+      expect(find.byTooltip(_feedbackTooltip), findsOneWidget);
+
+      await tester.tap(find.byTooltip('검색어 지우기'));
+      await tester.pump();
+      expect(find.byTooltip(_feedbackTooltip), findsNothing);
+    });
+
+    testWidgets('결과가 없으면 아이콘 대신 "없다고 알려주기"로 문의를 연다', (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: const <FoodItem>[], error: null),
+      );
+      await _typeQuery(tester, '곤약젤리밥');
+
+      expect(find.byTooltip(_feedbackTooltip), findsNothing);
+      expect(find.text(keepAll("'곤약젤리밥' 검색 결과가 없어요")), findsOneWidget);
+
+      await tester.tap(find.text('찾는 음식이 없다고 알려주기'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과가 이상한가요?'), findsOneWidget);
+      // '찾는 음식이 없어요'가 골라진 채로 열려 바로 보낼 수 있다.
+      final send = tester.widget<FilledButton>(
+        find.ancestor(of: find.text('보내기'), matching: find.byType(FilledButton)),
+      );
+      expect(send.onPressed, isNotNull);
     });
   });
 }
