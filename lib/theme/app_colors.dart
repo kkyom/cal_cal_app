@@ -194,6 +194,10 @@ abstract final class AppColors {
   /// 3:1 이라 밝은 면 위 글자·아이콘에는 [textDanger] 를 쓴다.
   static const Color statusOver = Color(0xFFFF6B6B);
 
+  /// 꺼진 스위치(`AppSwitch`)의 트랙. 흰 손잡이가 또렷이 보이는 회청색이다.
+  /// [flameEmptyDot]과 값이 같지만 뜻이 달라 따로 둔다. Figma 변수 없음.
+  static const Color switchTrackOff = Color(0xFFA9B4C2);
+
   /// 성공·사용 가능 표시(초록). Figma 변수 없음.
   static const Color statusSuccess = Color(0xFF4CAF50);
 

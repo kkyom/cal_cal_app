@@ -1,4 +1,4 @@
-import 'package:cal_cal_app/habit_reminder_edit_screen.dart';
+import 'package:cal_cal_app/habit_reminder_sheet.dart';
 import 'package:cal_cal_app/onboarding_screen.dart';
 import 'package:cal_cal_app/service_consent.dart';
 import 'package:cal_cal_app/support_screen.dart';
@@ -96,20 +96,24 @@ void main() {
     );
   });
 
-  testWidgets('습관 알림 편집: 360폭에서 이름 칸이 넘치지 않는다', (tester) async {
+  testWidgets('습관 알림 시트: 360폭에서 이름 칸이 넘치지 않는다', (tester) async {
     _useNarrowView(tester);
     await tester.pumpWidget(
-      _app(const HabitReminderEditScreen(), textScale: 1.3),
+      _app(_launcher((c) => showHabitReminderSheet(c)), textScale: 1.3),
     );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(AppTextField, '알림 이름'), findsOneWidget);
     await tester.enterText(_field('알림 이름'), '물 마시기 알림 이름 열다섯');
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('습관 알림 편집: 시간 행이 이름 칸과 같은 바탕·테두리·모서리·높이', (tester) async {
+  testWidgets('습관 알림 시트: 시간 칸이 이름 칸과 같은 바탕·테두리·모서리·높이', (tester) async {
     _useNarrowView(tester);
-    await tester.pumpWidget(_app(const HabitReminderEditScreen()));
+    await tester.pumpWidget(_app(_launcher((c) => showHabitReminderSheet(c))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
 
     final nameBox = find
         .ancestor(of: _field('알림 이름'), matching: find.byType(Container))
@@ -144,7 +148,7 @@ void main() {
     final timeLabel = tester.widget<Text>(find.text('시간'));
     expect(timeLabel.style, nameLabel.style);
 
-    // 누르면 기존처럼 시간 선택 창이 뜬다.
+    // 누르면 기존처럼 시간 선택 창이 시트 위에 뜬다.
     await tester.tap(timeBox);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);

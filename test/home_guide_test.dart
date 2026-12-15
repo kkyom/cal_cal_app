@@ -342,6 +342,18 @@ void main() {
     expect(find.text('탭 settings'), findsNothing);
     expect(calls.lastScrollAnimated, isFalse);
     expect(_bubble(_step1), findsOneWidget);
+
+    // 설정 탭에서 숨었던 기록 버튼이 다시 나타나 셋째 단계가 그 자리를 짚는다.
+    await _tapScrim(tester);
+    await _tapScrim(tester);
+    expect(_bubble(_step3), findsOneWidget);
+    final button = tester.getRect(
+      find.descendant(
+        of: find.byType(AppTabBar),
+        matching: find.byTooltip('기록 추가'),
+      ),
+    );
+    expect(_holeOf(tester), button.inflate(8));
   });
 
   testWidgets('동작 줄이기에서도 단계가 넘어간다', (tester) async {

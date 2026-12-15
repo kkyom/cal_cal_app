@@ -23,6 +23,11 @@ abstract final class AppMotion {
   /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
   static const double recordMenuRise = 12;
 
+  /// 기록 버튼(+)이 숨는 탭(설정)을 오갈 때 버튼이 사라지고 나타나는 크기.
+  /// 이 크기와 투명 사이에서 [recordMenu] 동안 커지며 나타나고, 거꾸로
+  /// 줄며 사라진다(`lib/widgets/app_tab_bar.dart`). Figma 변수 없음.
+  static const double recordButtonHiddenScale = 0.8;
+
   // --- 사진 인식 분석 중(`lib/scan_source_widgets.dart` `ScanAnalyzingFlame`) ---
   // 분석 중 화면이 보인 순간(0)부터 잰다. 흔들기는 앱에서 하나뿐인 끝나지 않는
   // 움직임이다(2026-12-16 사용자 결정). 분석이 끝나 화면이 바뀌면 함께 멈춘다.
