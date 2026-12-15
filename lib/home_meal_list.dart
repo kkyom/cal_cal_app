@@ -337,7 +337,7 @@ class MealDragHandle extends StatelessWidget {
   }
 }
 
-/// 식사 목록 끝 '간식 추가' 점선 칸(Figma 15절 A).
+/// 식사 목록 끝 '간식 추가' 점선 칸(Figma 15절 A). 모양은 공용 [DashedAddSlot].
 class MealAddButton extends StatelessWidget {
   const MealAddButton({super.key, required this.onPressed});
 
@@ -345,74 +345,8 @@ class MealAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.lg);
-    return CustomPaint(
-      foregroundPainter: const _DashedBorderPainter(),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSizes.mealAddSlotHeight,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    LucideIcons.plus,
-                    size: AppSizes.iconSm,
-                    color: AppColors.brandPrimary,
-                  ),
-                  const SizedBox(width: AppSpacing.xxs),
-                  Flexible(
-                    child: Text(
-                      '간식 추가',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: AppColors.brandPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return DashedAddSlot(label: '간식 추가', onPressed: onPressed);
   }
-}
-
-/// 둥근 사각형 점선 테두리. 선은 칸 안쪽에 그린다.
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const width = AppSizes.mealAddSlotBorder;
-    final rrect = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(width / 2),
-      const Radius.circular(AppRadius.lg - width / 2),
-    );
-    final paint = Paint()
-      ..color = AppColors.brandPrimary45
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    for (final metric in (Path()..addRRect(rrect)).computeMetrics()) {
-      var start = 0.0;
-      while (start < metric.length) {
-        final end = math.min(start + AppSizes.mealAddSlotDash, metric.length);
-        canvas.drawPath(metric.extractPath(start, end), paint);
-        start = end + AppSizes.mealAddSlotDashGap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
 }
 
 /// 식사 메뉴에서 고른 것.

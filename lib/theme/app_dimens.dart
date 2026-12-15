@@ -230,6 +230,13 @@ abstract final class AppSizes {
   /// 설정 계정 카드의 로그인 수단 배지(원) 지름. Figma 17절 설정 시안.
   static const double providerBadge = 22;
 
+  /// 요일 고르기(`WeekdayPicker`) 한 칸의 원 지름. 칸(탭 영역)은
+  /// [minTouchCompact] 44 이고, 폭이 모자라면 원도 칸 폭까지 줄어든다.
+  static const double weekdayDisc = 40;
+
+  /// 알림 설정의 알림 카드(이름·일정·스위치) 최소 높이. 글자를 키우면 늘어난다.
+  static const double reminderCardMinHeight = 72;
+
   /// 설정 묶음(`SettingsGroup`) 한 행(`SettingsRow`)의 최소 높이. 글자를 키우면
   /// 늘어난다. Figma 17절 설정 시안.
   static const double settingsRowMinHeight = 56;
