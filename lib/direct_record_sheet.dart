@@ -23,8 +23,16 @@ class DirectRecordResult {
 /// 식사를 기록하는 중에 여는 "직접 기록" 시트(Figma 19절 M). 음식명·먹은 양·
 /// 탄단지(식이섬유는 펼쳐서)를 받고, 버튼 위 '마이 식단에도 저장' 스위치(기본
 /// 꺼짐)를 켜면 마이 식단에도 저장하라고 알린다. 닫으면 null.
-Future<DirectRecordResult?> showDirectRecordSheet(BuildContext context) =>
-    showFoodEntrySheet(context, const DirectRecordSheet(offerMyDietSave: true));
+///
+/// [offerMyDietSave]가 false 면 스위치를 두지 않는다. 게스트는 마이 식단을
+/// 쓰지 못한다(Figma 28절 J-5).
+Future<DirectRecordResult?> showDirectRecordSheet(
+  BuildContext context, {
+  bool offerMyDietSave = true,
+}) => showFoodEntrySheet(
+  context,
+  DirectRecordSheet(offerMyDietSave: offerMyDietSave),
+);
 
 /// [sheet]를 바텀시트로 띄운다. 직접 기록·마이 식단 직접 입력이 같이 쓴다.
 ///
