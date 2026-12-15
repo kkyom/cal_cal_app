@@ -1,0 +1,126 @@
+import 'dart:async';
+
+import 'package:cal_cal_app/onboarding_screen.dart';
+import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cal_cal_app/widgets/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 온보딩 신체 정보 "다음"·목표 점검 "완료" 버튼과 목표 점검 화면(2026-12-16).
+
+void _useNarrowView(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+Widget _app(Widget home) => MaterialApp(theme: AppTheme.light(), home: home);
+
+Finder _field(String label) => find.descendant(
+  of: find.widgetWithText(AppTextField, label),
+  matching: find.byType(TextField),
+);
+
+FilledButton _button(WidgetTester tester, String label) =>
+    tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
+
+Future<void> _pumpBodyStep(
+  WidgetTester tester, {
+  Future<void> Function(OnboardingResult)? onFinished,
+}) async {
+  await tester.pumpWidget(_app(OnboardingScreen(onFinished: onFinished)));
+  await tester.tap(find.text('다이어트'));
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('보통'));
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fillBody(WidgetTester tester) async {
+  await tester.tap(find.text('여성'));
+  await tester.enterText(_field('나이'), '30');
+  await tester.enterText(_field('키'), '165');
+  await tester.enterText(_field('현재 체중'), '70');
+  await tester.enterText(_field('목표 체중'), '60');
+  // 포커스가 남으면 키보드 완료 바가 하단 버튼을 덮는다.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  tearDown(AppToaster.dismissCurrent);
+
+  testWidgets('신체 정보: 안내 문구가 없고, "다음"은 다 입력하기 전까지 흰 면으로 꺼져 있다', (tester) async {
+    _useNarrowView(tester);
+    await _pumpBodyStep(tester);
+
+    expect(find.textContaining('다음에서 목표를 확인'), findsNothing);
+
+    var next = _button(tester, '다음');
+    expect(next.onPressed, isNull);
+    expect(next.style, same(AppButtonStyles.primaryCtaQuietDisabled));
+    const off = {WidgetState.disabled};
+    expect(next.style!.backgroundColor!.resolve(off), AppColors.bgSurface);
+    expect(next.style!.foregroundColor!.resolve(off), AppColors.textMuted);
+
+    await _fillBody(tester);
+    next = _button(tester, '다음');
+    expect(next.onPressed, isNotNull);
+    expect(
+      next.style!.backgroundColor!.resolve(<WidgetState>{}),
+      AppColors.brandPrimary,
+    );
+  });
+
+  testWidgets('목표 점검: 칼로리 숫자를 크게, 탄수화물 카드에 빼꼼 불꽃이, "완료"는 밤색', (tester) async {
+    _useNarrowView(tester);
+    final saving = Completer<void>();
+    await _pumpBodyStep(tester, onFinished: (_) => saving.future);
+    await _fillBody(tester);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('일일 목표 칼로리'), findsOneWidget);
+    final kcal = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(Row),
+        matching: find.byWidgetPredicate(
+          (w) => w is Text && RegExp(r'^\d+$').hasMatch(w.data ?? ''),
+        ),
+      ),
+    );
+    expect(kcal.style!.fontSize, AppFontSize.hero);
+
+    // 빼꼼 불꽃이는 탄수화물 카드 윗선 오른쪽 끝에 하나만 걸린다.
+    final overlay = find.ancestor(
+      of: find.text('탄수화물'),
+      matching: find.byType(TopEdgeOverlay),
+    );
+    expect(overlay, findsOneWidget);
+    expect(
+      find.descendant(of: overlay, matching: find.byType(FlamePeek)),
+      findsOneWidget,
+    );
+    expect(find.byType(FlamePeek), findsOneWidget);
+    final card = tester.getRect(
+      find
+          .ancestor(of: find.text('탄수화물'), matching: find.byType(Container))
+          .first,
+    );
+    final peek = tester.getRect(find.byType(FlamePeek));
+    expect(peek.bottom, moreOrLessEquals(card.top));
+    expect(peek.center.dx, greaterThan(card.center.dx));
+
+    expect(_button(tester, '완료').style, same(AppButtonStyles.primaryCtaNight));
+
+    // 저장을 기다리는 동안 글자·색을 그대로 두고 스피너를 두지 않는다.
+    await tester.tap(find.text('완료'));
+    await tester.pump();
+    final busy = _button(tester, '완료');
+    expect(busy.onPressed, isNull);
+    expect(busy.style, same(AppButtonStyles.primaryCtaNightBusy));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    saving.complete();
+  });
+}
