@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
@@ -45,8 +46,18 @@ class AuthService {
 
   static User? get currentUser => _auth.currentUser;
 
+  /// 테스트에서 [isGuest]가 답할 값. null 이면 실제 로그인 상태를 읽는다.
+  @visibleForTesting
+  static bool? debugIsGuest;
+
   /// 현재 세션이 게스트(익명 로그인)인지 여부.
-  static bool get isGuest => _auth.currentUser?.isAnonymous ?? false;
+  static bool get isGuest {
+    final debug = debugIsGuest;
+    if (debug != null) return debug;
+    // Firebase 를 띄우기 전(위젯 테스트)에는 로그인한 사람이 없다.
+    if (Firebase.apps.isEmpty) return false;
+    return _auth.currentUser?.isAnonymous ?? false;
+  }
 
   static bool _signedInFromSheet = false;
 

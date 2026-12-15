@@ -1,3 +1,4 @@
+import 'package:cal_cal_app/auth_service.dart';
 import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
@@ -7,6 +8,7 @@ import 'package:cal_cal_app/my_diet_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -588,6 +590,136 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       await _waitToast(tester);
     });
+  });
+
+  group('게스트 (Figma 28절)', () {
+    setUp(() => AuthService.debugIsGuest = true);
+    tearDown(() => AuthService.debugIsGuest = null);
+
+    const headline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+    const message = '로그인하면 마이\u00A0식단을 쓸 수 있어요';
+    const sheetTitle = '로그인하고 마이\u00A0식단 쓰기';
+    const sheetMessage =
+        '자주 먹는 음식을 저장해두고 한 번에 기록할 수 있어요. '
+        '지금까지 쌓은 기록도 그대로 이어져요.';
+    final login = find.widgetWithText(FilledButton, '로그인하기');
+
+    testWidgets('탭: 목록 대신 "예시" 카드 3장과 문구, "로그인하기"를 보인다. '
+        '예시는 누를 수 없고 읽기 도구도 건너뛴다', (tester) async {
+      // 게스트가 전에 저장해 둔 음식은 따로 다루지 않는다(보이지 않는다).
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: '1', food: _item('바나나'))]),
+      );
+      final semantics = tester.ensureSemantics();
+      final recorded = await _pumpTab(tester);
+
+      expect(find.byType(AppPageTitle), findsOneWidget);
+      expect(find.text('바나나'), findsNothing);
+      expect(find.text('추가'), findsNothing);
+      expect(find.byTooltip('수정·삭제'), findsNothing);
+      expect(find.text('예시'), findsOneWidget);
+      for (final name in ['닭가슴살 샐러드', '그릭요거트', '삶은 계란']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('1팩(210g) · 245 kcal'), findsOneWidget);
+      expect(find.text(keepAll(headline)), findsOneWidget);
+      expect(find.text(keepAll(message)), findsOneWidget);
+      expect(login, findsOneWidget);
+      expect(tester.getSize(login).height, AppSizes.primaryButtonHeight);
+
+      // 예시 카드는 눌리지 않는다(상세로 가지 않는다).
+      await tester.tap(find.text('그릭요거트'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(FoodDetailScreen), findsNothing);
+      expect(recorded, isEmpty);
+      // 읽기 도구는 예시를 건너뛰고 문구 두 줄(한 덩이로 읽힌다)과 버튼을 읽는다.
+      expect(find.bySemanticsLabel(RegExp('그릭요거트')), findsNothing);
+      expect(find.bySemanticsLabel('예시'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('^$headline')), findsOneWidget);
+      expect(find.bySemanticsLabel('로그인하기'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('"로그인하기"는 마이 식단 문구의 로그인 시트를 띄우고, 닫은 뒤 '
+        '게스트가 아니면(계정을 이었으면) 그 자리에서 마이 식단이 된다', (tester) async {
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, login);
+      expect(find.text(keepAll(sheetTitle)), findsOneWidget);
+      expect(find.text(keepAll(sheetMessage)), findsOneWidget);
+      expect(find.byType(SocialLoginButton), findsNWidgets(3));
+
+      // 계정 창에서 이은 것으로 치고 시트를 닫는다.
+      AuthService.debugIsGuest = false;
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text('예시'), findsNothing);
+    });
+
+    testWidgets('검색 화면에서 push 한 마이 식단도 같은 잠금 화면이다(앱바 뒤로 '
+        '가기, 제목 줄 없음)', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const MyDietScreen()),
+      );
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(AppPageTitle), findsNothing);
+      expect(find.text('예시'), findsOneWidget);
+      expect(login, findsOneWidget);
+    });
+
+    testWidgets('제목 문구는 "바로 기록해요"를 함께 다음 줄로 보낸다("기록해요"만 '
+        '줄 끝에 남지 않는다)', (tester) async {
+      // 테스트 글꼴은 글자마다 폭이 같다. 이 폭(본문 350)에서 묶지 않으면 첫 줄에
+      // "…모아두고 바로"까지 들어가고 "기록해요"만 다음 줄로 넘어간다.
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: MyDietScreen(onRecord: (_) async {}),
+        ),
+      );
+      final text = keepAll(headline);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      );
+      double lineOf(String char) => paragraph
+          .getOffsetForCaret(
+            TextPosition(offset: text.indexOf(char)),
+            Rect.zero,
+          )
+          .dy;
+      expect(lineOf('바'), greaterThan(lineOf('모')));
+      expect(lineOf('기'), lineOf('바'));
+    });
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('360×640·글자 $scale배: 잘리지 않고 "로그인하기"까지 '
+          '스크롤된다', (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: MyDietScreen(onRecord: (_) async {}),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(login);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(login).bottom, lessThanOrEqualTo(640));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('360×640·큰 글자', () {
