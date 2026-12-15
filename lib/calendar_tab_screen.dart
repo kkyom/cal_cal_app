@@ -16,6 +16,7 @@ import 'flame_status.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
 import 'record_share_sheet.dart';
+import 'record_share_style.dart';
 import 'record_summary_card.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -158,6 +159,10 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
   /// 때 바뀐다. 날짜 누르기는 보이는 달 안의 날만 누르므로 달을 바꾸지 않는다.
   late DateTime _month = _monthOf(widget.selectedDate.value);
 
+  /// 공유 시트를 여는 중(기억해 둔 꾸밈을 읽는 동안 포함). 두 번 눌러 시트가
+  /// 둘 뜨지 않게 한다.
+  bool _shareOpening = false;
+
   static DateTime _monthOf(DateTime day) => DateTime(day.year, day.month);
 
   @override
@@ -278,11 +283,45 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     if (summary.isEmpty) return null;
     return TextButton.icon(
       style: AppButtonStyles.pillTonal,
-      onPressed: () => showRecordShareSheet(context, summary: summary),
+      onPressed: () => _openShareSheet(context, summary),
       icon: const Icon(LucideIcons.share, size: AppSizes.iconXs),
       // 읽기 도구에는 어느 달을 공유하는지까지 읽힌다.
       label: Text('공유하기', semanticsLabel: '${month.month}월 기록 공유하기'),
     );
+  }
+
+  /// 공유 미리보기 시트를 연다. 구독자에게는 꾸미기 칸을 함께 연다: 도감 장부에서
+  /// 모은 오늘의 불꽃이와 이 기기에 기억해 둔 꾸밈을 넘기고, 바꾼 꾸밈은 계정마다
+  /// 이 기기에 기억한다.
+  Future<void> _openShareSheet(
+    BuildContext context,
+    MonthRecordSummary summary,
+  ) async {
+    if (_shareOpening) return;
+    _shareOpening = true;
+    try {
+      RecordShareDecor? decor;
+      if (widget.isPro) {
+        final uid = FirestoreService.currentUid;
+        final today = widget.dex?.of(FlameBadgeGroup.today) ?? const [];
+        decor = RecordShareDecor(
+          collected: {
+            for (final e in today)
+              if (e.earned) e.badge.state!,
+          },
+          initial: uid == null
+              ? RecordShareStyle.standard
+              : await loadRecordShareStyle(uid),
+          onChanged: uid == null
+              ? null
+              : (style) => saveRecordShareStyle(uid, style),
+        );
+        if (!context.mounted) return;
+      }
+      await showRecordShareSheet(context, summary: summary, decor: decor);
+    } finally {
+      _shareOpening = false;
+    }
   }
 
   /// 보고 있는 달의 요약 카드. 구독자가 아니거나 계산할 기록 함수가 없으면 null.
