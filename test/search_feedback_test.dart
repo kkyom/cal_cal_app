@@ -41,16 +41,25 @@ Future<void> _pumpSearch(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _openSheetAndPick(WidgetTester tester, String category) async {
+Future<void> _openSheet(WidgetTester tester) async {
   await tester.tap(find.byTooltip('검색 결과가 이상하면 알려주세요'));
   await tester.pumpAndSettle();
+}
+
+Future<void> _openSheetAndPick(WidgetTester tester, String category) async {
+  await _openSheet(tester);
   await tester.tap(find.text(category));
   await tester.pump();
 }
 
+Finder _sendButton() => find.ancestor(
+      of: find.text('보내기'),
+      matching: find.byType(FilledButton),
+    );
+
 Future<void> _send(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('문의 보내기'));
-  await tester.tap(find.text('문의 보내기'));
+  await tester.ensureVisible(find.text('보내기'));
+  await tester.tap(find.text('보내기'));
   // 토스트는 뜨고 사라지기까지가 한 번의 애니메이션이라, 다 흘려보내면
   // (pumpAndSettle) 사라진 뒤다. 시트가 닫힐 만큼만 흘린다.
   await tester.pump();
@@ -93,7 +102,7 @@ void main() {
 
     test('보안 규칙의 제한을 넘지 않게 자른다', () {
       final data = SearchFeedback(
-        category: '기타',
+        category: '그 밖의 문제',
         note: '가' * 600,
         query: '나' * 150,
         shownResults: [for (var i = 0; i < 8; i++) _item('다' * 200)],
@@ -160,6 +169,8 @@ void main() {
         ),
         '곤약젤리',
       );
+      await tester.pump();
+      expect(find.text('4/${SearchFeedback.maxNoteLength}'), findsOneWidget);
       await _send(tester);
 
       expect(written.single['category'], '찾는 음식이 없어요');
@@ -177,20 +188,15 @@ void main() {
     testWidgets('보내지 못하면 시트와 적은 내용을 남기고 다시 보낼 수 있다', (tester) async {
       _captureWrites(failWith: StateError('permission-denied'));
       await _pumpSearch(tester);
-      await _openSheetAndPick(tester, '기타');
+      await _openSheetAndPick(tester, '그 밖의 문제');
       await _send(tester);
 
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(
-        find.text('문의를 보내지 못했어요. 잠시 후 다시 시도해 주세요'),
+        find.text('문의를 보내지 못했어요. 잠시 후 다시 시도해주세요'),
         findsOneWidget,
       );
-      final button = tester.widget<FilledButton>(
-        find.ancestor(
-          of: find.text('문의 보내기'),
-          matching: find.byType(FilledButton),
-        ),
-      );
+      final button = tester.widget<FilledButton>(_sendButton());
       expect(button.onPressed, isNotNull);
 
       await tester.pump(AppToaster.displayDuration);
@@ -200,16 +206,30 @@ void main() {
     testWidgets('유형을 고르기 전에는 보낼 수 없다', (tester) async {
       _captureWrites();
       await _pumpSearch(tester);
-      await tester.tap(find.byTooltip('검색 결과가 이상하면 알려주세요'));
-      await tester.pumpAndSettle();
+      await _openSheet(tester);
 
-      final button = tester.widget<FilledButton>(
-        find.ancestor(
-          of: find.text('문의 보내기'),
-          matching: find.byType(FilledButton),
-        ),
-      );
+      final button = tester.widget<FilledButton>(_sendButton());
       expect(button.onPressed, isNull);
+    });
+
+    testWidgets('유형 다섯 줄과 함께 보내는 결과 수·글자 수를 보인다', (tester) async {
+      _captureWrites();
+      await _pumpSearch(tester);
+      await _openSheet(tester);
+
+      expect(find.text('검색 결과가 이상한가요?'), findsOneWidget);
+      for (final category in const [
+        '브랜드, 제조사가 이상해요',
+        '영양성분이 틀린 것 같아요',
+        '이름이 이상해요',
+        '찾는 음식이 없어요',
+        '그 밖의 문제',
+      ]) {
+        expect(find.text(category), findsOneWidget);
+        expect(category.length, lessThanOrEqualTo(SearchFeedback.maxCategoryLength));
+      }
+      expect(find.text(keepAll('검색어를 함께 보내요')), findsOneWidget);
+      expect(find.text('0/${SearchFeedback.maxNoteLength}'), findsOneWidget);
     });
   });
 }

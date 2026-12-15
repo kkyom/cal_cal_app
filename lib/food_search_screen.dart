@@ -4,7 +4,6 @@ import 'dart:convert' show jsonDecode;
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
@@ -22,6 +21,7 @@ import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
 import 'search_feedback_service.dart';
+import 'search_feedback_sheet.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -316,18 +316,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             ? shown.items
             : const <FoodItem>[];
     final toaster = AppToaster.of(context);
-    final sent = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) => _SearchFeedbackSheet(
-        onSend: (category, note) => SearchFeedbackService.submit(
-          SearchFeedback(
-            category: category,
-            note: note,
-            query: query,
-            shownResults: shownResults,
-          ),
+    final sent = await showSearchFeedbackSheet(
+      context,
+      shownResultCount: shownResults.length,
+      onSend: (category, note) => SearchFeedbackService.submit(
+        SearchFeedback(
+          category: category,
+          note: note,
+          query: query,
+          shownResults: shownResults,
         ),
       ),
     );
@@ -1041,184 +1038,6 @@ class _MacroBar extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// "검색 결과가 이상해요" 문의 시트 — 유형 선택(필수) + 메모(선택).
-class _SearchFeedbackSheet extends StatefulWidget {
-  /// 고른 유형과 메모를 보낸다. 보냈으면 true.
-  final Future<bool> Function(String category, String note) onSend;
-
-  const _SearchFeedbackSheet({required this.onSend});
-
-  @override
-  State<_SearchFeedbackSheet> createState() => _SearchFeedbackSheetState();
-}
-
-class _SearchFeedbackSheetState extends State<_SearchFeedbackSheet> {
-  static const _categories = [
-    '브랜드/제조사가 이상해요',
-    '영양성분이 틀린 것 같아요',
-    '이름이 이상해요(오타 등)',
-    '찾는 음식이 없어요',
-    '기타',
-  ];
-
-  final _noteCtrl = TextEditingController();
-  String? _selectedCategory;
-
-  /// 보내는 중. 버튼은 글자·색을 그대로 두고 누름만 막는다.
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    _noteCtrl.dispose();
-    super.dispose();
-  }
-
-  /// 보내는 동안 시트를 열어 둔다. 실패하면 적은 내용이 남아 있어 다시 보낼 수
-  /// 있다. 보냈으면 true 로 닫고, 보냈다는 토스트는 호출부가 띄운다.
-  Future<void> _submit() async {
-    final category = _selectedCategory;
-    if (category == null || _sending) return;
-    setState(() => _sending = true);
-    final sent = await widget.onSend(category, _noteCtrl.text.trim());
-    if (!mounted) return;
-    if (sent) {
-      Navigator.pop(context, true);
-      return;
-    }
-    setState(() => _sending = false);
-    showAppToast(
-      context,
-      '문의를 보내지 못했어요. 잠시 후 다시 시도해 주세요',
-      kind: AppToastKind.error,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboardInset),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 18),
-                  decoration: BoxDecoration(
-                    color: AppColors.fillPlaceholder,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                ),
-              ),
-              const Text(
-                '검색 결과가 이상하신가요',
-                style: TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              for (final category in _categories)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _SearchFeedbackCategoryRow(
-                    label: category,
-                    selected: _selectedCategory == category,
-                    onTap: _sending
-                        ? null
-                        : () => setState(() => _selectedCategory = category),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _noteCtrl,
-                enabled: !_sending,
-                minLines: 2,
-                maxLines: 4,
-                inputFormatters: [
-                  LengthLimitingTextInputFormatter(
-                    SearchFeedback.maxNoteLength,
-                  ),
-                ],
-                decoration: const InputDecoration(
-                  hintText: '자세히 알려주시면 도움이 돼요 (선택)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed:
-                    (_selectedCategory == null || _sending) ? null : _submit,
-                style: _sending
-                    ? AppButtonStyles.primaryCtaBusy
-                    : AppButtonStyles.primaryCta,
-                child: const Text('문의 보내기'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 검색 결과 문의 시트의 유형 선택 한 줄 — 전부 같은 너비로 깔끔하게 정렬되도록
-/// Wrap+ChoiceChip 대신 세로로 쌓는 카드 리스트로 구성한다.
-class _SearchFeedbackCategoryRow extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  const _SearchFeedbackCategoryRow({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.bgSelected : AppColors.bgSubtle,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: selected
-                ? AppColors.brandPrimary
-                : AppColors.borderSubtle,
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: AppFontSize.body,
-                  color: Colors.black87,
-                  fontWeight: selected ? AppFontWeight.semibold : AppFontWeight.regular,
-                ),
-              ),
-            ),
-            Icon(
-              selected ? Icons.check_circle : Icons.radio_button_unchecked,
-              size: 20,
-              color: selected ? AppColors.brandPrimary : AppColors.textDisabled,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
