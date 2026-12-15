@@ -72,4 +72,24 @@ void main() {
     final one = FoodItem.fromFoodRecordAtLoggedAmount(egg.toRecord(55));
     expect(one.servingLabel, '1개(55g)');
   });
+
+  test('마이 식단에서 고칠 때(withServing): 기준량이 같으면 "1개(55g)"를 '
+      '남기고, 바뀌면 용량만 보이며 1g당 영양으로 다시 셈한다', () {
+    final egg = FoodItem.fromApiRow(
+      eggRow(unitWeight: '55g', unitName: '개'),
+      '계란',
+    );
+
+    final renamed = egg.withServing(name: '삶은 계란', amount: 55);
+    expect(renamed.name, '삶은 계란');
+    expect(renamed.servingLabel, '1개(55g)');
+    expect(renamed.kcal, egg.kcal);
+
+    final bigger = egg.withServing(name: '계란', amount: 110);
+    expect(bigger.servingLabel, '110g');
+    expect(bigger.unitName, isEmpty);
+    expect(bigger.kcal, closeTo(154, 0.001));
+    expect(bigger.kcalPerUnit, egg.kcalPerUnit);
+    expect(bigger.proteinFor(100), closeTo(12.44, 0.001));
+  });
 }

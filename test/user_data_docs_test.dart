@@ -152,6 +152,34 @@ void main() {
       ]);
     });
 
+    test('항목 고치기는 자리·id·들어온 길을 그대로 두고, 같은 음식 검사는 '
+        '고치는 항목을 빼고 본다', () {
+      FirestoreService.addToMyDiet(_food('닭가슴살'));
+      FirestoreService.addToMyDiet(
+        _food('된장찌개', kcalPerUnit: 2),
+        source: MyDietSource.manual,
+      );
+      final before = FirestoreService.loadMyDiet();
+
+      final renamed = _food('엄마표 된장찌개', kcalPerUnit: 2);
+      expect(FirestoreService.updateMyDietItem(before[1].id, renamed), isTrue);
+      final after = FirestoreService.loadMyDiet();
+      expect(after.map((e) => e.id), before.map((e) => e.id));
+      expect(after[1].food.name, '엄마표 된장찌개');
+      expect(after[1].isManual, isTrue);
+      expect(FirestoreService.updateMyDietItem('없음', renamed), isFalse);
+
+      expect(FirestoreService.isInMyDiet(_food('닭가슴살')), isTrue);
+      expect(
+        FirestoreService.isInMyDiet(_food('닭가슴살'), exceptId: before[0].id),
+        isFalse,
+      );
+      expect(
+        FirestoreService.isInMyDiet(_food('닭가슴살'), exceptId: before[1].id),
+        isTrue,
+      );
+    });
+
     test('debugReset 은 data 문서도 비운다', () {
       FirestoreService.addToMyDiet(_food('닭가슴살'));
       FirestoreService.addFlameDexEarned(const [], on: DateTime(2026, 12, 16));

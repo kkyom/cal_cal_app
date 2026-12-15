@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'direct_record_sheet.dart';
@@ -8,6 +9,7 @@ import 'firestore_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'food_search_screen.dart';
+import 'home_meal_list.dart' show withObjectParticle;
 import 'models.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -20,7 +22,8 @@ String _fmt(double v) {
 }
 
 /// 마이 식단에 같은 음식(이름·단위·1g(ml)당 영양이 같은 것)이 이미 있을 때
-/// 직접 입력 시트가 버튼 위에 띄우는 문구.
+/// 직접 입력·수정 시트가 버튼 위에 띄우는 문구. 같은 음식이 둘이 되면 검색
+/// 화면의 별(같은 음식을 찾아 지운다)이 둘을 한꺼번에 지우므로 막는다.
 const String _duplicateMessage = '마이 식단에 같은 음식이 이미 있어요';
 
 /// 마이 식단의 '직접 입력'(Figma 20절). 식사 기록과 같은 직접 기록 시트를
@@ -62,6 +65,9 @@ Future<bool> showMyDietManualEntry(
 
 /// 마이 식단 '추가' 메뉴에서 고른 것.
 enum _AddChoice { search, manual }
+
+/// 카드 '⋯'·길게 누르기 메뉴에서 고른 것.
+enum _ItemAction { edit, delete }
 
 /// 자주 먹는 음식을 저장해두고 다시 꺼내 쓰는 화면.
 /// 항목을 누르면 [FoodDetailScreen]에서 그램수를 조정해 현재 식사 기록에 추가한다.
@@ -205,12 +211,88 @@ class _MyDietScreenState extends State<MyDietScreen> {
     }
   }
 
-  void _remove(MyDietItem item) {
-    setState(() {
-      FirestoreService.removeFromMyDietById(item.id);
-      _items = FirestoreService.loadMyDiet();
-    });
-    showAppToast(context, '마이 식단에서 삭제했어요');
+  /// 카드의 '⋯'를 누르거나 카드를 길게 누르면, 카드를 덮개 위 그 자리에 두고
+  /// 바로 아래(자리가 모자라면 위)에 '수정'·'삭제'를 카드 오른쪽 끝에 맞춰
+  /// 띄운다(Figma 20절 G).
+  Future<void> _openItemMenu(MyDietItem item, Rect card) async {
+    final action = await showAnchoredMenu<_ItemAction>(
+      context,
+      anchor: card,
+      // 덮개 위에 그릴 모양. 눌리지 않으므로 동작은 비운다.
+      anchorChild: _MyDietCard(item: item, onTap: () {}, onMenu: (_) {}),
+      align: AnchoredMenuAlign.end,
+      items: const [
+        AnchoredMenuItem(
+          icon: LucideIcons.pencil,
+          label: '수정',
+          value: _ItemAction.edit,
+        ),
+        AnchoredMenuItem(
+          icon: LucideIcons.trash2,
+          label: '삭제',
+          value: _ItemAction.delete,
+          tone: MenuPillTone.danger,
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _ItemAction.edit:
+        await _edit(item);
+      case _ItemAction.delete:
+        await _delete(item);
+    }
+  }
+
+  /// 음식 수정(Figma 20절 I). 직접 입력한 음식은 모든 칸을 채워 열고, 검색한
+  /// 음식은 이름과 기준량만 고친다(영양은 1g(ml)당 값으로 다시 셈한다).
+  /// 고친 결과가 다른 항목과 같은 음식이 되면 시트에서 막는다.
+  Future<void> _edit(MyDietItem item) async {
+    final toaster = AppToaster.of(context);
+    final locked = !item.isManual;
+    FoodItem edited(FoodRecord record) => locked
+        ? item.food.withServing(
+            name: record.name,
+            amount: record.sourceLoggedAmount!,
+          )
+        : FoodItem.fromFoodRecordAtLoggedAmount(record);
+    final result = await showFoodEntrySheet(
+      context,
+      DirectRecordSheet(
+        title: '음식 수정',
+        amountLabel: '기준량',
+        submitLabel: '저장',
+        recordsMeal: false,
+        initialFood: item.food,
+        nutritionLocked: locked,
+        validate: (record) =>
+            FirestoreService.isInMyDiet(edited(record), exceptId: item.id)
+            ? _duplicateMessage
+            : null,
+      ),
+    );
+    if (result == null) return;
+    FirestoreService.updateMyDietItem(item.id, edited(result.record));
+    _reload();
+    toaster.show('수정했어요', kind: AppToastKind.success);
+  }
+
+  /// 삭제 확인(Figma 20절 H-1) 뒤 지우고 알린다(H-2). 기록한 식사는 그대로다.
+  Future<void> _delete(MyDietItem item) async {
+    final toaster = AppToaster.of(context);
+    final name = item.food.name;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '${withObjectParticle(name)} 삭제할까요?',
+      message: '기록한 식단은 그대로 남아요.',
+      confirmLabel: '삭제',
+      destructive: true,
+      barrierDismissible: false,
+    );
+    if (!confirmed) return;
+    FirestoreService.removeFromMyDietById(item.id);
+    _reload();
+    toaster.show('${withObjectParticle(name)} 삭제했어요');
   }
 
   /// 빈 상태. 탭은 제목 줄(오른쪽 '추가'는 숨긴다) 아래 가운데에 한 줄과
@@ -256,12 +338,11 @@ class _MyDietScreenState extends State<MyDietScreen> {
     final titleRows = _inTab ? 1 : 0;
     // 아래 안전 영역. 탭에서는 내용 위에 뜬 하단 메뉴바와 기록 버튼의 높이다.
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    // 바탕은 다른 탭처럼 테마의 bgApp, 카드는 흰 면(bgSurface)이다.
     return Scaffold(
-      backgroundColor: AppColors.bgSurface,
       appBar: _inTab
           ? null
           : AppBar(
-              backgroundColor: AppColors.bgSurface,
               automaticallyImplyLeading: false,
               leading: IconButton(
                 icon: const Icon(
@@ -311,93 +392,120 @@ class _MyDietScreenState extends State<MyDietScreen> {
                       );
                     }
                     final item = _items[index - titleRows];
-                    final food = item.food;
-                    final servingLabel = food.servingLabel;
-                    final nutritionLine =
-                        '에너지 ${_fmt(food.kcal)}kcal · 탄 ${_fmt(food.carb)}g · 단 ${_fmt(food.protein)}g · 지 ${_fmt(food.fat)}g';
-
-                    return Container(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.bgSubtle,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(color: AppColors.borderSubtle),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => _openDetail(item),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 2,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            food.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: AppFontSize.body,
-                                              fontWeight:
-                                                  AppFontWeight.semibold,
-                                              color: AppColors.textPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                        if (item.isManual) ...[
-                                          const SizedBox(width: AppSpacing.xs),
-                                          const _ManualTag(),
-                                        ],
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      servingLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: AppFontSize.small,
-                                        color: AppColors.textTertiary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      nutritionLine,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: AppFontSize.caption,
-                                        color: AppColors.textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => _remove(item),
-                            icon: const Icon(
-                              Icons.star,
-                              color: AppColors.accentStar,
-                              size: AppSizes.iconMd,
-                            ),
-                            tooltip: '마이 식단에서 삭제',
-                          ),
-                        ],
-                      ),
+                    return _MyDietCard(
+                      item: item,
+                      onTap: () => _openDetail(item),
+                      onMenu: (card) => _openItemMenu(item, card),
                     );
                   },
                 ),
         ),
+      ),
+    );
+  }
+}
+
+/// 마이 식단 카드 한 장(Figma 20절 A): 이름(직접 입력이면 꼬리표) / "기준량 ·
+/// kcal" / "탄 · 단 · 지", 오른쪽 '⋯'. 카드를 누르면 [onTap](상세에서 양을 정해
+/// 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에 카드 자리(전역 좌표)를
+/// 넘긴다.
+class _MyDietCard extends StatelessWidget {
+  const _MyDietCard({
+    required this.item,
+    required this.onTap,
+    required this.onMenu,
+  });
+
+  final MyDietItem item;
+  final VoidCallback onTap;
+  final ValueChanged<Rect> onMenu;
+
+  void _openMenu(BuildContext context, {bool haptic = false}) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    if (haptic) unawaited(HapticFeedback.mediumImpact());
+    onMenu(box.localToGlobal(Offset.zero) & box.size);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final food = item.food;
+    final secondary = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+    );
+    return Material(
+      color: AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Row(
+        children: [
+          Expanded(
+            // 읽기 도구에는 글자 묶음이 버튼 하나로 읽히고, '⋯'는 따로 읽힌다.
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                onLongPressHint: '메뉴 열기',
+                child: InkWell(
+                  onTap: onTap,
+                  onLongPress: () => _openMenu(context, haptic: true),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(AppRadius.lg),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.xxs,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 이름이 길면 꼬리표는 다음 줄로 내려간다.
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xxs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              food.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.body.copyWith(
+                                color: AppColors.textStrong,
+                                fontWeight: AppFontWeight.bold,
+                              ),
+                            ),
+                            if (item.isManual) const _ManualTag(),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '${food.servingLabel} · ${_fmt(food.kcal)} kcal',
+                          style: secondary,
+                        ),
+                        Text(
+                          '탄 ${_fmt(food.carb)}g · 단 ${_fmt(food.protein)}g · '
+                          '지 ${_fmt(food.fat)}g',
+                          style: secondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.xxs),
+            child: IconButton(
+              onPressed: () => _openMenu(context),
+              icon: const Icon(LucideIcons.ellipsis),
+              iconSize: AppSizes.iconMd,
+              color: AppColors.textSecondary,
+              tooltip: '수정·삭제',
+            ),
+          ),
+        ],
       ),
     );
   }

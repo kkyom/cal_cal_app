@@ -349,6 +349,247 @@ void main() {
     });
   });
 
+  group('카드 "⋯" 메뉴', () {
+    MyDietItem manualPoke() => MyDietItem(
+      id: 'poke',
+      food: FoodItem.fromFoodRecordAtLoggedAmount(
+        const FoodRecord(
+          name: '회사 앞 포케',
+          carb: 52,
+          protein: 28,
+          fat: 14,
+          fiber: 2,
+          sourceLoggedAmount: 350,
+        ),
+      ),
+      source: MyDietSource.manual,
+    );
+
+    Finder card(String name) => find
+        .ancestor(of: find.text(name), matching: find.byType(Material))
+        .first;
+
+    Finder more(String name) =>
+        find.descendant(of: card(name), matching: find.byTooltip('수정·삭제'));
+
+    testWidgets('"⋯"와 길게 누르기가 같은 메뉴를 카드 바로 아래 오른쪽 끝에 맞춰 '
+        '띄운다. 카드는 흰 면, 바탕은 다른 탭과 같은 bgApp 이다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          MyDietItem(
+            id: '1',
+            food: _item('닭가슴살 샐러드', kcal: '245'),
+          ),
+          manualPoke(),
+        ]),
+      );
+      await _pumpTab(tester);
+      expect(find.byIcon(Icons.star), findsNothing);
+      expect(
+        tester.widget<Material>(card('닭가슴살 샐러드')).color,
+        AppColors.bgSurface,
+      );
+      expect(
+        Theme.of(
+          tester.element(find.byType(MyDietScreen)),
+        ).scaffoldBackgroundColor,
+        AppColors.bgApp,
+      );
+      // 보이는 버튼은 40이어도 누름 칸은 48이다.
+      expect(
+        tester
+            .getSize(
+              find.ancestor(
+                of: more('닭가슴살 샐러드'),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .height,
+        greaterThanOrEqualTo(AppSizes.minTouch),
+      );
+      expect(find.text('100g · 245 kcal'), findsOneWidget);
+      expect(find.text('350g · 438 kcal'), findsOneWidget);
+
+      final cardRect = tester.getRect(card('닭가슴살 샐러드'));
+      await _tapAndSettle(tester, more('닭가슴살 샐러드'));
+      final edit = tester.getRect(_pill('수정'));
+      expect(_pill('삭제'), findsOneWidget);
+      expect(edit.top, greaterThan(cardRect.bottom));
+      expect(edit.right, closeTo(cardRect.right, 0.5));
+      await tester.tapAt(const Offset(10, 600));
+      await tester.pumpAndSettle();
+      expect(_pill('수정'), findsNothing);
+
+      await tester.longPress(find.text('회사 앞 포케'));
+      await tester.pumpAndSettle();
+      expect(_pill('수정'), findsOneWidget);
+      expect(
+        tester.getRect(_pill('수정')).right,
+        closeTo(tester.getRect(card('회사 앞 포케')).right, 0.5),
+      );
+    });
+
+    testWidgets('아래에 자리가 없으면 카드 바로 위에 띄운다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          for (var i = 0; i < 8; i++)
+            MyDietItem(
+              id: '$i',
+              food: _item('음식 $i', kcal: '${100 + i}'),
+            ),
+        ]),
+      );
+      await _pumpTab(tester);
+      // 화면 아래 끝에 붙여 메뉴가 들어갈 자리를 없앤다.
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      final cardRect = tester.getRect(card('음식 7'));
+      await _tapAndSettle(tester, more('음식 7'));
+      expect(tester.getRect(_pill('삭제')).bottom, lessThan(cardRect.top));
+    });
+
+    testWidgets('삭제는 확인 창을 거친다. 취소하면 그대로, 삭제하면 지우고 '
+        '"{이름}을 삭제했어요"', (tester) async {
+      FirestoreService.debugReset(myDietDoc: _doc([manualPoke()]));
+      await _pumpTab(tester);
+      Future<void> askDelete() async {
+        await _tapAndSettle(tester, more('회사 앞 포케'));
+        await _tapAndSettle(tester, _pill('삭제'));
+      }
+
+      await askDelete();
+      expect(find.text(keepAll('회사 앞 포케를 삭제할까요?')), findsOneWidget);
+      expect(find.text(keepAll('기록한 식단은 그대로 남아요.')), findsOneWidget);
+      await _tapAndSettle(tester, find.text(keepAll('취소')));
+      expect(FirestoreService.loadMyDiet(), hasLength(1));
+      expect(find.text('회사 앞 포케'), findsOneWidget);
+
+      await askDelete();
+      await tester.tap(find.text(keepAll('삭제')).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(FirestoreService.loadMyDiet(), isEmpty);
+      expect(find.text('회사 앞 포케를 삭제했어요'), findsOneWidget);
+      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      await _waitToast(tester);
+    });
+
+    testWidgets('직접 입력한 음식 수정: 모든 칸을 채워 열고(식이섬유가 있으면 '
+        '펼쳐서) 고친 값으로 바꾼다', (tester) async {
+      FirestoreService.debugReset(myDietDoc: _doc([manualPoke()]));
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, more('회사 앞 포케'));
+      await _tapAndSettle(tester, _pill('수정'));
+
+      expect(_inSheet(find.text('음식 수정')), findsOneWidget);
+      String text(int i) =>
+          tester.widget<TextField>(_field(i)).controller!.text;
+      expect(
+        [for (var i = 0; i < 6; i++) text(i)],
+        ['회사 앞 포케', '350', '52', '28', '14', '2'],
+      );
+      expect(_inSheet(find.text('식이섬유 (선택)')), findsOneWidget);
+      final submit = find.ancestor(
+        of: _inSheet(find.text('저장')),
+        matching: find.byType(FilledButton),
+      );
+      expect(
+        tester.widget<FilledButton>(submit).style,
+        same(AppButtonStyles.primaryCta),
+      );
+
+      await tester.enterText(_field(3), '30');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('수정했어요'), findsOneWidget);
+      final saved = FirestoreService.loadMyDiet().single;
+      expect(saved.id, 'poke');
+      expect(saved.isManual, isTrue);
+      expect(saved.food.protein, closeTo(30, 1e-9));
+      expect(saved.food.fiber, closeTo(2, 1e-9));
+      expect(saved.food.servingAmount, 350);
+      await _waitToast(tester);
+    });
+
+    testWidgets('검색한 음식 수정: 이름과 기준량만 받고, 영양은 1g당 값으로 '
+        '다시 셈해 읽기 전용으로 보인다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          MyDietItem(
+            id: 's',
+            food: _item('닭가슴살 샐러드', kcal: '245'),
+          ),
+        ]),
+      );
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, more('닭가슴살 샐러드'));
+      await _tapAndSettle(tester, _pill('수정'));
+
+      expect(_inSheet(find.text('음식 수정')), findsOneWidget);
+      expect(
+        _inSheet(find.text(keepAll('검색한 음식은 영양 값을 고칠 수 없어요'))),
+        findsOneWidget,
+      );
+      expect(_inSheet(find.byType(TextField)), findsNWidgets(2));
+      expect(_inSheet(find.text('탄수화물')), findsNothing);
+      expect(_inSheet(find.text('영양 (100g 기준)')), findsOneWidget);
+      expect(_inSheet(find.text('245 kcal')), findsOneWidget);
+
+      await tester.enterText(_field(0), '회사 샐러드');
+      await tester.enterText(_field(1), '210');
+      await tester.pump();
+      expect(_inSheet(find.text('영양 (210g 기준)')), findsOneWidget);
+      expect(_inSheet(find.text('514.5 kcal')), findsOneWidget);
+      expect(_inSheet(find.text('탄 42g · 단 0g · 지 0g')), findsOneWidget);
+
+      await tester.tap(_inSheet(find.text('저장')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final saved = FirestoreService.loadMyDiet().single;
+      expect(saved.id, 's');
+      expect(saved.isManual, isFalse);
+      expect(saved.food.name, '회사 샐러드');
+      expect(saved.food.servingAmount, 210);
+      expect(saved.food.kcalPerUnit, closeTo(2.45, 1e-9));
+      expect(find.text('210g · 514.5 kcal'), findsOneWidget);
+      await _waitToast(tester);
+    });
+
+    testWidgets('고친 결과가 다른 항목과 같은 음식이 되면 시트에서 막는다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          MyDietItem(id: 'a', food: _item('현미밥')),
+          MyDietItem(id: 'b', food: _item('잡곡밥')),
+        ]),
+      );
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, more('잡곡밥'));
+      await _tapAndSettle(tester, _pill('수정'));
+
+      // 1g당 영양이 같은 '현미밥'으로 이름을 바꾸면 같은 음식이 둘이 된다.
+      await tester.enterText(_field(0), '현미밥');
+      await tester.tap(_inSheet(find.text('저장')));
+      await tester.pump();
+      expect(find.text(keepAll('마이 식단에 같은 음식이 이미 있어요')), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(FirestoreService.loadMyDiet().map((e) => e.food.name), [
+        '현미밥',
+        '잡곡밥',
+      ]);
+
+      // 원래 이름으로 두면 자기 자신이라 막지 않는다.
+      await tester.enterText(_field(0), '잡곡밥');
+      await tester.tap(_inSheet(find.text('저장')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BottomSheet), findsNothing);
+      await _waitToast(tester);
+    });
+  });
+
   group('360×640·큰 글자', () {
     Future<void> pumpSmall(
       WidgetTester tester,
