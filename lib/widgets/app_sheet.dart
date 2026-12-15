@@ -33,44 +33,50 @@ class AppSheetHeader extends StatelessWidget {
         // 뒤로 꺾쇠(탭 영역 48)가 있든 없든 제목이 같은 자리에 오도록 줄 높이를 고정한다.
         SizedBox(
           height: AppSizes.minTouch,
-          child: Row(
-          children: [
-            if (onBack != null)
-              // 꺾쇠 그림이 제목 왼쪽 선에 맞도록 탭 영역(48)의 남는 폭만큼 당긴다.
-              Transform.translate(
-                offset: const Offset(
-                  -(AppSizes.minTouch - AppSizes.iconNav) / 2,
-                  0,
+          // 꺾쇠의 탭 영역(48)이 자리를 차지하면 제목이 멀어진다. 그래서 꺾쇠는
+          // 제목 위에 겹쳐 놓고, 제목은 꺾쇠 그림 바로 옆(간격 xs)에서 시작한다.
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.centerLeft,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  left: onBack == null ? 0 : AppSizes.iconNav + AppSpacing.xs,
                 ),
-                child: IconButton(
-                  onPressed: onBack,
-                  tooltip: '뒤로',
-                  constraints: const BoxConstraints.tightFor(
-                    width: AppSizes.minTouch,
-                    height: AppSizes.minTouch,
-                  ),
-                  icon: const Icon(
-                    LucideIcons.chevronLeft,
-                    size: AppSizes.iconNav,
-                    color: AppColors.textStrong,
-                  ),
-                ),
-              ),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.headline.copyWith(
-                    color: AppColors.textStrong,
-                    fontWeight: AppFontWeight.bold,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.headline.copyWith(
+                      color: AppColors.textStrong,
+                      fontWeight: AppFontWeight.bold,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+              if (onBack != null)
+                // 꺾쇠 그림이 시트 왼쪽 선에 맞도록 탭 영역의 남는 폭만큼 당긴다.
+                Positioned(
+                  left: -(AppSizes.minTouch - AppSizes.iconNav) / 2,
+                  top: 0,
+                  bottom: 0,
+                  child: IconButton(
+                    onPressed: onBack,
+                    tooltip: '뒤로',
+                    constraints: const BoxConstraints.tightFor(
+                      width: AppSizes.minTouch,
+                      height: AppSizes.minTouch,
+                    ),
+                    icon: const Icon(
+                      LucideIcons.chevronLeft,
+                      size: AppSizes.iconNav,
+                      color: AppColors.textStrong,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
