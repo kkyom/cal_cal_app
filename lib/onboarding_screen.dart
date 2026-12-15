@@ -791,7 +791,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // 두 줄이 되면 "의료 조언이 아닙니다."가 통째로 둘째 줄에 오게 줄바꿈 없는
     // 띄어쓰기로 잇는다. 402폭에서 "아닙니다."만 혼자 남았다(2026-12-16).
     const disclaimer =
-        '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료\u00A0조언이\u00A0아닙니다.';
+        '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
+    final kcalLabel = '${targets.targetCalories.round()}';
+
+    // 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이. 머리는 일일 목표 칼로리
+    // 숫자 줄의 오른쪽 빈 곳까지 올라오므로, 숫자 줄은 그 폭만큼 비운다.
+    const double peekEndInset = AppSpacing.sm;
+    const double peekWidth =
+        AppSizes.reviewPeekHeight * FlameMascot.aspectRatio;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
@@ -851,22 +858,65 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 color: Colors.black.withValues(alpha: 0.5),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.xl),
           ] else
-            const SizedBox(height: 18),
-          Text(
-            '일일 목표 칼로리 ${targets.targetCalories.round()} kcal',
-            style: TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: AppFontWeight.semibold,
-              color: Colors.black.withValues(alpha: 0.62),
+            const SizedBox(height: AppSpacing.lg),
+          // 목표 수정 화면의 "총 목표 칼로리"와 같은 모양: 이름 한 줄 + 큰 숫자.
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '일일 목표 칼로리',
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: peekWidth + peekEndInset,
+                  ),
+                  // 아주 큰 글자에서 불꽃이 자리까지 넘으면 통째로 줄인다.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          kcalLabel,
+                          style: AppTextStyles.hero.copyWith(
+                            color: AppColors.textStrong,
+                            fontWeight: AppFontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
+                        Text(
+                          'kcal',
+                          style: AppTextStyles.title.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          _ReadOnlyMacroTile(
-            label: '탄수화물',
-            grams: targets.carbGrams,
-            color: AppColors.macroCarbOnLight,
+          const SizedBox(height: AppSpacing.md),
+          TopEdgeOverlay(
+            alignment: AlignmentDirectional.topEnd,
+            padding: const EdgeInsetsDirectional.only(end: peekEndInset),
+            overlay: const FlamePeek(height: AppSizes.reviewPeekHeight),
+            child: _ReadOnlyMacroTile(
+              label: '탄수화물',
+              grams: targets.carbGrams,
+              color: AppColors.macroCarbOnLight,
+            ),
           ),
           const SizedBox(height: 12),
           _ReadOnlyMacroTile(
