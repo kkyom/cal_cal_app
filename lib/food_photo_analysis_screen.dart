@@ -126,7 +126,8 @@ class FoodPhotoAnalysisScreen extends StatefulWidget {
   const FoodPhotoAnalysisScreen({
     super.key,
     required this.initialSource,
-    required this.meals,
+    this.meals = const [],
+    this.addToPendingList = false,
     @visibleForTesting this.pickImage,
     @visibleForTesting this.analyze,
     @visibleForTesting this.now,
@@ -135,7 +136,12 @@ class FoodPhotoAnalysisScreen extends StatefulWidget {
   final ImageSource initialSource;
 
   /// 기록할 수 있는 식사 목록(대시보드에서 보고 있는 날짜).
+  /// [addToPendingList]가 false 면 비어 있으면 안 된다.
   final List<MealEntry> meals;
+
+  /// 검색 화면에서 열었을 때 true. 식사는 이미 정해져 있어 고르는 칩을 두지 않고,
+  /// 결과는 그 화면의 담은 목록에 들어간다([FoodPhotoLogResult.mealId]는 빈 값).
+  final bool addToPendingList;
 
   /// 테스트에서 카메라·앨범 대신 쓸 사진 선택 함수. null이면 [ImagePicker].
   final Future<XFile?> Function(ImageSource source)? pickImage;
@@ -181,7 +187,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedMealId = _defaultMealId();
+    _selectedMealId = widget.addToPendingList ? '' : _defaultMealId();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pickAndAnalyze(widget.initialSource, popIfCancelled: true);
     });
@@ -365,7 +371,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     Navigator.pop(
       context,
       FoodPhotoLogResult(
-        mealId: _selectedMeal.id,
+        mealId: widget.addToPendingList ? '' : _selectedMeal.id,
         foods: [for (final e in entries) e.record],
       ),
     );
@@ -674,6 +680,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
           text: 'AI가 추정한 값이에요. 양이 다르면 연필을 눌러 고치고, 빼고 싶은 음식은 왼쪽으로 밀어 지워 주세요.',
           color: AppColors.brandPrimary,
         ),
+        if (!widget.addToPendingList) ...[
         const SizedBox(height: 20),
         const Text(
           '어느 식사에 기록할까요?',
@@ -696,6 +703,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
               ),
           ],
         ),
+        ],
       ],
     );
   }
@@ -731,7 +739,11 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 fontWeight: AppFontWeight.bold,
               ),
             ),
-            child: Text('${_selectedMeal.name}에 기록하기 · ${_fmt(kcal)} kcal'),
+            child: Text(
+              widget.addToPendingList
+                  ? '기록에 추가하기 · ${_fmt(kcal)} kcal'
+                  : '${_selectedMeal.name}에 기록하기 · ${_fmt(kcal)} kcal',
+            ),
           ),
         ),
       ),

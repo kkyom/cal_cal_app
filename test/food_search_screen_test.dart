@@ -225,10 +225,10 @@ void main() {
   });
 
   group('기록 방법 알약', () {
-    testWidgets('마이 식단 · 성분표 촬영 · 직접 기록 셋이다', (tester) async {
+    testWidgets('마이 식단 · 사진으로 기록 · 직접 기록 셋이다', (tester) async {
       await _pushSearch(tester);
       expect(find.widgetWithText(TextButton, '마이 식단'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, '성분표 촬영'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, '사진으로 기록'), findsOneWidget);
       expect(find.widgetWithText(TextButton, '직접 기록'), findsOneWidget);
       expect(find.text('이미지로 기록'), findsNothing);
     });

@@ -183,18 +183,24 @@ void closeSheetForPendingAdCharge(BuildContext sheetContext) {
   toaster.show('광고 보고 충전하기는 준비 중이에요', kind: AppToastKind.info);
 }
 
-/// 검색 화면 "성분표 촬영"이 여는 시트(Figma 19절 G·H). 고른 사진 출처를
-/// 돌려주고, 닫거나 횟수를 다 썼으면 null.
+/// 검색 화면 "사진으로 기록"에서 무엇을 찍는지.
+enum PhotoRecordKind { nutritionLabel, foodPhoto }
+
+/// [showPhotoRecordSheet]에서 고른 것: 무엇을([kind]) 어디서([source]).
+typedef PhotoRecordChoice = ({PhotoRecordKind kind, ImageSource source});
+
+/// 검색 화면 "사진으로 기록"이 여는 시트(Figma 19절 N·O). 먼저 영양성분표인지
+/// 음식 사진인지 고르고, 이어서 촬영·앨범을 고른다. 닫거나 횟수를 다 썼으면 null.
 ///
 /// [onSubscribe]·[onWatchAd]는 시트의 context 를 받는다(시트를 닫을지는
 /// 호출부가 정한다). [onSubscribe]가 null 이면 구독 안내를 뺀다.
-Future<ImageSource?> showNutritionLabelSourceSheet(
+Future<PhotoRecordChoice?> showPhotoRecordSheet(
   BuildContext context, {
   required NutritionScanQuotaStatus quota,
   required void Function(BuildContext sheetContext) onWatchAd,
   void Function(BuildContext sheetContext)? onSubscribe,
 }) {
-  return showModalBottomSheet<ImageSource>(
+  return showModalBottomSheet<PhotoRecordChoice>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
@@ -207,50 +213,111 @@ Future<ImageSource?> showNutritionLabelSourceSheet(
           AppSpacing.xl,
           AppSpacing.xl,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const AppSheetHeader(title: '영양성분표로 기록하기'),
-            const SizedBox(height: AppSpacing.md),
-            if (quota.isExhausted)
-              ScanQuotaExhaustedNotice(
-                onWatchAd: () => onWatchAd(ctx),
-                onSubscribe:
-                    onSubscribe == null ? null : () => onSubscribe(ctx),
-              )
-            else ...[
-              Text(
-                keepAll(_labelSheetGuide),
-                semanticsLabel: _labelSheetGuide,
-                style: AppTextStyles.small.copyWith(
-                  color: AppColors.textSecondary,
-                  height: AppLineHeight.normal,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ScanQuotaRow(quota: quota),
-              const SizedBox(height: AppSpacing.sm),
-              ScanSourceOption(
-                icon: LucideIcons.camera,
-                label: '사진 촬영',
-                description: '지금 성분표를 찍어요',
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              ScanSourceOption(
-                icon: LucideIcons.images,
-                label: '앨범에서 선택',
-                description: '찍어 둔 사진에서 골라요',
-                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-              ),
-            ],
-          ],
+        child: _PhotoRecordSheet(
+          quota: quota,
+          onWatchAd: () => onWatchAd(ctx),
+          onSubscribe: onSubscribe == null ? null : () => onSubscribe(ctx),
         ),
       ),
     ),
   );
 }
 
-const String _labelSheetGuide =
-    '제품 뒷면의 영양성분표를 찍으면 영양 정보를 읽어 와요.\n음식 사진은 읽지 못해요.';
+class _PhotoRecordSheet extends StatefulWidget {
+  const _PhotoRecordSheet({
+    required this.quota,
+    required this.onWatchAd,
+    required this.onSubscribe,
+  });
+
+  final NutritionScanQuotaStatus quota;
+  final VoidCallback onWatchAd;
+  final VoidCallback? onSubscribe;
+
+  @override
+  State<_PhotoRecordSheet> createState() => _PhotoRecordSheetState();
+}
+
+class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
+  /// 고른 종류. null 이면 첫 단계(무엇을 찍는지).
+  PhotoRecordKind? _kind;
+
+  void _pick(ImageSource source) {
+    Navigator.pop<PhotoRecordChoice>(context, (kind: _kind!, source: source));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = _kind;
+    final isLabel = kind == PhotoRecordKind.nutritionLabel;
+    final title = switch (kind) {
+      null => '사진으로 기록하기',
+      PhotoRecordKind.nutritionLabel => '영양성분표',
+      PhotoRecordKind.foodPhoto => '음식 사진',
+    };
+    final guide = switch (kind) {
+      null => '무엇을 찍을지 골라주세요.',
+      PhotoRecordKind.nutritionLabel => '제품 뒷면의 영양성분표가 다 보이게 찍어주세요.',
+      PhotoRecordKind.foodPhoto => '음식이 잘 보이게 위에서 찍으면 더 정확해요.',
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSheetHeader(
+          title: title,
+          onBack: kind == null ? null : () => setState(() => _kind = null),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (widget.quota.isExhausted)
+          ScanQuotaExhaustedNotice(
+            onWatchAd: widget.onWatchAd,
+            onSubscribe: widget.onSubscribe,
+          )
+        else ...[
+          Text(
+            keepAll(guide),
+            semanticsLabel: guide,
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textSecondary,
+              height: AppLineHeight.normal,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ScanQuotaRow(quota: widget.quota),
+          const SizedBox(height: AppSpacing.sm),
+          if (kind == null) ...[
+            SheetOption(
+              icon: LucideIcons.scanText,
+              title: '영양성분표',
+              subtitle: '제품 뒷면의 표를 읽어요',
+              onTap: () =>
+                  setState(() => _kind = PhotoRecordKind.nutritionLabel),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SheetOption(
+              icon: LucideIcons.utensils,
+              title: '음식 사진',
+              subtitle: '음식을 보고 영양을 추정해요',
+              onTap: () => setState(() => _kind = PhotoRecordKind.foodPhoto),
+            ),
+          ] else ...[
+            ScanSourceOption(
+              icon: LucideIcons.camera,
+              label: '사진 촬영',
+              description: isLabel ? '지금 성분표를 찍어요' : '지금 음식을 찍어요',
+              onTap: () => _pick(ImageSource.camera),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ScanSourceOption(
+              icon: LucideIcons.images,
+              label: '앨범에서 선택',
+              description: '찍어 둔 사진에서 골라요',
+              onTap: () => _pick(ImageSource.gallery),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}

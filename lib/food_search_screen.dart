@@ -13,6 +13,7 @@ import 'firestore_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'food_merge.dart';
+import 'food_photo_analysis_screen.dart';
 import 'food_search_warmup.dart';
 import 'models.dart';
 import 'my_diet_screen.dart';
@@ -401,8 +402,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     }
   }
 
-  /// 영양성분표를 촬영해 탄·단·지를 인식하고, 확인 화면에서 수정 후 기록한다.
-  Future<void> _openNutritionLabelScan() async {
+  /// 사진으로 기록: 영양성분표를 읽거나(확인 화면에서 고친 뒤 담는다) 음식 사진을
+  /// 분석해(결과에서 고친 뒤 담는다) 담은 목록에 넣는다.
+  Future<void> _openPhotoRecord() async {
     _searchFocus.unfocus();
 
     // 시트에서 남은 횟수를 보여주므로, 다 썼어도 시트는 그대로 띄운다 —
@@ -410,19 +412,41 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     final quota = await fetchNutritionScanQuotaStatus();
     if (!mounted) return;
 
-    final source = await showNutritionLabelSourceSheet(
+    final choice = await showPhotoRecordSheet(
       context,
       quota: quota,
       // 결제 비활성화: 구독 화면(SubscriptionScreen)이 주석 처리돼 있어 "구독하기"를
       // 두지 않는다. 복구하면 onSubscribe 로 그 화면을 연다.
       onWatchAd: closeSheetForPendingAdCharge,
     );
-    if (source == null || !mounted) return;
+    if (choice == null || !mounted) return;
+
+    if (choice.kind == PhotoRecordKind.foodPhoto) {
+      final result = await Navigator.push<FoodPhotoLogResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FoodPhotoAnalysisScreen(
+            initialSource: choice.source,
+            addToPendingList: true,
+          ),
+        ),
+      );
+      if (!mounted || result == null || result.foods.isEmpty) return;
+      for (final food in result.foods) {
+        _addFood(food, method: AnalyticsService.logMethodPhotoAi, toast: false);
+      }
+      _showAddedToast(
+        result.foods.length == 1
+            ? '음식을 추가했어요'
+            : '음식 ${result.foods.length}개를 추가했어요',
+      );
+      return;
+    }
 
     final record = await Navigator.push<FoodRecord>(
       context,
       MaterialPageRoute(
-        builder: (_) => NutritionLabelScanScreen(initialSource: source),
+        builder: (_) => NutritionLabelScanScreen(initialSource: choice.source),
       ),
     );
 
@@ -449,6 +473,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     FoodRecord food, {
     bool clearSearch = true,
     String method = AnalyticsService.logMethodSearch,
+    bool toast = true,
   }) {
     setState(() {
       // 같은 식품은 섭취량을 합친다(마이 식단 탭 기록과 같은 규칙).
@@ -465,9 +490,13 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         _searchFocus.unfocus();
       }
     });
+    if (toast) _showAddedToast('음식을 추가했어요');
+  }
+
+  void _showAddedToast(String message) {
     showAppToast(
       context,
-      '음식을 추가했어요',
+      message,
       kind: AppToastKind.success,
       // 검색어를 지우면 하단 "기록 완료" 버튼이 다시 나타나므로 그 위로 띄운다.
       // 위 setState 안의 clear() 가 리스너로 _hasQuery 를 바로 갱신해 지금 값이
@@ -645,9 +674,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                           child: const Text('마이 식단'),
                         ),
                         TextButton(
-                          onPressed: _openNutritionLabelScan,
+                          onPressed: _openPhotoRecord,
                           style: AppButtonStyles.pillTonal,
-                          child: const Text('성분표 촬영'),
+                          child: const Text('사진으로 기록'),
                         ),
                         TextButton(
                           onPressed: _openDirectMemo,

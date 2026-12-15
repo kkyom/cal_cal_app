@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// 검색 화면 "성분표 촬영" 시트(Figma 19절 G)와 횟수를 다 썼을 때의 안내(H).
+/// 검색 화면 "사진으로 기록" 시트(Figma 19절 N·O)와 횟수를 다 썼을 때의 안내(H).
 
 Future<void> _pump(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -67,20 +67,20 @@ void main() {
     });
   });
 
-  group('성분표 촬영 시트', () {
-    /// 시트를 열고, 닫히면 고른 출처를 [onPicked]로 받는다.
+  group('사진으로 기록 시트', () {
+    /// 시트를 열고, 닫히면 고른 것을 [onPicked]로 받는다.
     Future<void> openSheet(
       WidgetTester tester,
       NutritionScanQuotaStatus quota, {
       void Function(BuildContext sheetContext)? onWatchAd,
-      ValueChanged<ImageSource?>? onPicked,
+      ValueChanged<PhotoRecordChoice?>? onPicked,
     }) async {
       await _pump(
         tester,
         Builder(
           builder: (context) => TextButton(
             onPressed: () async {
-              final picked = await showNutritionLabelSourceSheet(
+              final picked = await showPhotoRecordSheet(
                 context,
                 quota: quota,
                 onWatchAd: onWatchAd ?? (_) {},
@@ -95,20 +95,55 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('남은 횟수와 촬영·앨범 선택지를 보이고 고른 출처를 돌려준다', (tester) async {
-      ImageSource? picked;
-      await openSheet(tester, _left, onPicked: (s) => picked = s);
+    testWidgets('먼저 영양성분표와 음식 사진 중에 고르게 한다', (tester) async {
+      await openSheet(tester, _left);
 
-      expect(find.text('영양성분표로 기록하기'), findsOneWidget);
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
       expect(find.text('오늘 남은 횟수'), findsOneWidget);
       expect(find.text('3 / $kFreeDailyScanLimit회'), findsOneWidget);
+      expect(find.text('제품 뒷면의 표를 읽어요'), findsOneWidget);
+      expect(find.text('음식을 보고 영양을 추정해요'), findsOneWidget);
+      expect(find.text('사진 촬영'), findsNothing);
+      expect(find.byTooltip('뒤로'), findsNothing);
+    });
+
+    testWidgets('영양성분표를 고르면 촬영·앨범이 나오고 고른 것을 돌려준다', (tester) async {
+      PhotoRecordChoice? picked;
+      await openSheet(tester, _left, onPicked: (c) => picked = c);
+
+      await tester.tap(find.text('영양성분표'));
+      await tester.pumpAndSettle();
       expect(find.text('지금 성분표를 찍어요'), findsOneWidget);
       expect(find.text('찍어 둔 사진에서 골라요'), findsOneWidget);
-      expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
 
       await tester.tap(find.text('앨범에서 선택'));
       await tester.pumpAndSettle();
-      expect(picked, ImageSource.gallery);
+      expect(picked, (
+        kind: PhotoRecordKind.nutritionLabel,
+        source: ImageSource.gallery,
+      ));
+    });
+
+    testWidgets('뒤로 가서 음식 사진을 다시 고를 수 있다', (tester) async {
+      PhotoRecordChoice? picked;
+      await openSheet(tester, _left, onPicked: (c) => picked = c);
+
+      await tester.tap(find.text('영양성분표'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
+
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(find.text('지금 음식을 찍어요'), findsOneWidget);
+
+      await tester.tap(find.text('사진 촬영'));
+      await tester.pumpAndSettle();
+      expect(picked, (
+        kind: PhotoRecordKind.foodPhoto,
+        source: ImageSource.camera,
+      ));
     });
 
     testWidgets('다 썼으면 선택지 대신 안내를 보이고, 광고 버튼은 시트를 넘겨 부른다', (tester) async {
@@ -116,7 +151,7 @@ void main() {
       await openSheet(tester, _exhausted, onWatchAd: (ctx) => adSheet = ctx);
 
       expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
-      expect(find.byType(ScanSourceOption), findsNothing);
+      expect(find.byType(SheetOption), findsNothing);
       expect(find.text('구독하기'), findsNothing);
 
       await tester.tap(find.text('광고 보고 충전하기'));

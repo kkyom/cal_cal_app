@@ -6,9 +6,12 @@ import '../theme/theme.dart';
 /// 바텀시트 머리: 손잡이(36×4) → 제목(굵은 20). 시트 면·모서리는 테마
 /// (`bottomSheetTheme`)가 정하고, 좌우 여백은 시트가 준다.
 class AppSheetHeader extends StatelessWidget {
-  const AppSheetHeader({super.key, required this.title});
+  const AppSheetHeader({super.key, required this.title, this.onBack});
 
   final String title;
+
+  /// 시트 안에서 앞 단계로 돌아가는 꺾쇠. null 이면 두지 않는다.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -27,15 +30,42 @@ class AppSheetHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: AppTextStyles.headline.copyWith(
-              color: AppColors.textStrong,
-              fontWeight: AppFontWeight.bold,
+        Row(
+          children: [
+            if (onBack != null)
+              // 꺾쇠 그림이 제목 왼쪽 선에 맞도록 탭 영역(48)의 남는 폭만큼 당긴다.
+              Transform.translate(
+                offset: const Offset(
+                  -(AppSizes.minTouch - AppSizes.iconNav) / 2,
+                  0,
+                ),
+                child: IconButton(
+                  onPressed: onBack,
+                  tooltip: '뒤로',
+                  constraints: const BoxConstraints.tightFor(
+                    width: AppSizes.minTouch,
+                    height: AppSizes.minTouch,
+                  ),
+                  icon: const Icon(
+                    LucideIcons.chevronLeft,
+                    size: AppSizes.iconNav,
+                    color: AppColors.textStrong,
+                  ),
+                ),
+              ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: AppTextStyles.headline.copyWith(
+                    color: AppColors.textStrong,
+                    fontWeight: AppFontWeight.bold,
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );
