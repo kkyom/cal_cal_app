@@ -865,12 +865,16 @@ class FirestoreService {
   static bool isInMyDiet(FoodItem item) =>
       loadMyDiet().any((e) => MyDietItem.sameFood(e.food, item));
 
-  /// 이미 저장된 음식이면 아무 것도 하지 않는다(중복 방지).
-  static void addToMyDiet(FoodItem item) {
+  /// 이미 저장된 음식이면 아무 것도 하지 않는다(중복 방지). 새로 넣었으면 true.
+  static bool addToMyDiet(
+    FoodItem item, {
+    MyDietSource source = MyDietSource.search,
+  }) {
     final items = loadMyDiet();
-    if (items.any((e) => MyDietItem.sameFood(e.food, item))) return;
+    if (items.any((e) => MyDietItem.sameFood(e.food, item))) return false;
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    _writeMyDiet([...items, MyDietItem(id: id, food: item)]);
+    _writeMyDiet([...items, MyDietItem(id: id, food: item, source: source)]);
+    return true;
   }
 
   static void removeFromMyDietMatching(FoodItem item) {
@@ -978,12 +982,16 @@ class FirestoreService {
       _userDoc['onboardingCompleted'] as bool? ?? false;
 
   /// 테스트에서 로그인 없이 사용자 문서를 채운다(목표가 있는 대시보드 등).
-  /// 식사 캐시와 `data` 문서(마이 식단·도감 장부)도 비운다. 서버에는 아무것도
+  /// 식사 캐시와 `data` 문서(마이 식단·도감 장부)도 비운다. 마이 식단은
+  /// [myDietDoc]으로 채울 수 있다(예전 모양 문서 읽기 등). 서버에는 아무것도
   /// 쓰지 않는다.
   @visibleForTesting
-  static void debugReset({Map<String, dynamic> userDoc = const {}}) {
+  static void debugReset({
+    Map<String, dynamic> userDoc = const {},
+    Map<String, dynamic> myDietDoc = const {},
+  }) {
     _userDoc = {...userDoc};
-    _myDietDoc = {};
+    _myDietDoc = {...myDietDoc};
     _flameDexDoc = null;
     _mealsCache.clear();
     _goalKcalCache.clear();

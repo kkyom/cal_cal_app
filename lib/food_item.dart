@@ -321,20 +321,49 @@ class FoodItem {
   }
 }
 
-/// "마이 식단"에 저장된 즐겨찾는 음식 한 건 — [FoodItem] 스냅샷 + 삭제용 id.
+/// 마이 식단에 음식이 들어온 길. 목록의 꼬리표와 고칠 수 있는 칸을 가른다.
+enum MyDietSource {
+  /// 음식 검색 결과(공공 데이터)나 검색 화면의 별로 저장했다. 영양 값은 고치지
+  /// 않는다. 이 값을 저장하지 않던 예전 문서도 이것으로 읽는다.
+  search,
+
+  /// 영양 값을 사용자가 적었다(마이 식단 '직접 입력', 직접 기록 시트의 '마이
+  /// 식단에도 저장'). 목록에 '직접 입력' 꼬리표가 붙는다.
+  manual,
+}
+
+/// "마이 식단"에 저장된 즐겨찾는 음식 한 건 — [FoodItem] 스냅샷 + 삭제용 id
+/// + 들어온 길([source]).
 class MyDietItem {
   final String id;
   final FoodItem food;
+  final MyDietSource source;
 
-  const MyDietItem({required this.id, required this.food});
+  const MyDietItem({
+    required this.id,
+    required this.food,
+    this.source = MyDietSource.search,
+  });
 
-  Map<String, dynamic> toMap() => {'id': id, 'food': food.toJson()};
+  /// 영양 값을 사용자가 적은 음식인지('직접 입력' 꼬리표).
+  bool get isManual => source == MyDietSource.manual;
 
+  /// `source`는 기본값(search)이 아닐 때만 쓴다. 검색으로 저장한 항목은 예전과
+  /// 같은 모양으로 남는다.
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'food': food.toJson(),
+        if (source != MyDietSource.search) 'source': source.name,
+      };
+
+  /// `source`가 없거나(예전 문서) 모르는 값이면 [MyDietSource.search].
   factory MyDietItem.fromMap(Map map) => MyDietItem(
         id: (map['id'] ?? '').toString(),
         food: FoodItem.fromJson(
           Map<String, dynamic>.from(map['food'] as Map),
         ),
+        source: MyDietSource.values.asNameMap()[map['source']] ??
+            MyDietSource.search,
       );
 
   /// 같은 음식인지 — 이름·단위·단위당 영양으로 판별 (검색 결과 병합 로직과 동일 기준).
