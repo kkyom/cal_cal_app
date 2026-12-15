@@ -9,6 +9,9 @@ import 'firestore_service.dart';
 import 'flame_dashboard.dart';
 import 'flame_dex.dart';
 import 'flame_dex_screen.dart';
+import 'flame_report.dart';
+import 'flame_report_copy.dart';
+import 'flame_report_screen.dart';
 import 'flame_status.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
@@ -39,6 +42,27 @@ DayIntake? recordedDayIntake(DateTime day) =>
     FirestoreService.hasRecordForDate(day)
         ? DayIntake.ofMeals(FirestoreService.loadMealsForDate(day))
         : null;
+
+/// 캐시에 있는 그날 기록을 불꽃이 리포트가 읽는 꼴로. 음식 기록이 없는 날은
+/// null 이다. 목표는 그날 저장할 때 남긴 스냅샷이라 달력 판정과 같다. 캐시에 전체
+/// 기록이 있어 따로 읽지 않는다.
+ReportDay? recordedReportDay(DateTime day) =>
+    FirestoreService.hasRecordForDate(day)
+        ? ReportDay.ofMeals(
+            FirestoreService.loadMealsForDate(day),
+            goalKcal: FirestoreService.goalKcalSnapshotForDate(day),
+          )
+        : null;
+
+/// 지금 목표의 탄단지. 목표를 정하지 않은 계정(온보딩 전)은 null 이다(기본값을
+/// 실제 목표처럼 쓰지 않는다. 홈 대시보드와 같은 기준).
+ReportGoals? currentReportGoals() => FirestoreService.loadOnboardingCompleted()
+    ? ReportGoals(
+        carb: FirestoreService.loadCarbGoal(),
+        protein: FirestoreService.loadProteinGoal(),
+        fat: FirestoreService.loadFatGoal(),
+      )
+    : null;
 
 const List<CalendarMarkerLegendItem> achievementMarkLegend = [
   CalendarMarkerLegendItem(
@@ -71,6 +95,9 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 ///
 /// 구독자([isPro])에게는 달력과 도감 줄 사이에 보고 있는 달의 요약
 /// 카드([RecordSummaryCard])를 둔다. 무료 사용자 화면에는 카드도 그 여백도 없다.
+/// [reportDayFor]가 있으면 기록한 날이 있는 달의 카드를 누를 수 있고, 누르면 그
+/// 달의 불꽃이 리포트([FlameReportScreen])를 연다. 카드 말풍선은 리포트의 코칭
+/// 첫 줄이다.
 class CalendarTabScreen extends StatefulWidget {
   const CalendarTabScreen({
     super.key,
@@ -82,6 +109,8 @@ class CalendarTabScreen extends StatefulWidget {
     this.onDexOpened,
     this.isPro = false,
     this.dayIntakeFor,
+    this.reportDayFor,
+    this.reportGoals,
   });
 
   /// 홈과 함께 보는 날짜. 처음 고른 날로 쓰고, 홈에서 바뀌면 고른 날도 따라간다.
@@ -109,6 +138,13 @@ class CalendarTabScreen extends StatefulWidget {
 
   /// 그날 먹은 양. 기록이 없는 날은 null. 달 요약 카드의 평균에 쓴다.
   final DayIntake? Function(DateTime day)? dayIntakeFor;
+
+  /// 불꽃이 리포트가 읽는 그날 기록. 기록이 없는 날은 null. null 이면 요약 카드를
+  /// 누를 수 없고 말풍선은 기존 문구다.
+  final ReportDay? Function(DateTime day)? reportDayFor;
+
+  /// 지금 목표의 탄단지(리포트용). 목표가 없는 계정이면 null.
+  final ReportGoals? reportGoals;
 
   @override
   State<CalendarTabScreen> createState() => _CalendarTabScreenState();
@@ -250,7 +286,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
   }
 
   /// 보고 있는 달의 요약 카드. 구독자가 아니거나 계산할 기록 함수가 없으면 null.
-  Widget? _summaryCard(DateTime now) {
+  Widget? _summaryCard(BuildContext context, DateTime now) {
     final markKindFor = widget.markKindFor;
     final dayIntakeFor = widget.dayIntakeFor;
     if (!widget.isPro || markKindFor == null || dayIntakeFor == null) {
@@ -261,10 +297,25 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
       markKindFor: markKindFor,
       today: now,
     );
+    final reportDayFor = widget.reportDayFor;
+    // 기록한 날이 있는 달만 리포트를 만든다(빈 달은 누를 수 없다).
+    final report = reportDayFor == null || summary.isEmpty
+        ? null
+        : FlameReport.of(
+            _month,
+            today: now,
+            dayFor: reportDayFor,
+            goals: widget.reportGoals,
+          );
+    final canOpen = report != null && report.current.recordedDays > 0;
     return RecordSummaryCard(
       summary: summary,
       average: MonthIntakeAverage.of(summary, intakeFor: dayIntakeFor),
       today: now,
+      bubbleCopy: canOpen ? flameReportCardBubble(report) : null,
+      onTap: canOpen
+          ? () => Navigator.of(context).push(FlameReportScreen.route(report))
+          : null,
     );
   }
 
@@ -275,7 +326,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     final markKindFor = widget.markKindFor;
     final picked = _picked;
     final dex = widget.dex;
-    final summaryCard = _summaryCard(now);
+    final summaryCard = _summaryCard(context, now);
     return Scaffold(
       // 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
       body: SafeArea(

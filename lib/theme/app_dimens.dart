@@ -163,6 +163,11 @@ abstract final class AppSizes {
   static const double summaryHeaderMinHeight = 24;
   static const double summaryMascotHeight = 40;
 
+  /// 불꽃이 리포트 화면(구독 전용): 한마디 카드의 말풍선 옆 불꽃이 높이와, 막대를
+  /// 조각으로 나눌 때 조각 사이 틈. Figma 18절. Figma 변수 없음.
+  static const double reportMascotHeight = 56;
+  static const double reportBarGap = 2;
+
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;
 
