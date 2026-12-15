@@ -477,13 +477,50 @@ void main() {
       expect(find.text('다시 시도'), findsNothing);
     });
 
-    testWidgets('분석 중에는 진행 상태를 보여주고 취소할 수 있다', (tester) async {
+    testWidgets('분석 중에는 덮개 없는 사진 아래 카메라 불꽃이와 단계 문구를 보인다', (
+      tester,
+    ) async {
       final pending = Completer<FoodPhotoAnalysis>();
       final h = _Harness(analyze: (_) => pending.future);
       await _open(tester, h);
 
-      expect(find.text('음식을 분석하고 있어요'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      final flame = find.byType(ScanAnalyzingFlame);
+      expect(flame, findsOneWidget);
+      expect(
+        tester.widget<ScanAnalyzingFlame>(flame).lines,
+        ScanAnalyzingFlame.foodLines,
+      );
+      expect(
+        tester.widget<ScanAnalyzingFlame>(flame).step,
+        AppMotion.scanCopyStepFood,
+      );
+      expect(
+        find.text(keepAll(ScanAnalyzingFlame.foodLines.first)),
+        findsOneWidget,
+      );
+      expect(find.text(keepAll(ScanAnalyzingFlame.hint)), findsOneWidget);
+      // 스피너·진행 막대·사진 덮개는 없다.
+      expect(find.byType(ProgressIndicator), findsNothing);
+      final photo = find.byType(ScanPhotoPreview);
+      expect(
+        find.descendant(of: photo, matching: find.byType(ColoredBox)),
+        findsNothing,
+      );
+      // 불꽃이는 사진(· 남은 횟수) 아래에 있다.
+      expect(
+        tester.getTopLeft(flame).dy,
+        greaterThan(tester.getBottomLeft(photo).dy),
+      );
+
+      pending.complete(_twoFoods);
+      await tester.pump();
+      expect(flame, findsNothing);
+    });
+
+    testWidgets('분석 중에는 취소할 수 있다', (tester) async {
+      final pending = Completer<FoodPhotoAnalysis>();
+      final h = _Harness(analyze: (_) => pending.future);
+      await _open(tester, h);
 
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();

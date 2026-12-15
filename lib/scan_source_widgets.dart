@@ -3,11 +3,13 @@
 library;
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'flame_status.dart';
 import 'nutrition_scan_quota.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -510,18 +512,174 @@ class ScanMacroDot extends StatelessWidget {
   }
 }
 
+/// 사진 인식 화면(영양성분표 분석·음식 분석)의 분석 중 표시. 사진 아래 가운데에
+/// 카메라 든 불꽃이 → 단계 문구 → "보통 5초 정도 걸려요"를 둔다(2026-12-16 사용자
+/// 결정 A+D, Figma 24절 342:840). 스피너·진행 막대·사진 덮개는 쓰지 않는다.
+///
+/// - 불꽃이는 몸통 바닥 가운데를 축으로 ±[AppMotion.scanSwayDegrees]만큼
+///   [AppMotion.scanSway]에 한 번 왕복하며 흔들린다. 분석이 끝나 이 위젯이 빠질
+///   때까지 이어진다. 동작 줄이기가 켜져 있으면 흔들지 않는다.
+/// - 문구는 [step]마다 [lines]의 다음 줄로 넘어가고 마지막 줄에서 멈춘다(처음으로
+///   돌아가지 않는다). 동작 줄이기에서도 문구는 바뀌고, 사라지고 나타나는 움직임만
+///   없다. 바뀐 문구는 읽기 도구가 읽는다(live region).
+class ScanAnalyzingFlame extends StatefulWidget {
+  const ScanAnalyzingFlame({
+    super.key,
+    required this.lines,
+    required this.step,
+  });
+
+  /// 음식 분석의 단계 문구.
+  static const List<String> foodLines = [
+    '불꽃이가 사진을 들여다보는 중…',
+    '어떤 음식인지 알아보는 중…',
+    '양을 재보고 있어요',
+    '칼로리를 계산하고 있어요',
+  ];
+
+  /// 영양성분표 분석의 단계 문구.
+  static const List<String> labelLines = [
+    '불꽃이가 사진을 들여다보는 중…',
+    '하나씩 옮겨 적는 중…',
+    '칼로리를 계산하고 있어요',
+  ];
+
+  /// 단계 문구 아래 보조 줄.
+  static const String hint = '보통 5초 정도 걸려요';
+
+  /// 흔들리는 불꽃이(회전을 거는 [Transform]). 테스트에서 각도를 읽는다.
+  @visibleForTesting
+  static const Key swayKey = ValueKey('scanAnalyzingFlameSway');
+
+  /// 차례로 보일 단계 문구(한 줄 이상).
+  final List<String> lines;
+
+  /// 다음 줄로 넘어가는 간격(`AppMotion.scanCopyStep*`).
+  final Duration step;
+
+  @override
+  State<ScanAnalyzingFlame> createState() => _ScanAnalyzingFlameState();
+}
+
+class _ScanAnalyzingFlameState extends State<ScanAnalyzingFlame>
+    with TickerProviderStateMixin {
+  late final AnimationController _sway = AnimationController(
+    vsync: this,
+    duration: AppMotion.scanSway,
+  );
+
+  /// 첫 줄부터 마지막 줄이 나올 때까지의 시간표. 다 닿으면 멈춘다.
+  ///
+  /// 움직임이 아니라 시간을 재는 것이라 동작 줄이기에서도 같은 빠르기로 돈다.
+  /// 기본(`normal`)이면 동작 줄이기에서 시간이 0.05배로 줄어 문구가 곧바로
+  /// 마지막 줄로 넘어간다.
+  late final AnimationController _copy = AnimationController(
+    vsync: this,
+    duration: widget.step * (widget.lines.length - 1),
+    animationBehavior: AnimationBehavior.preserve,
+  )..addListener(_onCopyTick);
+
+  int _index = 0;
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.lines.length > 1) _copy.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _sway
+        ..stop()
+        ..value = 0;
+    } else if (!_sway.isAnimating) {
+      _sway.repeat();
+    }
+  }
+
+  void _onCopyTick() {
+    final last = widget.lines.length - 1;
+    // 진행값은 초 단위 나눗셈이라 경계(예: 1.8 / 3.6)에서 0.4999…가 될 수 있다.
+    // 그만큼 늦지 않게 아주 작은 값을 더한다.
+    final index = math.min((_copy.value * last + 1e-9).floor(), last);
+    if (index != _index) setState(() => _index = index);
+  }
+
+  @override
+  void dispose() {
+    _sway.dispose();
+    _copy.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = widget.lines[_index];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedBuilder(
+          animation: _sway,
+          builder: (context, child) => Transform.rotate(
+            key: ScanAnalyzingFlame.swayKey,
+            angle:
+                math.sin(_sway.value * 2 * math.pi) *
+                AppMotion.scanSwayDegrees *
+                math.pi /
+                180,
+            alignment: FlameMascot.bodyBottomAlignment,
+            child: child,
+          ),
+          child: const FlameMascot(
+            state: FlameState.growing,
+            prop: FlameMascotProp.camera,
+            height: AppSizes.scanAnalyzingMascotHeight,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        // 바뀌는 동안 두 줄이 겹쳐 그려지므로 읽기 도구에는 지금 줄 하나만 넘긴다.
+        Semantics(
+          liveRegion: true,
+          label: line,
+          child: ExcludeSemantics(
+            child: AnimatedSwitcher(
+              duration: _reduceMotion ? Duration.zero : AppMotion.scanCopyFade,
+              child: Text(
+                keepAll(line),
+                key: ValueKey(_index),
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyStrong.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          keepAll(ScanAnalyzingFlame.hint),
+          semanticsLabel: ScanAnalyzingFlame.hint,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+}
+
 /// 사진 인식 화면(영양성분표 분석·음식 분석)에서 고른 사진. 폭에 맞춘 1:1 정사각형으로
 /// 보여주고, 누르면 전체 화면에서 크게(두 손가락으로 확대) 본다.
 ///
 /// 사진이 불투명해 [InkWell]의 물결이 사진 밑에 가려지므로, 사진 위에 투명한 면을
 /// 한 겹 올려 거기에 그린다.
 class ScanPhotoPreview extends StatelessWidget {
-  const ScanPhotoPreview({super.key, required this.path, this.overlay});
+  const ScanPhotoPreview({super.key, required this.path});
 
   final String path;
-
-  /// 사진 위에 덮는 것(인식 중 막 등). 덮여 있어도 누르면 크게 본다.
-  final Widget? overlay;
 
   @override
   Widget build(BuildContext context) {
@@ -538,7 +696,6 @@ class ScanPhotoPreview extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               Image.file(File(path), fit: BoxFit.cover),
-              ?overlay,
               // 누르면 크게 본다는 표시. 사진 전체가 누름 영역이라 표시만 한다.
               const Positioned(
                 right: AppSpacing.sm,

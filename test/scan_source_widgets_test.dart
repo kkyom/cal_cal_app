@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cal_cal_app/nutrition_scan_quota.dart';
 import 'package:cal_cal_app/scan_source_widgets.dart';
@@ -384,26 +385,6 @@ void main() {
       expect(photo.right - badge.right, AppSpacing.sm);
       expect(photo.bottom - badge.bottom, AppSpacing.sm);
     });
-
-    testWidgets('인식 중 막이 덮여 있어도 누르면 크게 본다', (tester) async {
-      await _pump(
-        tester,
-        Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: 320,
-            child: ScanPhotoPreview(
-              path: path,
-              overlay: const ColoredBox(color: AppColors.scrimLight),
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(find.byType(ScanPhotoPreview));
-      await tester.pumpAndSettle();
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-    });
   });
 
   group('다시 고르기 버튼', () {
@@ -523,6 +504,125 @@ void main() {
       // 글자는 왼쪽 끝, 칩 글자는 오른쪽에 있어 가운데가 빈다(빼꼼 불꽃이 머리 자리).
       expect(subscribed.$1.left, free.$1.left);
       expect(subscribed.$2.right, closeTo(free.$2.right, 0.01));
+    });
+  });
+
+  group('분석 중 불꽃이', () {
+    const lines = ScanAnalyzingFlame.foodLines;
+    const step = AppMotion.scanCopyStepFood;
+
+    Future<void> pumpFlame(WidgetTester tester) => _pump(
+      tester,
+      const Center(
+        child: ScanAnalyzingFlame(lines: lines, step: step),
+      ),
+    );
+
+    /// 한 단계를 기다리고 페이드가 끝나 이전 줄이 빠질 때까지 넘긴다.
+    Future<void> nextLine(WidgetTester tester) async {
+      await tester.pump(step);
+      // 페이드 컨트롤러는 다음 프레임부터 시간을 재고, 다 사라진 줄은 그다음
+      // 프레임에 빠진다. 넉넉히 페이드 두 번만큼 넘긴다.
+      await tester.pump(AppMotion.scanCopyFade);
+      await tester.pump(AppMotion.scanCopyFade);
+    }
+
+    /// 흔들리는 불꽃이가 지금 기운 각도(도). 오른쪽으로 돌면 양수.
+    double swayDegrees(WidgetTester tester) {
+      final m = tester
+          .widget<Transform>(find.byKey(ScanAnalyzingFlame.swayKey))
+          .transform;
+      return math.atan2(m.entry(1, 0), m.entry(0, 0)) * 180 / math.pi;
+    }
+
+    testWidgets('문구는 차례로 바뀌고 마지막 줄에서 멈춘다', (tester) async {
+      await pumpFlame(tester);
+      expect(find.text(keepAll(lines[0])), findsOneWidget);
+      expect(find.text(keepAll(ScanAnalyzingFlame.hint)), findsOneWidget);
+
+      for (var i = 1; i < lines.length; i++) {
+        await nextLine(tester);
+        expect(find.text(keepAll(lines[i - 1])), findsNothing);
+        expect(find.text(keepAll(lines[i])), findsOneWidget);
+      }
+
+      // 오래 기다려도 처음으로 돌아가지 않는다.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(step);
+      }
+      expect(find.text(keepAll(lines.last)), findsOneWidget);
+      expect(find.text(keepAll(lines[0])), findsNothing);
+    });
+
+    testWidgets('바뀐 문구는 읽기 도구가 읽고 불꽃이는 읽지 않는다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpFlame(tester);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(lines[0])),
+        matchesSemantics(label: lines[0], isLiveRegion: true),
+      );
+
+      await tester.pump(step);
+      // 바뀌는 동안 두 줄이 겹쳐 그려져도 읽기 도구에는 지금 줄 하나다.
+      await tester.pump(AppMotion.scanCopyFade ~/ 2);
+      expect(find.bySemanticsLabel(lines[0]), findsNothing);
+      expect(find.bySemanticsLabel(lines[1]), findsOneWidget);
+
+      expect(
+        find.descendant(
+          of: find.byType(FlameMascot),
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('몸통 바닥 가운데를 축으로 ±7°를 1.4초에 한 번 왕복한다', (tester) async {
+      await pumpFlame(tester);
+      expect(swayDegrees(tester), closeTo(0, 0.01));
+      final sway = tester.widget<Transform>(
+        find.byKey(ScanAnalyzingFlame.swayKey),
+      );
+      expect(sway.alignment, FlameMascot.bodyBottomAlignment);
+
+      final quarter = AppMotion.scanSway ~/ 4;
+      await tester.pump(quarter);
+      expect(swayDegrees(tester), closeTo(AppMotion.scanSwayDegrees, 0.01));
+      await tester.pump(quarter * 2);
+      expect(swayDegrees(tester), closeTo(-AppMotion.scanSwayDegrees, 0.01));
+      await tester.pump(quarter);
+      expect(swayDegrees(tester), closeTo(0, 0.01));
+    });
+
+    testWidgets('동작 줄이기면 흔들지 않고 문구만 바뀐다', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpFlame(tester);
+
+      // 흔들기라면 가장 기울었을 때(¼)·되돌아온 때(½)·반대로 기운 때(¾).
+      final quarter = AppMotion.scanSway ~/ 4;
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(quarter);
+        expect(swayDegrees(tester), 0);
+      }
+      // 문구는 동작 줄이기에서도 같은 간격으로 바뀐다(빨라지지 않는다).
+      await tester.pump(step - quarter * 3 - const Duration(milliseconds: 1));
+      expect(find.text(keepAll(lines[0])), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1));
+      // 사라지고 나타나는 움직임 없이 바로 다음 줄이다.
+      await tester.pump();
+      expect(find.text(keepAll(lines[0])), findsNothing);
+      expect(find.text(keepAll(lines[1])), findsOneWidget);
+    });
+
+    testWidgets('스피너·진행 막대를 쓰지 않는다', (tester) async {
+      await pumpFlame(tester);
+      expect(find.byType(ProgressIndicator), findsNothing);
+      final mascot = tester.widget<FlameMascot>(find.byType(FlameMascot));
+      expect(mascot.prop, FlameMascotProp.camera);
+      expect(mascot.height, AppSizes.scanAnalyzingMascotHeight);
     });
   });
 }

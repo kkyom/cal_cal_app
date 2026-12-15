@@ -389,77 +389,24 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   }
 
   /// 고른 사진(1:1, 누르면 크게 보기). 영양성분표 분석 화면과 같은 [ScanPhotoPreview].
-  /// [dimmed]·[overlay]는 분석 중 화면만 쓴다.
-  Widget _photo({bool dimmed = false, Widget? overlay}) {
-    return ScanPhotoPreview(
-      path: _imagePath!,
-      overlay: dimmed || overlay != null
-          ? Stack(
-              fit: StackFit.expand,
-              children: [
-                if (dimmed) Container(color: Colors.black.withValues(alpha: 0.45)),
-                ?overlay,
-              ],
-            )
-          : null,
-    );
-  }
+  Widget _photo() => ScanPhotoPreview(path: _imagePath!);
 
+  /// 분석 중: 사진 · 남은 횟수는 결과 화면처럼 덮개 없이 두고, 그 아래 가운데에
+  /// 흔들리는 카메라 불꽃이와 단계 문구(Figma 24절), 끝에 취소.
   Widget _buildAnalyzing() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _photo(
-          dimmed: true,
-          overlay: const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.auto_awesome, color: Colors.white, size: 36),
-                SizedBox(height: 8),
-                Text(
-                  '음식을 분석하고 있어요',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppFontSize.body,
-                    fontWeight: AppFontWeight.semibold,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  '보통 5초 정도 걸려요',
-                  style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
-                ),
-              ],
-            ),
-          ),
+        _photoWithQuota(),
+        const SizedBox(height: AppSpacing.xl),
+        const ScanAnalyzingFlame(
+          lines: ScanAnalyzingFlame.foodLines,
+          step: AppMotion.scanCopyStepFood,
         ),
-        const SizedBox(height: 20),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: LinearProgressIndicator(
-            minHeight: 6,
-            color: AppColors.brandPrimary,
-            backgroundColor: Colors.black.withValues(alpha: 0.08),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '사진 속 음식 종류와 양을 추정하고 있어요',
-          style: TextStyle(
-            fontSize: AppFontSize.small,
-            fontWeight: AppFontWeight.semibold,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         Center(
           child: TextButton(
             onPressed: () => Navigator.pop(context),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.black45,
-              minimumSize: const Size(64, 44),
-            ),
             child: const Text('취소'),
           ),
         ),

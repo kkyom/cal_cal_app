@@ -52,6 +52,14 @@ class FlameMascot extends StatelessWidget {
   /// 시안 상자 비율(136×120).
   static const double aspectRatio = _boxW / _boxH;
 
+  /// 위젯 상자 안에서 몸통 바닥 가운데의 자리(136×120 상자의 (68, 116)). 몸통
+  /// 가운데(x 60)는 그린 폭의 가운데에 오므로 가로는 가운데다. 불꽃이를 돌리거나
+  /// 키울 때 축으로 쓴다(사진 인식 분석 중 흔들기).
+  static const Alignment bodyBottomAlignment = Alignment(
+    0,
+    _bodyBottom * 2 / _boxH - 1,
+  );
+
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
@@ -151,7 +159,8 @@ class FlamePeekPainter extends CustomPainter {
 /// [FlameMascot]이 상태와 상관없이 드는 소품.
 enum FlameMascotProp {
   /// 카메라. 밝은 바탕 전용(잉크색 몸체), [FlameState.growing] 몸통에 맞췄다.
-  /// 사진 인식 실패 화면에 두었다가 뺐고(2026-12-16), 분석 중 화면에 쓸지 정하는 중.
+  /// 사진 인식(영양성분표 분석·음식 분석)의 분석 중 화면(`ScanAnalyzingFlame`)에
+  /// 쓴다(2026-12-16 사용자 결정). 실패 화면에는 두지 않는다.
   camera,
 }
 

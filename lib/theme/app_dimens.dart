@@ -101,6 +101,11 @@ abstract final class AppSizes {
   /// 불꽃이([FlamePeek])의 자르기 전 상자 높이. 보이는 높이는 이것의 0.62배다.
   static const double scanResultPeekHeight = 80;
 
+  /// 분석 중 사진 아래 가운데의 카메라 불꽃이([ScanAnalyzingFlame]) 상자 높이.
+  /// 사진 · 남은 횟수 · 불꽃이 · 문구 두 줄 · 취소가 작은 폰(SE, 667)에서도
+  /// 스크롤 없이 거의 들어가는 크기. 빼꼼 불꽃이(80)보다 조금 크다.
+  static const double scanAnalyzingMascotHeight = 88;
+
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
   /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 타일의 한 변.
