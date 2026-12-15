@@ -5,6 +5,7 @@ import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -67,11 +68,13 @@ class _Harness {
     required this.analyze,
     Future<XFile?> Function(ImageSource)? pickImage,
     this.hour = 12,
+    this.addToPendingList = false,
   }) : pickImage = pickImage ?? ((_) async => _newPhoto());
 
   final Future<FoodPhotoAnalysis> Function(File) analyze;
   final Future<XFile?> Function(ImageSource) pickImage;
   final int hour;
+  final bool addToPendingList;
   final List<FoodPhotoLogResult?> results = [];
   bool popped = false;
 
@@ -88,7 +91,8 @@ class _Harness {
                   MaterialPageRoute(
                     builder: (_) => FoodPhotoAnalysisScreen(
                       initialSource: ImageSource.camera,
-                      meals: _meals(),
+                      meals: addToPendingList ? const [] : _meals(),
+                      addToPendingList: addToPendingList,
                       pickImage: pickImage,
                       analyze: analyze,
                       now: () => DateTime(2026, 11, 14, hour),
@@ -288,6 +292,22 @@ void main() {
       expect(find.text('인식된 음식 2개'), findsOneWidget);
     });
 
+    testWidgets('App Check 거부면 다시 시도 대신 다른 기록 방법을 안내한다', (tester) async {
+      final h = _Harness(
+        analyze: (_) async => throw FirebaseFunctionsException(
+          message: 'Unauthenticated',
+          code: 'unauthenticated',
+        ),
+      );
+      await _open(tester, h);
+
+      expect(
+        find.text('지금은 사진 분석을 쓸 수 없어요. 음식 검색으로 기록해 주세요.'),
+        findsOneWidget,
+      );
+      expect(find.text('다시 시도'), findsNothing);
+    });
+
     testWidgets('분석 중에는 진행 상태를 보여주고 취소할 수 있다', (tester) async {
       final pending = Completer<FoodPhotoAnalysis>();
       final h = _Harness(analyze: (_) => pending.future);
@@ -304,6 +324,23 @@ void main() {
       // 화면을 닫은 뒤 결과가 와도 문제없어야 한다.
       pending.complete(_twoFoods);
       await tester.pump();
+    });
+
+    testWidgets('검색 화면에서 열면 식사를 묻지 않고 음식만 돌려준다', (tester) async {
+      final h = _Harness(
+        analyze: (_) async => _twoFoods,
+        addToPendingList: true,
+      );
+      await tester.pumpWidget(h.build());
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('어느 식사에 기록할까요?'), findsNothing);
+      await tester.tap(find.text('기록에 추가하기 · 616 kcal'));
+      await tester.pumpAndSettle();
+
+      expect(h.results.single!.mealId, isEmpty);
+      expect(h.results.single!.foods.map((f) => f.name), ['김치찌개', '공기밥']);
     });
 
     testWidgets('처음 사진 선택을 취소하면 화면을 닫는다', (tester) async {

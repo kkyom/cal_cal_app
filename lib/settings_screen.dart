@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -15,6 +16,7 @@ import 'legal_document_screen.dart';
 import 'models.dart';
 import 'nickname_update.dart';
 import 'notification_settings_screen.dart';
+import 'pro_access.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
@@ -315,6 +317,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                 ],
               ),
+              // 결제가 꺼져 있어 구독 전용 화면을 기기에서 보려면 필요하다.
+              // 디버그 빌드에만 있고 앱을 끄면 꺼진다(pro_access.dart).
+              if (kDebugMode) ...[
+                const SizedBox(height: AppSpacing.sm),
+                ValueListenableBuilder<bool>(
+                  valueListenable: debugProOverride,
+                  builder: (context, on, _) => SettingsGroup(
+                    children: [
+                      SettingsRow(
+                        icon: LucideIcons.bug,
+                        title: '(디버그) 구독 상태로 보기',
+                        value: on ? '켬' : '끔',
+                        showChevron: false,
+                        onTap: () => debugProOverride.value = !on,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               SettingsGroup(
                 children: [
