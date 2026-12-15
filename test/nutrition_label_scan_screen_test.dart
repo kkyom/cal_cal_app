@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cal_cal_app/keyboard_actions_config.dart';
@@ -48,6 +49,7 @@ Future<void> _open(
   WidgetTester tester, {
   required Future<NutritionLabelReading> Function(File) recognize,
   bool loggedIn = true,
+  Future<XFile?> Function(ImageSource)? pickImage,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -56,7 +58,7 @@ Future<void> _open(
     MaterialApp(
       theme: AppTheme.light(),
       home: NutritionLabelScanScreen(
-        pickImage: (_) async => _newPhoto(),
+        pickImage: pickImage ?? (_) async => _newPhoto(),
         recognize: recognize,
         quotaStream: () => loggedIn
             ? Stream.value(
@@ -218,6 +220,77 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(bodyPadding().padding, EdgeInsets.zero);
+    });
+  });
+
+  group('인식 중', () {
+    testWidgets('덮개 없는 사진 아래 카메라 불꽃이와 단계 문구를 보인다', (tester) async {
+      final pending = Completer<NutritionLabelReading>();
+      await _open(tester, recognize: (_) => pending.future);
+
+      final flame = find.byType(ScanAnalyzingFlame);
+      expect(flame, findsOneWidget);
+      expect(
+        tester.widget<ScanAnalyzingFlame>(flame).lines,
+        ScanAnalyzingFlame.labelLines,
+      );
+      expect(
+        find.text(keepAll(ScanAnalyzingFlame.labelLines.first)),
+        findsOneWidget,
+      );
+      // 스피너·사진 덮개·입력 칸·안내·하단 버튼은 없다.
+      expect(find.byType(ProgressIndicator), findsNothing);
+      final photo = find.byType(ScanPhotoPreview);
+      expect(
+        find.descendant(of: photo, matching: find.byType(ColoredBox)),
+        findsNothing,
+      );
+      expect(find.byType(AppTextField), findsNothing);
+      expect(find.byType(ScanNotice), findsNothing);
+      expect(find.byType(ScanRetakeBar), findsNothing);
+      expect(
+        tester.getTopLeft(flame).dy,
+        greaterThan(tester.getBottomLeft(photo).dy),
+      );
+
+      // 성분표 간격으로 한 줄씩 넘어가 마지막 줄에서 멈춘다.
+      expect(
+        tester.widget<ScanAnalyzingFlame>(flame).step,
+        AppMotion.scanCopyStepLabel,
+      );
+      for (final line in ScanAnalyzingFlame.labelLines.skip(1)) {
+        await tester.pump(AppMotion.scanCopyStepLabel);
+        await tester.pump(AppMotion.scanCopyFade);
+        await tester.pump(AppMotion.scanCopyFade);
+        expect(find.text(keepAll(line)), findsOneWidget);
+      }
+      await tester.pump(AppMotion.scanCopyStepLabel * 3);
+      expect(
+        find.text(keepAll(ScanAnalyzingFlame.labelLines.last)),
+        findsOneWidget,
+      );
+
+      pending.complete(_fullReading);
+      await tester.pump();
+      await tester.pump();
+      expect(flame, findsNothing);
+      expect(find.byType(AppTextField), findsWidgets);
+    });
+
+    testWidgets('사진을 고르기 전에는 스피너도 문구도 없다', (tester) async {
+      final picking = Completer<XFile?>();
+      await _open(
+        tester,
+        recognize: (_) async => _fullReading,
+        pickImage: (_) => picking.future,
+      );
+
+      expect(find.byType(ProgressIndicator), findsNothing);
+      expect(find.byType(ScanAnalyzingFlame), findsNothing);
+      expect(find.textContaining('읽는 중'), findsNothing);
+
+      picking.complete(null);
+      await tester.pump();
     });
   });
 }

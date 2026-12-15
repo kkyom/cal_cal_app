@@ -540,8 +540,10 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         centerTitle: true,
       ),
       bottomNavigationBar: _imagePath == null ? null : _buildBottomBar(),
+      // 사진을 고르기 전(카메라·앨범이 떠 있는 동안)에는 아무것도 읽지 않으므로
+      // 비워 둔다. 음식 분석 화면과 같다.
       body: _imagePath == null
-          ? _buildLoading()
+          ? const SizedBox.shrink()
           : KeyboardActions(
               // 다른 화면과 같이 disableScroll: true.
               // false면 BottomAreaAvoider가 ScrollView를 한 겹 더 씌워
@@ -561,22 +563,6 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
                 child: _buildBody(_imagePath!),
               ),
             ),
-    );
-  }
-
-  Widget _buildLoading() {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircularProgressIndicator(strokeWidth: 2.5),
-          SizedBox(height: 16),
-          Text(
-            '영양성분표를 읽는 중…',
-            style: TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary),
-          ),
-        ],
-      ),
     );
   }
 
@@ -614,11 +600,21 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
                         ? AppSpacing.xl + AppSpacing.md
                         : AppSpacing.xl,
                   ),
-                  if (_showForm) _buildFields(),
-                  if (!_hidesNotice) ...[
-                    if (_showForm) const SizedBox(height: AppSpacing.xl),
-                    _buildNotice(),
-                    ..._buildNoticeActions(),
+                  // 인식 중: 입력 칸·안내 대신 흔들리는 카메라 불꽃이와 단계 문구.
+                  // 새 사진이면 첫 줄부터 다시 시작하도록 사진 경로를 키로 둔다.
+                  if (_busy)
+                    ScanAnalyzingFlame(
+                      key: ValueKey(path),
+                      lines: ScanAnalyzingFlame.labelLines,
+                      step: AppMotion.scanCopyStepLabel,
+                    )
+                  else ...[
+                    if (_showForm) _buildFields(),
+                    if (!_hidesNotice) ...[
+                      if (_showForm) const SizedBox(height: AppSpacing.xl),
+                      _buildNotice(),
+                      ..._buildNoticeActions(),
+                    ],
                   ],
                 ],
               ),
@@ -749,22 +745,8 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   }
 
   /// 고른 사진(1:1, 누르면 크게 보기). 음식 분석 화면과 같은 [ScanPhotoPreview].
-  Widget _buildPreview(String path) {
-    return ScanPhotoPreview(
-      path: path,
-      overlay: _busy
-          ? const ColoredBox(
-              color: AppColors.scrimLight,
-              child: Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: AppColors.textOnDark,
-                ),
-              ),
-            )
-          : null,
-    );
-  }
+  /// 인식 중에도 덮개 없이 그대로 둔다.
+  Widget _buildPreview(String path) => ScanPhotoPreview(path: path);
 
   /// 아래 수치가 어느 양 기준인지. 회색 문장에 기준(예: "100g 기준")만 굵게.
   Widget _buildScaleHint() {
@@ -823,22 +805,19 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   }
 
   Widget _buildNotice() {
-    // 인식 중엔 아직 값이 안 채워진 게 당연하므로, 그 사이 뜨는 이전/기본
-    // 알림(예: "인식하지 못했어요")보다 로딩 안내를 우선 보여준다.
-    final (message, tone) = _busy
-        ? ('영양성분표를 인식하고 있어요. 잠시만 기다려주세요.', ScanNoticeTone.info)
-        : switch ((_error, _reading.recognizedMacroCount)) {
-            (final String e, _) => (e, ScanNoticeTone.error),
-            (_, 3) => ('인식된 값이 표와 같은지 확인해주세요.', ScanNoticeTone.info),
-            (_, 0) => (
-                '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해주세요.',
-                ScanNoticeTone.error,
-              ),
-            _ => (
-                '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해주세요.',
-                ScanNoticeTone.warning,
-              ),
-          };
+    // 인식 중에는 부르지 않는다(_buildBody 가 불꽃이 로딩을 대신 둔다).
+    final (message, tone) = switch ((_error, _reading.recognizedMacroCount)) {
+      (final String e, _) => (e, ScanNoticeTone.error),
+      (_, 3) => ('인식된 값이 표와 같은지 확인해주세요.', ScanNoticeTone.info),
+      (_, 0) => (
+        '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해주세요.',
+        ScanNoticeTone.error,
+      ),
+      _ => (
+        '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해주세요.',
+        ScanNoticeTone.warning,
+      ),
+    };
     return ScanNotice(text: message, tone: tone);
   }
 
