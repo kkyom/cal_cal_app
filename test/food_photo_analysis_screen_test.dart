@@ -68,11 +68,13 @@ class _Harness {
     required this.analyze,
     Future<XFile?> Function(ImageSource)? pickImage,
     this.hour = 12,
+    this.addToPendingList = false,
   }) : pickImage = pickImage ?? ((_) async => _newPhoto());
 
   final Future<FoodPhotoAnalysis> Function(File) analyze;
   final Future<XFile?> Function(ImageSource) pickImage;
   final int hour;
+  final bool addToPendingList;
   final List<FoodPhotoLogResult?> results = [];
   bool popped = false;
 
@@ -89,7 +91,8 @@ class _Harness {
                   MaterialPageRoute(
                     builder: (_) => FoodPhotoAnalysisScreen(
                       initialSource: ImageSource.camera,
-                      meals: _meals(),
+                      meals: addToPendingList ? const [] : _meals(),
+                      addToPendingList: addToPendingList,
                       pickImage: pickImage,
                       analyze: analyze,
                       now: () => DateTime(2026, 11, 14, hour),
@@ -321,6 +324,23 @@ void main() {
       // 화면을 닫은 뒤 결과가 와도 문제없어야 한다.
       pending.complete(_twoFoods);
       await tester.pump();
+    });
+
+    testWidgets('검색 화면에서 열면 식사를 묻지 않고 음식만 돌려준다', (tester) async {
+      final h = _Harness(
+        analyze: (_) async => _twoFoods,
+        addToPendingList: true,
+      );
+      await tester.pumpWidget(h.build());
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('어느 식사에 기록할까요?'), findsNothing);
+      await tester.tap(find.text('기록에 추가하기 · 616 kcal'));
+      await tester.pumpAndSettle();
+
+      expect(h.results.single!.mealId, isEmpty);
+      expect(h.results.single!.foods.map((f) => f.name), ['김치찌개', '공기밥']);
     });
 
     testWidgets('처음 사진 선택을 취소하면 화면을 닫는다', (tester) async {
