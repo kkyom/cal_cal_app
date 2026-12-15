@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cal_cal_app/nutrition_scan_quota.dart';
 import 'package:cal_cal_app/scan_source_widgets.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -5,6 +7,7 @@ import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// 검색 화면 "사진으로 기록" 시트(Figma 19절 N·O)와 횟수를 다 썼을 때의 안내(H).
 
@@ -19,6 +22,16 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
     ),
   );
 }
+
+/// 1x1 투명 PNG.
+const List<int> _kTinyPng = [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
 
 const _left = NutritionScanQuotaStatus(isSubscribed: false, remaining: 3);
 const _exhausted = NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
@@ -74,6 +87,7 @@ void main() {
       NutritionScanQuotaStatus quota, {
       void Function(BuildContext sheetContext)? onWatchAd,
       ValueChanged<PhotoRecordChoice?>? onPicked,
+      PhotoRecordKind? only,
     }) async {
       await _pump(
         tester,
@@ -84,6 +98,7 @@ void main() {
                 context,
                 quota: quota,
                 onWatchAd: onWatchAd ?? (_) {},
+                only: only,
               );
               onPicked?.call(picked);
             },
@@ -156,6 +171,320 @@ void main() {
 
       await tester.tap(find.text('광고 보고 충전하기'));
       expect(adSheet, isNotNull);
+    });
+
+    testWidgets('종류를 정해 열면(홈) 첫 단계 없이 그 종류의 촬영·앨범만 보인다', (tester) async {
+      PhotoRecordChoice? picked;
+      await openSheet(
+        tester,
+        _left,
+        only: PhotoRecordKind.foodPhoto,
+        onPicked: (c) => picked = c,
+      );
+
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
+      expect(find.text('음식이 잘 보이게 위에서 찍어주세요'), findsOneWidget);
+      expect(find.text('제품 뒷면의 표를 읽어요'), findsNothing);
+      // 돌아갈 단계가 없으니 뒤로 꺾쇠도 없다.
+      expect(find.byTooltip('뒤로'), findsNothing);
+
+      await tester.tap(find.text('앨범에서 선택'));
+      await tester.pumpAndSettle();
+      expect(picked, (
+        kind: PhotoRecordKind.foodPhoto,
+        source: ImageSource.gallery,
+      ));
+    });
+
+    testWidgets('종류를 정해 열어도 다 썼으면 안내를 보인다', (tester) async {
+      await openSheet(tester, _exhausted, only: PhotoRecordKind.foodPhoto);
+
+      expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
+      expect(find.byType(SheetOption), findsNothing);
+    });
+  });
+
+  group('시트 선택지', () {
+    testWidgets('아이콘은 채운 남색 타일 위 흰색이다', (tester) async {
+      await _pump(
+        tester,
+        SheetOption(
+          icon: LucideIcons.scanText,
+          title: '영양성분표',
+          subtitle: '제품 뒷면의 표를 읽어요',
+          onTap: () {},
+        ),
+      );
+
+      final icon = tester.widget<Icon>(find.byIcon(LucideIcons.scanText));
+      expect(icon.color, AppColors.textOnDark);
+      final tile = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(LucideIcons.scanText),
+          matching: find.byType(Container),
+        ).first,
+      );
+      expect((tile.decoration! as BoxDecoration).color, AppColors.brandPrimary);
+    });
+  });
+
+  group('안내 상자', () {
+    testWidgets('종류마다 아이콘과 글자색만 다르고 카드 없이 바탕 위에 둔다', (tester) async {
+      await _pump(
+        tester,
+        const Column(
+          children: [
+            ScanNotice(text: '안내'),
+            ScanNotice(text: '주의', tone: ScanNoticeTone.warning),
+            ScanNotice(text: '오류', tone: ScanNoticeTone.error),
+          ],
+        ),
+      );
+
+      Color? textColor(String s) =>
+          tester.widget<Text>(find.text(keepAll(s))).style?.color;
+      expect(textColor('안내'), AppColors.brandPrimary);
+      expect(textColor('주의'), AppColors.textWarning);
+      expect(textColor('오류'), AppColors.textDanger);
+
+      // 면을 까는 상자가 없다(Figma 21절: 카드 없이 아이콘 · 글자만).
+      expect(
+        find.descendant(
+          of: find.byType(ScanNotice),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                (w is Container && w.decoration != null) ||
+                w is DecoratedBox ||
+                w is ColoredBox,
+          ),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('안내 아래 글자 버튼은 안내 글자와 같은 왼쪽 줄에서 시작한다', (tester) async {
+      var taps = 0;
+      await _pump(
+        tester,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ScanNotice(
+              text: '값을 인식하지 못했어요. 직접 입력해주세요.',
+              tone: ScanNoticeTone.error,
+            ),
+            ScanNoticeActions(
+              children: [
+                ScanNoticeAction(label: '직접 입력하기', onPressed: () => taps++),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      final title = tester.getTopLeft(find.text(keepAll('값을 인식하지 못했어요.')));
+      final action = tester.getTopLeft(
+        find.ancestor(
+          of: find.text('직접 입력하기'),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(action.dx, title.dx);
+      expect(
+        tester.getSize(find.byType(TextButton)).height,
+        greaterThanOrEqualTo(AppSizes.minTouchCompact),
+      );
+
+      await tester.tap(find.text('직접 입력하기'));
+      expect(taps, 1);
+    });
+
+    testWidgets('첫 문장은 종류 색 굵은 제목, 나머지는 회색 설명으로 나눈다', (tester) async {
+      const text = '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 찍어주세요.';
+      final semantics = tester.ensureSemantics();
+      await _pump(
+        tester,
+        const ScanNotice(text: text, tone: ScanNoticeTone.error),
+      );
+
+      final title = tester.widget<Text>(find.text(keepAll('값을 인식하지 못했어요.')));
+      expect(title.style?.color, AppColors.textDanger);
+      expect(title.style?.fontWeight, AppFontWeight.bold);
+      final body = tester.widget<Text>(
+        find.text(keepAll('표가 화면에 꽉 차도록 다시 찍어주세요.')),
+      );
+      expect(body.style?.color, AppColors.textSecondary);
+      // 화면 낭독기에는 나누기 전 원문을 한 번에 넘긴다.
+      expect(find.bySemanticsLabel(text), findsOneWidget);
+      semantics.dispose();
+    });
+
+    test('문장 끝(마침표·물음표 + 띄어쓰기)에서만 나눈다', () {
+      expect(ScanNotice.split('한 문장이에요.'), ('한 문장이에요.', null));
+      expect(
+        ScanNotice.split('1.5g 기준이에요. 확인해주세요. 꼭요.'),
+        ('1.5g 기준이에요.', '확인해주세요. 꼭요.'),
+      );
+      expect(ScanNotice.split('괜찮을까요? 다시 찍어주세요.'), ('괜찮을까요?', '다시 찍어주세요.'));
+    });
+  });
+
+  group('사진 미리보기', () {
+    late Directory dir;
+    late String path;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('scan_photo_preview');
+      path = '${dir.path}/photo.png';
+      File(path).writeAsBytesSync(_kTinyPng);
+    });
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    testWidgets('폭에 맞춘 1:1이고, 누르면 전체 화면으로 열고 X로 닫는다', (tester) async {
+      await _pump(
+        tester,
+        Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: 320, child: ScanPhotoPreview(path: path)),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(ScanPhotoPreview)), const Size(320, 320));
+
+      await tester.tap(find.byType(ScanPhotoPreview));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+
+      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(find.byType(ScanPhotoPreview), findsOneWidget);
+    });
+
+    testWidgets('오른쪽 아래에 크게 보기 표시(흰 원)를 둔다', (tester) async {
+      await _pump(
+        tester,
+        Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: 320, child: ScanPhotoPreview(path: path)),
+        ),
+      );
+
+      final photo = tester.getRect(find.byType(ScanPhotoPreview));
+      final badge = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(LucideIcons.maximize2),
+          matching: find.byWidgetPredicate(
+            (w) => w is Container && w.decoration != null,
+          ),
+        ),
+      );
+      expect(badge.size, const Size.square(AppSizes.photoExpandBadge));
+      expect(photo.right - badge.right, AppSpacing.sm);
+      expect(photo.bottom - badge.bottom, AppSpacing.sm);
+    });
+
+    testWidgets('인식 중 막이 덮여 있어도 누르면 크게 본다', (tester) async {
+      await _pump(
+        tester,
+        Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: 320,
+            child: ScanPhotoPreview(
+              path: path,
+              overlay: const ColoredBox(color: AppColors.scrimLight),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(ScanPhotoPreview));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+    });
+  });
+
+  group('다시 고르기 버튼', () {
+    testWidgets('다시 촬영은 주요 버튼, 앨범에서 선택은 그 아래 보조 버튼이다', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(
+          bottomNavigationBar: ScanRetakeBar(onCamera: () {}, onGallery: () {}),
+        ),
+      );
+
+      final camera = find.ancestor(
+        of: find.text('다시 촬영'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      );
+      final gallery = find.ancestor(
+        of: find.text('앨범에서 선택'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      );
+      expect(tester.widget(camera), isA<FilledButton>());
+      expect(tester.widget(gallery), isA<TextButton>());
+      expect(tester.getSize(camera).height, AppSizes.primaryButtonHeight);
+      expect(tester.getSize(gallery).height, AppSizes.primaryButtonHeight);
+      expect(
+        tester.getTopLeft(gallery).dy - tester.getBottomLeft(camera).dy,
+        AppSpacing.xs,
+      );
+    });
+
+    testWidgets('함수가 없는 버튼은 꺼진다', (tester) async {
+      var camera = 0;
+      await _pump(
+        tester,
+        Scaffold(
+          bottomNavigationBar: ScanRetakeBar(
+            onCamera: () => camera++,
+            onGallery: null,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('다시 촬영'));
+      expect(camera, 1);
+      final gallery = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text('앨범에서 선택'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      expect(gallery.enabled, isFalse);
+    });
+  });
+
+  group('사진 아래 남은 횟수', () {
+    testWidgets('값이 없으면 아무것도 그리지 않는다', (tester) async {
+      await _pump(tester, const ScanQuotaUnderPhoto(quota: null));
+
+      expect(find.byType(ScanQuotaRow), findsNothing);
+      expect(tester.getSize(find.byType(ScanQuotaUnderPhoto)), Size.zero);
+    });
+
+    testWidgets('값이 있으면 위에 sm 틈을 두고 남은 횟수를 보인다', (tester) async {
+      await _pump(
+        tester,
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 320,
+            child: ScanQuotaUnderPhoto(
+              quota: NutritionScanQuotaStatus(isSubscribed: false, remaining: 2),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('2 / 5회'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(ScanQuotaRow)).dy -
+            tester.getTopLeft(find.byType(ScanQuotaUnderPhoto)).dy,
+        AppSpacing.sm,
+      );
     });
   });
 }

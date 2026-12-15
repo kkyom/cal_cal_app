@@ -66,6 +66,14 @@ Stream<DocumentSnapshot<Map<String, dynamic>>>? nutritionScanQuotaStream() {
   return _quotaDocRef()?.snapshots();
 }
 
+/// [nutritionScanQuotaStream]을 남은 횟수로 바꾼 것. 사진 인식 화면의 "오늘 남은
+/// 횟수" 줄(`ScanQuotaUnderPhoto`)이 쓴다. 로그인 안 됐으면 null.
+Stream<NutritionScanQuotaStatus>? nutritionScanQuotaStatusStream() {
+  return nutritionScanQuotaStream()?.map(
+    (snap) => NutritionScanQuotaStatus.fromDoc(snap.data()),
+  );
+}
+
 /// 스트림 구독 없이 한 번만 조회한다. 스캔 화면 진입 전 즉시 체크할 때 쓴다.
 /// 남은 사진 인식 횟수를 알리는 한 줄. 사진 출처 시트의 칩과 기록 버튼 메뉴가 쓴다.
 String scanQuotaLabel(NutritionScanQuotaStatus quota) => quota.isSubscribed

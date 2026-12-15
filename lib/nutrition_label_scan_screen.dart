@@ -1,12 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'ai_scan_failure.dart';
 import 'analytics_service.dart';
@@ -17,6 +18,7 @@ import 'models.dart';
 import 'nutrition_label_ocr.dart';
 import 'nutrition_scan_quota.dart';
 import 'responsive_content.dart';
+import 'scan_source_widgets.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -54,11 +56,24 @@ class NutritionLabelScanScreen extends StatefulWidget {
   const NutritionLabelScanScreen({
     super.key,
     this.initialSource = ImageSource.camera,
+    @visibleForTesting this.pickImage,
+    @visibleForTesting this.recognize,
+    @visibleForTesting this.quotaStream,
   });
 
   /// 화면 진입 시 바로 열 소스. 검색 화면에서 "사진 촬영"/"앨범에서 선택"
   /// 중 이미 골라서 넘어오므로, 여기서 다시 고르게 하지 않는다.
   final ImageSource initialSource;
+
+  /// 테스트에서 카메라·앨범 대신 쓸 사진 선택 함수. null이면 [ImagePicker].
+  final Future<XFile?> Function(ImageSource source)? pickImage;
+
+  /// 테스트에서 Cloud Function 대신 쓸 인식 함수. null이면 Gemini 호출.
+  final Future<NutritionLabelReading> Function(File file)? recognize;
+
+  /// 테스트에서 Firestore 대신 쓸 "오늘 남은 횟수" 스트림을 만드는 함수.
+  /// null이면 [nutritionScanQuotaStatusStream].
+  final Stream<NutritionScanQuotaStatus>? Function()? quotaStream;
 
   @override
   State<NutritionLabelScanScreen> createState() =>
@@ -67,6 +82,10 @@ class NutritionLabelScanScreen extends StatefulWidget {
 
 class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   final ImagePicker _picker = ImagePicker();
+
+  /// 하단 "다음" 버튼 아래 여백(안전 영역 위, 음식 검색 '기록 완료'와 같다).
+  /// 토스트가 이 버튼을 비킬 때도 같은 값을 쓴다.
+  static const double _buttonBottomGap = AppSpacing.lg;
 
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _amountCtrl = TextEditingController();
@@ -82,13 +101,14 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   final FocusNode _fatFocus = FocusNode();
   final FocusNode _kcalFocus = FocusNode();
 
+  /// 키보드 "다음" 순서. 보이는 순서(제품명 → 기준량 · 열량 → 탄 · 단 · 지)와 같다.
   late final List<FocusNode> _focusNodes = [
     _nameFocus,
     _amountFocus,
+    _kcalFocus,
     _carbFocus,
     _proteinFocus,
     _fatFocus,
-    _kcalFocus,
   ];
 
   String _unit = 'g';
@@ -105,12 +125,41 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   /// 선택 버튼을 막아 더 이상 인식을 시도하지 않는다(직접 입력은 계속 가능).
   bool _quotaExceeded = false;
 
+  /// 못 읽은 화면에서 "직접 입력하기"를 눌렀는지. 값을 하나라도 읽었거나 이게
+  /// true 면 입력 칸과 '다음'을 보이고, 아니면 다시 촬영 · 앨범 버튼을 보인다.
+  bool _manualEntry = false;
+
+  /// 오늘 남은 횟수(사진 아래 줄). initState 에서 한 번 구독한다.
+  StreamSubscription<NutritionScanQuotaStatus>? _quotaSub;
+  NutritionScanQuotaStatus? _quota;
+
   /// 다시 촬영 시 이전 사진 경로도 남겨 두었다가 화면을 나갈 때 함께 지운다.
   final Set<String> _capturedImagePaths = {};
+
+  /// 입력 칸 하나에라도 포커스가 있는지. 있으면 키보드 위 툴바(완료 · 위아래
+  /// 화살표)가 본문 아래를 덮으므로 그만큼 본문을 줄인다. 그래야 칸을 누르거나
+  /// 화살표로 옮겨 갈 때 칸이 툴바 위로 올라온다.
+  bool _hasFieldFocus = false;
+
+  void _onFieldFocusChanged() {
+    final has = _focusNodes.any((n) => n.hasFocus);
+    if (has != _hasFieldFocus) setState(() => _hasFieldFocus = has);
+  }
 
   @override
   void initState() {
     super.initState();
+    for (final node in _focusNodes) {
+      node.addListener(_onFieldFocusChanged);
+    }
+    _quotaSub = (widget.quotaStream ?? nutritionScanQuotaStatusStream)()
+        ?.listen(
+          (quota) {
+            if (mounted) setState(() => _quota = quota);
+          },
+          // 횟수를 못 받아도 인식·입력은 그대로 된다. 줄만 비운다.
+          onError: (Object e) => debugPrint('남은 횟수 구독 실패: $e'),
+        );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scan(widget.initialSource, popIfCancelled: true);
     });
@@ -118,6 +167,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
 
   @override
   void dispose() {
+    _quotaSub?.cancel();
     _nameCtrl.dispose();
     _amountCtrl.dispose();
     _carbCtrl.dispose();
@@ -148,11 +198,6 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   FirebaseFunctions get _functions =>
       FirebaseFunctions.instanceFor(region: _kFirebaseFunctionsRegion);
 
-  /// 서버가 `consumeNutritionScanQuota`로 갱신하는 문서를 실시간 구독해
-  /// 남은 횟수 표시를 스캔 직후 바로 갱신한다. 별도로 다시 불러올 필요 없음.
-  Stream<DocumentSnapshot<Map<String, dynamic>>>? get _quotaStream =>
-      nutritionScanQuotaStream();
-
   // ── 촬영 · 인식 ─────────────────────────────────────────────
 
   Future<void> _scan(
@@ -168,17 +213,20 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
 
     final XFile? picked;
     try {
-      picked = await _picker.pickImage(
-        source: source,
-        maxWidth: _kScanMaxWidth.toDouble(),
-        imageQuality: _kScanImageQuality,
-      );
+      final pick = widget.pickImage;
+      picked = pick != null
+          ? await pick(source)
+          : await _picker.pickImage(
+              source: source,
+              maxWidth: _kScanMaxWidth.toDouble(),
+              imageQuality: _kScanImageQuality,
+            );
     } catch (e) {
       debugPrint('영양성분표 사진 선택 실패: $e');
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '카메라·사진 접근 권한을 확인해 주세요.';
+        _error = '카메라·사진 접근 권한을 확인해주세요.';
       });
       if (popIfCancelled && _imagePath == null) Navigator.pop(context);
       return;
@@ -227,9 +275,9 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         _reading = reading;
         _busy = false;
         _retriable = false;
-        _error = reading.hasAnyMacro
-            ? null
-            : '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해 주세요.';
+        // 값을 하나도 못 읽은 것은 오류가 아니다(성분표가 아닌 사진 등). 안내는
+        // _buildNotice 가 읽은 개수로 띄우고, 오류 신고는 두지 않는다.
+        _error = null;
         _applyReading(reading);
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -257,9 +305,9 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         _retriable = failure != AiScanFailure.appCheck;
         _reading = NutritionLabelReading.empty;
         _error = switch (failure) {
-          AiScanFailure.appCheck => '지금은 성분표 인식을 쓸 수 없어요. 값을 직접 입력해 주세요.',
-          AiScanFailure.network => '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.',
-          _ => '지금은 인식이 원활하지 않아요. 잠시 후 다시 시도하거나 값을 직접 입력해 주세요.',
+          AiScanFailure.appCheck => '지금은 성분표 인식을 쓸 수 없어요. 값을 직접 입력해주세요.',
+          AiScanFailure.network => '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해주세요.',
+          _ => '지금은 인식이 원활하지 않아요. 잠시 후 다시 시도하거나 값을 직접 입력해주세요.',
         };
       });
     } on SocketException catch (e) {
@@ -270,7 +318,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         _busy = false;
         _retriable = true;
         _reading = NutritionLabelReading.empty;
-        _error = '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.';
+        _error = '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해주세요.';
       });
     } catch (e) {
       debugPrint('영양성분표 인식 실패: $e');
@@ -280,7 +328,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         _busy = false;
         _retriable = false;
         _reading = NutritionLabelReading.empty;
-        _error = '사진에서 값을 읽지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해 주세요.';
+        _error = '사진에서 값을 읽지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해주세요.';
       });
     }
   }
@@ -304,7 +352,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   Future<NutritionLabelReading> _recognizeLabel(File file) async {
     final NutritionLabelReading gemini;
     try {
-      gemini = await _recognizeWithGemini(file);
+      gemini = await (widget.recognize ?? _recognizeWithGemini)(file);
     } on FirebaseFunctionsException catch (e) {
       // 무료 한도 초과는 일반 오류와 구분해 그대로 위로 전달한다 —
       // 안 그러면 사용자가 한도를 넘긴 줄 모르게 된다.
@@ -312,7 +360,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         throw _NutritionScanQuotaExceeded(
           e.message?.trim().isNotEmpty == true
               ? e.message!
-              : '오늘 무료 인식 횟수를 모두 사용했어요. 내일 다시 시도해 주세요.',
+              : '오늘 무료 인식 횟수를 모두 사용했어요. 내일 다시 시도해주세요.',
         );
       }
       rethrow;
@@ -396,19 +444,27 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    showAppToast(context, message, kind: AppToastKind.error);
+    showAppToast(
+      context,
+      message,
+      kind: AppToastKind.error,
+      // 방금 누른 하단 버튼을 가리지 않게 그 위로 띄운다. 키보드가 올라오면
+      // 버튼은 키보드 밑에 가려지므로 더하지 않는다.
+      extraBottomInset: _buttonBottomGap + AppSizes.primaryButtonHeight,
+      extraBottomInsetWithKeyboard: 0,
+    );
   }
 
   Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      _showSnack('이름을 입력해 주세요');
+      _showSnack('제품명을 입력해주세요');
       return;
     }
 
     final amount = _parseNumber(_amountCtrl.text, allowZero: false);
     if (amount == null) {
-      _showSnack('기준량을 0보다 큰 숫자로 입력해 주세요');
+      _showSnack('기준량을 0보다 큰 숫자로 입력해주세요');
       return;
     }
 
@@ -416,17 +472,17 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     final protein = _parseNumber(_proteinCtrl.text, allowZero: true);
     final fat = _parseNumber(_fatCtrl.text, allowZero: true);
     if (carb == null || protein == null || fat == null) {
-      _showSnack('탄수화물·단백질·지방은 0 이상의 숫자로 입력해 주세요');
+      _showSnack('탄수화물·단백질·지방은 0 이상의 숫자로 입력해주세요');
       return;
     }
     if ((carb + protein + fat) <= 0) {
-      _showSnack('탄수화물·단백질·지방 중 하나 이상을 입력해 주세요');
+      _showSnack('탄수화물·단백질·지방 중 하나 이상을 입력해주세요');
       return;
     }
 
     final kcalInput = _parseNumber(_kcalCtrl.text, allowZero: true);
     if (kcalInput == null) {
-      _showSnack('열량은 0 이상의 숫자로 입력해 주세요');
+      _showSnack('열량은 0 이상의 숫자로 입력해주세요');
       return;
     }
     final kcal = kcalInput > 0 ? kcalInput : carb * 4 + protein * 4 + fat * 9;
@@ -463,27 +519,27 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
 
   // ── UI ────────────────────────────────────────────────────
 
+  /// 입력 칸을 보일지. 값을 하나라도 읽었으면(다 읽음 · 일부만 읽음) 바로 보이고,
+  /// 못 읽었으면 "직접 입력하기"를 눌러야 보인다(Figma 21절 A′ · B′).
+  bool get _showForm => _manualEntry || _reading.hasAnyMacro;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // 키보드가 필드를 가리지 않도록 하고, 스크롤은 폼의 ScrollView가 담당한다.
+      // 하단 "다음" 버튼(bottomNavigationBar)은 키보드 밑에 남고 폼만 줄어든다.
       resizeToAvoidBottomInset: true,
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios,
-            color: Colors.black87,
-            size: 20,
-          ),
+          icon: const Icon(LucideIcons.chevronLeft),
+          iconSize: AppSizes.iconNav,
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          '영양정보 인식',
-        ),
+        title: const Text('영양성분표 분석'),
         centerTitle: true,
       ),
+      bottomNavigationBar: _imagePath == null ? null : _buildBottomBar(),
       body: _imagePath == null
           ? _buildLoading()
           : KeyboardActions(
@@ -492,7 +548,18 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
               // 카메라 복귀 후 필드 탭/입력이 먹통이 되는 경우가 있다.
               disableScroll: true,
               config: buildKeyboardActionsConfig(_focusNodes),
-              child: _buildForm(),
+              child: AnimatedPadding(
+                // 툴바가 덮는 만큼 본문을 줄인다. 올라올 때는 바로, 내려갈 때만
+                // 툴바가 사라지는 움직임에 맞춘다(직접 기록 시트와 같다).
+                duration: _hasFieldFocus
+                    ? Duration.zero
+                    : AppMotion.keyboardBarDismiss,
+                curve: AppMotion.keyboardBarDismissCurve,
+                padding: EdgeInsets.only(
+                  bottom: _hasFieldFocus ? kKeyboardActionsBarHeight : 0,
+                ),
+                child: _buildBody(_imagePath!),
+              ),
             ),
     );
   }
@@ -513,71 +580,73 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     );
   }
 
-  Widget _buildForm() {
+  /// 못 읽은 뒤 "직접 입력하기"로 연 빈 칸인지. 이때는 못 읽었다는 안내를 더
+  /// 보이지 않는다(사용자가 이미 직접 넣기로 했다).
+  bool get _hidesNotice => _manualEntry && !_reading.hasAnyMacro && !_busy;
+
+  /// 값을 하나라도 읽었을 때(다 읽음 · 일부만 읽음) 첫 칸(제품명) 윗선에 빼꼼
+  /// 불꽃이가 걸친다. 못 읽고 직접 입력하는 칸에는 두지 않는다.
+  bool get _showsPeek => _reading.hasAnyMacro && !_busy;
+
+  /// 사진 · 남은 횟수, 그 아래 입력 칸(보일 때), 끝에 안내.
+  /// 묶음 사이 `xl`, 묶음 안 `sm`(Figma 21절 다듬은 안).
+  Widget _buildBody(String path) {
     return ResponsiveContent(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_imagePath != null) _buildPreview(_imagePath!),
-            if (_imagePath != null) const SizedBox(height: 12),
-
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: (_busy || _quotaExceeded)
-                        ? null
-                        : () => _scan(ImageSource.camera),
-                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                    label: const Text('다시 촬영'),
-                    style: _outlinedStyle,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: (_busy || _quotaExceeded)
-                        ? null
-                        : () => _scan(ImageSource.gallery),
-                    icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('앨범에서 선택'),
-                    style: _outlinedStyle,
-                  ),
-                ),
-              ],
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.md,
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
             ),
-            const SizedBox(height: 8),
-            _buildQuotaHint(),
-            const SizedBox(height: 14),
-
-            _buildNotice(),
-            if (!_busy && !_quotaExceeded && (_error != null || _retriable)) ...[
-              const SizedBox(height: 4),
-              Wrap(
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_retriable && _imagePath != null)
-                    TextButton.icon(
-                      onPressed: _retryRecognition,
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('다시 시도'),
-                    ),
-                  if (_error != null)
-                    const SupportReportButton(contextLabel: '영양성분표 스캔'),
+                  _buildPreview(path),
+                  ScanQuotaUnderPhoto(quota: _quota),
+                  // 불꽃이 머리는 남은 횟수 줄 가운데 빈 곳까지 올라온다. 그 줄이
+                  // 없으면(로그인 전) 사진에 닿지 않게 조금 더 띄운다.
+                  SizedBox(
+                    height: _showsPeek && _quota == null
+                        ? AppSpacing.xl + AppSpacing.md
+                        : AppSpacing.xl,
+                  ),
+                  if (_showForm) _buildFields(),
+                  if (!_hidesNotice) ...[
+                    if (_showForm) const SizedBox(height: AppSpacing.xl),
+                    _buildNotice(),
+                    ..._buildNoticeActions(),
+                  ],
                 ],
               ),
-            ],
-            const SizedBox(height: 14),
-
-            AppTextField(
-              label: '제품명',
-              controller: _nameCtrl,
-              focusNode: _nameFocus,
-              textInputAction: TextInputAction.next,
             ),
-            const SizedBox(height: 12),
+          ),
+        ],
+      ),
+    );
+  }
 
+  /// 제품명 / 기준량 · 열량 / 탄 · 단 · 지. 짧은 숫자를 표와 대조하며 고치는
+  /// 칸이라 짝으로 한 줄에 둔다(DESIGN_RULES 11절 "입력칸").
+  Widget _buildFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          label: '제품명',
+          controller: _nameCtrl,
+          focusNode: _nameFocus,
+          textInputAction: TextInputAction.next,
+          boxTopOverlay: _showsPeek
+              ? const FlamePeek(height: AppSizes.scanResultPeekHeight)
+              : null,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppTextFieldRow(
+          children: [
             AppTextField(
               label: '기준량',
               suffix: _unit,
@@ -587,280 +656,217 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
               inputFormatters: _numberFormatters,
               textInputAction: TextInputAction.next,
             ),
-            if (_reading.nutrientBasis != null ||
-                _reading.totalContent != null) ...[
-              const SizedBox(height: 8),
-              _buildScaleHint(),
-            ],
-            const SizedBox(height: 16),
-
-            AppTextFieldRow(
-              children: [
-                AppTextField(
-                  label: '탄수화물',
-                  suffix: 'g',
-                  controller: _carbCtrl,
-                  focusNode: _carbFocus,
-                  keyboardType: _decimalKeyboard,
-                  inputFormatters: _numberFormatters,
-                  textInputAction: TextInputAction.next,
-                ),
-                AppTextField(
-                  label: '단백질',
-                  suffix: 'g',
-                  controller: _proteinCtrl,
-                  focusNode: _proteinFocus,
-                  keyboardType: _decimalKeyboard,
-                  inputFormatters: _numberFormatters,
-                  textInputAction: TextInputAction.next,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            AppTextFieldRow(
-              children: [
-                AppTextField(
-                  label: '지방',
-                  suffix: 'g',
-                  controller: _fatCtrl,
-                  focusNode: _fatFocus,
-                  keyboardType: _decimalKeyboard,
-                  inputFormatters: _numberFormatters,
-                  textInputAction: TextInputAction.next,
-                ),
-                AppTextField(
-                  label: '열량',
-                  suffix: 'kcal',
-                  helperText: '비우면 자동 계산',
-                  controller: _kcalCtrl,
-                  focusNode: _kcalFocus,
-                  keyboardType: _decimalKeyboard,
-                  inputFormatters: _numberFormatters,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _busy ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                ),
-                child: const Text(
-                  '기록에 추가하기',
-                  style: TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.bold),
-                ),
-              ),
+            AppTextField(
+              label: '열량',
+              suffix: 'kcal',
+              // 비우면 탄단지로 계산한다(_submit). 도움말 줄 대신 빈 칸에 적는다.
+              hint: '자동 계산',
+              controller: _kcalCtrl,
+              focusNode: _kcalFocus,
+              keyboardType: _decimalKeyboard,
+              inputFormatters: _numberFormatters,
+              textInputAction: TextInputAction.next,
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildPreview(String path) {
-    return GestureDetector(
-      onTap: () => _openImagePreview(path),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Stack(
-          alignment: Alignment.center,
+        if (_reading.nutrientBasis != null ||
+            _reading.totalContent != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          _buildScaleHint(),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        AppTextFieldRow(
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 180),
-              child: Image.file(
-                File(path),
-                width: double.infinity,
-                fit: BoxFit.cover,
-              ),
-            ),
-            if (_busy)
-              Container(
-                color: Colors.black26,
-                child: const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
+            _macroField('탄수화물', AppColors.macroCarbOnLight, _carbCtrl,
+                _carbFocus),
+            _macroField('단백질', AppColors.macroProteinOnLight, _proteinCtrl,
+                _proteinFocus),
+            _macroField('지방', AppColors.macroFatOnLight, _fatCtrl, _fatFocus,
+                last: true),
           ],
+        ),
+      ],
+    );
+  }
+
+  Widget _macroField(
+    String label,
+    Color color,
+    TextEditingController controller,
+    FocusNode focusNode, {
+    bool last = false,
+  }) {
+    return AppTextField(
+      label: label,
+      labelLeading: ScanMacroDot(color: color),
+      suffix: 'g',
+      controller: controller,
+      focusNode: focusNode,
+      keyboardType: _decimalKeyboard,
+      inputFormatters: _numberFormatters,
+      textInputAction: last ? TextInputAction.done : TextInputAction.next,
+      onSubmitted: last ? (_) => _submit() : null,
+    );
+  }
+
+  /// 값을 읽었거나 직접 입력 중이면 '다음', 못 읽었으면 다시 촬영 · 앨범 버튼.
+  /// 못 읽은 채 다시 인식하는 동안에는 비운다(누를 것이 없다).
+  Widget? _buildBottomBar() {
+    if (_showForm) return _buildSubmitBar();
+    if (_busy) return null;
+    final blocked = _quotaExceeded;
+    return ScanRetakeBar(
+      onCamera: blocked ? null : () => _scan(ImageSource.camera),
+      onGallery: blocked ? null : () => _scan(ImageSource.gallery),
+    );
+  }
+
+  /// 하단 고정 "다음" 버튼. 여기서는 기록하지 않고 먹은 양을 정하는 음식 상세로
+  /// 넘어간다(상세의 '기록에 추가하기'가 기록한다). 인식 중에는 누를 수 없다.
+  Widget _buildSubmitBar() {
+    // ResponsiveContent 로 감싸지 않는다: 하단 자리는 화면 높이를 다 받으므로
+    // 그 최소 높이 맞춤 때문에 버튼 줄이 화면을 덮는다.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          AppSpacing.sm,
+          AppSpacing.screenHorizontal,
+          _buttonBottomGap,
+        ),
+        // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
+        child: SizedBox(
+          height: AppSizes.primaryButtonHeight,
+          child: FilledButton(
+            onPressed: _busy ? null : _submit,
+            style: AppButtonStyles.primaryCta,
+            child: const Text('다음'),
+          ),
         ),
       ),
     );
   }
 
-  void _openImagePreview(String path) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => _FullScreenImagePreview(path: path),
-      ),
+  /// 고른 사진(1:1, 누르면 크게 보기). 음식 분석 화면과 같은 [ScanPhotoPreview].
+  Widget _buildPreview(String path) {
+    return ScanPhotoPreview(
+      path: path,
+      overlay: _busy
+          ? const ColoredBox(
+              color: AppColors.scrimLight,
+              child: Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AppColors.textOnDark,
+                ),
+              ),
+            )
+          : null,
     );
   }
 
-  /// 오늘 남은 무료 AI 인식 횟수(구독 중이면 무제한)를 실시간으로 보여준다.
-  Widget _buildQuotaHint() {
-    final stream = _quotaStream;
-    if (stream == null) return const SizedBox.shrink();
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: stream,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox.shrink();
-        final status = NutritionScanQuotaStatus.fromDoc(snapshot.data!.data());
-        final text = status.isSubscribed
-            ? 'AI 인식 무제한 이용 중'
-            : '오늘 남은 무료 AI 인식: ${status.remaining}/$kFreeDailyScanLimit회';
-        return Text(
-          text,
-          style: const TextStyle(
-            fontSize: AppFontSize.caption,
-            color: AppColors.textHintCool,
-            fontWeight: AppFontWeight.semibold,
-          ),
-        );
-      },
-    );
-  }
-
-  /// 100g당 표면 총 내용량과 기준량을 分け 안내하고,
-  /// 아니면 총 내용량 기준임을 짧게 보여준다.
+  /// 아래 수치가 어느 양 기준인지. 회색 문장에 기준(예: "100g 기준")만 굵게.
   Widget _buildScaleHint() {
     final basis = _reading.nutrientBasis;
     final total = _reading.totalContent;
-    final String text;
+    final totalText = total == null
+        ? null
+        : '총 내용량 ${formatLabelNumber(total.amount)}${total.unit}';
+    // (앞, 굵게, 뒤)
+    final (String, String, String) parts;
     if (_reading.isPerHundred) {
-      final totalPart = total == null
-          ? '총 내용량은 인식되지 않았어요'
-          : '총 내용량 ${formatLabelNumber(total.amount)}${total.unit}';
-      final basisPart = basis == null
-          ? '아래 수치는 100 단위 기준이에요'
-          : '아래 수치는 ${basis.label} 기준이에요';
-      text = '$totalPart · $basisPart';
+      parts = (
+        '${totalText ?? '총 내용량은 인식되지 않았어요'} · 아래 수치는 ',
+        basis == null ? '100 단위 기준' : '${basis.label} 기준',
+        '이에요',
+      );
     } else if (_reading.isPerPiece) {
-      final basisPart = basis == null ? '1개 기준' : '${basis.display} 기준';
-      final totalPart = total == null
-          ? null
-          : '총 내용량 ${formatLabelNumber(total.amount)}${total.unit}';
-      text = totalPart == null
-          ? '아래 수치는 $basisPart'
-          : '$totalPart · 아래 수치는 $basisPart';
+      parts = (
+        totalText == null ? '아래 수치는 ' : '$totalText · 아래 수치는 ',
+        basis == null ? '1개 기준' : '${basis.display} 기준',
+        '',
+      );
     } else if (total != null) {
-      text = '총 내용량 ${formatLabelNumber(total.amount)}${total.unit} 기준';
+      parts = (
+        '총 내용량 ',
+        '${formatLabelNumber(total.amount)}${total.unit} 기준',
+        '',
+      );
     } else if (basis != null) {
-      text = '${basis.display} 기준';
+      parts = ('', '${basis.display} 기준', '');
     } else {
-      text = '표에 적힌 기준량을 확인해 주세요';
+      parts = ('표에 적힌 기준량을 확인해주세요', '', '');
     }
-
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: AppFontSize.small,
-        height: 1.35,
-        color: AppColors.brandPrimary,
-        fontWeight: AppFontWeight.semibold,
+    final (lead, strong, tail) = parts;
+    final plain = AppTextStyles.small.copyWith(
+      height: AppLineHeight.normal,
+      color: AppColors.textSecondary,
+    );
+    return Text.rich(
+      TextSpan(
+        style: plain,
+        children: [
+          TextSpan(text: keepAll(lead)),
+          TextSpan(
+            text: keepAll(strong),
+            style: const TextStyle(
+              color: AppColors.textStrong,
+              fontWeight: AppFontWeight.bold,
+            ),
+          ),
+          TextSpan(text: keepAll(tail)),
+        ],
       ),
+      semanticsLabel: '$lead$strong$tail',
     );
   }
 
   Widget _buildNotice() {
     // 인식 중엔 아직 값이 안 채워진 게 당연하므로, 그 사이 뜨는 이전/기본
     // 알림(예: "인식하지 못했어요")보다 로딩 안내를 우선 보여준다.
-    final (message, color) = _busy
-        ? ('영양성분표를 인식하고 있어요. 잠시만 기다려 주세요.', AppColors.brandPrimary)
+    final (message, tone) = _busy
+        ? ('영양성분표를 인식하고 있어요. 잠시만 기다려주세요.', ScanNoticeTone.info)
         : switch ((_error, _reading.recognizedMacroCount)) {
-            (final String e, _) => (e, AppColors.textDanger),
-            (_, 3) => ('인식된 값이 표와 같은지 확인해 주세요.', AppColors.brandPrimary),
+            (final String e, _) => (e, ScanNoticeTone.error),
+            (_, 3) => ('인식된 값이 표와 같은지 확인해주세요.', ScanNoticeTone.info),
             (_, 0) => (
-                '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해 주세요.',
-                AppColors.textDanger,
+                '값을 인식하지 못했어요. 표가 화면에 꽉 차도록 다시 촬영하거나 직접 입력해주세요.',
+                ScanNoticeTone.error,
               ),
             _ => (
-                '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해 주세요.',
-                AppColors.textWarning,
+                '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해주세요.',
+                ScanNoticeTone.warning,
               ),
           };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, size: 18, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: AppFontSize.small,
-                height: 1.4,
-                color: color,
-                fontWeight: AppFontWeight.semibold,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return ScanNotice(text: message, tone: tone);
   }
-}
 
-// ── 스타일 · 작은 위젯 ────────────────────────────────────────
-
-/// 촬영한 영양성분표 사진을 확대해서 볼 수 있는 전체 화면 뷰어.
-class _FullScreenImagePreview extends StatelessWidget {
-  const _FullScreenImagePreview({required this.path});
-
-  final String path;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 5,
-                  child: Center(child: Image.file(File(path))),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 4,
-              left: 4,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white, size: 28),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-          ],
+  /// 안내 아래 글자 버튼: 못 읽었으면 "직접 입력하기", 잠깐의 오류면 "다시 시도",
+  /// 서버·네트워크 오류면 "오류 신고". 값을 못 읽은 것(성분표가 아닌 사진 등)은
+  /// 오류가 아니라 오류 신고를 두지 않는다.
+  List<Widget> _buildNoticeActions() {
+    if (_busy) return const [];
+    final reportable = !_quotaExceeded && _error != null;
+    final actions = <Widget>[
+      if (!_showForm)
+        ScanNoticeAction(
+          label: '직접 입력하기',
+          onPressed: () => setState(() => _manualEntry = true),
         ),
-      ),
-    );
+      if (reportable && _retriable)
+        ScanNoticeAction(label: '다시 시도', onPressed: _retryRecognition),
+      if (reportable) const SupportReportButton(contextLabel: '영양성분표 스캔'),
+    ];
+    if (actions.isEmpty) return const [];
+    return [
+      const SizedBox(height: AppSpacing.xxs),
+      ScanNoticeActions(children: actions),
+    ];
   }
 }
+
+// ── 숫자 입력 ────────────────────────────────────────────────
 
 const TextInputType _decimalKeyboard = TextInputType.numberWithOptions(
   decimal: true,
@@ -869,11 +875,3 @@ const TextInputType _decimalKeyboard = TextInputType.numberWithOptions(
 final List<TextInputFormatter> _numberFormatters = [
   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
 ];
-
-final ButtonStyle _outlinedStyle = OutlinedButton.styleFrom(
-  foregroundColor: AppColors.brandPrimary,
-  side: const BorderSide(color: AppColors.borderChip),
-  padding: const EdgeInsets.symmetric(vertical: 12),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-  textStyle: const TextStyle(fontSize: AppFontSize.body, fontWeight: AppFontWeight.bold),
-);

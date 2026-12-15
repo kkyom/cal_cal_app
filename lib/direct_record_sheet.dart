@@ -378,7 +378,8 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                   const SizedBox(height: AppSpacing.md),
                   FilledButton(
                     onPressed: _submit,
-                    style: AppButtonStyles.primaryCta,
+                    // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
+                    style: AppButtonStyles.primaryCtaNight,
                     child: const Text('기록에 추가하기'),
                   ),
                 ],
