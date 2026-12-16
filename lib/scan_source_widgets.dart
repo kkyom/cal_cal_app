@@ -336,7 +336,10 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
           Text(
             keepAll(_kindPrompt),
             semanticsLabel: _kindPrompt,
-            style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textSecondary,
+              height: AppLineHeight.normal,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
         ] else
