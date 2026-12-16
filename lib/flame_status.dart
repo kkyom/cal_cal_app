@@ -76,7 +76,7 @@ const Map<FlameState, List<String>> flameBubbleCopies = {
     '헐',
     '진짜 더 먹을 거야?',
     '여기까지 먹었다고?',
-    '넘친 기Rock도 Rock이다',
+    '넘친 기록도 록이다',
     '배부른 불꽃도 불꽃이다',
     '어? 벌써 다 찼는데?',
     '깜짝이야, 벌써 넘었어?',
