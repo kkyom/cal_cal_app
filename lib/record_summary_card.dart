@@ -205,38 +205,42 @@ class RecordSummaryCard extends StatelessWidget {
   }
 }
 
-/// 잠긴 카드 머리줄 오른쪽의 '구독 전용' 꼬리표(자물쇠 + 글자).
+/// 잠긴 카드 머리줄 오른쪽의 '구독 전용' 꼬리표(자물쇠 + 글자). 따로 노드를
+/// 둬야 말풍선 글자와 합쳐져 읽히지 않는다.
 class _LockedTag extends StatelessWidget {
   const _LockedTag();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xxs / 2,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.brandPrimaryTint,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            LucideIcons.lock,
-            size: AppSizes.iconXs,
-            color: AppColors.brandPrimary,
-          ),
-          const SizedBox(width: AppSpacing.xxs),
-          Text(
-            '구독 전용',
-            style: AppTextStyles.caption.copyWith(
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs / 2,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.brandPrimaryTint,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              LucideIcons.lock,
+              size: AppSizes.iconXs,
               color: AppColors.brandPrimary,
-              fontWeight: AppFontWeight.bold,
             ),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.xxs),
+            Text(
+              '구독 전용',
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.brandPrimary,
+                fontWeight: AppFontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
