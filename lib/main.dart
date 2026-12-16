@@ -24,10 +24,10 @@ import 'main_tab_shell.dart';
 import 'notification_permission.dart';
 import 'notification_service.dart';
 import 'push_notification_service.dart';
+import 'subscription_service.dart';
 import 'theme/theme.dart';
 import 'welcome_screen.dart';
 import 'widgets/widgets.dart';
-// import 'subscription_service.dart'; // 결제 비활성화
 
 /// Kakao Developers 콘솔에서 발급받은 Native App Key
 const String _kakaoNativeAppKey = '17063e7f664a6383c35a1430254f91e2';
@@ -156,7 +156,9 @@ class _SignedInGateState extends State<_SignedInGate>
     }
     if (lastErr != null) throw lastErr;
 
-    // SubscriptionService.start(); // 결제 비활성화
+    // 구매 결과 듣기를 시작한다. 앞서 끝내지 못한 거래·갱신·승인된 대기 구매가
+    // 오면 서버 확인을 받는다. iOS가 아니면 아무것도 하지 않는다.
+    SubscriptionService.instance.start();
 
     // 알림 재등록은 기다리지 않는다. iOS 는 APNs 토큰을 최대 5초 기다리므로
     // await 하면 그동안 첫 화면이 막힌다. 실패해도 진입과 상관없다.

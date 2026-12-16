@@ -1,0 +1,156 @@
+/// 구독 결제가 기대는 바깥 두 곳, 스토어(StoreKit)와 서버 확인(`verifyPurchase`)을
+/// 감싼 자리. `SubscriptionService`는 이 둘만 거쳐 바깥과 이야기하므로, 테스트는
+/// 가짜를 끼워 구매·복원 흐름을 시험한다.
+library;
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+
+import 'pro_access.dart';
+
+/// 스토어 결제 창구. iOS에서는 [InAppPurchaseStore]가 StoreKit 2를 쓴다.
+abstract interface class PurchaseStore {
+  /// 구매·복원·갱신 결과. 결제 창을 닫은 뒤에도, 앱을 다시 켰을 때 끝내지 못한
+  /// 거래도 여기로 온다.
+  Stream<List<PurchaseDetails>> get purchaseStream;
+
+  /// 이 기기에서 결제할 수 있는지(스크린 타임 제한 등이면 false).
+  Future<bool> isAvailable();
+
+  Future<ProductDetailsResponse> queryProductDetails(Set<String> productIds);
+
+  /// 결제 창을 띄운다. 결과는 [purchaseStream]으로 온다. [appAccountToken]은
+  /// 거래에 실려 서버가 어느 앱 계정의 구매인지 찾는 데 쓴다.
+  Future<bool> buySubscription(
+    ProductDetails product, {
+    required String appAccountToken,
+  });
+
+  /// 거래를 끝낸다(StoreKit `Transaction.finish`). 끝내지 않은 거래는 앱을 켤
+  /// 때마다 [purchaseStream]으로 다시 온다.
+  Future<void> completePurchase(PurchaseDetails purchase);
+
+  /// 이 Apple ID의 살아 있는 구독을 [purchaseStream]으로 다시 보낸다. 없으면
+  /// 빈 목록이 한 번 온다(StoreKit 2).
+  Future<void> restorePurchases();
+}
+
+/// [InAppPurchase]를 그대로 쓰는 [PurchaseStore]. iOS에서만 만든다. 다른
+/// 플랫폼에서 만들면 그 플랫폼의 결제 라이브러리가 깨어난다.
+class InAppPurchaseStore implements PurchaseStore {
+  InAppPurchaseStore([InAppPurchase? iap])
+    : _iap = iap ?? InAppPurchase.instance;
+
+  final InAppPurchase _iap;
+
+  @override
+  Stream<List<PurchaseDetails>> get purchaseStream => _iap.purchaseStream;
+
+  @override
+  Future<bool> isAvailable() => _iap.isAvailable();
+
+  @override
+  Future<ProductDetailsResponse> queryProductDetails(Set<String> productIds) =>
+      _iap.queryProductDetails(productIds);
+
+  // iOS의 자동 갱신 구독은 buyNonConsumable로 산다(in_app_purchase 안내).
+  @override
+  Future<bool> buySubscription(
+    ProductDetails product, {
+    required String appAccountToken,
+  }) => _iap.buyNonConsumable(
+    purchaseParam: PurchaseParam(
+      productDetails: product,
+      applicationUserName: appAccountToken,
+    ),
+  );
+
+  @override
+  Future<void> completePurchase(PurchaseDetails purchase) =>
+      _iap.completePurchase(purchase);
+
+  @override
+  Future<void> restorePurchases() => _iap.restorePurchases();
+}
+
+/// 서버가 거래를 확인한 결과.
+enum PurchaseVerification {
+  /// 확인했고 구독이 살아 있다. `subscriptions/{uid}`가 갱신됐다.
+  active,
+
+  /// 확인했지만 만료·환불돼 구독이 아니다.
+  inactive,
+
+  /// 다른 앱 계정으로 산 구독이다(`verifyPurchase`의 permission-denied).
+  otherAccount,
+
+  /// 다시 해도 안 되는 거절(거래에 appAccountToken이 없음 등).
+  rejected,
+
+  /// 네트워크·서버 사정으로 확인하지 못했다. 거래를 끝내지 않고 두면 다음에
+  /// 앱을 켤 때 다시 확인한다.
+  retryLater;
+
+  /// 서버가 이 거래를 본 것인지. 본 거래는 끝내고([PurchaseStore.completePurchase]),
+  /// 못 본 거래는 다음 실행 때 다시 확인하도록 남겨 둔다.
+  bool get isSettled => this != retryLater;
+}
+
+/// 거래 하나를 서버에 확인받는 자리.
+abstract interface class PurchaseVerifier {
+  Future<PurchaseVerification> verify(String transactionId);
+}
+
+/// Cloud Function `verifyPurchase`로 확인한다. 서버가 App Store Server API로
+/// 거래를 다시 받아 서명을 검증하고, appAccountToken이 호출한 계정 것일 때만
+/// `subscriptions/{uid}`를 쓴다.
+class CloudPurchaseVerifier implements PurchaseVerifier {
+  const CloudPurchaseVerifier();
+
+  @override
+  Future<PurchaseVerification> verify(String transactionId) async {
+    try {
+      final result =
+          await FirebaseFunctions.instanceFor(region: 'asia-northeast3')
+              .httpsCallable('verifyPurchase')
+              .call<Map<String, dynamic>>({'transactionId': transactionId});
+      return result.data['isPro'] == true
+          ? PurchaseVerification.active
+          : PurchaseVerification.inactive;
+    } on FirebaseFunctionsException catch (e) {
+      debugPrint('구독 확인 실패(${e.code}): ${e.message}');
+      return verificationFromErrorCode(e.code);
+    } catch (e) {
+      debugPrint('구독 확인 실패: $e');
+      return PurchaseVerification.retryLater;
+    }
+  }
+}
+
+/// `verifyPurchase` 오류 코드를 확인 결과로 옮긴다. 서버가 거래를 보고 거절한
+/// 코드만 끝난 것으로 보고, 나머지(네트워크·배포 전 not-found·internal 등)는
+/// 다시 확인한다.
+@visibleForTesting
+PurchaseVerification verificationFromErrorCode(String code) => switch (code) {
+  'permission-denied' => PurchaseVerification.otherAccount,
+  'failed-precondition' || 'invalid-argument' => PurchaseVerification.rejected,
+  _ => PurchaseVerification.retryLater,
+};
+
+/// 디버그 빌드에서 `--dart-define=FAKE_PURCHASE_VERIFY=true`로 켜는 가짜 확인.
+///
+/// 서버 함수를 배포하기 전, Xcode StoreKit 설정 파일(.storekit)로 시뮬레이터에서
+/// 구매·복원 흐름을 끝까지 시험하려고 둔다. 늘 구독이 살아 있다고 답하고, 구독
+/// 전용 화면이 열리도록 [debugProOverride]를 켠다. 릴리즈 빌드에서는 쓰지 않는다
+/// (`SubscriptionService`가 kDebugMode일 때만 고른다).
+class DebugFakePurchaseVerifier implements PurchaseVerifier {
+  const DebugFakePurchaseVerifier();
+
+  @override
+  Future<PurchaseVerification> verify(String transactionId) async {
+    debugPrint('(디버그) 가짜 구독 확인: $transactionId');
+    debugProOverride.value = true;
+    return PurchaseVerification.active;
+  }
+}
