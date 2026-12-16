@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'auth_service.dart';
 import 'direct_record_sheet.dart';
 import 'firestore_service.dart';
 import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'food_search_screen.dart';
+import 'guest_upgrade.dart';
 import 'home_meal_list.dart' show withObjectParticle;
 import 'models.dart';
 import 'responsive_content.dart';
@@ -63,6 +65,26 @@ Future<bool> showMyDietManualEntry(
   return true;
 }
 
+/// 게스트 로그인 시트의 제목·본문(Figma 28절 J-2). "마이 식단"은 이름이라
+/// 줄 끝에서 갈리지 않게 줄바꿈 없는 띄어쓰기로 묶는다(DESIGN_RULES 8절).
+const String _guestSheetTitle = '로그인하고 마이\u00A0식단 쓰기';
+const String _guestSheetMessage =
+    '자주 먹는 음식을 저장해두고 한 번에 기록할 수 있어요. '
+    '지금까지 쌓은 기록도 그대로 이어져요.';
+
+/// 게스트에게 마이 식단을 쓰려면 로그인하라고 하는 시트(Figma 28절 J-2·J-3).
+/// 설정·백업 배너와 같은 게스트 전환 흐름([runGuestUpgrade])에 문구만 바꾼다.
+/// [source]는 Analytics 에 남길 띄운 자리다.
+Future<GuestUpgradeResult> runMyDietGuestUpgrade(
+  BuildContext context, {
+  required String source,
+}) => runGuestUpgrade(
+  context,
+  source: source,
+  title: _guestSheetTitle,
+  message: _guestSheetMessage,
+);
+
 /// 마이 식단 '추가' 메뉴에서 고른 것.
 enum _AddChoice { search, manual }
 
@@ -79,6 +101,10 @@ enum _ItemAction { edit, delete }
 ///   탭은 셸의 첫 화면이라 pop 하면 앱 화면이 닫히므로 뒤로 가기 버튼도 없다.
 ///   제목 줄 오른쪽 '추가'(비었으면 가운데 '음식 추가')가 '음식 검색'·'직접 입력'
 ///   메뉴를 띄운다(Figma 20절 A·B·C).
+///
+/// 게스트는 마이 식단을 쓰지 못한다. 두 곳 모두 목록 대신 예시 카드와
+/// '로그인하기'를 보이고, 계정을 이으면 그 자리에서 목록으로 바뀐다(Figma 28절
+/// J-1·J-4). 게스트가 전에 저장해 둔 음식은 따로 다루지 않는다.
 class MyDietScreen extends StatefulWidget {
   const MyDietScreen({
     super.key,
@@ -300,6 +326,30 @@ class _MyDietScreenState extends State<MyDietScreen> {
     toaster.show('${withObjectParticle(name)} 삭제했어요');
   }
 
+  /// 게스트의 '로그인하기'. 계정을 이으면(같은 uid) 그 자리에서 마이 식단
+  /// 목록으로 바뀐다. 다른 계정으로 넘어가면 [runGuestUpgrade]가 화면을 루트까지
+  /// 걷어낸다.
+  Future<void> _login() async {
+    await runMyDietGuestUpgrade(context, source: 'my_diet');
+    _reload();
+  }
+
+  /// 게스트 화면(Figma 28절 J-1·J-4). 글자를 키우면 길어지므로 스크롤한다.
+  Widget _buildGuestLock(double bottomInset) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.screenHorizontal,
+        _inTab ? AppSpacing.xxs : AppSpacing.sm,
+        AppSpacing.screenHorizontal,
+        AppSpacing.sm + bottomInset,
+      ),
+      children: [
+        if (_inTab) const AppPageTitle('마이 식단'),
+        _MyDietGuestLock(onLogin: _login),
+      ],
+    );
+  }
+
   /// 빈 상태. 탭은 제목 줄(오른쪽 '추가'는 숨긴다) 아래 가운데에 한 줄과
   /// '음식 추가', 검색에서 push 한 화면은 한 줄만 둔다.
   Widget _buildEmpty(double bottomInset) {
@@ -367,7 +417,11 @@ class _MyDietScreenState extends State<MyDietScreen> {
         top: _inTab,
         bottom: false,
         child: ResponsiveContent(
-          child: _items.isEmpty
+          // 게스트인지는 그릴 때마다 읽는다. 다른 탭(설정)에서 로그인하고
+          // 돌아오면 셸이 탭을 다시 그려 목록으로 바뀐다.
+          child: AuthService.isGuest
+              ? _buildGuestLock(bottomInset)
+              : _items.isEmpty
               ? _buildEmpty(bottomInset)
               : ListView.separated(
                   padding: EdgeInsets.fromLTRB(
@@ -413,21 +467,27 @@ class _MyDietScreenState extends State<MyDietScreen> {
 /// 마이 식단 카드 한 장(Figma 20절 A): 이름(직접 입력이면 꼬리표) / "기준량 ·
 /// kcal" / "탄 · 단 · 지", 오른쪽 '⋯'. 카드를 누르면 [onTap](상세에서 양을 정해
 /// 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에 카드 자리(전역 좌표)를
-/// 넘긴다.
+/// 넘긴다. [onMenu]가 null 이면(게스트 예시 카드) '⋯'를 두지 않는다.
 class _MyDietCard extends StatelessWidget {
   const _MyDietCard({
     required this.item,
     required this.onTap,
     required this.onMenu,
+    this.starred = false,
   });
 
   final MyDietItem item;
-  final VoidCallback onTap;
-  final ValueChanged<Rect> onMenu;
+  final VoidCallback? onTap;
+  final ValueChanged<Rect>? onMenu;
+
+  /// 메뉴('⋯')가 없는 카드의 오른쪽 끝에 채운 별을 둔다. 게스트 예시 카드가
+  /// "마이 식단에 저장한 음식"처럼 보이게 한다.
+  final bool starred;
 
   void _openMenu(BuildContext context, {bool haptic = false}) {
+    final onMenu = this.onMenu;
     final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
+    if (onMenu == null || box is! RenderBox || !box.hasSize) return;
     if (haptic) unawaited(HapticFeedback.mediumImpact());
     onMenu(box.localToGlobal(Offset.zero) & box.size);
   }
@@ -435,6 +495,8 @@ class _MyDietCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final food = item.food;
+    final hasMenu = onMenu != null;
+    final hasStar = starred && !hasMenu;
     final secondary = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
     );
@@ -451,15 +513,23 @@ class _MyDietCard extends StatelessWidget {
                 onLongPressHint: '메뉴 열기',
                 child: InkWell(
                   onTap: onTap,
-                  onLongPress: () => _openMenu(context, haptic: true),
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(AppRadius.lg),
-                  ),
+                  onLongPress: hasMenu
+                      ? () => _openMenu(context, haptic: true)
+                      : null,
+                  borderRadius: hasMenu
+                      ? const BorderRadius.horizontal(
+                          left: Radius.circular(AppRadius.lg),
+                        )
+                      : BorderRadius.circular(AppRadius.lg),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       AppSpacing.md,
                       AppSpacing.sm,
-                      AppSpacing.xxs,
+                      hasMenu
+                          ? AppSpacing.xxs
+                          : hasStar
+                              ? AppSpacing.xs
+                              : AppSpacing.md,
                       AppSpacing.sm,
                     ),
                     child: Column(
@@ -480,7 +550,7 @@ class _MyDietCard extends StatelessWidget {
                                 fontWeight: AppFontWeight.bold,
                               ),
                             ),
-                            if (item.isManual) const _ManualTag(),
+                            if (item.isManual) const _GreyTag('직접 입력'),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.xxs),
@@ -500,18 +570,188 @@ class _MyDietCard extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.xxs),
-            child: IconButton(
-              onPressed: () => _openMenu(context),
-              icon: const Icon(LucideIcons.ellipsis),
-              iconSize: AppSizes.iconMd,
-              color: AppColors.textSecondary,
-              tooltip: '수정·삭제',
+          if (hasMenu)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xxs),
+              child: IconButton(
+                onPressed: () => _openMenu(context),
+                icon: const Icon(LucideIcons.ellipsis),
+                iconSize: AppSizes.iconMd,
+                color: AppColors.textSecondary,
+                tooltip: '수정·삭제',
+              ),
             ),
-          ),
+          if (hasStar)
+            const Padding(
+              padding: EdgeInsets.only(right: AppSpacing.md),
+              // 채운 별이 있어야 해서 Lucide(선만 있음) 대신 Material 별을 쓴다
+              // (검색 화면의 '저장됨' 별과 같다).
+              child: Icon(
+                Icons.star_rounded,
+                size: AppSizes.iconMd,
+                color: AppColors.accentStar,
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+/// 게스트 화면의 예시 카드 한 장. 보여 주기만 하므로 카드에 쓰는 값만 채운다.
+MyDietItem _example(
+  String name, {
+  required String unitName,
+  required double grams,
+  required double kcal,
+  required double carb,
+  required double protein,
+  required double fat,
+}) => MyDietItem(
+  id: 'example-$name',
+  food: FoodItem.fromJson({
+    'name': name,
+    'rawServingSize': '${grams.round()}g',
+    'servingAmount': grams,
+    'servingUnit': 'g',
+    'unitName': unitName,
+    'kcal': kcal,
+    'carb': carb,
+    'protein': protein,
+    'fat': fat,
+  }),
+);
+
+/// 게스트 화면의 예시 카드 3장(Figma 28절 J-1).
+final List<MyDietItem> _guestExamples = [
+  _example(
+    '닭가슴살 샐러드',
+    unitName: '팩',
+    grams: 210,
+    kcal: 245,
+    carb: 12,
+    protein: 32,
+    fat: 7,
+  ),
+  _example(
+    '그릭요거트',
+    unitName: '개',
+    grams: 100,
+    kcal: 95,
+    carb: 6,
+    protein: 10,
+    fat: 3,
+  ),
+  _example(
+    '삶은 계란',
+    unitName: '개',
+    grams: 55,
+    kcal: 80,
+    carb: 1,
+    protein: 7,
+    fat: 5,
+  ),
+];
+
+/// 게스트 화면(Figma 28절 J-1·J-4): '예시' 꼬리표와 예시 카드 3장, 문구 두 줄,
+/// 채운 '로그인하기'. 예시는 누를 수 없고 읽기 도구도 건너뛴다(아래 문구가
+/// 무엇을 하는 곳인지 말한다).
+/// 게스트 예시 카드 밑 세로 '⋮'. Lucide `ellipsisVertical`은 점이 작고 사이가
+/// 좁아, 점 크기와 간격을 정해 직접 그린다.
+class _MoreDots extends StatelessWidget {
+  const _MoreDots();
+
+  @override
+  Widget build(BuildContext context) {
+    const dot = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.textMuted,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox.square(dimension: AppSizes.moreDot),
+    );
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        dot,
+        SizedBox(height: AppSizes.moreDotGap),
+        dot,
+        SizedBox(height: AppSizes.moreDotGap),
+        dot,
+      ],
+    );
+  }
+}
+
+class _MyDietGuestLock extends StatelessWidget {
+  const _MyDietGuestLock({required this.onLogin});
+
+  final VoidCallback onLogin;
+
+  /// 줄바꿈은 [keepAll]이 띄어쓰기에서만 하고, 문장 가운데에 `\n`은 넣지
+  /// 않는다(DESIGN_RULES 8절). "바로 기록해요"는 줄 끝에 "기록해요"만 남지
+  /// 않게, "마이 식단"은 이름이라 줄바꿈 없는 띄어쓰기로 묶는다.
+  static const String _headline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+  static const String _message = '로그인하면 마이\u00A0식단을 쓸 수 있어요';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: IgnorePointer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _GreyTag('예시'),
+                ),
+                for (final item in _guestExamples) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  _MyDietCard(
+                    item: item,
+                    onTap: null,
+                    onMenu: null,
+                    starred: true,
+                  ),
+                ],
+                // 카드가 아래로 더 이어진다는 표시. 실제 목록이 아니라 예시라는
+                // 것을 더 분명히 한다.
+                const SizedBox(height: AppSpacing.xs),
+                const Center(child: _MoreDots()),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Text(
+          keepAll(_headline),
+          semanticsLabel: _headline,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.title.copyWith(
+            color: AppColors.textStrong,
+            height: AppLineHeight.normal,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          keepAll(_message),
+          semanticsLabel: _message,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.body.copyWith(
+            color: AppColors.textSecondary,
+            height: AppLineHeight.normal,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        FilledButton(
+          style: AppButtonStyles.primaryCtaNight,
+          onPressed: onLogin,
+          child: const Text('로그인하기'),
+        ),
+      ],
     );
   }
 }
@@ -553,9 +793,12 @@ class _MyDietEmptyState extends StatelessWidget {
   }
 }
 
-/// 직접 입력한 음식의 이름 옆 회색 꼬리표(Figma 20절 A).
-class _ManualTag extends StatelessWidget {
-  const _ManualTag();
+/// 회색 꼬리표. 직접 입력한 음식의 이름 옆 '직접 입력'(Figma 20절 A)과 게스트
+/// 예시 카드 위 '예시'(28절 J-1)가 같은 모양을 쓴다.
+class _GreyTag extends StatelessWidget {
+  const _GreyTag(this.label);
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -569,7 +812,7 @@ class _ManualTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(
-        '직접 입력',
+        label,
         maxLines: 1,
         style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
       ),

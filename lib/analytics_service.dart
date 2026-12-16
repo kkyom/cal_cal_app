@@ -113,7 +113,8 @@ class AnalyticsService {
       _run('goal_setup_start', (a) => a.logEvent(name: 'goal_setup_start'));
 
   /// 게스트에게 로그인 유도 시트를 띄웠다. [source] 는 `onboarding`(목표 저장
-  /// 시트), `backup_banner`(대시보드 배너), `settings` 중 하나.
+  /// 시트), `backup_banner`(대시보드 배너), `settings`, `my_diet`(마이 식단 잠금
+  /// 화면의 '로그인하기'), `my_diet_star`(식사 검색의 마이 식단 별) 중 하나.
   static Future<void> logLoginPromptShown({required String source}) => _run(
     'login_prompt_shown',
     (a) => a.logEvent(

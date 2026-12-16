@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'analytics_service.dart';
+import 'auth_service.dart';
 import 'direct_record_sheet.dart';
 import 'firestore_service.dart';
 import 'food_detail_screen.dart';
@@ -15,6 +16,7 @@ import 'food_item.dart';
 import 'food_merge.dart';
 import 'food_photo_analysis_screen.dart';
 import 'food_search_warmup.dart';
+import 'guest_upgrade.dart';
 import 'models.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_label_scan_screen.dart';
@@ -354,10 +356,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   /// 직접 기록 시트. '마이 식단에도 저장'을 켰으면 담으면서 마이 식단에도
-  /// 직접 입력한 음식으로 저장하고, 토스트는 그 한 번만 띄운다.
+  /// 직접 입력한 음식으로 저장하고, 토스트는 그 한 번만 띄운다. 게스트에게는
+  /// 스위치를 두지 않는다(Figma 28절 J-5, 시트 위에 로그인 시트를 또 올리지
+  /// 않는다).
   Future<void> _openDirectMemo() async {
     _searchFocus.unfocus();
-    final result = await showDirectRecordSheet(context);
+    final result = await showDirectRecordSheet(
+      context,
+      offerMyDietSave: !AuthService.isGuest,
+    );
     if (!mounted || result == null) return;
     _addFood(
       result.record,
@@ -892,7 +899,19 @@ class _FavoriteStarButtonState extends State<_FavoriteStarButton> {
     }
   }
 
-  void _toggle() {
+  Future<void> _toggle() async {
+    // 게스트는 마이 식단을 쓰지 못한다(Figma 28절 J-3). 저장하지 않고 로그인
+    // 시트를 띄우고, 이 자리에서 계정을 이으면(같은 uid) 누른 음식을 저장한다.
+    // 다른 계정으로 넘어가면 화면이 루트까지 걷히므로 저장하지 않는다.
+    if (AuthService.isGuest) {
+      final result =
+          await runMyDietGuestUpgrade(context, source: 'my_diet_star');
+      if (!mounted || result != GuestUpgradeResult.linked) return;
+      FirestoreService.addToMyDiet(widget.food);
+      setState(() => _saved = true);
+      showAppToast(context, '마이 식단에 저장했어요', kind: AppToastKind.success);
+      return;
+    }
     setState(() {
       if (_saved) {
         FirestoreService.removeFromMyDietMatching(widget.food);

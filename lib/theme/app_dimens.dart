@@ -241,6 +241,11 @@ abstract final class AppSizes {
   static const double legendDot = 8;
   static const double labelDot = 10;
 
+  /// 마이 식단 게스트 예시 카드 밑 세로 '⋮'의 점 지름과 점 사이 간격.
+  /// 목록이 아래로 이어진다는 표시라 범례 점(8)보다 작다.
+  static const double moreDot = 6;
+  static const double moreDotGap = 6;
+
   /// 아이콘 크기.
   /// 16 — 13 글자 옆 안내 아이콘(입력창 오류 줄).
   static const double iconXs = 16;

@@ -1,3 +1,4 @@
+import 'package:cal_cal_app/auth_service.dart';
 import 'package:cal_cal_app/direct_record_sheet.dart';
 import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/food_item.dart';
@@ -357,6 +358,48 @@ void main() {
       expect(find.widgetWithText(TextButton, '사진으로 기록'), findsOneWidget);
       expect(find.widgetWithText(TextButton, '직접 기록'), findsOneWidget);
       expect(find.text('이미지로 기록'), findsNothing);
+    });
+  });
+
+  group('게스트 (Figma 28절)', () {
+    setUp(() {
+      FirestoreService.debugReset();
+      AuthService.debugIsGuest = true;
+    });
+    tearDown(() {
+      FirestoreService.debugReset();
+      AuthService.debugIsGuest = null;
+    });
+
+    testWidgets('검색 결과의 별을 눌러도 저장하지 않고 마이 식단 로그인 시트를 '
+        '띄운다. 닫으면 빈 별 그대로다', (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [_item('바나나')], error: null),
+      );
+      await _typeQuery(tester, '바나나');
+      await tester.tap(find.byTooltip('마이 식단에 저장'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(keepAll('로그인하고 마이\u00A0식단 쓰기')), findsOneWidget);
+      expect(FirestoreService.loadMyDiet(), isEmpty);
+
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byTooltip('마이 식단에 저장'), findsOneWidget);
+      expect(FirestoreService.loadMyDiet(), isEmpty);
+    });
+
+    testWidgets('직접 기록 시트에 "마이 식단에도 저장"을 두지 않는다', (tester) async {
+      await _pushSearch(tester);
+      await tester.tap(find.text('직접 기록'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text(keepAll('마이 식단에도 저장')), findsNothing);
+      expect(find.byType(AppSwitch), findsNothing);
+      expect(find.text('기록에 추가하기'), findsOneWidget);
     });
   });
 
