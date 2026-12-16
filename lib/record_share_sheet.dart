@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'app_remote_config.dart';
 import 'flame_dex.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
 import 'record_share_image.dart';
 import 'record_share_style.dart';
+import 'record_share_winter.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -55,6 +57,7 @@ class RecordShareDecor {
     required this.collected,
     this.initial = RecordShareStyle.standard,
     this.onChanged,
+    this.winter = false,
   });
 
   /// 도감 장부에서 모은 오늘의 불꽃이(기록을 지워도 남는다).
@@ -71,17 +74,23 @@ class RecordShareDecor {
   /// 않게).
   final ValueChanged<RecordShareStyle>? onChanged;
 
+  /// 겨울 꾸밈을 켰는지(Remote Config `share_winter_decor`). 켜면 겨울 바탕
+  /// 미리보기에 가랜드·전구·눈을 그리고 그 색 칸에 땡땡이를 찍는다.
+  final bool winter;
+
   /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다.
   bool canPick(FlameState state) =>
       state == FlameState.growing || collected.contains(state);
 }
 
 /// 구독자 시트에 넘길 꾸미기를 만든다: 도감 장부([dex])에서 모은 오늘의
-/// 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈. [dex]가 아직 없으면 모은
+/// 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈, 겨울 꾸밈을 켰는지
+/// ([readWinter], 기기에 받아 둔 Remote Config 값). [dex]가 아직 없으면 모은
 /// 불꽃이가 없는 것으로 본다. [uid]가 없으면 기본 꾸밈으로 열고 기억하지 않는다.
 Future<RecordShareDecor> loadRecordShareDecor({
   required FlameDexSnapshot? dex,
   required String? uid,
+  Future<bool> Function() readWinter = readShareWinterDecor,
 }) async {
   final today = dex?.of(FlameBadgeGroup.today) ?? const <FlameDexEntry>[];
   return RecordShareDecor(
@@ -93,6 +102,7 @@ Future<RecordShareDecor> loadRecordShareDecor({
         ? RecordShareStyle.standard
         : await loadRecordShareStyle(uid),
     onChanged: uid == null ? null : (style) => saveRecordShareStyle(uid, style),
+    winter: await readWinter(),
   );
 }
 
@@ -221,6 +231,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                 summary: widget.summary,
                 shape: _shape,
                 style: _style,
+                winter: widget.decor?.winter ?? false,
               ),
             ),
           ),
@@ -267,6 +278,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
               child: Center(
                 child: _PalettePicker(
                   selected: _style.palette,
+                  winter: decor.winter,
                   onChanged: onChanged == null
                       ? null
                       : (p) => onChanged(_style.copyWith(palette: p)),
@@ -560,11 +572,18 @@ class _FlameOption extends StatelessWidget {
 }
 
 /// 바탕색 고르기: 여섯 색 원을 세로로 놓는다. 밝은 색 원에는 옅은 테를 둘러
-/// 흰 시트와 가른다.
+/// 흰 시트와 가르고, 겨울 꾸밈을 켜면 겨울 색 원에 땡땡이를 찍는다.
 class _PalettePicker extends StatelessWidget {
-  const _PalettePicker({required this.selected, required this.onChanged});
+  const _PalettePicker({
+    required this.selected,
+    required this.winter,
+    required this.onChanged,
+  });
 
   final RecordSharePalette selected;
+
+  /// 겨울 꾸밈을 켰으면 겨울 색 원에 흰 땡땡이를 찍는다(꺼져 있으면 무늬 없음).
+  final bool winter;
 
   /// null 이면 누를 수 없다(이미지를 만드는 중).
   final ValueChanged<RecordSharePalette>? onChanged;
@@ -596,6 +615,9 @@ class _PalettePicker extends StatelessWidget {
                       ? Border.all(color: AppColors.divider)
                       : null,
                 ),
+                child: winter && palette.winter != null
+                    ? const CustomPaint(painter: RecordShareWinterDotsPainter())
+                    : null,
               ),
             ),
           ),
