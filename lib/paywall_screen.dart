@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,6 +77,9 @@ const String _headlineMid = ',\n내 기록을 ';
 const String _headlineAccent2 = '리포트';
 const String _headlineTail = '로';
 const String _bubbleCopy = '내가 더 꼼꼼히 봐줄게';
+
+/// 두 글자 조각 사이에서 줄이 바뀌지 않게 붙이는 보이지 않는 글자(U+2060).
+const String _wordJoiner = '\u2060';
 
 /// 자동 갱신 고지. 이용약관 제6조의2와 같은 말이다(24시간 전 자동 갱신, 해지 경로,
 /// 구매 복원은 결제한 계정으로 로그인한 상태에서).
@@ -634,15 +638,23 @@ class _Hero extends StatelessWidget {
                   header: true,
                   label: headlineText.replaceAll('\n', ' '),
                   excludeSemantics: true,
+                  // 글자를 키워도 낱말 가운데서 꺾이지 않게 조각마다 keepAll 을
+                  // 걸고, 색이 바뀌는 '리포트|로' 사이도 붙여 둔다.
                   child: Text.rich(
                     TextSpan(
                       style: headline,
                       children: [
-                        const TextSpan(text: _headlineLead),
-                        TextSpan(text: _headlineAccent1, style: accent),
-                        const TextSpan(text: _headlineMid),
-                        TextSpan(text: _headlineAccent2, style: accent),
-                        const TextSpan(text: _headlineTail),
+                        TextSpan(text: keepAll(_headlineLead)),
+                        TextSpan(
+                          text: keepAll(_headlineAccent1),
+                          style: accent,
+                        ),
+                        TextSpan(text: keepAll(_headlineMid)),
+                        TextSpan(
+                          text: '${keepAll(_headlineAccent2)}$_wordJoiner',
+                          style: accent,
+                        ),
+                        TextSpan(text: keepAll(_headlineTail)),
                       ],
                     ),
                   ),
@@ -777,7 +789,8 @@ class _BenefitRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  copy.title,
+                  keepAll(copy.title),
+                  semanticsLabel: copy.title,
                   style: AppTextStyles.body.copyWith(
                     color: AppColors.textStrong,
                     fontWeight: AppFontWeight.heavy,
@@ -816,6 +829,22 @@ class _PlanCard extends StatelessWidget {
   final VoidCallback? onTap;
   final String? tag;
 
+  /// [text]를 한 줄로 그릴 때의 폭. 기기 글자 크기를 따른다.
+  static double _textWidth(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final product = this.product;
@@ -827,6 +856,22 @@ class _PlanCard extends StatelessWidget {
     final price = product == null ? null : paywallPriceText(product);
     final tag = product == null ? null : this.tag;
     final semantics = [name, ?price, ?sub, ?tag].join(', ');
+    final nameStyle = AppTextStyles.title.copyWith(
+      color: AppColors.textStrong,
+      fontWeight: AppFontWeight.heavy,
+    );
+    final subStyle = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+    );
+    final priceStyle = six
+        ? AppTextStyles.display.copyWith(
+            color: AppColors.textStrong,
+            fontWeight: AppFontWeight.heavy,
+          )
+        : AppTextStyles.headline.copyWith(
+            color: AppColors.textStrong,
+            fontWeight: AppFontWeight.bold,
+          );
     final side = BorderSide(
       color: selected ? AppColors.paywallSelected : AppColors.borderDefault,
       width: selected ? AppSizes.paywallPlanBorderSelected : 1,
@@ -835,11 +880,52 @@ class _PlanCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.lg),
       side: side,
     );
+    final nameBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xxs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(name, style: nameStyle),
+            if (tag != null)
+              six
+                  ? _Tag(
+                      tag,
+                      face: AppColors.paywallAccent,
+                      ink: AppColors.onPaywallAccent,
+                    )
+                  : _Tag(
+                      tag,
+                      face: AppColors.brandPrimaryTint,
+                      ink: AppColors.brandPrimary,
+                    ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xxs / 2),
+        if (sub != null)
+          Text(sub, style: subStyle)
+        else
+          const _Skeleton(
+            width: AppSizes.summaryLockedBarWidth,
+            height: AppSizes.skeletonLineHeight,
+          ),
+      ],
+    );
+    final priceBlock = price == null
+        ? const _Skeleton(
+            width: AppSizes.paywallPriceSkeletonWidth,
+            height: AppSizes.skeletonTitleHeight,
+          )
+        : Text(price, style: priceStyle);
+    // 라디오 단추처럼 읽힌다: 고름 여부, 한 묶음에서 하나만, 두 번 눌러 고르기.
     return Semantics(
       container: true,
-      button: true,
-      selected: selected,
+      checked: selected,
       inMutuallyExclusiveGroup: true,
+      enabled: onTap != null,
+      onTap: onTap,
       label: semantics,
       excludeSemantics: true,
       child: Material(
@@ -851,76 +937,45 @@ class _PlanCard extends StatelessWidget {
           customBorder: shape,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                _Radio(selected: selected),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xxs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            name,
-                            style: AppTextStyles.title.copyWith(
-                              color: AppColors.textStrong,
-                              fontWeight: AppFontWeight.heavy,
-                            ),
-                          ),
-                          if (tag != null)
-                            six
-                                ? _Tag(
-                                    tag,
-                                    face: AppColors.paywallAccent,
-                                    ink: AppColors.onPaywallAccent,
-                                  )
-                                : _Tag(
-                                    tag,
-                                    face: AppColors.brandPrimaryTint,
-                                    ink: AppColors.brandPrimary,
-                                  ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xxs / 2),
-                      if (sub != null)
-                        Text(
-                          sub,
-                          style: AppTextStyles.small.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        )
-                      else
-                        const _Skeleton(
-                          width: AppSizes.summaryLockedBarWidth,
-                          height: AppSizes.skeletonLineHeight,
-                        ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // 이름(또는 보조 줄)과 가격이 한 줄에 들어가지 않으면(글자를 키운
+                // 좁은 화면) 가격을 이름 아래로 내린다. 이름이 한 글자씩 꺾이지
+                // 않게 하려는 것이다.
+                final room =
+                    constraints.maxWidth -
+                    AppSizes.paywallRadio -
+                    AppSpacing.sm * 2;
+                final left = math.max(
+                  _textWidth(context, name, nameStyle),
+                  sub == null ? 0.0 : _textWidth(context, sub, subStyle),
+                );
+                final stacked =
+                    price != null &&
+                    left + _textWidth(context, price, priceStyle) > room;
+                return Row(
+                  children: [
+                    _Radio(selected: selected),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: stacked
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                nameBlock,
+                                const SizedBox(height: AppSpacing.xxs),
+                                priceBlock,
+                              ],
+                            )
+                          : nameBlock,
+                    ),
+                    if (!stacked) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      priceBlock,
                     ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                if (price != null)
-                  Text(
-                    price,
-                    style: six
-                        ? AppTextStyles.display.copyWith(
-                            color: AppColors.textStrong,
-                            fontWeight: AppFontWeight.heavy,
-                          )
-                        : AppTextStyles.headline.copyWith(
-                            color: AppColors.textStrong,
-                            fontWeight: AppFontWeight.bold,
-                          ),
-                  )
-                else
-                  const _Skeleton(
-                    width: AppSizes.paywallPriceSkeletonWidth,
-                    height: AppSizes.skeletonTitleHeight,
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -945,7 +1000,10 @@ class _Radio extends StatelessWidget {
         color: selected ? AppColors.paywallSelected : AppColors.bgSurface,
         border: selected
             ? null
-            : Border.all(color: AppColors.brandPrimary45, width: 2),
+            : Border.all(
+                color: AppColors.brandPrimary45,
+                width: AppSizes.paywallRadioBorder,
+              ),
       ),
       child: selected
           ? Container(
