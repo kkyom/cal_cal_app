@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:cal_cal_app/calorie_dashboard.dart';
+import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/flame_dashboard.dart';
+import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/home_widget_service.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
@@ -79,6 +82,12 @@ class _Calls {
   int search = 0;
   int photo = 0;
 
+  /// 영양성분표 촬영을 시킬 때마다 넘어온 미리 조회한 횟수.
+  final labelQuotas = <Future<NutritionScanQuotaStatus>?>[];
+
+  /// 앨범에서 선택을 시킬 때마다 넘어온 미리 조회한 횟수.
+  final albumQuotas = <Future<NutritionScanQuotaStatus>?>[];
+
   /// 사진 기록을 시킬 때마다 넘어온 출처(위젯에서 오면 null)와 미리 조회한 횟수.
   final photoSources = <ImageSource?>[];
   final photoQuotas = <Future<NutritionScanQuotaStatus>?>[];
@@ -122,6 +131,18 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
     widget.calls.photoSources.add(source);
     widget.calls.photoQuotas.add(quota);
   }
+
+  @override
+  Future<void> openLabelRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async =>
+      widget.calls.labelQuotas.add(quota);
+
+  @override
+  Future<void> openAlbumRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async =>
+      widget.calls.albumQuotas.add(quota);
 
   @override
   Future<void> recordFood(FoodRecord record, {required String method}) async {}
@@ -929,12 +950,12 @@ void main() {
       }
 
       for (final scale in [1.0, 1.3]) {
-        testWidgets('글자 $scale배: + 를 누르면 선택지 셋이 버튼 위로 펼쳐진다',
+        testWidgets('글자 $scale배: + 를 누르면 선택지 넷이 버튼 위로 펼쳐진다',
             (tester) async {
           _useNarrowView(tester);
           await tester.pumpWidget(_app(_shell(_Calls()), textScale: scale));
           expect(find.byType(InkWell).evaluate().isNotEmpty, isTrue);
-          expect(_menuItem('사진 촬영'), findsNothing);
+          expect(_menuItem('음식 촬영'), findsNothing);
           expect(find.byTooltip('기록 추가'), findsOneWidget);
 
           await open(tester);
@@ -943,12 +964,16 @@ void main() {
           final button = tester.getRect(_recordButton());
           final search = tester.getRect(_menuPill('검색'));
           final album = tester.getRect(_menuPill('앨범에서 선택'));
-          final camera = tester.getRect(_menuPill('사진 촬영'));
-          // 위에서부터 검색 · 앨범 · 촬영. 촬영이 버튼 바로 위 12, 오른쪽 끝을 맞춘다.
+          final label = tester.getRect(_menuPill('영양성분표 촬영'));
+          final camera = tester.getRect(_menuPill('음식 촬영'));
+          // 위에서부터 검색 · 앨범 · 성분표 · 음식. 음식 촬영이 버튼 바로 위 12,
+          // 오른쪽 끝을 맞춘다.
           expect(search.bottom, lessThan(album.top));
-          expect(album.bottom, lessThan(camera.top));
+          expect(album.bottom, lessThan(label.top));
+          expect(label.bottom, lessThan(camera.top));
           expect(camera.bottom, moreOrLessEquals(button.top - AppSpacing.sm));
-          for (final pill in [search, album, camera]) {
+          expect(search.top, greaterThanOrEqualTo(0));
+          for (final pill in [search, album, label, camera]) {
             expect(pill.right, button.right);
             expect(pill.left, greaterThanOrEqualTo(AppSpacing.md));
             expect(pill.height, greaterThanOrEqualTo(AppSizes.minTouch));
@@ -982,23 +1007,63 @@ void main() {
         expect(find.byTooltip('기록 추가'), findsOneWidget);
       });
 
-      testWidgets('사진 촬영·앨범에서 선택: 고른 출처와 미리 조회한 횟수를 넘긴다',
+      testWidgets('음식 촬영·앨범에서 선택: 각자의 동작에 미리 조회한 횟수를 넘긴다',
           (tester) async {
         _useNarrowView(tester);
         final calls = _Calls();
         await tester.pumpWidget(_app(_shell(calls)));
 
         await open(tester);
-        await tester.tap(_menuItem('사진 촬영'));
+        await tester.tap(_menuItem('음식 촬영'));
         await tester.pumpAndSettle();
         await open(tester);
         await tester.tap(_menuItem('앨범에서 선택'));
         await tester.pumpAndSettle();
 
-        expect(calls.photoSources, [ImageSource.camera, ImageSource.gallery]);
-        expect(await calls.photoQuotas[0], _quota);
-        expect(await calls.photoQuotas[1], _quota);
+        // 음식 촬영은 카메라로 바로, 앨범은 종류를 묻는 쪽(openAlbumRecord)으로.
+        expect(calls.photoSources, [ImageSource.camera]);
+        expect(await calls.photoQuotas.single, _quota);
+        expect(await calls.albumQuotas.single, _quota);
+        expect(calls.labelQuotas, isEmpty);
         expect(calls.search, 0);
+      });
+
+      testWidgets('영양성분표 촬영: 미리 조회한 횟수를 넘겨 홈에 시킨다', (tester) async {
+        _useNarrowView(tester);
+        final calls = _Calls();
+        await tester.pumpWidget(_app(_shell(calls)));
+
+        await open(tester);
+        await tester.tap(_menuItem('영양성분표 촬영'));
+        await tester.pumpAndSettle();
+
+        expect(calls.labelQuotas, hasLength(1));
+        expect(await calls.labelQuotas.single, _quota);
+        expect(calls.photo, 0);
+        expect(_menuItem('영양성분표 촬영'), findsNothing);
+      });
+
+      testWidgets('선택지마다 아이콘 색이 다르다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await open(tester);
+
+        final pills = tester
+            .widgetList<MenuPill>(
+              find.descendant(
+                of: find.byType(RecordMenu),
+                matching: find.byType(MenuPill),
+              ),
+            )
+            .toList();
+        expect(pills.map((p) => p.label), [
+          '검색',
+          '앨범에서 선택',
+          '영양성분표 촬영',
+          '음식 촬영',
+        ]);
+        expect(pills.map((p) => p.iconColor).toSet(), hasLength(4));
+        expect(pills.map((p) => p.iconFace).toSet(), hasLength(4));
       });
 
       testWidgets('덮개나 × 를 누르면 접히고, 펼친 동안 밑의 내용은 눌리지 않는다',
@@ -1014,13 +1079,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(AppToastBar), findsNothing);
-        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(_menuItem('음식 촬영'), findsNothing);
 
         await open(tester);
-        expect(_menuItem('사진 촬영'), findsOneWidget);
+        expect(_menuItem('음식 촬영'), findsOneWidget);
         await tester.tap(_recordButton());
         await tester.pumpAndSettle();
-        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(_menuItem('음식 촬영'), findsNothing);
         expect(calls.photo, 0);
         expect(calls.search, 0);
 
@@ -1038,7 +1103,7 @@ void main() {
         await tester.tap(_barItem('설정'));
         await tester.pumpAndSettle();
         expect(_currentTab(tester), MainTab.settings);
-        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(_menuItem('음식 촬영'), findsNothing);
         // 설정 탭에는 기록 버튼이 없다(접을 버튼도 없다).
         expect(find.byTooltip('기록 추가'), findsNothing);
         expect(find.byTooltip('닫기'), findsNothing);
@@ -1053,7 +1118,7 @@ void main() {
 
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(_menuItem('음식 촬영'), findsNothing);
         expect(_currentTab(tester), MainTab.myDiet);
 
         await tester.binding.handlePopRoute();
@@ -1077,6 +1142,44 @@ void main() {
         );
       });
 
+      testWidgets('작은 폰·가장 큰 글자에 안내 줄이 둘이어도 넘치지 않고 화면 안에 든다',
+          (tester) async {
+        // iPhone SE(375×667, 위 안전 영역 20), iOS 접근성 가장 큰 글자(약 3.1배).
+        tester.view.physicalSize = const Size(750, 1334);
+        tester.view.devicePixelRatio = 2;
+        tester.view.padding = const FakeViewPadding(top: 20 * 2);
+        tester.view.viewPadding = const FakeViewPadding(top: 20 * 2);
+        addTearDown(tester.view.reset);
+        final calls = _Calls();
+        await tester.pumpWidget(_app(_shell(calls), textScale: 3.1));
+        await tester.tap(_barItem('기록'));
+        await tester.pump();
+        await tester.tap(find.text('3월 5일 고르기'));
+        await tester.pump();
+
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        // 안내 줄 둘(기록될 날짜 · 남은 횟수)과 선택지 넷이 모두 보인다.
+        final notice = recordDateNotice(DateTime(2026, 3, 5))!;
+        expect(tester.getRect(_menuItem(notice)).top, greaterThanOrEqualTo(20));
+        expect(find.textContaining('무료 인식'), findsOneWidget);
+        expect(
+          tester.getRect(_menuPill('음식 촬영')).bottom,
+          lessThanOrEqualTo(tester.getRect(_recordButton()).top),
+        );
+        // 줄어도 누름 영역은 최소 크기 이상이고, 줄어든 자리를 누르면 눌린다.
+        for (final label in ['검색', '앨범에서 선택', '영양성분표 촬영', '음식 촬영']) {
+          expect(
+            tester.getRect(_menuPill(label)).height,
+            greaterThanOrEqualTo(AppSizes.minTouch),
+            reason: label,
+          );
+        }
+        await tester.tap(_menuItem('영양성분표 촬영'));
+        await tester.pumpAndSettle();
+        expect(calls.labelQuotas, hasLength(1));
+      });
+
       testWidgets('남은 횟수 조회가 실패하면 그 줄만 숨긴다', (tester) async {
         _useNarrowView(tester);
         final calls = _Calls();
@@ -1090,11 +1193,11 @@ void main() {
         );
         await open(tester);
         expect(tester.takeException(), isNull);
-        expect(_menuItem('사진 촬영'), findsOneWidget);
+        expect(_menuItem('음식 촬영'), findsOneWidget);
         expect(find.textContaining('무료 인식'), findsNothing);
 
         // 사진 기록은 그대로 시킬 수 있다(홈이 기본값으로 이어 간다).
-        await tester.tap(_menuItem('사진 촬영'));
+        await tester.tap(_menuItem('음식 촬영'));
         await tester.pumpAndSettle();
         expect(calls.photoSources, [ImageSource.camera]);
       });
@@ -1107,7 +1210,7 @@ void main() {
         await tester.pump();
         final button = tester.getRect(_recordButton());
         expect(
-          tester.getRect(_menuPill('사진 촬영')).bottom,
+          tester.getRect(_menuPill('음식 촬영')).bottom,
           moreOrLessEquals(button.top - AppSpacing.sm),
         );
         // + 도 돌지 않고 바로 × 가 된다. (누름 물결이 도는 중이라 "도는
@@ -1120,7 +1223,7 @@ void main() {
         // 한 프레임 만에 접힌다.
         await tester.tap(_recordButton());
         await tester.pump();
-        expect(_menuItem('사진 촬영'), findsNothing);
+        expect(_menuItem('음식 촬영'), findsNothing);
       });
     });
 
@@ -1395,6 +1498,34 @@ void main() {
           fetchScanQuota: fetchScanQuota,
         );
 
+    /// 사진 인식 화면(성분표·음식 분석) 대신 끼우는 가짜 화면. 열린 화면의
+    /// 종류·출처를 모으고, '가짜 결과'를 누르면 [result]를 돌려주며 닫힌다.
+    List<(PhotoRecordKind, ImageSource)> fakeScanScreens({Object? result}) {
+      final opened = <(PhotoRecordKind, ImageSource)>[];
+      CalorieDashboardPage.debugScanScreen = (kind, source) {
+        opened.add((kind, source));
+        return Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context, result),
+                child: const Text('가짜 결과'),
+              ),
+            ),
+          ),
+        );
+      };
+      addTearDown(() => CalorieDashboardPage.debugScanScreen = null);
+      return opened;
+    }
+
+    Future<void> tapMenu(WidgetTester tester, String label) async {
+      await tester.tap(_recordButton());
+      await tester.pumpAndSettle();
+      await tester.tap(_menuItem(label));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('불꽃이 안내가 실제 주간 줄과 목표 버튼을 짚는다', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(realShell(guide: true)));
@@ -1539,7 +1670,7 @@ void main() {
       expect(find.text('기록 완료'), findsOneWidget);
     });
 
-    testWidgets('기록 버튼 → 사진 촬영: 무료 횟수를 다 썼으면 바로 가지 않고 안내 시트를 띄운다',
+    testWidgets('기록 버튼 → 음식 촬영: 무료 횟수를 다 썼으면 바로 가지 않고 안내 시트를 띄운다',
         (tester) async {
       _useNarrowView(tester);
       const exhausted =
@@ -1553,11 +1684,171 @@ void main() {
       await tester.pumpAndSettle();
       expect(_menuItem(scanQuotaLabel(exhausted)), findsOneWidget);
 
-      await tester.tap(_menuItem('사진 촬영'));
+      await tester.tap(_menuItem('음식 촬영'));
       await tester.pumpAndSettle();
       expect(find.text('사진으로 기록하기'), findsOneWidget);
       expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
       expect(find.byType(ScanSourceOption), findsNothing);
+    });
+
+    testWidgets('기록 버튼 → 영양성분표 촬영: 무료 횟수를 다 썼으면 카메라 대신 안내 시트를 띄운다',
+        (tester) async {
+      _useNarrowView(tester);
+      const exhausted =
+          NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
+      final opened = fakeScanScreens();
+      await tester.pumpWidget(
+        _app(realShell(fetchScanQuota: () async => exhausted)),
+      );
+      await tester.pump();
+
+      await tapMenu(tester, '영양성분표 촬영');
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
+      expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
+
+      // 안내를 닫아도 카메라(성분표 화면)는 열리지 않는다.
+      await tester.tapAt(const Offset(180, 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('기록 버튼 → 영양성분표 촬영: 카메라로 성분표를 열고, 돌려받은 음식을 고른 식사에 기록한다',
+        (tester) async {
+      _useNarrowView(tester);
+      const food = FoodRecord(name: '단백질바', carb: 20, protein: 15, fat: 7);
+      final opened = fakeScanScreens(result: food);
+      // Firebase 가 없어 남은 횟수 조회는 실패한다. 그래도 하루 무료 횟수로 보고
+      // 이어 간다(실제 한도는 서버가 막는다).
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pump();
+
+      await tapMenu(tester, '영양성분표 촬영');
+      expect(opened, [(PhotoRecordKind.nutritionLabel, ImageSource.camera)]);
+
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text('점심')),
+      );
+      await tester.pump();
+      expect(find.text('점심에 기록했어요'), findsOneWidget);
+    });
+
+    testWidgets('영양성분표 화면에서 기록 없이 나오면 식사를 묻지 않는다', (tester) async {
+      _useNarrowView(tester);
+      fakeScanScreens();
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pump();
+
+      await tapMenu(tester, '영양성분표 촬영');
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 결과'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('기록 버튼 → 앨범에서 선택: 종류를 묻고, 고른 종류의 화면을 앨범으로 연다',
+        (tester) async {
+      _useNarrowView(tester);
+      const food = FoodRecord(name: '그래놀라', carb: 30, protein: 5, fat: 6);
+      final opened = fakeScanScreens(result: food);
+      await tester.pumpWidget(_app(realShell(fetchScanQuota: () async => _quota)));
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('앨범에서 선택')),
+        findsOneWidget,
+      );
+      expect(find.byType(SheetOption), findsNWidgets(2));
+      expect(opened, isEmpty);
+
+      // 영양성분표 → 앨범으로 성분표 화면 → 돌려받은 음식을 고른 식사에 기록.
+      await tester.tap(find.text('영양성분표'));
+      await tester.pumpAndSettle();
+      expect(opened, [(PhotoRecordKind.nutritionLabel, ImageSource.gallery)]);
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text('점심')),
+      );
+      await tester.pump();
+      expect(find.text('점심에 기록했어요'), findsOneWidget);
+    });
+
+    testWidgets('앨범에서 선택 → 음식 사진: 음식 분석 화면을 앨범으로 연다', (tester) async {
+      _useNarrowView(tester);
+      final opened = fakeScanScreens();
+      await tester.pumpWidget(_app(realShell(fetchScanQuota: () async => _quota)));
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(opened, [(PhotoRecordKind.foodPhoto, ImageSource.gallery)]);
+
+      // 분석 없이 나오면 아무것도 기록하지 않는다.
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 결과'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('앨범에서 선택 → 음식 사진: 분석 결과의 음식을 고른 식사에 넣는다', (tester) async {
+      _useNarrowView(tester);
+      // 음식 분석 화면은 식사 id 로 돌려준다. id 를 알도록 오늘 식사를 먼저 둔다.
+      final lunch = MealEntry(id: 'test-lunch', name: '점심', isFixed: true);
+      FirestoreService.saveMealsForDate(
+        DateTime.now(),
+        [MealEntry(name: '아침', isFixed: true), lunch],
+        goalKcal: null,
+      );
+      addTearDown(FirestoreService.debugReset);
+      const food = FoodRecord(name: '비빔밥', carb: 80, protein: 15, fat: 12);
+      final opened = fakeScanScreens(
+        result: FoodPhotoLogResult(mealId: lunch.id, foods: const [food]),
+      );
+      await tester.pumpWidget(_app(realShell(fetchScanQuota: () async => _quota)));
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(opened, [(PhotoRecordKind.foodPhoto, ImageSource.gallery)]);
+
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pump();
+      expect(find.text('점심에 기록했어요'), findsOneWidget);
+      expect(
+        FirestoreService.loadMealsForDate(DateTime.now())
+            .singleWhere((m) => m.id == lunch.id)
+            .foods
+            .map((f) => f.name),
+        ['비빔밥'],
+      );
+    });
+
+    testWidgets('앨범에서 선택: 무료 횟수를 다 썼으면 종류 대신 안내만 보이고 앨범을 열지 않는다',
+        (tester) async {
+      _useNarrowView(tester);
+      const exhausted =
+          NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
+      final opened = fakeScanScreens();
+      await tester.pumpWidget(
+        _app(realShell(fetchScanQuota: () async => exhausted)),
+      );
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
+      expect(find.byType(SheetOption), findsNothing);
+
+      await tester.tapAt(const Offset(180, 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
+      expect(opened, isEmpty);
     });
 
     testWidgets('홈 화면 위젯의 사진 버튼은 촬영·앨범을 고르는 시트부터 연다', (tester) async {
