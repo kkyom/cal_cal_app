@@ -28,12 +28,32 @@ bool? debugPaywallAvailableOverride;
 const String kManageSubscriptionsUrl =
     'https://apps.apple.com/account/subscriptions';
 
+/// 페이월이 구독을 연결하고 닫힌 까닭.
+enum PaywallOutcome { subscribed, restored }
+
+/// 구독을 연결하고 닫힐 때 연 쪽 화면에 띄우는 토스트 문구.
+String paywallOutcomeMessage(PaywallOutcome outcome) => switch (outcome) {
+  PaywallOutcome.subscribed => '구독을 시작했어요',
+  PaywallOutcome.restored => '구독을 다시 연결했어요',
+};
+
 /// 페이월을 연다. 구독(또는 구매 복원)을 마치고 닫히면 true.
-Future<bool> openPaywall(BuildContext context) async {
-  final subscribed = await Navigator.of(
+///
+/// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
+/// 위). [toastInset]은 그 화면의 아래 버튼처럼 토스트가 가리면 안 되는 높이다.
+/// [screen]은 테스트에서 가짜 결제를 넣을 때만 준다.
+Future<bool> openPaywall(
+  BuildContext context, {
+  double toastInset = 0,
+  PaywallScreen screen = const PaywallScreen(),
+}) async {
+  final toaster = AppToaster.of(context, extraBottomInset: toastInset);
+  final outcome = await Navigator.of(
     context,
-  ).push<bool>(PaywallScreen.route());
-  return subscribed ?? false;
+  ).push<PaywallOutcome>(PaywallScreen.route(screen));
+  if (outcome == null) return false;
+  toaster.show(paywallOutcomeMessage(outcome), kind: AppToastKind.success);
+  return true;
 }
 
 /// 사진으로 기록 시트의 "구독하기"(`showPhotoRecordSheet(onSubscribe:)`)에 넘기는
@@ -124,7 +144,9 @@ String paywallPlanSummary(SubscriptionProduct p) {
       return null;
     case PurchaseFlowStatus.success:
       return (
-        message: restore ? '구독을 다시 연결했어요' : '구독을 시작했어요',
+        message: paywallOutcomeMessage(
+          restore ? PaywallOutcome.restored : PaywallOutcome.subscribed,
+        ),
         kind: AppToastKind.success,
       );
     case PurchaseFlowStatus.awaitingApproval:
@@ -181,11 +203,13 @@ class PaywallScreen extends StatefulWidget {
   /// 게스트 로그인. 로그인했으면 true. null 이면 [runGuestUpgrade]. 테스트용.
   final Future<bool> Function(BuildContext context)? login;
 
-  static Route<bool> route({SubscriptionPurchases? purchases}) =>
-      MaterialPageRoute<bool>(
-        fullscreenDialog: true,
-        builder: (_) => PaywallScreen(purchases: purchases),
-      );
+  /// 구독을 연결하고 닫히면 [PaywallOutcome], 그냥 닫히면 null 을 돌려주는 길.
+  static Route<PaywallOutcome> route([
+    PaywallScreen screen = const PaywallScreen(),
+  ]) => MaterialPageRoute<PaywallOutcome>(
+    fullscreenDialog: true,
+    builder: (_) => screen,
+  );
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
@@ -203,12 +227,38 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// 로그인 시트처럼 결제 밖의 일을 기다리는 중.
   bool _working = false;
 
+  /// 이 화면이 부른 구매·복원을 기다리는 중. 결과는 그 호출이 받아 처리한다.
+  bool _ownRequest = false;
+
+  /// 마지막으로 본 결제 흐름이 처리 중이었는지. 화면을 열 때 바로 잰다(`late`
+  /// 초기값으로 두면 흐름이 바뀐 뒤에 처음 읽혀 '처리 중이었다'를 놓친다).
+  bool _lastBusy = false;
+
   bool get _isGuest => (widget.isGuest ?? () => AuthService.isGuest)();
 
   @override
   void initState() {
     super.initState();
+    _lastBusy = _purchases.flow.value.isBusy;
+    _purchases.flow.addListener(_onFlowChanged);
     unawaited(_loadProducts());
+  }
+
+  @override
+  void dispose() {
+    _purchases.flow.removeListener(_onFlowChanged);
+    super.dispose();
+  }
+
+  /// 이 화면이 부르지 않은 처리(열기 전에 시작된 구매·복원)가 끝나도 결과를
+  /// 놓치지 않는다. 처리 중에는 닫을 수 없지만, 화면이 다른 길로 사라졌다가 다시
+  /// 열린 경우다.
+  void _onFlowChanged() {
+    final state = _purchases.flow.value;
+    final wasBusy = _lastBusy;
+    _lastBusy = state.isBusy;
+    if (_ownRequest || !wasBusy || state.isBusy || !mounted) return;
+    _finish(state);
   }
 
   Future<void> _loadProducts() async {
@@ -234,26 +284,45 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Future<void> _subscribe() async {
     if (_isGuest) return _loginFirst();
-    final toaster = _toaster();
-    final result = await _purchases.buy(_selected);
-    if (!mounted) return;
-    _finish(result, toaster);
+    await _request(() => _purchases.buy(_selected));
   }
 
   Future<void> _restore() async {
     if (_isGuest) return _loginFirst();
-    final toaster = _toaster();
-    final result = await _purchases.restore();
-    if (!mounted) return;
-    _finish(result, toaster);
+    await _request(_purchases.restore);
   }
 
-  void _finish(PurchaseFlowState result, AppToaster toaster) {
-    final toast = paywallResultToast(result);
-    if (result.status == PurchaseFlowStatus.success) {
-      Navigator.of(context).pop(true);
+  Future<void> _request(Future<PurchaseFlowState> Function() start) async {
+    _ownRequest = true;
+    final PurchaseFlowState result;
+    try {
+      result = await start();
+    } finally {
+      _ownRequest = false;
     }
-    if (toast != null) toaster.show(toast.message, kind: toast.kind);
+    if (!mounted) return;
+    _finish(result);
+  }
+
+  /// 성공하면 닫으며 결과를 돌려준다(성공 토스트는 [openPaywall]이 연 쪽에 띄운다).
+  /// 그 밖의 결과는 화면에 남아 토스트로 알린다.
+  void _finish(PurchaseFlowState result) {
+    if (result.status == PurchaseFlowStatus.success) {
+      final navigator = Navigator.of(context);
+      final route = ModalRoute.of(context);
+      // 처리 중에 약관을 열어 뒀으면 그 위 화면부터 닫는다.
+      if (route != null && !route.isCurrent) {
+        navigator.popUntil((r) => r == route);
+      }
+      navigator.pop(
+        result.action == PurchaseFlowAction.restore
+            ? PaywallOutcome.restored
+            : PaywallOutcome.subscribed,
+      );
+      return;
+    }
+    final toast = paywallResultToast(result);
+    if (toast != null) _toaster().show(toast.message, kind: toast.kind);
   }
 
   /// 게스트: 로그인부터 한다. 로그인하면 이 화면에 남아 버튼이 "구독하기"로 바뀐다.
@@ -288,16 +357,20 @@ class _PaywallScreenState extends State<PaywallScreen> {
           valueListenable: _purchases.flow,
           builder: (context, flow, _) {
             final busy = flow.isBusy || _working;
-            return Column(
-              children: [
-                _TopBar(
-                  onClose: () => Navigator.of(context).maybePop(false),
-                  onRestore: _restore,
-                  busy: busy,
-                ),
-                Expanded(child: _scrollBody(busy)),
-                _bottomBar(busy),
-              ],
+            // 처리 중에 닫으면 결과를 알릴 곳이 없어진다. 닫기·뒤로 가기를 막는다.
+            return PopScope(
+              canPop: !busy,
+              child: Column(
+                children: [
+                  _TopBar(
+                    onClose: () => Navigator.of(context).maybePop(),
+                    onRestore: _restore,
+                    busy: busy,
+                  ),
+                  Expanded(child: _scrollBody(busy)),
+                  _bottomBar(busy),
+                ],
+              ),
             );
           },
         ),
@@ -476,8 +549,9 @@ class _TopBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Row(
             children: [
+              // 처리 중에는 닫지 못한다. 아이콘 색은 그대로다(누름만 막는다).
               IconButton(
-                onPressed: onClose,
+                onPressed: busy ? null : onClose,
                 tooltip: '닫기',
                 icon: const Icon(
                   LucideIcons.x,

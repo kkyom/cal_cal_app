@@ -324,8 +324,12 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
   }
 
   /// 공유 시트에서 구독 화면을 연다. 구독하면 그 시트에 넘길 꾸미기를 만든다.
+  /// 성공 토스트는 시트의 공유 버튼을 가리지 않게 그 높이만큼 띄운다.
   Future<RecordShareDecor?> _unlockShareDecor(BuildContext sheetContext) async {
-    final subscribed = await openPaywall(sheetContext);
+    final subscribed = await openPaywall(
+      sheetContext,
+      toastInset: AppSizes.primaryButtonHeight + AppSpacing.xl,
+    );
     if (!subscribed) return null;
     return loadRecordShareDecor(
       dex: widget.dex,
