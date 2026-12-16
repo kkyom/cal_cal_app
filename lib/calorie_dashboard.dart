@@ -22,9 +22,9 @@ import 'meal_picker_sheet.dart';
 import 'models.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
-// import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
+import 'paywall_screen.dart';
 import 'record_reveal.dart';
 import 'reminder_permission_screen.dart';
 import 'responsive_content.dart';
@@ -227,12 +227,6 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       _meals = FirestoreService.loadMealsForDate(_selectedDate);
     });
   }
-
-  // void _openSubscription() {
-  //   Navigator.of(context).push(
-  //     MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
-  //   );
-  // } // 결제 비활성화
 
   /// Firestore 인메모리 캐시에서 대시보드 상태를 다시 읽는다.
   /// 자동 목표(`GoalsSource.auto`)일 때만 프로필 기반으로 매크로를 갱신한다.
@@ -590,7 +584,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
         context,
         quota: status,
         only: PhotoRecordKind.nutritionLabel,
-        // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+        onSubscribe: paywallFromSheet(context),
         onWatchAd: closeSheetForPendingAdCharge,
       );
       return;
@@ -612,7 +606,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       context,
       quota: status,
       source: ImageSource.gallery,
-      // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+      onSubscribe: paywallFromSheet(context),
       onWatchAd: closeSheetForPendingAdCharge,
     );
     if (choice == null || !mounted) return;

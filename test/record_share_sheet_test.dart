@@ -38,6 +38,7 @@ Future<void> _open(
   RecordShareCapture? capture,
   double textScale = 1,
   RecordShareDecor? decor,
+  Future<RecordShareDecor?> Function(BuildContext context)? onUnlock,
 }) async {
   _useNarrowView(tester);
   await tester.pumpWidget(
@@ -57,6 +58,7 @@ Future<void> _open(
                 context,
                 summary: _summary,
                 decor: decor,
+                onUnlock: onUnlock,
                 send: send,
                 capture: capture ?? (_) async => _fakePng,
               ),
@@ -749,6 +751,91 @@ void main() {
       }
       // 기본 읽기: 테스트에는 Firebase 가 없어 읽지 못하므로 끈다.
       expect((await loadRecordShareDecor(dex: dex, uid: 'u1')).winter, isFalse);
+    });
+  });
+
+  group('무료 사용자 꾸미기 안내', () {
+    Finder unlockLink() => find.byWidgetPredicate(
+      (w) => w is Text && w.semanticsLabel == recordShareUnlockCopy,
+    );
+
+    testWidgets('안내를 주지 않으면(구독을 열 수 없는 기기) 잠긴 칸도 안내도 없다', (
+      tester,
+    ) async {
+      await _open(tester, send: _send);
+      expect(unlockLink(), findsNothing);
+      expect(_pickerFlames, findsNothing);
+    });
+
+    testWidgets('잠긴 칸은 옅게 두고 읽히지 않으며, 눌러도 고르지 않고 구독 화면을 부른다', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      var calls = 0;
+      await _open(
+        tester,
+        send: _send,
+        onUnlock: (_) async {
+          calls++;
+          return null;
+        },
+      );
+      expect(tester.takeException(), isNull);
+      expect(unlockLink(), findsOneWidget);
+      expect(_pickerFlames, findsNWidgets(6));
+      // 읽기 도구에는 칸 대신 안내 글자 버튼만 읽힌다.
+      expect(_paletteCell(RecordSharePalette.night), findsNothing);
+      expect(_flameCell(FlameState.growing), findsNothing);
+
+      await tester.tapAt(tester.getCenter(_pickerFlames.at(2)));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(_previewStyle(tester), RecordShareStyle.standard);
+
+      // 구독하지 않고 돌아오면 그대로 잠겨 있다.
+      await tester.tap(unlockLink());
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(unlockLink(), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('구독하고 꾸미기를 받으면 시트가 꾸미기 칸을 연 모습으로 바뀐다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final unlock = Completer<RecordShareDecor?>();
+      var calls = 0;
+      await _open(
+        tester,
+        send: _send,
+        onUnlock: (_) {
+          calls++;
+          return unlock.future;
+        },
+      );
+      await tester.tap(unlockLink());
+      await tester.pump();
+      // 구독 화면이 열려 있는 동안 다시 눌러도 한 번만 부른다.
+      await tester.tap(unlockLink());
+      await tester.pump();
+      expect(calls, 1);
+
+      unlock.complete(
+        const RecordShareDecor(
+          collected: {FlameState.reached},
+          initial: RecordShareStyle(
+            flame: FlameState.reached,
+            palette: RecordSharePalette.mint,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(unlockLink(), findsNothing);
+      expect(_previewStyle(tester).flame, FlameState.reached);
+      expect(_previewStyle(tester).palette, RecordSharePalette.mint);
+      await tester.tap(_paletteCell(RecordSharePalette.pink));
+      await tester.pumpAndSettle();
+      expect(_previewStyle(tester).palette, RecordSharePalette.pink);
+      semantics.dispose();
     });
   });
 }

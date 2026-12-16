@@ -378,4 +378,102 @@ void main() {
       );
     });
   });
+
+  group('잠긴 달 요약 카드(무료 사용자)', () {
+    final recorded = _summary(DateTime(2026, 11), 9);
+
+    RecordSummaryCard locked(DateTime month, int days, {VoidCallback? onTap}) {
+      final summary = _summary(month, days);
+      return RecordSummaryCard(
+        summary: summary,
+        average: days == 0 ? null : _average(summary, 1840.4),
+        today: _today,
+        // 잠긴 카드는 리포트 코칭 문구를 쓰지 않는다.
+        bubbleCopy: '전보다 단백질 장작이 늘었어',
+        locked: true,
+        onTap: onTap,
+      );
+    }
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('360폭·글자 $scale배: 넘치지 않고 잠긴 카드끼리 높이가 같다', (tester) async {
+        _useNarrowView(tester);
+        final heights = <double>[];
+        for (final card in [
+          locked(DateTime(2026, 11), 9),
+          locked(DateTime(2026, 12), 3),
+          locked(DateTime(2026, 12), 0),
+        ]) {
+          await tester.pumpWidget(_app(card, scale));
+          expect(tester.takeException(), isNull);
+          heights.add(tester.getSize(find.byType(RecordSummaryCard)).height);
+        }
+        expect(heights.toSet(), hasLength(1));
+      });
+    }
+
+    testWidgets('글자 1배에서는 구독자 카드와 높이가 같다(구독해도 아래 줄이 움직이지 않는다)', (
+      tester,
+    ) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(
+        _app(
+          RecordSummaryCard(
+            summary: recorded,
+            average: _average(recorded, 1840.4),
+            today: _today,
+          ),
+          1,
+        ),
+      );
+      final pro = tester.getSize(find.byType(RecordSummaryCard)).height;
+      await tester.pumpWidget(_app(locked(DateTime(2026, 11), 9), 1));
+      expect(tester.getSize(find.byType(RecordSummaryCard)).height, pro);
+    });
+
+    testWidgets('숫자 대신 회색 막대를 두고, 값은 그리지도 읽히지도 않는다', (tester) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        _app(locked(DateTime(2026, 11), 9, onTap: () => taps++), 1),
+      );
+      expect(find.text('11월 리포트'), findsOneWidget);
+      expect(find.text('구독 전용'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.lock), findsOneWidget);
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+      for (final text in _texts(tester)) {
+        expect(text, isNot(contains('9일')));
+        expect(text, isNot(contains('1,840')));
+      }
+      expect(find.bySemanticsLabel('기록한 날'), findsOneWidget);
+      expect(find.bySemanticsLabel('기록한 날 평균'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('9일|1840')), findsNothing);
+      // 말풍선은 구독자 카드와 같은 규칙이다(코칭 문구가 아니다).
+      expect(find.bySemanticsLabel('11월 기록, 내가 읽어봤어'), findsOneWidget);
+      expect(find.bySemanticsLabel('전보다 단백질 장작이 늘었어'), findsNothing);
+      await tester.tap(find.byType(RecordSummaryCard));
+      expect(taps, 1);
+      semantics.dispose();
+    });
+
+    testWidgets('이번 달 7일 미만은 지켜보는 중, 빈 달은 구독자 빈 카드 문구이고 눌린다', (
+      tester,
+    ) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_app(locked(DateTime(2026, 12), 3), 1));
+      expect(find.bySemanticsLabel('이번 달도 지켜보는 중이야'), findsOneWidget);
+
+      var taps = 0;
+      await tester.pumpWidget(
+        _app(locked(DateTime(2026, 12), 0, onTap: () => taps++), 1),
+      );
+      expect(find.bySemanticsLabel('첫 기록을 남기면 여기에 모여요'), findsOneWidget);
+      expect(find.text('구독 전용'), findsOneWidget);
+      await tester.tap(find.byType(RecordSummaryCard));
+      expect(taps, 1);
+      semantics.dispose();
+    });
+  });
 }

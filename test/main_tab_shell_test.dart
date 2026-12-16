@@ -11,6 +11,7 @@ import 'package:cal_cal_app/main_tab_shell.dart';
 import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/nutrition_scan_quota.dart';
+import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/scan_source_widgets.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -1848,6 +1849,32 @@ void main() {
       await tester.tapAt(const Offset(180, 100));
       await tester.pumpAndSettle();
       expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('앨범에서 선택: 구독을 열 수 있는 기기면 다 쓴 안내의 "구독하기"가 시트를 닫고 구독 화면을 연다',
+        (tester) async {
+      debugPaywallAvailableOverride = true;
+      addTearDown(() => debugPaywallAvailableOverride = null);
+      _useNarrowView(tester);
+      const exhausted =
+          NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
+      final opened = fakeScanScreens();
+      await tester.pumpWidget(
+        _app(realShell(fetchScanQuota: () async => exhausted)),
+      );
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      final subscribe = find.descendant(
+        of: find.byType(ScanQuotaExhaustedNotice),
+        matching: find.text('구독하기'),
+      );
+      expect(subscribe, findsOneWidget);
+      await tester.tap(subscribe);
+      await tester.pumpAndSettle();
+      expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
+      expect(find.byType(PaywallScreen), findsOneWidget);
       expect(opened, isEmpty);
     });
 

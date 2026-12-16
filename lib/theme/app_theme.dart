@@ -175,6 +175,34 @@ abstract final class AppButtonStyles {
     ),
   );
 
+  /// 구독 화면(페이월) "구독하기": [primaryCta]와 모양은 같고 주황 면
+  /// ([AppColors.paywallCta]) + 잉크 글자를 한 단계 크고 굵게 쓴다. 페이월은 시선을
+  /// 끌어야 해서 밤색 대신 기록 버튼과 같은 주황 짝을 쓴다(2026-12-16 사용자 확정,
+  /// Figma 32절 2차 안). 이 버튼에만 쓴다. 꺼졌을 때(가격을 불러오는 중·못 불러옴)는
+  /// 테마의 옅은 남색 대신 옅은 주황([AppColors.paywallCtaDisabled])이다.
+  static final ButtonStyle primaryCtaFlame = primaryCta.copyWith(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.paywallCtaDisabled
+          : AppColors.paywallCta,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.onPaywallCtaDisabled
+          : AppColors.onPaywallCta,
+    ),
+    textStyle: const WidgetStatePropertyAll(
+      TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.heavy),
+    ),
+  );
+
+  /// [primaryCtaFlame]의 처리 중 모양(결제 창·서버 확인을 기다리는 동안).
+  /// [primaryCtaBusy]와 같은 까닭으로 면·글자 색을 그대로 둔다.
+  static final ButtonStyle primaryCtaFlameBusy = primaryCtaFlame.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.paywallCta),
+    foregroundColor: const WidgetStatePropertyAll(AppColors.onPaywallCta),
+  );
+
   /// 화면 하단 보조 동작 버튼: 옅은 네이비 면 + 네이비 글자, 높이 52, 폭 가득.
   /// [primaryCta] 바로 아래에 둔다. `TextButton(style: AppButtonStyles.secondaryCta, ...)`.
   static final ButtonStyle secondaryCta = TextButton.styleFrom(

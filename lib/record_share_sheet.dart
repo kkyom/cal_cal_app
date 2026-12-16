@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'app_remote_config.dart';
@@ -116,10 +117,16 @@ Future<RecordShareDecor> loadRecordShareDecor({
 ///
 /// [decor]를 주면(구독자) 미리보기 양옆에서 불꽃이와 바탕색을 고른다(Figma 20절).
 /// 비우면 기본 그림(밤 + 자라는 중)이고 고르기 칸도 없다.
+///
+/// [decor]가 없고 [onUnlock]을 주면(무료 사용자, Figma 33절 마) 고르기 칸을 옅게
+/// 잠가 두고 미리보기 아래에 안내 글자 버튼을 둔다. 칸이나 안내를 누르면
+/// [onUnlock](구독 화면, 시트 위로 연다)을 부르고, 구독해 꾸미기를 돌려주면 시트가
+/// 그 꾸미기 칸을 연 모습으로 바뀐다.
 Future<void> showRecordShareSheet(
   BuildContext context, {
   required MonthRecordSummary summary,
   RecordShareDecor? decor,
+  Future<RecordShareDecor?> Function(BuildContext context)? onUnlock,
   RecordShareSender send = sendRecordShareImage,
   RecordShareCapture capture = captureRecordShareImage,
 }) {
@@ -130,22 +137,31 @@ Future<void> showRecordShareSheet(
     builder: (_) => _RecordShareSheet(
       summary: summary,
       decor: decor,
+      onUnlock: onUnlock,
       send: send,
       capture: capture,
     ),
   );
 }
 
+/// 무료 사용자 시트의 꾸미기 안내(Figma 33절 마).
+const String recordShareUnlockCopy = '불꽃이와 색은 구독하면 고를 수 있어요';
+
+/// 잠긴 고르기 칸을 옅게 두는 정도.
+const double _lockedPickerOpacity = 0.45;
+
 class _RecordShareSheet extends StatefulWidget {
   const _RecordShareSheet({
     required this.summary,
     required this.decor,
+    required this.onUnlock,
     required this.send,
     required this.capture,
   });
 
   final MonthRecordSummary summary;
   final RecordShareDecor? decor;
+  final Future<RecordShareDecor?> Function(BuildContext context)? onUnlock;
   final RecordShareSender send;
   final RecordShareCapture capture;
 
@@ -157,16 +173,22 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
   final GlobalKey _boundaryKey = GlobalKey();
   final GlobalKey _buttonKey = GlobalKey();
   RecordShareShape _shape = RecordShareShape.story;
+
+  /// 꾸미기. 무료 사용자가 시트에서 구독하면 받은 꾸미기로 바뀐다([_unlock]).
+  late RecordShareDecor? _decor = widget.decor;
   late RecordShareStyle _style = _initialStyle();
 
   /// 기억해 둘 불꽃이. 처음엔 기억해 둔 값이고, 사용자가 불꽃이를 고르면 그
   /// 값으로 바뀐다([RecordShareDecor.onChanged]).
-  late FlameState _savedFlame =
-      widget.decor?.initial.flame ?? FlameState.growing;
+  late FlameState _savedFlame = _decor?.initial.flame ?? FlameState.growing;
   bool _busy = false;
+  bool _unlocking = false;
+
+  /// 무료 사용자에게 잠긴 꾸미기 칸을 보이는지.
+  bool get _locked => _decor == null && widget.onUnlock != null;
 
   RecordShareStyle _initialStyle() {
-    final decor = widget.decor;
+    final decor = _decor;
     if (decor == null) return RecordShareStyle.standard;
     final initial = decor.initial;
     return decor.canPick(initial.flame)
@@ -178,7 +200,25 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
     if (_busy || next == _style) return;
     if (next.flame != _style.flame) _savedFlame = next.flame;
     setState(() => _style = next);
-    widget.decor?.onChanged?.call(next.copyWith(flame: _savedFlame));
+    _decor?.onChanged?.call(next.copyWith(flame: _savedFlame));
+  }
+
+  /// 잠긴 칸·안내를 누르면 구독 화면을 연다. 구독해 꾸미기를 받으면 칸을 연다.
+  Future<void> _unlock() async {
+    final onUnlock = widget.onUnlock;
+    if (onUnlock == null || _busy || _unlocking) return;
+    _unlocking = true;
+    try {
+      final decor = await onUnlock(context);
+      if (!mounted || decor == null) return;
+      setState(() {
+        _decor = decor;
+        _savedFlame = decor.initial.flame;
+        _style = _initialStyle();
+      });
+    } finally {
+      _unlocking = false;
+    }
   }
 
   Rect? _buttonRect() {
@@ -231,7 +271,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                 summary: widget.summary,
                 shape: _shape,
                 style: _style,
-                winter: widget.decor?.winter ?? false,
+                winter: _decor?.winter ?? false,
               ),
             ),
           ),
@@ -244,8 +284,22 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
   /// 가운데에 오고, 옆 자리는 [AppSizes.sharePickerSideWidth]를 넘지 않아 넓은
   /// 시트에서도 미리보기 곁에 붙는다. 폭이 모자란 화면은 미리보기를 줄여 칸 자리를
   /// 지킨다.
-  Widget _decoratedPreview(RecordShareDecor decor) {
-    final onChanged = _busy ? null : _pickStyle;
+  ///
+  /// [locked]면 칸을 옅게 두고, 칸을 눌러도 고르지 않고 [_unlock]을 부른다. 읽기
+  /// 도구에는 칸 대신 아래 안내 글자 버튼이 읽힌다.
+  Widget _decoratedPreview(RecordShareDecor decor, {bool locked = false}) {
+    final onChanged = _busy || locked ? null : _pickStyle;
+    Widget lockable(Widget picker) => !locked
+        ? picker
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _unlock,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: Opacity(opacity: _lockedPickerOpacity, child: picker),
+              ),
+            ),
+          );
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = math.min(
@@ -263,12 +317,14 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
             SizedBox(
               width: side,
               child: Center(
-                child: _FlamePicker(
-                  selected: _style.flame,
-                  canPick: decor.canPick,
-                  onChanged: onChanged == null
-                      ? null
-                      : (f) => onChanged(_style.copyWith(flame: f)),
+                child: lockable(
+                  _FlamePicker(
+                    selected: _style.flame,
+                    canPick: decor.canPick,
+                    onChanged: onChanged == null
+                        ? null
+                        : (f) => onChanged(_style.copyWith(flame: f)),
+                  ),
                 ),
               ),
             ),
@@ -276,12 +332,14 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
             SizedBox(
               width: side,
               child: Center(
-                child: _PalettePicker(
-                  selected: _style.palette,
-                  winter: decor.winter,
-                  onChanged: onChanged == null
-                      ? null
-                      : (p) => onChanged(_style.copyWith(palette: p)),
+                child: lockable(
+                  _PalettePicker(
+                    selected: _style.palette,
+                    winter: decor.winter,
+                    onChanged: onChanged == null
+                        ? null
+                        : (p) => onChanged(_style.copyWith(palette: p)),
+                  ),
                 ),
               ),
             ),
@@ -294,7 +352,8 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
-    final decor = widget.decor;
+    final decor = _decor;
+    final locked = _locked;
     final title = '나의 ${summary.month.month}월 기록';
     return SafeArea(
       top: false,
@@ -333,10 +392,19 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
             // 모양을 바꿔도 시트 높이가 변하지 않게 자리를 고정한다.
             SizedBox(
               height: AppSizes.sharePreviewHeight,
-              child: decor == null
-                  ? Center(child: _preview(AppSizes.sharePreviewScale))
-                  : _decoratedPreview(decor),
+              child: decor != null
+                  ? _decoratedPreview(decor)
+                  : locked
+                  ? _decoratedPreview(
+                      const RecordShareDecor(collected: {}),
+                      locked: true,
+                    )
+                  : Center(child: _preview(AppSizes.sharePreviewScale)),
             ),
+            if (locked) ...[
+              const SizedBox(height: AppSpacing.xs),
+              _UnlockLink(onPressed: _busy ? null : _unlock),
+            ],
             const SizedBox(height: AppSpacing.md),
             _ShapePicker(
               selected: _shape,
@@ -358,6 +426,41 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 무료 사용자 시트의 꾸미기 안내 글자 버튼(남색 + 꺾쇠). 누르면 구독 화면.
+class _UnlockLink extends StatelessWidget {
+  const _UnlockLink({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.brandPrimary,
+        minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouchCompact),
+        textStyle: AppTextStyles.small.copyWith(
+          fontWeight: AppFontWeight.bold,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              keepAll(recordShareUnlockCopy),
+              semanticsLabel: recordShareUnlockCopy,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xxs / 2),
+          const Icon(LucideIcons.chevronRight, size: AppSizes.iconXs),
+        ],
       ),
     );
   }
