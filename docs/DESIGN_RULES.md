@@ -164,7 +164,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 
 | 토큰 | 의미 |
 | --- | --- |
-| `brandPrimary`, `brandPrimaryTint` | 주요 버튼, 강조, 대시보드 카드. 강조색은 이것 하나(예외: 아래 기록 버튼의 주황) |
+| `brandPrimary`, `brandPrimaryTint` | 주요 버튼, 강조, 대시보드 카드. 강조색은 이것 하나(예외: 아래 기록 버튼의 주황. 기록 메뉴 원 아이콘의 파랑·초록·주황은 강조가 아니라 선택지를 가르는 색이다) |
 | `macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight` | 흰·회색 면 위 탄수화물 / 단백질 / 지방 그래픽(막대·점). 다른 용도 금지. `macroCarbOnLight`는 글자에 쓰지 않는다(규칙 7). 단백질·지방은 글자에 써도 4.5:1 이상 |
 | `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark` | **어두운 면 전용**. `flameNight` 카드 위 탄단지 막대. 흰 면에 쓰지 않는다 |
 | `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`). 예외는 웰컴 "로그인하기" 면(`primaryCtaNight`)과 거기서 이어지는 서비스 이용 동의 창의 동작 버튼(`AppDialogActionVariant.primaryNight`): 첫 화면에서 홈 카드 색을 미리 보여 준다. 횟수 소진 시트 "구독하기", 마이 식단 게스트 잠금 "로그인하기", 기록으로 이어지는 버튼, 온보딩 마지막 "완료"(2절 표)도 같은 `primaryCtaNight` 면이다(앱의 핵심 동작을 밤색으로 표시한다). 기록 공유 이미지의 기본(밤) 바탕은 통째로 어두운 면이라 바탕 `flameNight`·말풍선 `navyRaised`를 그대로 쓴다. 공유 시트의 불꽃이 칸(구독자 꾸미기)은 모은 불꽃이를 도감 뱃지(`FlameBadgeTile`)처럼 `flameNight` 원에 그린다 |
@@ -173,6 +173,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `shareWinterWire`·`shareWinterLeaf`·`shareWinterLeafLight`·`shareWinterBulb`, `shareWinterBerryOnGreen`·`shareWinterBerryLightOnGreen`·`shareWinterBerryOnBurgundy`·`shareWinterBerryLightOnBurgundy`, `shareWinterHillOnGreen`·`shareWinterHillOnBurgundy`, `shareSnow`·`shareSnowFaint` | 공유 이미지 겨울 꾸밈(구독 전용, Remote Config로 켬)의 그림 색만: 가랜드 줄·전구 줄 전선과 소켓 / 잎 두 색 / 전구 / 바탕마다 다른 열매 두 색 / 바닥 눈 뒤 언덕 / 눈·앞 언덕·고르기 칸 땡땡이(흰색, 옅은 눈송이 70%). 묶음은 `RecordShareWinterColors`(`RecordSharePalette.winter`)와 `lib/record_share_winter.dart`가 갖는다. 다른 화면에 빌려 쓰지 않는다 |
 | `flameBody`, `flameInk`, `flameProp`, `flameCushion`, `flameEmptyDot`, `flameEmptyTile` | 불꽃이·Flame Mark 그림 안에서만(`lib/widgets/flame_mascot.dart`와 그 `part` 파일 `flame_kingdom.dart`·`flame_badge.dart`) |
 | `recordButton`, `onRecordButton` | 하단 메뉴바 위 기록 버튼의 면과 + 아이콘만. 불꽃이와 어울리게 몸 색·잉크색과 같은 값이다(대비 약 7.5:1). 주황 면에 흰 글자·아이콘을 얹지 않는다(약 1.9:1). 다른 버튼·강조에 빌려 쓰지 않는다 |
+| `recordMenuAlbum`·`recordMenuAlbumFace`, `recordMenuLabel`·`recordMenuLabelFace`, `recordMenuFood`·`recordMenuFoodFace` | 기록 메뉴(`RecordMenu`) 선택지 원 아이콘의 아이콘색·면만(앨범 파랑 / 영양성분표 초록 / 음식 주황). 선택지를 한눈에 가르는 색이라 성공·경고·강조 같은 뜻을 나르지 않는다. 초록을 성공(`statusSuccess`)에, 주황을 기록 버튼(`recordButton`)·경고에 빌려 쓰지 않는다. 아이콘과 면 대비는 앨범 4.49 · 영양성분표 4.28 · 음식 4.52:1이다. 초록은 4.2:1에 가까우니 면이나 아이콘 값을 바꾸면 다시 잰다 |
 | `textDanger` | 밝은 면(흰색·회색 바탕) 위 글자·아이콘·선: 오류 문구, 입력창 오류 테두리·레이블, 삭제 글자·아이콘 |
 | `dangerFill` | 삭제·탈퇴처럼 되돌릴 수 없는 동작의 버튼 면(흰 글자 대비 4.55:1). 글자색으로 쓰지 않는다(앱 배경 `bgApp` 위 13 글자 대비 약 4.2:1) |
 | `statusOver` | 목표 초과·삭제를 나타내는 면: 진행 막대, 어두운 면 위 수치, 흰 아이콘만 얹는 밀어서 삭제 바탕. 글자를 얹지 않고 밝은 면 위 글자·아이콘에도 쓰지 않는다(흰색과 대비 약 3:1) |

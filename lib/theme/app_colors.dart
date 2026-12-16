@@ -169,15 +169,16 @@ abstract final class AppColors {
   // `brandPrimary` 아이콘 그대로다. 면은 불투명한 옅은 색이고 아이콘은 그 면 위에서
   // 4.2:1 이상이다. 기록 메뉴에만 쓴다. Figma 변수 없음.
 
-  /// 앨범에서 선택: 파랑.
+  /// 앨범에서 선택: 파랑. 면 위 4.49:1, 흰 바탕 위 5.22:1.
   static const Color recordMenuAlbum = Color(0xFF2F6FB0);
   static const Color recordMenuAlbumFace = Color(0xFFE5EFF9);
 
-  /// 영양성분표 촬영: 초록.
+  /// 영양성분표 촬영: 초록. 면 위 4.28:1(셋 중 가장 낮다), 흰 바탕 위 4.92:1.
   static const Color recordMenuLabel = Color(0xFF1E7F63);
   static const Color recordMenuLabelFace = Color(0xFFE2F3EC);
 
-  /// 음식 촬영: 주황(기록 버튼 바로 위라 버튼 색과 이어진다).
+  /// 음식 촬영: 주황. 기록 버튼(`recordButton`) 바로 위라 같은 계열 색을 골랐다(값은
+  /// 더 짙다). 면 위 4.52:1, 흰 바탕 위 5.18:1.
   static const Color recordMenuFood = Color(0xFFC2410C);
   static const Color recordMenuFoodFace = Color(0xFFFFEDD5);
 
