@@ -65,7 +65,7 @@ Widget _app(Widget card, double textScale, {String? fontFamily}) => MaterialApp(
 /// 화면에 놓인 글자(보이지 않게 자리만 잡은 것까지).
 Iterable<String> _texts(WidgetTester tester) => tester
     .widgetList<Text>(find.byType(Text))
-    .map((t) => (t.data ?? t.textSpan!.toPlainText()).replaceAll('⁠', ''));
+    .map((t) => keepAllPlain(t.data ?? t.textSpan!.toPlainText()));
 
 void main() {
   group('달 요약 카드', () {
