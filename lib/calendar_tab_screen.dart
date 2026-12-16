@@ -15,6 +15,7 @@ import 'flame_report_screen.dart';
 import 'flame_status.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
+import 'paywall_screen.dart';
 import 'record_share_sheet.dart';
 import 'record_summary_card.dart';
 import 'responsive_content.dart';
@@ -94,7 +95,8 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 /// 도감([FlameDexScreen])을 연다.
 ///
 /// 구독자([isPro])에게는 달력과 도감 줄 사이에 보고 있는 달의 요약
-/// 카드([RecordSummaryCard])를 둔다. 무료 사용자 화면에는 카드도 그 여백도 없다.
+/// 카드([RecordSummaryCard])를 둔다. 무료 사용자에게는 같은 자리에 잠긴 카드를
+/// 두고, 누르면 구독 화면을 연다(구독을 열 수 없는 기기면 카드도 그 여백도 없다).
 /// [reportDayFor]가 있으면 기록한 날이 있는 달의 카드를 누를 수 있고, 누르면 그
 /// 달의 불꽃이 리포트([FlameReportScreen])를 연다. 카드 말풍선은 리포트의 코칭
 /// 첫 줄이다.
@@ -291,7 +293,8 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
 
   /// 공유 미리보기 시트를 연다. 구독자에게는 꾸미기 칸을 함께 연다: 도감 장부에서
   /// 모은 오늘의 불꽃이와 이 기기에 기억해 둔 꾸밈을 넘기고, 바꾼 꾸밈은 계정마다
-  /// 이 기기에 기억한다([loadRecordShareDecor]).
+  /// 이 기기에 기억한다([loadRecordShareDecor]). 무료 사용자에게는 잠긴 칸과
+  /// 안내를 두고, 누르면 시트 위로 구독 화면을 연다([_unlockShareDecor]).
   Future<void> _openShareSheet(
     BuildContext context,
     MonthRecordSummary summary,
@@ -307,24 +310,50 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
         );
         if (!context.mounted) return;
       }
-      await showRecordShareSheet(context, summary: summary, decor: decor);
+      await showRecordShareSheet(
+        context,
+        summary: summary,
+        decor: decor,
+        onUnlock: widget.isPro || !paywallAvailable()
+            ? null
+            : _unlockShareDecor,
+      );
     } finally {
       _shareOpening = false;
     }
   }
 
-  /// 보고 있는 달의 요약 카드. 구독자가 아니거나 계산할 기록 함수가 없으면 null.
+  /// 공유 시트에서 구독 화면을 연다. 구독하면 그 시트에 넘길 꾸미기를 만든다.
+  Future<RecordShareDecor?> _unlockShareDecor(BuildContext sheetContext) async {
+    final subscribed = await openPaywall(sheetContext);
+    if (!subscribed) return null;
+    return loadRecordShareDecor(
+      dex: widget.dex,
+      uid: FirestoreService.currentUid,
+    );
+  }
+
+  /// 보고 있는 달의 요약 카드. 계산할 기록 함수가 없거나, 무료 사용자인데 구독을
+  /// 열 수 없는 기기면 null. 무료 사용자에게는 잠긴 카드다.
   Widget? _summaryCard(BuildContext context, DateTime now) {
     final markKindFor = widget.markKindFor;
     final dayIntakeFor = widget.dayIntakeFor;
-    if (!widget.isPro || markKindFor == null || dayIntakeFor == null) {
-      return null;
-    }
+    if (markKindFor == null || dayIntakeFor == null) return null;
+    if (!widget.isPro && !paywallAvailable()) return null;
     final summary = MonthRecordSummary.of(
       _month,
       markKindFor: markKindFor,
       today: now,
     );
+    if (!widget.isPro) {
+      return RecordSummaryCard(
+        summary: summary,
+        average: MonthIntakeAverage.of(summary, intakeFor: dayIntakeFor),
+        today: now,
+        locked: true,
+        onTap: () => openPaywall(context),
+      );
+    }
     final reportDayFor = widget.reportDayFor;
     // 기록한 날이 있는 달만 리포트를 만든다(빈 달은 누를 수 없다).
     final report = reportDayFor == null || summary.isEmpty
