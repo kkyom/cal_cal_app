@@ -60,6 +60,9 @@ if echo "$staged" | grep -qE '^functions/.*\.(js|json)$'; then
   else
     echo "  (functions/node_modules 없음: 모듈 로드 검사는 건너뜀. cd functions && npm ci)"
   fi
+
+  echo "▶ functions 단위 테스트"
+  (cd functions && npm test --silent) || fail "functions 단위 테스트가 실패했습니다."
 fi
 
 echo "✔ pre-commit 검사 통과"

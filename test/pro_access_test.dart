@@ -21,4 +21,59 @@ void main() {
     debugProOverride.value = false;
     expect(isProUser(), isFalse);
   });
+
+  group('isSubscriptionActive: 서버(subscription-status.js)와 같은 기준', () {
+    final now = DateTime.utc(2026, 12, 16, 6);
+
+    test('isPro가 켜져 있고 만료일이 지금보다 뒤면 구독 중', () {
+      expect(
+        isSubscriptionActive(
+          isPro: true,
+          expiresAt: now.add(const Duration(hours: 1)),
+          now: now,
+        ),
+        isTrue,
+      );
+    });
+
+    test('만료일이 지났으면 isPro가 켜져 있어도 구독이 아니다', () {
+      expect(
+        isSubscriptionActive(
+          isPro: true,
+          expiresAt: now.subtract(const Duration(seconds: 1)),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        isSubscriptionActive(isPro: true, expiresAt: now, now: now),
+        isFalse,
+      );
+    });
+
+    test('만료일이 없으면 구독이 아니다(손으로 isPro만 켠 문서 포함)', () {
+      expect(
+        isSubscriptionActive(isPro: true, expiresAt: null, now: now),
+        isFalse,
+      );
+    });
+
+    test('isPro가 꺼져 있으면 만료일이 남아도 구독이 아니다', () {
+      expect(
+        isSubscriptionActive(
+          isPro: false,
+          expiresAt: now.add(const Duration(days: 30)),
+          now: now,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  test('hasActiveSubscription은 디버그 스위치를 보지 않는다', () {
+    addTearDown(() => debugProOverride.value = false);
+    debugProOverride.value = true;
+    expect(isProUser(), isTrue);
+    expect(hasActiveSubscription(), isFalse, reason: '구독 문서가 비어 있다');
+  });
 }

@@ -9,7 +9,27 @@ import 'firestore_service.dart';
 /// 스위치다(설정의 "(디버그) 구독 상태로 보기"). 메모리에만 있어 앱을 끄면
 /// 사라지고, 릴리즈 빌드에서는 값과 상관없이 늘 무시한다.
 bool isProUser() =>
-    (kDebugMode && debugProOverride.value) || FirestoreService.loadIsPro();
+    (kDebugMode && debugProOverride.value) || hasActiveSubscription();
+
+/// 서버 기록(`subscriptions/{uid}`)으로 지금 구독 중인지. 디버그 스위치는 보지
+/// 않는다. 사진 인식 횟수처럼 서버가 같은 기준으로 다시 따지는 곳은 이것을 써서
+/// 화면과 서버가 어긋나지 않게 한다.
+bool hasActiveSubscription({DateTime? now}) => isSubscriptionActive(
+  isPro: FirestoreService.loadIsPro(),
+  expiresAt: FirestoreService.loadProExpiresAt(),
+  now: now ?? DateTime.now(),
+);
+
+/// `subscriptions/{uid}` 값이 지금 구독 중인지. isPro가 켜져 있고 만료일이 지금보다
+/// 뒤여야 한다. 만료일이 없으면 구독이 아니다.
+///
+/// 서버 알림이 늦거나 오지 않아도 만료일이 지나면 여기서 구독이 끝난다. 서버의
+/// `isSubscriptionActive`(functions/subscription-status.js)와 같은 기준이다.
+bool isSubscriptionActive({
+  required bool isPro,
+  required DateTime? expiresAt,
+  required DateTime now,
+}) => isPro && expiresAt != null && expiresAt.isAfter(now);
 
 /// 디버그 빌드 전용 구독 덮어쓰기. 기록 탭 빌더가 이것을 함께 들어, 바꾸면
 /// 바로 다시 그려진다. 릴리즈 빌드에서는 켜도 [isProUser]가 보지 않는다.

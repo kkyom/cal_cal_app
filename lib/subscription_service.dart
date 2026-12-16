@@ -1,111 +1,768 @@
-// ---- 인앱결제/구독 비활성화 (무료 출시, 추후 복구 시 이 블록 주석 해제) ----
-// TODO: 결제 재도입 시 아래 주석 해제 + pubspec.yaml의 in_app_purchase 의존성 복구
-/*
+/// 구독 결제(App Store 자동 갱신 구독, StoreKit 2).
+///
+/// 상품 불러오기·구매·복원을 맡는다. 결제 결과는 서버(`verifyPurchase`)가 확인해
+/// `subscriptions/{uid}`에 쓰고, 구독 여부는 늘 [isProUser]로 읽는다. 이 파일은
+/// 구독 여부를 스스로 정하지 않는다.
+///
+/// iOS에서만 동작한다. 다른 플랫폼에서는 [SubscriptionPurchases.isSupported]가
+/// false이고, 구매·복원은 [SubscriptionFailure.notSupported]로 바로 끝난다.
+library;
+
 import 'dart:async';
 
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import 'firestore_service.dart';
+import 'pro_access.dart';
+import 'subscription_store.dart';
 
-/// StoreKit2 결제 흐름을 다루고, 결제 결과를 [FirestoreService]가 신뢰할 수
-/// 있도록 서버(Cloud Function `verifyPurchase`)에 검증을 맡긴다.
+/// 월 구독 상품. 가격은 App Store Connect에서 정한다.
+const String kProMonthlyProductId = 'com.kyom.calCalApp.pro_monthly';
+
+/// 6개월 구독 상품. 두 상품은 같은 구독 그룹에 둔다.
+const String kProSixMonthsProductId = 'com.kyom.calCalApp.pro_6months';
+
+/// 구독 상품. 화면은 productId 글자 대신 이것을 쓴다. 순서는 페이월이 내세우는
+/// 차례(6개월이 기본)다.
+enum SubscriptionPlan {
+  sixMonths(kProSixMonthsProductId, 6),
+  monthly(kProMonthlyProductId, 1);
+
+  const SubscriptionPlan(this.productId, this.months);
+
+  final String productId;
+
+  /// 한 번 결제로 이어지는 개월 수.
+  final int months;
+
+  /// 이 앱 상품이 아니면 null.
+  static SubscriptionPlan? fromProductId(String productId) {
+    for (final plan in values) {
+      if (plan.productId == productId) return plan;
+    }
+    return null;
+  }
+}
+
+/// 스토어에서 불러온 상품 하나. 가격은 스토어가 현지화한 값이다.
+@immutable
+class SubscriptionProduct {
+  const SubscriptionProduct({
+    required this.plan,
+    required this.priceLabel,
+    required this.rawPrice,
+    required this.currencyCode,
+    this.currencySymbol = '',
+  });
+
+  final SubscriptionPlan plan;
+
+  /// 스토어가 현지화한 가격 글자. 예: `₩9,900`.
+  final String priceLabel;
+
+  /// 가격 숫자. 예: `9900.0`. 월 환산·절약률을 셈할 때 쓴다.
+  final double rawPrice;
+
+  /// ISO 4217 통화 코드. 예: `KRW`.
+  final String currencyCode;
+
+  /// 통화 기호. 예: `₩`. 스토어가 주지 않으면 빈 글자.
+  final String currencySymbol;
+
+  int get months => plan.months;
+
+  /// 한 달로 나눈 가격 숫자. 글자로 바꾸는 일은 화면이 한다.
+  double get rawPricePerMonth => rawPrice / months;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SubscriptionProduct &&
+      other.plan == plan &&
+      other.priceLabel == priceLabel &&
+      other.rawPrice == rawPrice &&
+      other.currencyCode == currencyCode &&
+      other.currencySymbol == currencySymbol;
+
+  @override
+  int get hashCode =>
+      Object.hash(plan, priceLabel, rawPrice, currencyCode, currencySymbol);
+
+  @override
+  String toString() => 'SubscriptionProduct(${plan.name}, $priceLabel)';
+}
+
+/// 구매·복원 중 무엇을 하고 있는지.
+enum PurchaseFlowAction { purchase, restore }
+
+/// 구매·복원 한 번의 진행 상태.
+enum PurchaseFlowStatus {
+  /// 아직 아무것도 하지 않았다.
+  idle,
+
+  /// 대기: 결제 창이나 서버 확인을 기다리는 중이다. 버튼은 `primaryCtaBusy`로
+  /// 글자를 그대로 둔 채 기다린다.
+  processing,
+
+  /// 성공: 서버가 구독을 확인했다(구매·복원 모두). 구독 문서가 실시간으로 도착할
+  /// 때까지 잠깐(최대 5초) 기다린 뒤 알리므로, 보통 이때 [isProUser]가 true다.
+  success,
+
+  /// 취소: 사용자가 결제 창을 닫았다.
+  cancelled,
+
+  /// 승인 대기: 자녀 구매 요청·추가 인증 등으로 결제가 미뤄졌다. 승인되면 앱이
+  /// 알아서 서버 확인을 받는다.
+  awaitingApproval,
+
+  /// 복원할 구독 없음: 이 Apple ID에 살아 있는 구독이 없다.
+  nothingToRestore,
+
+  /// 다른 계정의 구독: 이 Apple ID의 구독이 다른 앱 계정에 묶여 있다. 구매·복원
+  /// 모두 이렇게 끝날 수 있다. 결제한 계정으로 로그인해야 쓸 수 있다.
+  otherAccount,
+
+  /// 실패: [PurchaseFlowState.failure]에 까닭이 있다.
+  failed,
+}
+
+/// [PurchaseFlowStatus.failed]의 까닭.
+enum SubscriptionFailure {
+  /// iOS가 아니다.
+  notSupported,
+
+  /// 이 기기에서 결제할 수 없다(스크린 타임 제한, 스토어 연결 안 됨).
+  storeUnavailable,
+
+  /// 상품을 불러오지 못했다(App Store Connect 등록 전, 네트워크).
+  productNotFound,
+
+  /// 다른 구매·복원이 진행 중이다. 이때는 [SubscriptionPurchases.flow]를 바꾸지
+  /// 않는다.
+  busy,
+
+  /// 결제 창을 띄우기 전 준비(계정 토큰 발급)에 실패했다. 결제되지 않았다.
+  preparationFailed,
+
+  /// 스토어가 오류를 냈다.
+  storeError,
+
+  /// 결제·복원은 됐지만 서버 확인을 받지 못했다. 다음에 앱을 켜면 다시 확인한다.
+  notConfirmed,
+
+  /// 서버가 거래를 보고 구독으로 인정하지 않았다(만료·환불 등).
+  rejected,
+}
+
+/// 구매·복원의 진행 상태와 결과. [SubscriptionPurchases.flow]로 듣거나 `buy`·
+/// `restore`의 반환값으로 받는다.
+@immutable
+class PurchaseFlowState {
+  const PurchaseFlowState(this.status, {this.action, this.plan, this.failure});
+
+  static const PurchaseFlowState idle = PurchaseFlowState(
+    PurchaseFlowStatus.idle,
+  );
+
+  final PurchaseFlowStatus status;
+
+  /// 구매인지 복원인지. [idle]이면 null.
+  final PurchaseFlowAction? action;
+
+  /// 구매일 때 고른 상품. 복원이면 null.
+  final SubscriptionPlan? plan;
+
+  /// [PurchaseFlowStatus.failed]일 때만 있다.
+  final SubscriptionFailure? failure;
+
+  /// 처리 중이라 버튼을 `primaryCtaBusy`로 둘 때.
+  bool get isBusy => status == PurchaseFlowStatus.processing;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PurchaseFlowState &&
+      other.status == status &&
+      other.action == action &&
+      other.plan == plan &&
+      other.failure == failure;
+
+  @override
+  int get hashCode => Object.hash(status, action, plan, failure);
+
+  @override
+  String toString() =>
+      'PurchaseFlowState(${status.name}, action: ${action?.name}, '
+      'plan: ${plan?.name}, failure: ${failure?.name})';
+}
+
+/// 페이월이 기대는 구독 결제 기능. 앱은 [SubscriptionService.instance]를 쓰고,
+/// 위젯 테스트는 이것을 구현한 가짜를 끼운다.
+abstract interface class SubscriptionPurchases {
+  /// 이 플랫폼에서 결제할 수 있는지(iOS만 true). false면 진입점을 숨긴다.
+  bool get isSupported;
+
+  /// 지금 진행 상태. 마지막 결과가 다음 구매·복원 전까지 남아 있다.
+  ValueListenable<PurchaseFlowState> get flow;
+
+  /// 두 상품을 스토어에서 불러온다. 못 받은 상품은 맵에 없다(스토어 연결 안 됨,
+  /// App Store Connect 등록 전, iOS가 아님 등이면 빈 맵).
+  Future<Map<SubscriptionPlan, SubscriptionProduct>> loadProducts();
+
+  /// [plan]을 산다. 결제 창을 닫고 서버 확인까지 끝나면 결과를 돌려준다.
+  Future<PurchaseFlowState> buy(SubscriptionPlan plan);
+
+  /// 이 Apple ID의 구독을 되살린다. 결제한 앱 계정으로 로그인해 있어야 한다
+  /// (다른 계정이면 [PurchaseFlowStatus.otherAccount]).
+  Future<PurchaseFlowState> restore();
+}
+
+/// [SubscriptionPurchases]의 실제 구현. StoreKit 2 거래를 받아 서버 확인을 거친다.
 ///
-/// 실제 구독 여부(`isPro`)는 여기서 판단하지 않는다 — 이 클래스는 결제를
-/// "시작"하고 그 결과를 서버로 넘기는 역할만 하고, 최종 상태는 항상
-/// `subscriptions/{uid}`(서버가 쓰는 문서)를 통해 [FirestoreService.loadIsPro]로
-/// 읽는다.
-class SubscriptionService {
-  SubscriptionService._();
+/// 서버가 확인한 거래만 끝낸다([PurchaseStore.completePurchase]). 네트워크 등으로
+/// 확인하지 못한 거래는 끝내지 않고 두어, 다음에 앱을 켤 때 StoreKit이 다시 보내면
+/// 그때 다시 확인한다.
+class SubscriptionService implements SubscriptionPurchases {
+  /// 테스트는 가짜 스토어·확인을 끼워 만든다. 앱은 [instance]를 쓴다.
+  @visibleForTesting
+  SubscriptionService({
+    required this.isSupported,
+    required PurchaseStore Function() createStore,
+    required PurchaseVerifier verifier,
+    required Future<String> Function() appAccountToken,
+    required Future<void> Function() awaitProActive,
+    this.purchaseResultTimeout = const Duration(minutes: 2),
+    this.restoreResultTimeout = const Duration(seconds: 10),
+  }) : _createStore = createStore,
+       _verifier = verifier,
+       _appAccountToken = appAccountToken,
+       _awaitProActive = awaitProActive;
 
-  // TODO: App Store Connect > Subscriptions에서 실제 등록한 productId로 교체.
-  static const String proMonthlyProductId = 'com.kyom.calCalApp.pro_monthly';
+  static SubscriptionService? _instance;
 
-  static final InAppPurchase _iap = InAppPurchase.instance;
-  static StreamSubscription<List<PurchaseDetails>>? _sub;
+  /// 앱 전체가 함께 쓰는 하나. 처음 부를 때 만든다. iOS가 아니면 스토어를 만들지
+  /// 않는다.
+  static SubscriptionService get instance => _instance ??= SubscriptionService(
+    isSupported: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+    createStore: InAppPurchaseStore.new,
+    verifier: kDebugMode && _fakeVerifyRequested
+        ? const DebugFakePurchaseVerifier()
+        : const CloudPurchaseVerifier(),
+    appAccountToken: FirestoreService.ensureAppAccountToken,
+    awaitProActive: _awaitProFromFirestore,
+  );
 
-  /// 로그인 직후 한 번 호출. 앱이 살아있는 동안 계속 구매 스트림을 리슨해서,
-  /// 화면을 벗어난 뒤 결제가 완료되거나(비동기 승인 대기 등) 이전 세션의
-  /// 미완료 트랜잭션이 재전달되는 경우까지 놓치지 않고 서버 검증까지 진행한다.
-  static void start() {
-    _sub?.cancel();
-    _sub = _iap.purchaseStream.listen(
-      _handlePurchaseUpdates,
-      onError: (Object e) {
-        debugPrint('SubscriptionService: purchaseStream 오류: $e');
+  /// `--dart-define=FAKE_PURCHASE_VERIFY=true`. 디버그 빌드에서만 본다
+  /// ([DebugFakePurchaseVerifier]).
+  static const bool _fakeVerifyRequested = bool.fromEnvironment(
+    'FAKE_PURCHASE_VERIFY',
+  );
+
+  @override
+  final bool isSupported;
+
+  /// 결제 창을 닫은 뒤 결과(와 서버 확인)를 기다리는 시간. 넘기면
+  /// [SubscriptionFailure.notConfirmed]로 끝낸다.
+  final Duration purchaseResultTimeout;
+
+  /// 복원을 부른 뒤 스토어가 복원 목록을 보내기를 기다리는 시간. 넘기면 복원할
+  /// 것이 없다고 본다.
+  final Duration restoreResultTimeout;
+
+  final PurchaseStore Function() _createStore;
+  final PurchaseVerifier _verifier;
+  final Future<String> Function() _appAccountToken;
+  final Future<void> Function() _awaitProActive;
+
+  late final PurchaseStore _store = _createStore();
+
+  final ValueNotifier<PurchaseFlowState> _flow = ValueNotifier(
+    PurchaseFlowState.idle,
+  );
+
+  @override
+  ValueListenable<PurchaseFlowState> get flow => _flow;
+
+  final Map<SubscriptionPlan, ProductDetails> _details = {};
+  StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
+
+  /// 스트림으로 온 거래를 한 묶음씩 차례로 처리한다.
+  Future<void> _queue = Future<void>.value();
+
+  _PendingPurchase? _pendingPurchase;
+  Completer<List<PurchaseDetails>>? _pendingRestore;
+
+  /// 서버 확인을 못 받아 끝내지 않고 남겨 둔 결제(거래 번호 → 거래). StoreKit은
+  /// 같은 상품에 끝나지 않은 거래가 있으면 새 결제 창을 열지 않으므로, 구매·복원
+  /// 전에 이것부터 다시 확인해 끝낸다. 로그아웃해도 비우지 않는다(서버가 다른
+  /// 계정의 결제라고 답하면 그때 끝낸다).
+  final Map<String, PurchaseDetails> _unconfirmed = {};
+
+  /// 구매 결과 듣기를 시작한다. 로그인(Firestore 준비) 직후 부른다. 결제 창을 닫은
+  /// 뒤 오는 결과, 승인된 대기 구매, 갱신, 앞서 끝내지 못한 거래도 서버 확인을
+  /// 거친다.
+  void start() {
+    if (!isSupported) return;
+    unawaited(_purchaseSub?.cancel());
+    _purchaseSub = _store.purchaseStream.listen(
+      _onPurchases,
+      onError: (Object e) => debugPrint('구독: 구매 결과 스트림 오류: $e'),
+    );
+  }
+
+  /// 로그아웃·탈퇴 때 부른다. 진행 중이던 구매·복원은 실패로 끝낸다.
+  void stop() {
+    unawaited(_purchaseSub?.cancel());
+    _purchaseSub = null;
+    _resolvePurchase(
+      _pendingPurchase,
+      PurchaseFlowStatus.failed,
+      SubscriptionFailure.notConfirmed,
+    );
+    final restore = _pendingRestore;
+    _pendingRestore = null;
+    if (restore != null && !restore.isCompleted) {
+      restore.completeError(StateError('구독: 복원 중 로그아웃'));
+    }
+  }
+
+  @override
+  Future<Map<SubscriptionPlan, SubscriptionProduct>> loadProducts() async {
+    if (!isSupported) return const {};
+    try {
+      if (!await _store.isAvailable()) return const {};
+      return await _queryProducts();
+    } catch (e) {
+      debugPrint('구독: 상품을 불러오지 못함: $e');
+      return const {};
+    }
+  }
+
+  Future<Map<SubscriptionPlan, SubscriptionProduct>> _queryProducts() async {
+    final response = await _store.queryProductDetails({
+      for (final plan in SubscriptionPlan.values) plan.productId,
+    });
+    if (response.error != null) {
+      debugPrint('구독: 상품 조회 오류: ${response.error}');
+    }
+    if (response.notFoundIDs.isNotEmpty) {
+      debugPrint('구독: 스토어에 없는 상품: ${response.notFoundIDs}');
+    }
+    final products = <SubscriptionPlan, SubscriptionProduct>{};
+    for (final details in response.productDetails) {
+      final plan = SubscriptionPlan.fromProductId(details.id);
+      if (plan == null) continue;
+      _details[plan] = details;
+      products[plan] = SubscriptionProduct(
+        plan: plan,
+        priceLabel: details.price,
+        rawPrice: details.rawPrice,
+        currencyCode: details.currencyCode,
+        currencySymbol: details.currencySymbol,
+      );
+    }
+    return Map.unmodifiable(products);
+  }
+
+  @override
+  Future<PurchaseFlowState> buy(SubscriptionPlan plan) async {
+    PurchaseFlowState failedWith(SubscriptionFailure failure) =>
+        PurchaseFlowState(
+          PurchaseFlowStatus.failed,
+          action: PurchaseFlowAction.purchase,
+          plan: plan,
+          failure: failure,
+        );
+
+    if (!isSupported) {
+      return _settle(failedWith(SubscriptionFailure.notSupported));
+    }
+    if (_flow.value.isBusy) return failedWith(SubscriptionFailure.busy);
+    _flow.value = PurchaseFlowState(
+      PurchaseFlowStatus.processing,
+      action: PurchaseFlowAction.purchase,
+      plan: plan,
+    );
+    _ensureListening();
+
+    // 이 상품의 앞선 결제를 서버 확인 없이 남겨 두었으면 새 결제 창 대신 그것을
+    // 다시 확인한다. 만료·거절로 끝난 결제였으면 새로 산다.
+    final earlier = (await _retryUnconfirmed())[plan.productId];
+    if (earlier != null &&
+        earlier != PurchaseVerification.inactive &&
+        earlier != PurchaseVerification.rejected) {
+      if (earlier == PurchaseVerification.active) await _awaitProActive();
+      final (status, failure) = _purchaseResultOf(earlier);
+      return _settle(
+        PurchaseFlowState(
+          status,
+          action: PurchaseFlowAction.purchase,
+          plan: plan,
+          failure: failure,
+        ),
+      );
+    }
+
+    var product = _details[plan];
+    if (product == null) {
+      if (!await _isStoreAvailable()) {
+        return _settle(failedWith(SubscriptionFailure.storeUnavailable));
+      }
+      try {
+        await _queryProducts();
+      } catch (e) {
+        debugPrint('구독: 상품을 불러오지 못함: $e');
+      }
+      product = _details[plan];
+      if (product == null) {
+        return _settle(failedWith(SubscriptionFailure.productNotFound));
+      }
+    }
+
+    final String token;
+    try {
+      token = await _appAccountToken();
+    } catch (e) {
+      debugPrint('구독: 계정 토큰을 받지 못함: $e');
+      return _settle(failedWith(SubscriptionFailure.preparationFailed));
+    }
+
+    final pending = _PendingPurchase(plan);
+    _pendingPurchase = pending;
+    try {
+      final started = await _store.buySubscription(
+        product,
+        appAccountToken: token,
+      );
+      if (!started) {
+        _resolvePurchase(
+          pending,
+          PurchaseFlowStatus.failed,
+          SubscriptionFailure.storeError,
+        );
+      }
+    } catch (e) {
+      debugPrint('구독: 결제 창을 띄우지 못함: $e');
+      // 앞선 결제가 끝나지 않은 채 남아 있으면 StoreKit이 결제 창을 거절한다. 그
+      // 결제는 다음 실행 때 다시 확인되므로 '확인 못 함'으로 알린다.
+      _resolvePurchase(
+        pending,
+        PurchaseFlowStatus.failed,
+        _isUnfinishedTransactionError(e)
+            ? SubscriptionFailure.notConfirmed
+            : SubscriptionFailure.storeError,
+      );
+    }
+
+    final result = await pending.completer.future.timeout(
+      purchaseResultTimeout,
+      onTimeout: () {
+        if (identical(_pendingPurchase, pending)) _pendingPurchase = null;
+        return failedWith(SubscriptionFailure.notConfirmed);
       },
     );
+    return _settle(result);
   }
 
-  /// 로그아웃/탈퇴 시 호출.
-  static void stop() {
-    _sub?.cancel();
-    _sub = null;
+  @override
+  Future<PurchaseFlowState> restore() async {
+    PurchaseFlowState restoreState(
+      PurchaseFlowStatus status, [
+      SubscriptionFailure? failure,
+    ]) => PurchaseFlowState(
+      status,
+      action: PurchaseFlowAction.restore,
+      failure: failure,
+    );
+
+    if (!isSupported) {
+      return _settle(
+        restoreState(
+          PurchaseFlowStatus.failed,
+          SubscriptionFailure.notSupported,
+        ),
+      );
+    }
+    if (_flow.value.isBusy) {
+      return restoreState(PurchaseFlowStatus.failed, SubscriptionFailure.busy);
+    }
+    _flow.value = restoreState(PurchaseFlowStatus.processing);
+    _ensureListening();
+
+    // 앞서 확인 못 한 결제가 이제 확인되면 그것으로 복원이 끝난다.
+    final retried = await _retryUnconfirmed();
+    if (retried.containsValue(PurchaseVerification.active)) {
+      await _awaitProActive();
+      return _settle(restoreState(PurchaseFlowStatus.success));
+    }
+
+    final collector = Completer<List<PurchaseDetails>>();
+    // 스토어를 기다리는 사이 로그아웃(stop)으로 오류가 나도 처리되지 않은 오류로
+    // 남지 않게 한다. 오류는 아래 await에서 그대로 받는다.
+    collector.future.ignore();
+    _pendingRestore = collector;
+    final List<PurchaseDetails> restored;
+    try {
+      await _store.restorePurchases();
+      restored = await collector.future.timeout(
+        restoreResultTimeout,
+        onTimeout: () => const [],
+      );
+    } catch (e) {
+      debugPrint('구독: 복원 실패: $e');
+      return _settle(
+        restoreState(PurchaseFlowStatus.failed, SubscriptionFailure.storeError),
+      );
+    } finally {
+      if (identical(_pendingRestore, collector)) _pendingRestore = null;
+    }
+
+    // 이 앱 상품만, 최근 거래부터 확인한다. 하나라도 살아 있으면 성공이다.
+    final ours =
+        restored
+            .where((p) => SubscriptionPlan.fromProductId(p.productID) != null)
+            .toList()
+          ..sort(
+            (a, b) => _transactionMillis(b).compareTo(_transactionMillis(a)),
+          );
+    if (ours.isEmpty) {
+      return _settle(restoreState(PurchaseFlowStatus.nothingToRestore));
+    }
+
+    var sawOtherAccount = false;
+    var sawRetryLater = false;
+    var sawRejected = false;
+    for (final purchase in ours) {
+      final verification = await _verify(purchase);
+      await _settleTransaction(purchase, verification);
+      switch (verification) {
+        case PurchaseVerification.active:
+          await _awaitProActive();
+          return _settle(restoreState(PurchaseFlowStatus.success));
+        case PurchaseVerification.otherAccount:
+          sawOtherAccount = true;
+        case PurchaseVerification.retryLater:
+          sawRetryLater = true;
+        case PurchaseVerification.rejected:
+          sawRejected = true;
+        case PurchaseVerification.inactive:
+          break;
+      }
+    }
+    if (sawOtherAccount) {
+      return _settle(restoreState(PurchaseFlowStatus.otherAccount));
+    }
+    if (sawRetryLater) {
+      return _settle(
+        restoreState(
+          PurchaseFlowStatus.failed,
+          SubscriptionFailure.notConfirmed,
+        ),
+      );
+    }
+    if (sawRejected) {
+      return _settle(
+        restoreState(PurchaseFlowStatus.failed, SubscriptionFailure.rejected),
+      );
+    }
+    return _settle(restoreState(PurchaseFlowStatus.nothingToRestore));
   }
 
-  static Future<void> _handlePurchaseUpdates(
-    List<PurchaseDetails> purchases,
-  ) async {
-    for (final purchase in purchases) {
-      if (purchase.status == PurchaseStatus.pending) continue;
+  PurchaseFlowState _settle(PurchaseFlowState state) {
+    _flow.value = state;
+    return state;
+  }
 
-      if (purchase.status == PurchaseStatus.error) {
-        debugPrint('SubscriptionService: 구매 오류: ${purchase.error}');
-      } else if (purchase.status == PurchaseStatus.purchased ||
-          purchase.status == PurchaseStatus.restored) {
-        await _verifyWithServer(purchase);
-      }
+  /// [start] 전에 구매·복원을 부르면 결과를 못 받으니 여기서도 듣기 시작한다.
+  void _ensureListening() {
+    if (_purchaseSub == null) start();
+  }
 
-      if (purchase.pendingCompletePurchase) {
-        await _iap.completePurchase(purchase);
-      }
+  Future<bool> _isStoreAvailable() async {
+    try {
+      return await _store.isAvailable();
+    } catch (e) {
+      debugPrint('구독: 스토어 상태를 읽지 못함: $e');
+      return false;
     }
   }
 
-  /// transactionId를 Cloud Function(`verifyPurchase`)에 넘겨 서버가
-  /// App Store Server API로 재검증하게 한다. subscriptions/{uid}는 그 안에서
-  /// 갱신되고, 클라이언트는 FirestoreService의 실시간 리스너로 결과를 받는다.
-  static Future<void> _verifyWithServer(PurchaseDetails purchase) async {
-    final transactionId = purchase.purchaseID;
-    if (transactionId == null) {
-      debugPrint('SubscriptionService: purchaseID(transactionId) 없음');
+  void _onPurchases(List<PurchaseDetails> batch) {
+    // 복원 응답(빈 목록 포함)은 줄을 서지 않고 바로 넘긴다. 앞선 거래의 서버 확인이
+    // 길어져도 복원이 시간 초과로 '없음'이 되지 않게 한다.
+    final restore = _pendingRestore;
+    if (restore != null &&
+        batch.every((p) => p.status == PurchaseStatus.restored)) {
+      _pendingRestore = null;
+      if (!restore.isCompleted) restore.complete(batch);
       return;
     }
-    try {
-      final callable = FirebaseFunctions.instanceFor(
-        region: 'asia-northeast3',
-      ).httpsCallable('verifyPurchase');
-      await callable.call<Map<String, dynamic>>({
-        'transactionId': transactionId,
-      });
-    } catch (e) {
-      debugPrint('SubscriptionService: 구매 검증 요청 실패: $e');
+    _queue = _queue.then((_) => _handleBatch(batch));
+  }
+
+  Future<void> _handleBatch(List<PurchaseDetails> batch) async {
+    for (final purchase in batch) {
+      try {
+        await _handlePurchase(purchase);
+      } catch (e) {
+        debugPrint('구독: 거래 처리 실패(${purchase.productID}): $e');
+      }
     }
   }
 
-  /// 구독 상품 정보 조회. 스토어 연결 불가 또는 상품 미등록(ASC 설정 전)이면 null.
-  static Future<ProductDetails?> queryProMonthly() async {
-    final available = await _iap.isAvailable();
-    if (!available) return null;
-    final response = await _iap.queryProductDetails({proMonthlyProductId});
-    if (response.productDetails.isEmpty) return null;
-    return response.productDetails.first;
+  Future<void> _handlePurchase(PurchaseDetails purchase) async {
+    final pending = _pendingPurchase;
+    final isPendingPlan =
+        pending != null && pending.plan.productId == purchase.productID;
+    switch (purchase.status) {
+      case PurchaseStatus.pending:
+        if (isPendingPlan) {
+          _resolvePurchase(pending, PurchaseFlowStatus.awaitingApproval);
+        }
+      case PurchaseStatus.canceled:
+        if (isPendingPlan) {
+          _resolvePurchase(pending, PurchaseFlowStatus.cancelled);
+        }
+        await _finishIfNeeded(purchase);
+      case PurchaseStatus.error:
+        debugPrint('구독: 스토어 오류: ${purchase.error}');
+        if (isPendingPlan) {
+          _resolvePurchase(
+            pending,
+            PurchaseFlowStatus.failed,
+            SubscriptionFailure.storeError,
+          );
+        }
+        await _finishIfNeeded(purchase);
+      case PurchaseStatus.purchased || PurchaseStatus.restored:
+        // 결제 창 밖에서 온 거래(승인된 대기 구매, 갱신, 끝내지 못한 옛 거래)도
+        // 서버에 확인받아 구독 문서를 맞춘다.
+        final verification = await _verify(purchase);
+        await _settleTransaction(purchase, verification);
+        if (isPendingPlan && purchase.status == PurchaseStatus.purchased) {
+          if (verification == PurchaseVerification.active) {
+            await _awaitProActive();
+          }
+          final (status, failure) = _purchaseResultOf(verification);
+          // 처음 잡은 그 구매만 끝낸다. 확인이 길어져 시간을 넘긴 사이 시작된 다음
+          // 구매를 이 결과로 끝내지 않는다.
+          _resolvePurchase(pending, status, failure);
+        }
+    }
   }
 
-  /// 구독하기 버튼에서 호출. appAccountToken을 먼저 준비해 결제 요청에
-  /// 실어 보낸다 — 이 토큰이 있어야 App Store Server Notifications 웹훅이
-  /// 나중에 어떤 uid의 구독인지 찾을 수 있다([FirestoreService.ensureAppAccountToken]).
-  /// 실제 성공/실패는 여기서 반환하지 않고 [start]의 purchaseStream 리스너가 비동기로 처리한다.
-  static Future<void> buyProMonthly(ProductDetails product) async {
-    final token = await FirestoreService.ensureAppAccountToken();
-    final purchaseParam = PurchaseParam(
-      productDetails: product,
-      applicationUserName: token,
+  static (PurchaseFlowStatus, SubscriptionFailure?) _purchaseResultOf(
+    PurchaseVerification verification,
+  ) => switch (verification) {
+    PurchaseVerification.active => (PurchaseFlowStatus.success, null),
+    PurchaseVerification.otherAccount => (
+      PurchaseFlowStatus.otherAccount,
+      null,
+    ),
+    PurchaseVerification.retryLater => (
+      PurchaseFlowStatus.failed,
+      SubscriptionFailure.notConfirmed,
+    ),
+    PurchaseVerification.inactive || PurchaseVerification.rejected => (
+      PurchaseFlowStatus.failed,
+      SubscriptionFailure.rejected,
+    ),
+  };
+
+  /// 기다리던 구매 [pending]을 [status]로 끝낸다. 이미 끝났으면(시간 초과 포함)
+  /// 아무것도 하지 않는다.
+  void _resolvePurchase(
+    _PendingPurchase? pending,
+    PurchaseFlowStatus status, [
+    SubscriptionFailure? failure,
+  ]) {
+    if (pending == null || pending.completer.isCompleted) return;
+    if (identical(_pendingPurchase, pending)) _pendingPurchase = null;
+    pending.completer.complete(
+      PurchaseFlowState(
+        status,
+        action: PurchaseFlowAction.purchase,
+        plan: pending.plan,
+        failure: failure,
+      ),
     );
-    await _iap.buyNonConsumable(purchaseParam: purchaseParam);
   }
 
-  static Future<void> restorePurchases() => _iap.restorePurchases();
+  Future<PurchaseVerification> _verify(PurchaseDetails purchase) {
+    final transactionId = purchase.purchaseID;
+    if (transactionId == null || transactionId.isEmpty) {
+      debugPrint('구독: 거래 번호가 없어 확인을 미룸(${purchase.productID})');
+      return Future.value(PurchaseVerification.retryLater);
+    }
+    return _verifier.verify(transactionId);
+  }
+
+  /// 서버가 본 거래는 끝내고, 확인을 못 받은 결제는 다시 확인하려고 남겨 둔다.
+  Future<void> _settleTransaction(
+    PurchaseDetails purchase,
+    PurchaseVerification verification,
+  ) async {
+    final transactionId = purchase.purchaseID;
+    if (verification.isSettled) {
+      if (transactionId != null) _unconfirmed.remove(transactionId);
+      await _finishIfNeeded(purchase);
+    } else if (transactionId != null && purchase.pendingCompletePurchase) {
+      _unconfirmed[transactionId] = purchase;
+    }
+  }
+
+  /// 남겨 둔 결제를 다시 확인한다. 상품별 결과를 돌려준다(같은 상품에 여럿이면
+  /// 살아 있는 쪽).
+  Future<Map<String, PurchaseVerification>> _retryUnconfirmed() async {
+    final results = <String, PurchaseVerification>{};
+    for (final purchase in List.of(_unconfirmed.values)) {
+      final verification = await _verify(purchase);
+      await _settleTransaction(purchase, verification);
+      if (results[purchase.productID] != PurchaseVerification.active) {
+        results[purchase.productID] = verification;
+      }
+    }
+    return results;
+  }
+
+  static bool _isUnfinishedTransactionError(Object error) =>
+      error is PlatformException &&
+      error.code == 'storekit_duplicate_product_object';
+
+  Future<void> _finishIfNeeded(PurchaseDetails purchase) async {
+    if (!purchase.pendingCompletePurchase) return;
+    try {
+      await _store.completePurchase(purchase);
+    } catch (e) {
+      debugPrint('구독: 거래를 끝내지 못함(${purchase.productID}): $e');
+    }
+  }
+
+  static int _transactionMillis(PurchaseDetails purchase) =>
+      int.tryParse(purchase.transactionDate ?? '') ?? 0;
+
+  /// 서버가 구독을 확인한 뒤, 구독 문서가 실시간 리스너로 도착해 [isProUser]가
+  /// 켜질 때까지 잠깐 기다린다. 늦어도 성공으로 둔다(서버는 이미 확인했다).
+  static Future<void> _awaitProFromFirestore() async {
+    if (isProUser()) return;
+    final arrived = Completer<void>();
+    final sub = FirestoreService.changes.listen((_) {
+      if (isProUser() && !arrived.isCompleted) arrived.complete();
+    });
+    try {
+      await arrived.future.timeout(const Duration(seconds: 5));
+    } on TimeoutException {
+      debugPrint('구독: 서버 확인 뒤 구독 문서가 늦게 옴');
+    } finally {
+      await sub.cancel();
+    }
+  }
 }
-*/
+
+/// 결제 창을 띄우고 결과를 기다리는 구매 하나.
+class _PendingPurchase {
+  _PendingPurchase(this.plan);
+
+  final SubscriptionPlan plan;
+  final Completer<PurchaseFlowState> completer = Completer<PurchaseFlowState>();
+}

@@ -20,6 +20,12 @@ const {
   dailyReminderBodyFor,
 } = require("./reminder-copy");
 const {
+  decideScanQuota,
+  isSubscriptionActive,
+  shouldApplyTransaction,
+  subscriptionFromTransaction,
+} = require("./subscription-status");
+const {
   loadDataset,
   stripForMatch,
   stripHanjaAnnotations,
@@ -1144,10 +1150,11 @@ const NUTRITION_LABEL_RESPONSE_SCHEMA = {
 };
 
 // --- 무료 사용량 제한 ---
-// tier/scanCount는 `nutritionScanQuota/{uid}`에 Admin SDK로만 쓴다.
-// (firestore.rules에서 클라이언트 쓰기를 막아, 클라이언트가 직접 등급·횟수를
-// 조작할 수 없게 한다.) 구독 결제 연동 전까지는 모든 사용자가 free 등급이고,
-// 나중에 결제 웹훅이 tier를 "subscribed"로 바꿔주면 무제한이 된다.
+// scanDate/scanCount는 `nutritionScanQuota/{uid}`에 Admin SDK로만 쓴다.
+// (firestore.rules에서 클라이언트 쓰기를 막아, 클라이언트가 직접 횟수를
+// 조작할 수 없게 한다.) 구독 중인지는 이 문서가 아니라 `subscriptions/{uid}`
+// (isPro, expiresAt)를 직접 읽어 정한다(subscription-status.js). 예전 문서에
+// 남은 tier 필드는 더 이상 보지 않는다.
 const NUTRITION_SCAN_QUOTA_COLLECTION = "nutritionScanQuota";
 // lib/nutrition_scan_quota.dart의 kFreeDailyScanLimit과 같아야 한다. 이 값을 바꿔
 // 배포하면 이미 나가 있는 앱(옛 한도를 화면에 보여 주는)에도 바로 적용되므로,
@@ -1162,25 +1169,33 @@ function todayInSeoul() {
 }
 
 /**
- * 무료 등급의 하루 스캔 한도를 확인하고, 통과하면 원자적으로 1 증가시킨다.
- * 구독(subscribed) 등급은 무제한. 한도 초과 시 resource-exhausted를 던진다.
+ * 하루 무료 한도를 확인하고, 통과하면 원자적으로 1 증가시킨다. 구독 중
+ * (subscriptions/{uid}의 isPro가 켜져 있고 만료일이 지나지 않음)이면 세지
+ * 않는다. 한도 초과 시 resource-exhausted를 던진다.
  *
- * 차감했으면 그 날짜(scanDate)를, 구독 등급이라 차감하지 않았으면 null을
+ * 차감했으면 그 날짜(scanDate)를, 구독 중이라 차감하지 않았으면 null을
  * 돌려준다. [refundNutritionScanQuota]가 같은 날짜일 때만 되돌리는 데 쓴다.
  */
 async function consumeNutritionScanQuota(uid) {
   const db = admin.firestore();
   const quotaRef = db.collection(NUTRITION_SCAN_QUOTA_COLLECTION).doc(uid);
+  const subscriptionRef = db.collection("subscriptions").doc(uid);
   const today = todayInSeoul();
 
   return db.runTransaction(async (tx) => {
-    const snap = await tx.get(quotaRef);
-    const data = snap.exists ? snap.data() : {};
-    const tier = data.tier === "subscribed" ? "subscribed" : "free";
-    if (tier === "subscribed") return null;
-
-    const count = data.scanDate === today ? data.scanCount || 0 : 0;
-    if (count >= FREE_DAILY_SCAN_LIMIT) {
+    const [quotaSnap, subscriptionSnap] = await tx.getAll(
+      quotaRef,
+      subscriptionRef
+    );
+    const decision = decideScanQuota({
+      quotaData: quotaSnap.exists ? quotaSnap.data() : null,
+      subscriptionData: subscriptionSnap.exists ? subscriptionSnap.data() : null,
+      today,
+      nowMillis: Date.now(),
+      limit: FREE_DAILY_SCAN_LIMIT,
+    });
+    if (decision.kind === "unlimited") return null;
+    if (decision.kind === "exhausted") {
       throw new functions.https.HttpsError(
         "resource-exhausted",
         `무료 이용은 하루 ${FREE_DAILY_SCAN_LIMIT}회까지예요. 내일 다시 시도해 주세요.`
@@ -1189,7 +1204,7 @@ async function consumeNutritionScanQuota(uid) {
 
     tx.set(
       quotaRef,
-      { tier, scanDate: today, scanCount: count + 1 },
+      { scanDate: today, scanCount: decision.nextCount },
       { merge: true }
     );
     return today;
@@ -1832,6 +1847,11 @@ function createAppStoreServerAPIClient() {
  * appAccountToken -> uid 역방향 인덱스(appAccountTokens)로 소유자를 찾는다.
  * 토큰이 없거나 매핑을 못 찾으면 아무도 갱신하지 않고 로그만 남긴다 —
  * 여기서 uid를 함부로 추측해 잘못된 유저에게 Pro를 부여하면 안 되기 때문이다.
+ *
+ * 저장된 거래보다 먼저 구매된 옛 거래는 쓰지 않는다(shouldApplyTransaction).
+ * 순서가 바뀐 알림이나 다시 확인하러 온 옛 거래가 살아 있는 구독을 끄지 않게
+ * 하려는 것이다. 읽고 쓰기를 한 트랜잭션에서 해 verifyPurchase와 알림이 겹쳐도
+ * 맞는다.
  */
 async function upsertSubscriptionFromTransaction(payload) {
   const token = payload.appAccountToken;
@@ -1853,31 +1873,49 @@ async function upsertSubscriptionFromTransaction(payload) {
   }
   const uid = mappingSnap.data().uid;
 
-  const isRevoked = Boolean(payload.revocationDate);
-  const expiresAt = payload.expiresDate
-    ? admin.firestore.Timestamp.fromMillis(payload.expiresDate)
-    : null;
-  // 유예기간(billing retry)은 일부러 Pro로 안 쳐준다 — 결제가 실제로
-  // 안 된 상태이므로. 필요해지면 이 조건만 바꾸면 된다.
-  const isPro = !isRevoked && !!expiresAt && expiresAt.toMillis() > Date.now();
-
-  await db
-    .collection("subscriptions")
-    .doc(uid)
-    .set(
+  const next = subscriptionFromTransaction(payload, Date.now());
+  const subscriptionRef = db.collection("subscriptions").doc(uid);
+  const applied = await db.runTransaction(async (tx) => {
+    const storedSnap = await tx.get(subscriptionRef);
+    const stored = storedSnap.exists ? storedSnap.data() : null;
+    if (!shouldApplyTransaction(stored, next.purchaseMillis)) return false;
+    tx.set(
+      subscriptionRef,
       {
-        isPro,
-        productId: payload.productId ?? null,
-        originalTransactionId: payload.originalTransactionId ?? null,
-        expiresAt,
+        isPro: next.isPro,
+        productId: next.productId,
+        originalTransactionId: next.originalTransactionId,
+        expiresAt:
+          next.expiresMillis == null
+            ? null
+            : admin.firestore.Timestamp.fromMillis(next.expiresMillis),
+        // 이 문서를 마지막으로 쓴 거래의 구매 시각. 늦게 온 옛 거래를 거르는 기준.
+        purchasedAt:
+          next.purchaseMillis == null
+            ? null
+            : admin.firestore.Timestamp.fromMillis(next.purchaseMillis),
         store: "appstore",
-        environment: payload.environment ?? null,
+        environment: next.environment,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       },
       { merge: true }
     );
+    return true;
+  });
 
-  console.log("구독 상태 갱신", { uid, isPro, productId: payload.productId });
+  if (applied) {
+    console.log("구독 상태 갱신", {
+      uid,
+      isPro: next.isPro,
+      productId: next.productId,
+    });
+  } else {
+    console.log("저장된 거래보다 먼저 구매된 거래라 건너뜀", {
+      uid,
+      transactionId: payload.transactionId,
+      productId: next.productId,
+    });
+  }
   return uid;
 }
 
@@ -1947,7 +1985,12 @@ exports.verifyPurchase = functions
         .collection("subscriptions")
         .doc(uid)
         .get();
-      return { ok: true, isPro: subSnap.data()?.isPro ?? false };
+      // 앱은 이 값으로 구독이 켜졌는지 안다. 횟수 제한·앱 화면과 같은 기준
+      // (isPro와 만료일)으로 답한다.
+      return {
+        ok: true,
+        isPro: isSubscriptionActive(subSnap.data(), Date.now()),
+      };
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
       console.error("구매 검증 실패:", error?.message ?? error);

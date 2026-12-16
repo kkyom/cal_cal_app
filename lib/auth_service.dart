@@ -11,7 +11,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'analytics_service.dart';
 import 'firestore_service.dart';
 import 'push_notification_service.dart';
-// import 'subscription_service.dart'; // 결제 비활성화
+import 'subscription_service.dart';
 
 /// 게스트(익명) 계정을 소셜 계정에 연결하려 했으나, 이미 그 소셜 계정으로
 /// 가입한 이력이 있어 연결할 수 없을 때 던져진다. [credential]로 기존 계정에
@@ -380,7 +380,7 @@ class AuthService {
     debugPrint('로그아웃 시작 (uid: ${uid ?? '없음'}, providers: $providerIds)');
     // Auth가 끊기기 전에 Firestore 리스너를 먼저 해제한다.
     // (안 그러면 snapshots가 permission-denied를 낸다.)
-    // SubscriptionService.stop(); // 결제 비활성화
+    SubscriptionService.instance.stop();
     await FirestoreService.dispose();
     await _auth.signOut();
     unawaited(AnalyticsService.setUser(null));
@@ -402,7 +402,7 @@ class AuthService {
     debugPrint('회원 탈퇴 시작 (uid: $uid, providers: $providerIds)');
 
     // Auth/문서가 사라지기 전에 리스너를 끊는다.
-    // SubscriptionService.stop(); // 결제 비활성화
+    SubscriptionService.instance.stop();
     await FirestoreService.dispose();
 
     final callable = FirebaseFunctions.instanceFor(
