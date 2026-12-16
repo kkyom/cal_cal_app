@@ -1,4 +1,3 @@
-// import 'subscription_screen.dart'; // 결제 비활성화
 import 'dart:async';
 import 'dart:convert' show jsonDecode;
 
@@ -21,6 +20,7 @@ import 'models.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
+import 'paywall_screen.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
 import 'search_feedback_service.dart';
@@ -437,8 +437,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     final choice = await showPhotoRecordSheet(
       context,
       quota: quota,
-      // 결제 비활성화: 구독 화면(SubscriptionScreen)이 주석 처리돼 있어 "구독하기"를
-      // 두지 않는다. 복구하면 onSubscribe 로 그 화면을 연다.
+      onSubscribe: paywallFromSheet(context),
       onWatchAd: closeSheetForPendingAdCharge,
     );
     if (choice == null || !mounted) return;

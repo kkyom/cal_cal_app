@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'app_info_screen.dart';
@@ -16,8 +17,10 @@ import 'legal_document_screen.dart';
 import 'models.dart';
 import 'nickname_update.dart';
 import 'notification_settings_screen.dart';
+import 'paywall_screen.dart';
 import 'pro_access.dart';
 import 'responsive_content.dart';
+import 'subscription_service.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -262,6 +265,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// 구독 줄. 무료(게스트 포함)는 혜택 요약을 보이고 페이월을 연다. 구독 중이면
+  /// 기간("6개월 구독 중")을 보이고 App Store 구독 관리를 연다. 만료일은 자동
+  /// 갱신 여부를 몰라 적지 않는다.
+  Widget _subscriptionRow() {
+    if (!isProUser()) {
+      return SettingsRow(
+        icon: LucideIcons.crown,
+        title: '먹든말든 구독',
+        subtitle: '사진 무제한 · 리포트 · 꾸미기',
+        onTap: () => openPaywall(context),
+      );
+    }
+    final productId = FirestoreService.loadProProductId();
+    final plan = productId == null
+        ? null
+        : SubscriptionPlan.fromProductId(productId);
+    return SettingsRow(
+      icon: LucideIcons.crown,
+      title: '먹든말든 구독',
+      subtitle: plan == null ? '구독 중' : '${plan.months}개월 구독 중',
+      onTap: _openManageSubscriptions,
+    );
+  }
+
+  /// App Store 구독 관리(해지·기간 바꾸기). 열지 못하면 iPhone 설정 경로를 알린다.
+  Future<void> _openManageSubscriptions() async {
+    final toaster = AppToaster.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(kManageSubscriptionsUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      debugPrint('구독 관리 열기 실패: $e');
+    }
+    if (!opened) {
+      toaster.show('iPhone 설정 > 내 이름 > 구독에서 관리할 수 있어요');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final guest = _isGuest;
@@ -300,6 +344,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+              // 구독 줄(Figma 33절 나·다). 구독을 열 수 없는 기기(Android)는 없다.
+              if (paywallAvailable()) ...[
+                const SizedBox(height: AppSpacing.sm),
+                ValueListenableBuilder<bool>(
+                  valueListenable: debugProOverride,
+                  builder: (context, _, _) => SettingsGroup(
+                    children: [_subscriptionRow()],
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               SettingsGroup(
                 children: [

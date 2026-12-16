@@ -998,15 +998,18 @@ class FirestoreService {
 
   /// 테스트에서 로그인 없이 사용자 문서를 채운다(목표가 있는 대시보드 등).
   /// 식사 캐시와 `data` 문서(마이 식단·도감 장부)도 비운다. 마이 식단은
-  /// [myDietDoc]으로 채울 수 있다(예전 모양 문서 읽기 등). 서버에는 아무것도
-  /// 쓰지 않는다.
+  /// [myDietDoc]으로 채울 수 있다(예전 모양 문서 읽기 등). 구독 문서
+  /// (`subscriptions/{uid}`)는 [subscriptionDoc]으로 바꿔 끼운다. 서버에는
+  /// 아무것도 쓰지 않는다.
   @visibleForTesting
   static void debugReset({
     Map<String, dynamic> userDoc = const {},
     Map<String, dynamic> myDietDoc = const {},
+    Map<String, dynamic> subscriptionDoc = const {},
   }) {
     _userDoc = {...userDoc};
     _myDietDoc = {...myDietDoc};
+    _subscriptionDoc = {...subscriptionDoc};
     _flameDexDoc = null;
     _mealsCache.clear();
     _goalKcalCache.clear();
@@ -1427,6 +1430,10 @@ class FirestoreService {
   }
 
   static bool loadIsPro() => _subscriptionDoc['isPro'] as bool? ?? false;
+
+  /// 구독 문서의 상품 ID(`com.kyom.calCalApp.pro_6months` 등). 설정의 구독 줄이
+  /// "6개월 구독 중"처럼 기간을 보이는 데 쓴다. 없으면 null.
+  static String? loadProProductId() => _subscriptionDoc['productId'] as String?;
 
   static DateTime? loadProExpiresAt() {
     final ts = _subscriptionDoc['expiresAt'];

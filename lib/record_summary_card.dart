@@ -63,6 +63,11 @@ String recordSummaryEmptyCopy(DateTime month, DateTime today) {
 /// ([recordSummaryEmptyCopy])만 둔다. 본문은 보이지 않게 자리만 잡아 두므로, 글자
 /// 배율이 달라도 기록 있는 달과 카드 높이가 같다(달을 넘겨도 카드 아래 도감 줄이
 /// 카드 때문에 움직이지 않는다).
+///
+/// [locked]면 무료 사용자에게 보이는 잠긴 카드다(Figma 33절 라): 꺾쇠 자리에
+/// '구독 전용' 꼬리표, 숫자 자리에 회색 막대를 두고 값은 그리지도 읽히지도 않는다.
+/// 말풍선은 [recordSummaryBubbleCopy], 빈 달은 구독자 빈 카드와 같은 문구다. 빈
+/// 달이어도 카드 어디를 누르든 [onTap](구독 화면)이 불린다.
 class RecordSummaryCard extends StatelessWidget {
   const RecordSummaryCard({
     super.key,
@@ -71,6 +76,7 @@ class RecordSummaryCard extends StatelessWidget {
     required this.today,
     this.bubbleCopy,
     this.onTap,
+    this.locked = false,
   });
 
   final MonthRecordSummary summary;
@@ -85,15 +91,19 @@ class RecordSummaryCard extends StatelessWidget {
   /// [recordSummaryBubbleReserve]에 든 문구여야 카드 높이가 그대로다.
   final String? bubbleCopy;
 
-  /// 리포트 화면을 연다. null 이면 누를 수 없고 꺾쇠도 없다.
+  /// 리포트 화면을 연다. null 이면 누를 수 없고 꺾쇠도 없다. [locked]면 구독
+  /// 화면을 연다.
   final VoidCallback? onTap;
+
+  /// 구독 전에 보이는 잠긴 카드인지.
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
     final month = summary.month;
     final average = this.average;
     final empty = summary.isEmpty || average == null;
-    final onTap = empty ? null : this.onTap;
+    final onTap = empty && !locked ? null : this.onTap;
     final Widget body;
     if (empty) {
       final emptyCopy = recordSummaryEmptyCopy(month, today);
@@ -124,6 +134,14 @@ class RecordSummaryCard extends StatelessWidget {
             ),
           ),
         ],
+      );
+    } else if (locked) {
+      // 값은 넘기지 않는다(막대만 그린다).
+      body = _SummaryBody(
+        copy: recordSummaryBubbleCopy(summary, today),
+        recordedDays: 31,
+        averageKcal: 9999,
+        locked: true,
       );
     } else {
       body = _SummaryBody(
@@ -158,7 +176,9 @@ class RecordSummaryCard extends StatelessWidget {
                   ),
                 ),
                 // 꺾쇠(24)는 머리줄 최소 높이(24)를 넘지 않아 카드 높이가 그대로다.
-                if (onTap != null)
+                if (locked)
+                  const _LockedTag()
+                else if (onTap != null)
                   const Icon(
                     LucideIcons.chevronRight,
                     size: AppSizes.iconNav,
@@ -185,17 +205,60 @@ class RecordSummaryCard extends StatelessWidget {
   }
 }
 
-/// 불꽃이 줄 + 숫자 줄.
+/// 잠긴 카드 머리줄 오른쪽의 '구독 전용' 꼬리표(자물쇠 + 글자). 따로 노드를
+/// 둬야 말풍선 글자와 합쳐져 읽히지 않는다.
+class _LockedTag extends StatelessWidget {
+  const _LockedTag();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs / 2,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.brandPrimaryTint,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              LucideIcons.lock,
+              size: AppSizes.iconXs,
+              color: AppColors.brandPrimary,
+            ),
+            const SizedBox(width: AppSpacing.xxs),
+            Text(
+              '구독 전용',
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.brandPrimary,
+                fontWeight: AppFontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 불꽃이 줄 + 숫자 줄. [locked]면 숫자 대신 회색 막대를 두고 라벨만 읽힌다.
 class _SummaryBody extends StatelessWidget {
   const _SummaryBody({
     required this.copy,
     required this.recordedDays,
     required this.averageKcal,
+    this.locked = false,
   });
 
   final String copy;
   final int recordedDays;
   final double averageKcal;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -234,13 +297,13 @@ class _SummaryBody extends StatelessWidget {
             TableRow(
               children: [
                 Semantics(
-                  label: '기록한 날 $recordedDays일',
+                  label: locked ? '기록한 날' : '기록한 날 $recordedDays일',
                   excludeSemantics: true,
                   child: Text(keepAll('기록한 날'), style: label),
                 ),
                 const SizedBox.shrink(),
                 Semantics(
-                  label: '기록한 날 평균 $kcal 킬로칼로리',
+                  label: locked ? '기록한 날 평균' : '기록한 날 평균 $kcal 킬로칼로리',
                   excludeSemantics: true,
                   child: Text(keepAll('기록한 날 평균'), style: label),
                 ),
@@ -251,19 +314,52 @@ class _SummaryBody extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                   child: ExcludeSemantics(
-                    child: _StatValue(number: '$recordedDays', unit: '일'),
+                    child: locked
+                        ? const _LockedValue()
+                        : _StatValue(number: '$recordedDays', unit: '일'),
                   ),
                 ),
                 const SizedBox.shrink(),
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                   child: ExcludeSemantics(
-                    child: _StatValue(number: withThousands(kcal), unit: ' kcal'),
+                    child: locked
+                        ? const _LockedValue()
+                        : _StatValue(number: withThousands(kcal), unit: ' kcal'),
                   ),
                 ),
               ],
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 잠긴 카드의 값 자리. 값 한 줄과 같은 높이에 회색 막대만 둔다.
+class _LockedValue extends StatelessWidget {
+  const _LockedValue();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        const Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Text('0', style: _StatValue._number),
+        ),
+        Container(
+          width: AppSizes.summaryLockedBarWidth,
+          height: AppSizes.skeletonTitleHeight,
+          decoration: BoxDecoration(
+            color: AppColors.skeletonFill,
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+          ),
         ),
       ],
     );

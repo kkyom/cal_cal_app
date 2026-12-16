@@ -10,6 +10,8 @@ import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/my_diet_screen.dart';
+import 'package:cal_cal_app/paywall_screen.dart';
+import 'package:cal_cal_app/record_share_sheet.dart';
 import 'package:cal_cal_app/record_summary_card.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -420,6 +422,61 @@ void main() {
           tester.getRect(find.byType(FlameDexRow)).top,
           moreOrLessEquals(calendarCardBottom(tester) + AppSpacing.sm),
         );
+      });
+
+      testWidgets('구독을 열 수 있는 기기의 무료 사용자에게는 잠긴 카드가 있고 누르면 구독 화면을 연다',
+          (tester) async {
+        debugPaywallAvailableOverride = true;
+        addTearDown(() => debugPaywallAvailableOverride = null);
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(screen(selected, isPro: false));
+        expect(tester.takeException(), isNull);
+
+        final card = find.byType(RecordSummaryCard);
+        expect(card, findsOneWidget);
+        expect(tester.widget<RecordSummaryCard>(card).locked, isTrue);
+        expect(find.text('구독 전용'), findsOneWidget);
+        // 숫자는 그리지 않는다.
+        expect(find.text('3일'), findsNothing);
+        expect(find.text('1,500 kcal'), findsNothing);
+        // 구독자 카드와 같은 자리다.
+        expect(
+          tester.getRect(card).top,
+          moreOrLessEquals(calendarCardBottom(tester) + AppSpacing.sm),
+        );
+
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsOneWidget);
+      });
+
+      testWidgets('"공유하기": 무료 사용자에게는 잠긴 칸과 안내가 있고, 누르면 시트 위로 구독 화면을 연다',
+          (tester) async {
+        debugPaywallAvailableOverride = true;
+        addTearDown(() => debugPaywallAvailableOverride = null);
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        Finder unlockLink() => find.byWidgetPredicate(
+              (w) => w is Text && w.semanticsLabel == recordShareUnlockCopy,
+            );
+        await tester.pumpWidget(screen(selected, isPro: false));
+        await tester.tap(find.widgetWithText(TextButton, '공유하기'));
+        await tester.pumpAndSettle();
+        expect(unlockLink(), findsOneWidget);
+
+        await tester.tap(unlockLink());
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsOneWidget);
+
+        // 구독하지 않고 닫으면 시트가 그대로 남는다.
+        await tester.tap(find.byTooltip('닫기'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsNothing);
+        expect(find.text('이미지 공유하기'), findsOneWidget);
+        expect(unlockLink(), findsOneWidget);
       });
 
       testWidgets('"공유하기": 구독자에게만 도감에서 모은 불꽃이로 꾸미기 칸이 함께 뜬다',

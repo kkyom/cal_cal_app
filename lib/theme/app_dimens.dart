@@ -258,6 +258,25 @@ abstract final class AppSizes {
   static const double summaryHeaderMinHeight = 24;
   static const double summaryMascotHeight = 40;
 
+  /// 달 요약 카드의 잠긴 모양(무료 사용자, Figma 33절 라 425:352): 숫자 자리를
+  /// 가리는 회색 막대 폭. 높이는 [skeletonTitleHeight]. Figma 변수 없음.
+  static const double summaryLockedBarWidth = 72;
+
+  /// 구독 화면(페이월, Figma 32절 2차 안): 머리 블록의 카메라 든 불꽃이 높이
+  /// (위젯 그림 24-1d의 1.15배), 혜택 아이콘 타일과 그림, 고른 상품 카드 테두리,
+  /// 혜택 카드가 머리 블록 밤색에 겹쳐 올라가는 높이. Figma 변수 없음.
+  static const double paywallMascotHeight = 138;
+  static const double paywallBenefitTile = 48;
+  static const double paywallBenefitIcon = 32;
+  static const double paywallPlanBorderSelected = 2.5;
+  static const double paywallHeroOverlap = 20;
+
+  /// 상품 카드의 라디오 지름과 고르지 않은 라디오 테두리 두께, 가격을 불러오는 중
+  /// 가격 자리 회색 막대 폭.
+  static const double paywallRadio = 22;
+  static const double paywallRadioBorder = 2;
+  static const double paywallPriceSkeletonWidth = 76;
+
   /// 불꽃이 리포트 화면(구독 전용): 한마디 카드의 말풍선 옆 불꽃이 높이와, 막대를
   /// 조각으로 나눌 때 조각 사이 틈. Figma 18절. Figma 변수 없음.
   static const double reportMascotHeight = 56;
