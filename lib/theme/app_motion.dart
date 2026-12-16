@@ -28,6 +28,43 @@ abstract final class AppMotion {
   /// 줄며 사라진다(`lib/widgets/app_tab_bar.dart`). Figma 변수 없음.
   static const double recordButtonHiddenScale = 0.8;
 
+  // --- 하단 메뉴바 선택 알약(`lib/widgets/app_tab_bar.dart`) ---
+  // 알약은 시간표가 아니라 스프링으로 움직인다. 끄는 동안 목표(손가락 자리)가
+  // 계속 바뀌어도 그때의 빠르기를 이어받아 끊기지 않는다. 빠르기는 칸/초다.
+
+  /// 알약이 다른 칸으로 옮겨 가는 스프링. SwiftUI
+  /// `spring(duration: 0.4, bounce: 0.25)` 와 같다: 한 칸 옮기면 약 0.5초에
+  /// 멈추고, 끝에서 칸 폭의 3%쯤 넘쳤다 돌아온다. Figma 변수 없음.
+  static final SpringDescription tabIndicatorSpring =
+      SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 400),
+    bounce: 0.25,
+  );
+
+  /// 알약이 늘어나는 정도(0~1)가 빠르기에 따라 차는 눈금: 1 − e^(−빠르기/이 값).
+  /// 한 칸 옮길 때 가장 빠른 순간이 약 7칸/초(정도 0.6), 세 칸이면 약 21칸/초
+  /// (0.9)다. Figma 변수 없음.
+  static const double tabStretchSpeed = 8;
+
+  /// 정도가 1일 때 알약이 가로로 늘어나는 몫(칸 폭 대비)과 세로로 얇아지는 몫.
+  /// Figma 변수 없음.
+  static const double tabStretch = 0.35;
+  static const double tabSquash = 0.1;
+
+  /// 길게 누르거나 옆으로 끌 때 알약이 바 테두리까지 부풀어 오르는 시간. 놓으면
+  /// 같은 시간에 가라앉는다. Figma 변수 없음.
+  static const Duration tabLift = Duration(milliseconds: 180);
+
+  /// 부푼 알약 밑 칸의 아이콘·글자가 커지는 배율. Figma 변수 없음.
+  static const double tabMagnify = 1.12;
+
+  /// 바를 누르는 동안 바 전체가 커지는 배율(누른 칸에는 아무 표시도 없다. Meta
+  /// Muse 앱 참고, 2026-12-16 사용자 결정). 손가락이 닿으면 [tabPressIn] 동안
+  /// 커지고, 뗄 때까지 그대로 있다가 [tabPressRelease] 동안 돌아온다. Figma 변수 없음.
+  static const double tabPressScale = 1.04;
+  static const Duration tabPressIn = Duration(milliseconds: 100);
+  static const Duration tabPressRelease = Duration(milliseconds: 150);
+
   // --- 사진 인식 분석 중(`lib/scan_source_widgets.dart` `ScanAnalyzingFlame`) ---
   // 분석 중 화면이 보인 순간(0)부터 잰다. 흔들기는 앱에서 하나뿐인 끝나지 않는
   // 움직임이다(2026-12-16 사용자 결정). 분석이 끝나 화면이 바뀌면 함께 멈춘다.
