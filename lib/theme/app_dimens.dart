@@ -145,6 +145,23 @@ abstract final class AppSizes {
   /// 폭이 정수로 떨어진다.
   static const double launchMascotHeight = 180;
 
+  // --- 강제 업데이트 화면 (Figma 27절 '불꽃이 가' 383:67) ---
+
+  /// 맨 위 그림(폰 아이콘 + 둘레 불꽃이 셋)의 자리. 아래끝이 바닥선이라 폰
+  /// 그림과 불꽃이(졸린 불꽃이는 방석)의 아래끝이 여기에 닿는다. 폭은 가장
+  /// 바깥 졸린 불꽃이의 방석까지 좌우를 같게 잡았다(폰이 화면 가운데에 남는다).
+  static const double forceUpdateArtWidth = 218;
+  static const double forceUpdateArtHeight = 72;
+
+  /// 가운데 폰 아이콘(Material `system_update_rounded`) 크기.
+  static const double forceUpdateIcon = 64;
+
+  /// 불꽃이 셋의 상자 높이. 크기 고정 그림이라 몸통은 상자의 0.72배다:
+  /// 자라는 60(몸통 43), 졸린 42(몸통 30), 완성한 56(몸통 40).
+  static const double forceUpdateFlameGrowing = 60;
+  static const double forceUpdateFlameSleepy = 42;
+  static const double forceUpdateFlameReached = 56;
+
   /// 바텀시트 맨 위 손잡이 막대(폭×높이). 색은 `AppColors.borderChip`.
   static const double sheetHandleWidth = 36;
   static const double sheetHandleHeight = 4;

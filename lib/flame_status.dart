@@ -76,7 +76,7 @@ const Map<FlameState, List<String>> flameBubbleCopies = {
     '헐',
     '진짜 더 먹을 거야?',
     '여기까지 먹었다고?',
-    '넘친 기Rock도 Rock이다',
+    '넘친 기록도 록이다',
     '배부른 불꽃도 불꽃이다',
     '어? 벌써 다 찼는데?',
     '깜짝이야, 벌써 넘었어?',
@@ -102,19 +102,20 @@ String flameBubbleCopyFor(FlameState state, int priorRunLength) {
   return copies[priorRunLength % copies.length];
 }
 
-/// 홈으로 돌아올 때마다 말풍선 문구를 같은 상태의 다음 후보로 넘긴다.
+/// 다른 탭에서 홈 탭으로 돌아올 때마다 말풍선 문구를 같은 상태의 다음 후보로
+/// 넘긴다.
 ///
 /// - 앱을 켠 뒤 어떤 날을 처음 보면 [flameBubbleCopyFor]처럼 며칠째인지로 고른다.
 /// - [markReturned] 뒤 첫 [copyFor]에서 그때 보고 있는 날만 한 칸 넘어간다.
 ///   끝까지 가면 처음으로 돌아간다. 후보가 둘 이상이라 연달아 같은 문구는 없다.
 /// - 그날의 상태가 바뀌었으면(첫 끼 기록 등) 새 상태의 후보 1부터다.
-/// - 그 밖의 다시 그리기, 날짜 바꾸기로는 바뀌지 않는다. 날마다 마지막 문구를
-///   기억해, 다른 날을 보고 돌아와도 같은 문구다.
+/// - 그 밖의 다시 그리기, 날짜 바꾸기, 홈에서 연 화면·시트 닫기로는 바뀌지
+///   않는다. 날마다 마지막 문구를 기억해, 다른 날을 보고 돌아와도 같은 문구다.
 class FlameBubbleRotation {
   final Map<DateTime, ({FlameState state, int index})> _byDay = {};
   bool _returned = false;
 
-  /// 홈이 가려졌다가 다시 보였다.
+  /// 다른 탭에 갔다가 홈 탭으로 돌아왔다.
   void markReturned() => _returned = true;
 
   /// [priorRunLength]는 그날을 처음 볼 때만 부른다(캐시를 최대 90일 거슬러 본다).
