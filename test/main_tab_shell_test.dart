@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:cal_cal_app/calorie_dashboard.dart';
+import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/flame_dashboard.dart';
+import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/home_widget_service.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
@@ -1109,7 +1111,8 @@ void main() {
         tester.view.padding = const FakeViewPadding(top: 20 * 2);
         tester.view.viewPadding = const FakeViewPadding(top: 20 * 2);
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(_app(_shell(_Calls()), textScale: 3.1));
+        final calls = _Calls();
+        await tester.pumpWidget(_app(_shell(calls), textScale: 3.1));
         await tester.tap(_barItem('기록'));
         await tester.pump();
         await tester.tap(find.text('3월 5일 고르기'));
@@ -1125,6 +1128,17 @@ void main() {
           tester.getRect(_menuPill('음식 촬영')).bottom,
           lessThanOrEqualTo(tester.getRect(_recordButton()).top),
         );
+        // 줄어도 누름 영역은 최소 크기 이상이고, 줄어든 자리를 누르면 눌린다.
+        for (final label in ['검색', '앨범에서 선택', '영양성분표 촬영', '음식 촬영']) {
+          expect(
+            tester.getRect(_menuPill(label)).height,
+            greaterThanOrEqualTo(AppSizes.minTouch),
+            reason: label,
+          );
+        }
+        await tester.tap(_menuItem('영양성분표 촬영'));
+        await tester.pumpAndSettle();
+        expect(calls.labelQuotas, hasLength(1));
       });
 
       testWidgets('남은 횟수 조회가 실패하면 그 줄만 숨긴다', (tester) async {
@@ -1741,6 +1755,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('가짜 결과'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('앨범에서 선택 → 음식 사진: 분석 결과의 음식을 고른 식사에 넣는다', (tester) async {
+      _useNarrowView(tester);
+      // 음식 분석 화면은 식사 id 로 돌려준다. id 를 알도록 오늘 식사를 먼저 둔다.
+      final lunch = MealEntry(id: 'test-lunch', name: '점심', isFixed: true);
+      FirestoreService.saveMealsForDate(
+        DateTime.now(),
+        [MealEntry(name: '아침', isFixed: true), lunch],
+        goalKcal: null,
+      );
+      addTearDown(FirestoreService.debugReset);
+      const food = FoodRecord(name: '비빔밥', carb: 80, protein: 15, fat: 12);
+      final opened = fakeScanScreens(
+        result: FoodPhotoLogResult(mealId: lunch.id, foods: const [food]),
+      );
+      await tester.pumpWidget(_app(realShell(fetchScanQuota: () async => _quota)));
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(opened, [(PhotoRecordKind.foodPhoto, ImageSource.gallery)]);
+
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pump();
+      expect(find.text('점심에 기록했어요'), findsOneWidget);
+      expect(
+        FirestoreService.loadMealsForDate(DateTime.now())
+            .singleWhere((m) => m.id == lunch.id)
+            .foods
+            .map((f) => f.name),
+        ['비빔밥'],
+      );
     });
 
     testWidgets('앨범에서 선택: 무료 횟수를 다 썼으면 종류 대신 안내만 보이고 앨범을 열지 않는다',

@@ -255,6 +255,24 @@ void main() {
       expect(find.text(keepAll('어떤 사진을 고를지 골라주세요.')), findsNothing);
       expect(find.byType(SheetOption), findsNothing);
     });
+
+    testWidgets('출처를 카메라로 정하면 제목이 출처 이름 "사진 촬영"이다', (tester) async {
+      PhotoRecordChoice? picked;
+      await openSheet(
+        tester,
+        _left,
+        source: ImageSource.camera,
+        onPicked: (c) => picked = c,
+      );
+
+      expect(find.text('사진 촬영'), findsOneWidget);
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(picked, (
+        kind: PhotoRecordKind.foodPhoto,
+        source: ImageSource.camera,
+      ));
+    });
   });
 
   group('시트 선택지', () {
