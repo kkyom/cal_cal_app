@@ -129,6 +129,7 @@ Future<_Host> _open(
   WidgetTester tester,
   _FakePurchases purchases, {
   bool guest = false,
+  bool Function()? isGuest,
   Future<bool> Function(BuildContext context)? login,
   bool settle = true,
 }) async {
@@ -142,13 +143,12 @@ Future<_Host> _open(
           body: Center(
             child: TextButton(
               onPressed: () async {
-                host.result = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) => PaywallScreen(
-                      purchases: purchases,
-                      isGuest: () => guest,
-                      login: login,
-                    ),
+                host.result = await openPaywall(
+                  context,
+                  screen: PaywallScreen(
+                    purchases: purchases,
+                    isGuest: isGuest ?? () => guest,
+                    login: login,
                   ),
                 );
                 host.closed = true;
@@ -322,9 +322,9 @@ void main() {
     testWidgets('상품 둘을 받으면 6개월을 고른 채 가격·꼬리표·요약을 보인다', (tester) async {
       await _open(tester, _FakePurchases());
 
-      expect(find.text('사진 인식 무제한'), findsOneWidget);
-      expect(find.text('불꽃이 리포트'), findsOneWidget);
-      expect(find.text('공유 이미지 꾸미기'), findsOneWidget);
+      expect(_label('사진 인식 무제한'), findsOneWidget);
+      expect(_label('불꽃이 리포트'), findsOneWidget);
+      expect(_label('공유 이미지 꾸미기'), findsOneWidget);
       expect(find.text('9,900원'), findsOneWidget);
       expect(find.text('2,400원'), findsOneWidget);
       expect(find.text('월 1,650원'), findsOneWidget);
@@ -334,11 +334,23 @@ void main() {
       expect(_label('6개월마다 9,900원 · 언제든 해지할 수 있어요'), findsOneWidget);
       expect(
         tester.getSemantics(find.bySemanticsLabel(RegExp('^6개월, 9,900원'))),
-        isSemantics(isSelected: true, isButton: true),
+        isSemantics(
+          isChecked: true,
+          hasCheckedState: true,
+          isInMutuallyExclusiveGroup: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
       );
       expect(
         tester.getSemantics(find.bySemanticsLabel(RegExp('^1개월, 2,400원'))),
-        isSemantics(isSelected: false, isButton: true),
+        isSemantics(
+          isChecked: false,
+          hasCheckedState: true,
+          isInMutuallyExclusiveGroup: true,
+          hasTapAction: true,
+        ),
       );
       expect(_cta(tester).onPressed, isNotNull);
       expect(find.text('구독하기'), findsOneWidget);
@@ -354,7 +366,7 @@ void main() {
       expect(_label('매달 2,400원 · 언제든 해지할 수 있어요'), findsOneWidget);
       expect(
         tester.getSemantics(find.bySemanticsLabel(RegExp('^1개월, 2,400원'))),
-        isSemantics(isSelected: true),
+        isSemantics(isChecked: true),
       );
 
       await tester.tap(find.text('구독하기'));
@@ -439,7 +451,7 @@ void main() {
       expect(_cta(tester).style, same(AppButtonStyles.primaryCtaFlame));
     });
 
-    testWidgets('구독하면 true 를 돌려주며 닫고 시작 토스트를 띄운다', (tester) async {
+    testWidgets('구독하면 true 를 돌려주며 닫고, 연 쪽 화면에 시작 토스트를 띄운다', (tester) async {
       final purchases = _FakePurchases()
         ..nextResult = _purchase(PurchaseFlowStatus.success);
       final host = await _open(tester, purchases);
@@ -447,9 +459,9 @@ void main() {
       await tester.tap(find.text('구독하기'));
       await tester.pump();
       await tester.pump();
+      expect(host.result, isTrue);
       expect(_toast('구독을 시작했어요'), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(host.result, isTrue);
       expect(find.byType(PaywallScreen), findsNothing);
     });
 
@@ -463,9 +475,9 @@ void main() {
       await tester.pump();
       expect(purchases.restores, 1);
       expect(purchases.buys, isEmpty);
+      expect(host.result, isTrue);
       expect(_toast('구독을 다시 연결했어요'), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(host.result, isTrue);
     });
 
     testWidgets('결제에 실패하면 화면에 남아 실패 토스트를 띄운다', (tester) async {
@@ -565,25 +577,215 @@ void main() {
       expect(find.byType(PaywallScreen), findsNothing);
     });
 
-    testWidgets('글자를 키운 좁은 화면에서도 넘치지 않는다', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2340);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.6)),
-            child: child!,
-          ),
-          home: PaywallScreen(purchases: _FakePurchases(), isGuest: () => true),
+    testWidgets('처리 중에는 닫기·뒤로 가기로 닫히지 않는다', (tester) async {
+      final gate = Completer<PurchaseFlowState>();
+      final purchases = _FakePurchases()..resultGate = gate;
+      final host = await _open(tester, purchases);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pump();
+      final close = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byTooltip('닫기'),
+          matching: find.byType(IconButton),
         ),
       );
+      expect(close.onPressed, isNull);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      expect(await navigator.maybePop(), isTrue);
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.text('로그인하고 구독하기'), findsOneWidget);
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(host.closed, isFalse);
+
+      gate.complete(_purchase(PurchaseFlowStatus.cancelled));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(host.result, isFalse);
+    });
+
+    testWidgets('처리 중에 약관을 열어 둬도 성공하면 약관과 함께 닫힌다', (tester) async {
+      final gate = Completer<PurchaseFlowState>();
+      final purchases = _FakePurchases()..resultGate = gate;
+      final host = await _open(tester, purchases);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('이용약관'));
+      await tester.tap(find.text('이용약관'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LegalDocumentScreen), findsOneWidget);
+
+      gate.complete(_purchase(PurchaseFlowStatus.success));
+      await tester.pump();
+      await tester.pump();
+      expect(host.result, isTrue);
+      expect(_toast('구독을 시작했어요'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(LegalDocumentScreen), findsNothing);
+      expect(find.byType(PaywallScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('열기 전에 시작된 처리가 끝나도 결과를 받아 닫는다', (tester) async {
+      final purchases = _FakePurchases();
+      purchases.flow.value = const PurchaseFlowState(
+        PurchaseFlowStatus.processing,
+        action: PurchaseFlowAction.restore,
+      );
+      final host = await _open(tester, purchases);
+      expect(_cta(tester).onPressed, isNull);
+
+      purchases.flow.value = _restore(PurchaseFlowStatus.success);
+      await tester.pump();
+      await tester.pump();
+      expect(host.result, isTrue);
+      expect(_toast('구독을 다시 연결했어요'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
+    });
+
+    testWidgets('게스트가 로그인하면 화면에 남아 버튼이 구독하기로 바뀐다', (tester) async {
+      final purchases = _FakePurchases();
+      var guest = true;
+      await _open(
+        tester,
+        purchases,
+        isGuest: () => guest,
+        login: (_) async {
+          guest = false;
+          return true;
+        },
+      );
+
+      await tester.tap(find.text('로그인하고 구독하기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(find.text('구독하기'), findsOneWidget);
+      expect(_label('6개월마다 9,900원 · 언제든 해지할 수 있어요'), findsOneWidget);
+      expect(purchases.buys, isEmpty);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle();
+      expect(purchases.buys, [SubscriptionPlan.sixMonths]);
+    });
+
+    testWidgets('6개월만 받으면 아껴요 꼬리표 없이 6개월을 고른다', (tester) async {
+      final purchases = _FakePurchases(
+        products: const {SubscriptionPlan.sixMonths: _six},
+      );
+      await _open(tester, purchases);
+
+      expect(find.text('1개월'), findsNothing);
+      expect(find.textContaining('아껴요'), findsNothing);
+      expect(_label('6개월마다 9,900원 · 언제든 해지할 수 있어요'), findsOneWidget);
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle();
+      expect(purchases.buys, [SubscriptionPlan.sixMonths]);
+    });
+
+    for (final (name, result, message) in [
+      (
+        '승인 대기',
+        _purchase(PurchaseFlowStatus.awaitingApproval),
+        '결제 승인을 기다리고 있어요',
+      ),
+      (
+        '다른 계정',
+        _restore(PurchaseFlowStatus.otherAccount),
+        '다른 계정에 연결된 구독이에요. 결제한 계정으로 로그인해주세요',
+      ),
+      (
+        '확인 지연',
+        _purchase(
+          PurchaseFlowStatus.failed,
+          failure: SubscriptionFailure.notConfirmed,
+        ),
+        '결제 확인이 늦어지고 있어요. 앱을 다시 열면 자동으로 반영돼요',
+      ),
+    ]) {
+      testWidgets('$name 결과는 화면에 남아 알린다', (tester) async {
+        final purchases = _FakePurchases()..nextResult = result;
+        final host = await _open(tester, purchases);
+
+        final restore = result.action == PurchaseFlowAction.restore;
+        await tester.tap(find.text(restore ? '구매 복원' : '구독하기'));
+        await tester.pump();
+        await tester.pump();
+        expect(_toast(message), findsOneWidget);
+        expect(find.byType(PaywallScreen), findsOneWidget);
+        expect(host.closed, isFalse);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        for (final guest in [true, false]) {
+          final who = guest ? '게스트' : '로그인';
+          testWidgets('$width폭·글자 $scale배·$who 화면에서도 넘치지 않는다', (tester) async {
+            tester.view.physicalSize = Size(width * 3, 2340);
+            tester.view.devicePixelRatio = 3;
+            addTearDown(tester.view.reset);
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: AppTheme.light(),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+                home: PaywallScreen(
+                  purchases: _FakePurchases(),
+                  isGuest: () => guest,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(find.text(guest ? '로그인하고 구독하기' : '구독하기'), findsOneWidget);
+          });
+        }
+      }
+    }
+
+    testWidgets('글자를 키워 한 줄에 안 들어가면 가격을 상품 이름 아래로 내린다', (tester) async {
+      Future<void> pumpAt(double width, double scale) async {
+        tester.view.physicalSize = Size(width * 3, 2340);
+        tester.view.devicePixelRatio = 3;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: PaywallScreen(
+              purchases: _FakePurchases(),
+              isGuest: () => false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      addTearDown(tester.view.reset);
+      // 테스트 글꼴은 글자마다 1em 네모라 실제보다 넓다. 한 줄 배치는 넓은 폭에서 본다.
+      await pumpAt(440, 1.0);
+      final name = tester.getRect(find.text('6개월'));
+      final price = tester.getRect(find.text('9,900원'));
+      expect(price.left, greaterThan(name.right));
+
+      await pumpAt(320, 2.0);
+      final bigName = tester.getRect(find.text('6개월'));
+      final bigPrice = tester.getRect(find.text('9,900원'));
+      expect(bigPrice.top, greaterThanOrEqualTo(bigName.bottom));
+      expect(bigName.height, lessThan(bigName.width));
     });
   });
 
