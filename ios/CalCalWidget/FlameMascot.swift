@@ -12,6 +12,8 @@ enum FlamePose: String {
   /// 외알 안경으로 지켜본다.
   case watch = "flame_watch"
   case fading = "flame_fading"
+  /// 카메라를 든 자라는 중 몸통. 앱 `FlameMascotProp.camera`와 같은 그림을 어두운 바탕용 색으로
+  /// 바꿨다(흰 몸체·잉크 렌즈, Figma 24-1d).
   case camera = "flame_camera"
   /// 오른쪽 가장자리에서 내다본다(눈이 왼쪽으로 쏠림).
   case peek = "flame_peek"

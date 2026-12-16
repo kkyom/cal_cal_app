@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'app_identity.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
+import 'record_share_style.dart';
+import 'record_share_winter.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -63,9 +65,13 @@ List<(FlameMarkKind, String, int)> _legend(MonthRecordSummary s) => [
 
 /// 기록 탭에서 공유하는 한 달 이미지(Figma 14절 가, 214:3584·214:4194).
 ///
-/// 밤색 바탕 위 흰 달력 카드에 달 이름, 날짜별 불꽃 표시, 기록한 날 수와 종류별
+/// 바탕 위 흰 달력 카드에 달 이름, 날짜별 불꽃 표시, 기록한 날 수와 종류별
 /// 일수, 불꽃이, 앱 이름만 담는다. 칼로리·목표·탄단지·음식 이름은 싣지 않는다.
 /// 기록 없는 날은 지난날과 앞날을 가리지 않고 숫자만 둔다.
+///
+/// 바탕색과 불꽃이는 [style]을 따른다(구독자 꾸미기, Figma 20절 291:902). 기본은
+/// 밤색 + 자라는 중이다. 불꽃이는 크기 고정 그림이라 어느 상태를 골라도 몸통
+/// 자리가 같다.
 ///
 /// 크기는 [RecordShareShape.logicalSize]로 고정이고 기기의 글자 크기 설정을 따르지
 /// 않는다. 화면에서는 줄여서 보이고([FittedBox]), [captureRecordShareImage]가
@@ -75,16 +81,119 @@ class RecordShareImage extends StatelessWidget {
     super.key,
     required this.summary,
     required this.shape,
+    this.style = RecordShareStyle.standard,
+    this.winter = false,
   });
 
   final MonthRecordSummary summary;
   final RecordShareShape shape;
+  final RecordShareStyle style;
+
+  /// 겨울 꾸밈을 켰는지(Remote Config `share_winter_decor`). 켜져 있어도 겨울
+  /// 바탕(초록·버건디)일 때만 그린다: 스토리용은 가랜드·바닥 눈·내리는 눈을 덮고,
+  /// 게시물용은 달력 카드를 줄여 둘레에 전구 줄을 두르고 바닥 눈·내리는 눈을
+  /// 그린다(Figma 20절 마-2·3, 바-1·2).
+  final bool winter;
 
   @override
   Widget build(BuildContext context) {
     final size = shape.logicalSize;
     final story = shape == RecordShareShape.story;
+    final winterColors = winter ? style.palette.winter : null;
     final contentWidth = size.width - AppSpacing.xl * 2;
+    final card = _CalendarCard(
+      summary: summary,
+      compact: !story,
+      flame: style.flame,
+    );
+    // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지 붙인다. 한 줄에 색
+    // 하나, 이름만 굵게 둬 로고처럼 읽힌다.
+    final appNameLine = Text.rich(
+      TextSpan(
+        style: AppTextStyles.small.copyWith(color: style.palette.appName),
+        children: const [
+          TextSpan(
+            text: appName,
+            style: TextStyle(fontWeight: AppFontWeight.bold),
+          ),
+          TextSpan(text: ' $appTagline'),
+        ],
+      ),
+      maxLines: 1,
+    );
+
+    final Widget body;
+    if (!story && winterColors != null) {
+      // 겨울 게시물용: 카드를 86%로 줄이고 둘레 전구 줄 바깥에 앱 이름을 둔다.
+      // 이 묶음은 위 28·아래 37(바닥 눈 자리)을 뺀 자리 가운데에 오고, 넘치는
+      // 6주 달은 통째로 조금 줄인다(AppSizes.shareWinterCardTop 설명).
+      const scale = AppSizes.shareWinterCardScale;
+      body = Padding(
+        padding: const EdgeInsets.only(
+          top: AppSizes.shareWinterCardTop,
+          bottom: AppSizes.shareWinterContentBottom,
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: contentWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CustomPaint(
+                    painter: const RecordShareBulbStringPainter(
+                      radius: AppRadius.xl * scale,
+                    ),
+                    child: SizedBox(
+                      width: contentWidth * scale,
+                      child: FittedBox(
+                        child: SizedBox(width: contentWidth, child: card),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.shareWinterNameGap),
+                  appNameLine,
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      body = Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: story ? AppSizes.shareStorySafeInset : AppSpacing.sm,
+        ),
+        child: Center(
+          // 6주짜리 달이나 줄이 높은 글꼴에서도 넘치지 않게, 자리보다 크면
+          // 통째로 줄인다.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: contentWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (story) ...[
+                    _MascotLine(
+                      copy: recordShareBubbleCopy(summary),
+                      style: style,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  card,
+                  SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
+                  appNameLine,
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return MediaQuery(
       // 나가는 이미지는 어느 기기에서 만들어도 같아야 한다.
       data: MediaQuery.of(
@@ -94,53 +203,16 @@ class RecordShareImage extends StatelessWidget {
         child: SizedBox.fromSize(
           size: size,
           child: ColoredBox(
-            color: AppColors.flameNight,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: story ? AppSizes.shareStorySafeInset : AppSpacing.sm,
-              ),
-              child: Center(
-                // 6주짜리 달이나 줄이 높은 글꼴에서도 넘치지 않게, 자리보다 크면
-                // 통째로 줄인다.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: contentWidth,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (story) ...[
-                          _MascotLine(copy: recordShareBubbleCopy(summary)),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        _CalendarCard(summary: summary, compact: !story),
-                        SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
-                        // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지
-                        // 붙인다. 한 줄에 색 하나, 이름만 굵게 둬 로고처럼 읽힌다.
-                        Text.rich(
-                          TextSpan(
-                            style: AppTextStyles.small.copyWith(
-                              color: AppColors.textOnDarkMuted,
-                            ),
-                            children: const [
-                              TextSpan(
-                                text: appName,
-                                style: TextStyle(
-                                  fontWeight: AppFontWeight.bold,
-                                ),
-                              ),
-                              TextSpan(text: ' $appTagline'),
-                            ],
-                          ),
-                          maxLines: 1,
-                        ),
-                      ],
-                    ),
+            color: style.palette.background,
+            child: winterColors == null
+                ? body
+                // Figma 에서도 꾸밈이 내용 위 층이다(서로 겹치지 않는 자리).
+                : CustomPaint(
+                    foregroundPainter: story
+                        ? RecordShareWinterStoryPainter(winterColors)
+                        : RecordShareWinterPostPainter(winterColors),
+                    child: body,
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),
@@ -150,43 +222,71 @@ class RecordShareImage extends StatelessWidget {
 
 /// `growing` 불꽃이 그림 상자(136×120) 안에서 몸통이 그려지는 범위(상자 높이에
 /// 대한 비율). 상자 위·아래·오른쪽은 투명한 여백이라, 상자끼리 맞추면 몸통은 글자나
-/// 말풍선과 어긋나 보인다. 4배로 그려 불투명한 픽셀로 잰 값이다.
+/// 말풍선과 어긋나 보인다. 4배로 그려 불투명한 픽셀로 잰 값이다. 공유 이미지는
+/// 크기 고정 그림이라 어느 상태든 몸통이 이 자리다(기록 전만 방석 위라 9 높다).
 const double _flameBodyTop = 29.75 / 120;
 const double _flameBodyBottom = 116 / 120;
-const double _flameBodyRightMargin = 31.25 / 120;
+
+/// 크기 고정 그림에서 말풍선 꼬리가 걸치는 높이(상자 y 73~97, 몸통 아래쪽)에 있는
+/// 그림의 오른쪽 끝(상자 높이에 대한 비율, 위젯 좌표. 4배로 그려 잰 값). 몸통
+/// 오른쪽(104.75)이 기본이고, 기록 전은 방석 윗모서리(110.75), 넘음은 기운 몸통
+/// (102), 어제 없음은 달력(140.25)이다. Zzz·깃발은 꼬리보다 높이 있어 보지 않는다.
+double _flameSideRight(FlameState state) => switch (state) {
+  FlameState.beforeRecord => 110.75 / 120,
+  FlameState.over => 102 / 120,
+  FlameState.missedYesterday => 140.25 / 120,
+  FlameState.started ||
+  FlameState.growing ||
+  FlameState.reached => 104.75 / 120,
+};
 
 /// 스토리용: 카드 위에 선 불꽃이와 그 옆 말풍선.
 ///
 /// 말풍선 아래끝을 불꽃이 몸통 아래끝에 맞추고, 꼬리 끝은 몸통 오른쪽에서
-/// [AppSpacing.xxs] 떨어뜨린다. 불꽃이 크기([AppSizes.shareMascotHeight])는 이
-/// 맞춤에서 말풍선 가운데(꼬리)가 불꽃이 눈높이에 오도록 골랐다.
+/// [AppSpacing.xxs] 떨어뜨린다(꼬리 높이에 소품이 있으면 그 오른쪽에서).
+/// 불꽃이 크기([AppSizes.shareMascotHeight])는 이 맞춤에서 말풍선 가운데(꼬리)가
+/// 불꽃이 눈높이에 오도록 골랐다.
 class _MascotLine extends StatelessWidget {
-  const _MascotLine({required this.copy});
+  const _MascotLine({required this.copy, required this.style});
 
   final String copy;
+  final RecordShareStyle style;
 
   static const double _height = AppSizes.shareMascotHeight;
 
   @override
   Widget build(BuildContext context) {
+    final palette = style.palette;
+    // 그림 상자 오른쪽 끝에서 꼬리 높이 그림의 오른쪽 끝까지(달력은 상자 밖이라
+    // 음수다).
+    final rightMargin = FlameMascot.aspectRatio - _flameSideRight(style.flame);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const FlameMascot(state: FlameState.growing, height: _height),
+          FlameMascot(
+            state: style.flame,
+            height: _height,
+            fixedBodySize: true,
+            onLightSurface: palette.isLight,
+          ),
           // 자리는 그대로 두고 그림만 옮겨 줄 높이가 변하지 않는다.
           // 가로: 상자 오른쪽 여백만큼 당기고 꼬리(몸통에 1 겹쳐 그린다)와 간격만큼
           // 되민다. 세로: 상자 아래 여백만큼 올려 몸통 아래끝에 맞춘다.
           Flexible(
             child: Transform.translate(
-              offset: const Offset(
-                -_height * _flameBodyRightMargin +
+              offset: Offset(
+                -_height * rightMargin +
                     (AppSizes.bubbleTailHeight - 1) +
                     AppSpacing.xxs,
                 -_height * (1 - _flameBodyBottom),
               ),
-              child: _SideBubble(text: copy),
+              child: _SideBubble(
+                text: copy,
+                color: palette.bubble,
+                textColor: palette.onBubble,
+              ),
             ),
           ),
         ],
@@ -195,17 +295,23 @@ class _MascotLine extends StatelessWidget {
   }
 }
 
-/// 왼쪽의 불꽃이를 가리키는 말풍선. 대시보드 카드의 `FlameBubble`과 같은 면·글자
-/// 이고 꼬리만 왼쪽이다.
+/// 왼쪽의 불꽃이를 가리키는 말풍선. 대시보드 카드의 `FlameBubble`과 같은 모양·
+/// 글자이고 꼬리만 왼쪽이다. 색은 바탕을 따른다([RecordSharePalette.bubble]).
 class _SideBubble extends StatelessWidget {
-  const _SideBubble({required this.text});
+  const _SideBubble({
+    required this.text,
+    required this.color,
+    required this.textColor,
+  });
 
   final String text;
+  final Color color;
+  final Color textColor;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: const _SideBubblePainter(),
+      painter: _SideBubblePainter(color),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: 14,
@@ -216,7 +322,7 @@ class _SideBubble extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.small.copyWith(
-            color: AppColors.textOnDark,
+            color: textColor,
             fontWeight: AppFontWeight.semibold,
           ),
         ),
@@ -226,7 +332,9 @@ class _SideBubble extends StatelessWidget {
 }
 
 class _SideBubblePainter extends CustomPainter {
-  const _SideBubblePainter();
+  const _SideBubblePainter(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -247,23 +355,31 @@ class _SideBubblePainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       Path.combine(PathOperation.union, body, tail),
-      Paint()..color = AppColors.navyRaised,
+      Paint()..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_SideBubblePainter oldDelegate) => false;
+  bool shouldRepaint(_SideBubblePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 글자를 앱 안 달력보다
 /// 한 단계씩 굵게 쓴다(보통 → semibold, bold → heavy).
 class _CalendarCard extends StatelessWidget {
-  const _CalendarCard({required this.summary, required this.compact});
+  const _CalendarCard({
+    required this.summary,
+    required this.compact,
+    required this.flame,
+  });
 
   final MonthRecordSummary summary;
 
   /// 게시물용: 높이가 모자라 불꽃이가 카드 머리로 들어오고 말풍선이 빠진다.
   final bool compact;
+
+  /// 게시물용 카드 머리의 불꽃이. 흰 카드 위라 소품을 늘 잉크로 그린다.
+  final FlameState flame;
 
   static const _weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -315,9 +431,11 @@ class _CalendarCard extends StatelessWidget {
                           -AppSizes.shareMascotHeightCompact *
                               ((_flameBodyTop + _flameBodyBottom) / 2 - 0.5),
                         ),
-                        child: const FlameMascot(
-                          state: FlameState.growing,
+                        child: FlameMascot(
+                          state: flame,
                           height: AppSizes.shareMascotHeightCompact,
+                          fixedBodySize: true,
+                          onLightSurface: true,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),

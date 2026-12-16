@@ -1,7 +1,7 @@
 import 'package:flutter/animation.dart';
 
 /// 움직임 토큰. 화면 코드에 시간·곡선 숫자를 쓰지 않고 이 값을 쓴다. 끝나지
-/// 않는 애니메이션은 두지 않는다. 연출마다 구역을 나누고, 구역 주석에 어느
+/// 않는 애니메이션은 두지 않는다(예외: 사진 인식 분석 중 흔들기). 연출마다 구역을 나누고, 구역 주석에 어느
 /// 파일의 연출인지와 시간을 어디서부터 재는지 적는다.
 abstract final class AppMotion {
   // --- 불꽃이 안내(`lib/widgets/home_guide.dart`) ---
@@ -22,6 +22,32 @@ abstract final class AppMotion {
 
   /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
   static const double recordMenuRise = 12;
+
+  /// 기록 버튼(+)이 숨는 탭(설정)을 오갈 때 버튼이 사라지고 나타나는 크기.
+  /// 이 크기와 투명 사이에서 [recordMenu] 동안 커지며 나타나고, 거꾸로
+  /// 줄며 사라진다(`lib/widgets/app_tab_bar.dart`). Figma 변수 없음.
+  static const double recordButtonHiddenScale = 0.8;
+
+  // --- 사진 인식 분석 중(`lib/scan_source_widgets.dart` `ScanAnalyzingFlame`) ---
+  // 분석 중 화면이 보인 순간(0)부터 잰다. 흔들기는 앱에서 하나뿐인 끝나지 않는
+  // 움직임이다(2026-12-16 사용자 결정). 분석이 끝나 화면이 바뀌면 함께 멈춘다.
+
+  /// 카메라 불꽃이가 몸통 바닥 가운데를 축으로 왼쪽·오른쪽으로 한 번 왕복하는
+  /// 시간과 가장 기운 각도(도). Figma 24절 342:840.
+  static const Duration scanSway = Duration(milliseconds: 1400);
+  static const double scanSwayDegrees = 7;
+
+  /// 단계 문구가 다음 줄로 넘어가는 간격(2026-12-16 사용자가 기기에서 보고 정함).
+  /// 마지막 줄에 닿는 때: 음식 분석(네 줄)은 5.4초, 영양성분표(세 줄)는 4초.
+  /// 근거: 보조 줄 "보통 5초 정도 걸려요"와 같은 무렵 끝줄에 닿게 했다(2026-12-15
+  /// 서버 기록의 음식 분석 한 번은 2.2~2.8초, 앱에서 사진 올리기·콜드 스타트까지
+  /// 더하면 체감 약 5초). 분석이 빨라지거나 느려지면(Gemini 설정 배포 등) 기기에서
+  /// 다시 재서 이 값과 보조 줄 문구를 함께 맞춘다. Figma 변수 없음.
+  static const Duration scanCopyStepFood = Duration(milliseconds: 1800);
+  static const Duration scanCopyStepLabel = Duration(milliseconds: 2000);
+
+  /// 단계 문구가 바뀔 때 이전 줄이 사라지고 새 줄이 나타나는 시간. Figma 변수 없음.
+  static const Duration scanCopyFade = Duration(milliseconds: 200);
 
   // --- 홈 식사 카드 누름·식사 메뉴·순서 바꾸기(`lib/home_meal_list.dart`) ---
   // 누름은 손가락이 닿은 것으로 정해진 순간(onTapDown)부터 잰다.

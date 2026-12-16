@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
@@ -45,8 +46,18 @@ class AuthService {
 
   static User? get currentUser => _auth.currentUser;
 
+  /// 테스트에서 [isGuest]가 답할 값. null 이면 실제 로그인 상태를 읽는다.
+  @visibleForTesting
+  static bool? debugIsGuest;
+
   /// 현재 세션이 게스트(익명 로그인)인지 여부.
-  static bool get isGuest => _auth.currentUser?.isAnonymous ?? false;
+  static bool get isGuest {
+    final debug = debugIsGuest;
+    if (debug != null) return debug;
+    // Firebase 를 띄우기 전(위젯 테스트)에는 로그인한 사람이 없다.
+    if (Firebase.apps.isEmpty) return false;
+    return _auth.currentUser?.isAnonymous ?? false;
+  }
 
   static bool _signedInFromSheet = false;
 
@@ -160,8 +171,14 @@ class AuthService {
   /// 게스트 계정을 Google 계정에 연결한다(uid 유지 → 기록 보존).
   /// 이미 그 Google 계정으로 가입한 이력이 있으면
   /// [GuestUpgradeConflictException]을 던진다.
-  static Future<UserCredential> linkGuestWithGoogle() async {
+  ///
+  /// [onProviderDone]은 [signInWithGoogle]과 같다: Google 창에서 돌아온 직후,
+  /// 연결을 시작하기 전에 부른다(게스트 전환이 이때부터 로딩 화면을 보인다).
+  static Future<UserCredential> linkGuestWithGoogle({
+    VoidCallback? onProviderDone,
+  }) async {
     final credential = await _obtainGoogleCredential();
+    onProviderDone?.call();
     debugPrint('구글: 게스트 계정 연결');
     final result = await _linkCurrentUser(credential);
     unawaited(AnalyticsService.logGuestLinked(method: 'google'));
@@ -243,8 +260,13 @@ class AuthService {
   /// 게스트 계정을 Apple 계정에 연결한다(uid 유지 → 기록 보존).
   /// 이미 그 Apple 계정으로 가입한 이력이 있으면
   /// [GuestUpgradeConflictException]을 던진다.
-  static Future<UserCredential> linkGuestWithApple() async {
+  ///
+  /// [onProviderDone]은 Apple 창에서 돌아온 직후 부른다([linkGuestWithGoogle]).
+  static Future<UserCredential> linkGuestWithApple({
+    VoidCallback? onProviderDone,
+  }) async {
     final appleCredential = await _getAppleIDCredential();
+    onProviderDone?.call();
     final oauthCredential = _appleOAuthCredential(appleCredential);
     debugPrint('애플: 게스트 계정 연결');
     final result = await _linkCurrentUser(oauthCredential);
@@ -397,6 +419,30 @@ class AuthService {
     }
     await _clearProviderSessions(providerIds, unlinkKakao: isKakao);
     debugPrint('회원 탈퇴 완료');
+  }
+
+  /// 앱을 다시 설치해 키체인에서 되살아난 게스트를 지운다(`guest_reinstall_reset.dart`).
+  /// 서버 기록은 기록 삭제와 같은 `deleteAccount` 함수로 지운다. 다시 설치한 첫
+  /// 실행은 App Attest 첫 증명과 함수 콜드 스타트가 겹쳐 몇 초 걸릴 수 있어
+  /// [timeout]을 넉넉히 둔다. 시간을 넘기면 Dart 쪽 기다림만 끊기고 요청은
+  /// 계속 가는데, 곧바로 로그아웃하면 요청이 인증 없이 거절될 수 있다. 그래도
+  /// 앱 시작을 무한정 붙잡을 수는 없어 로그아웃한다. 실패해(오프라인 등) 남은
+  /// 서버 기록은 미사용 게스트 파기(마지막 이용일부터 90일) 대상이다.
+  static Future<void> discardRestoredGuest({
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    try {
+      await FirebaseFunctions.instanceFor(
+        region: 'asia-northeast3',
+      ).httpsCallable('deleteAccount').call().timeout(timeout);
+    } catch (e) {
+      debugPrint('되살아난 게스트 서버 기록 삭제 실패(로그아웃만 함): $e');
+    }
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      // 서버에서 이미 지워진 계정이면 signOut 이 실패할 수 있다.
+    }
   }
 
   static Future<void> _clearProviderSessions(

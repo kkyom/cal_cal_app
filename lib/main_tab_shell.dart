@@ -117,7 +117,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
 /// - 탭 내용은 처음 열 때 만들고, 그 뒤로는 [IndexedStack]에 남겨 스크롤·입력
 ///   상태를 유지한다.
 /// - 탭 위로 여는 화면(검색·상세·목표 수정 등)은 앱의 루트 Navigator 로 push 해
-///   메뉴바를 덮고, 메뉴바 높이만큼 띄우는 [AppToastScope] 밖에 놓인다.
+///   메뉴바를 덮고, 토스트를 메뉴바 위로 띄우는 [AppToastScope] 밖에 놓인다.
 class MainTabShell extends StatefulWidget {
   const MainTabShell({
     super.key,
@@ -217,6 +217,10 @@ class MainTabShellState extends State<MainTabShell> {
 
   MainTab get currentTab => _tab;
 
+  /// 기록 버튼(+)을 보일지. 설정 탭에서는 기록할 일이 없어 숨긴다. 메뉴바 높이는
+  /// 그대로이고, 설정 탭만 아래 여백에서 버튼 몫을 뺀다([_buildTab]).
+  bool get _showsRecordButton => _tab != MainTab.settings;
+
   @override
   void initState() {
     super.initState();
@@ -267,6 +271,8 @@ class MainTabShellState extends State<MainTabShell> {
     setState(() {
       _tab = tab;
       _opened.add(tab);
+      // 기록 버튼이 숨는 탭으로 가면 펼친 메뉴도 접는다(접을 버튼이 없다).
+      if (!_showsRecordButton) _recordMenuOpen = false;
     });
     // 기록 탭이 그려진 다음에 올린다(탭이 바뀌기 전 화면 위에 뜨지 않게).
     if (tab == MainTab.calendar) {
@@ -296,6 +302,7 @@ class MainTabShellState extends State<MainTabShell> {
 
   /// 기록 버튼(+): 화면을 바꾸지 않고 지금 탭 위에 메뉴를 펼치거나 접는다.
   void _toggleRecordMenu() {
+    if (!_showsRecordButton) return;
     if (_recordMenuOpen) {
       _closeRecordMenu();
       return;
@@ -427,7 +434,11 @@ class MainTabShellState extends State<MainTabShell> {
 
   /// 처음부터 띄운다. 홈이 아직 그려지지 않아 첫 단계(주간 줄)를 짚을 수 없으면
   /// 띄우지 않고, 본 것으로 남기지도 않는다.
+  ///
+  /// 홈 탭에서만 띄운다: 다른 탭에서는 홈이 [IndexedStack] 뒤에 그려지지 않은
+  /// 채 남아 있어 구멍이 빈 자리를 짚고, 설정 탭에서는 기록 버튼도 숨어 있다.
   void _startGuide() {
+    if (_tab != MainTab.home) return;
     if (_guideTargets.weekStrip.currentContext == null) return;
     final first = _guideIndexFrom(0);
     if (first == null) return;
@@ -483,10 +494,18 @@ class MainTabShellState extends State<MainTabShell> {
   }
 
   Widget _buildTab(BuildContext context, MainTab tab) {
-    final child = widget.tabBuilder(context, tab, _scope);
+    Widget child = widget.tabBuilder(context, tab, _scope);
     final scroll = _tabScrolls[tab];
-    if (scroll == null) return child;
-    return PrimaryScrollController(controller: scroll, child: child);
+    if (scroll != null) {
+      child = PrimaryScrollController(controller: scroll, child: child);
+    }
+    if (tab == MainTab.settings) {
+      // 설정 탭에서는 기록 버튼이 숨으므로(그 탭이 보일 때는 늘 숨어 있다) 아래
+      // 여백에서 버튼 몫을 빼 마지막 줄이 바 바로 위까지 내려오게 한다. 메뉴바
+      // 높이를 바꾸지 않고 이 탭만 줄여, 다른 탭의 여백·스크롤은 그대로다.
+      child = _WithoutRecordButtonSpace(child: child);
+    }
+    return child;
   }
 
   void _showDayOnHome(DateTime day) {
@@ -516,9 +535,13 @@ class MainTabShellState extends State<MainTabShell> {
 
   @override
   Widget build(BuildContext context) {
-    final barHeight = AppTabBar.heightFor(
+    // 탭 안의 토스트는 모든 탭에서 바(알약) 바로 위 12에 뜬다. 기록 버튼 몫은
+    // 빼므로 버튼이 있는 탭에서는 토스트가 버튼과 겹친다(토스트는 누름을 막지
+    // 않는다).
+    final toastInset = AppTabBar.heightFor(
       MediaQuery.textScalerOf(context),
       safeBottom: MediaQuery.paddingOf(context).bottom,
+      showRecordButton: false,
     );
     final guideIndex = _guideIndex;
     return PopScope(
@@ -547,7 +570,7 @@ class MainTabShellState extends State<MainTabShell> {
               fit: StackFit.expand,
               children: [
                 AppToastScope(
-                  bottomInset: barHeight,
+                  bottomInset: toastInset,
                   child: IndexedStack(
                     index: _tab.index,
                     children: [
@@ -583,6 +606,7 @@ class MainTabShellState extends State<MainTabShell> {
               onRecord: _toggleRecordMenu,
               recordLabel: _recordMenuOpen ? _recordCloseLabel : _recordLabel,
               recordOpen: _recordMenuOpen,
+              showRecordButton: _showsRecordButton,
               recordButtonKey: _recordButtonKey,
             ),
           ),
@@ -595,6 +619,25 @@ class MainTabShellState extends State<MainTabShell> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 셸 본문의 아래 여백(메뉴바 + 기록 버튼 높이)에서 기록 버튼 몫
+/// ([AppTabBar.recordButtonSpace])을 뺀다. 기록 버튼을 숨기는 탭에 쓴다.
+class _WithoutRecordButtonSpace extends StatelessWidget {
+  const _WithoutRecordButtonSpace({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = MediaQuery.of(context);
+    final bottom = (data.padding.bottom - AppTabBar.recordButtonSpace)
+        .clamp(0.0, double.infinity);
+    return MediaQuery(
+      data: data.copyWith(padding: data.padding.copyWith(bottom: bottom)),
+      child: child,
     );
   }
 }

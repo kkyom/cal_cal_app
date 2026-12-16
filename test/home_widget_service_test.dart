@@ -49,23 +49,27 @@ void main() {
       expect(s.remainKcal, 2020 - 403);
     });
 
-    test('대시보드 카드처럼 kcalOverride·식이섬유는 무시하고 탄단지로만 계산한다', () {
+    test('대시보드 카드처럼 음식별 kcal 합을 쓴다(kcalOverride·식이섬유 반영)', () {
       final s = snapshot([
         MealEntry(
           name: '간식',
           foods: const [
+            // 검색·사진 기록: 저장된 열량 그대로.
             FoodRecord(
               name: '열량만 있는 음식',
               carb: 10,
               protein: 0,
               fat: 0,
-              fiber: 5,
               kcalOverride: 999,
             ),
+            // 직접 기록: 식이섬유를 뺀 탄수화물로 (10 - 5) * 4 = 20.
+            FoodRecord(name: '채소', carb: 10, protein: 0, fat: 0, fiber: 5),
           ],
         ),
       ]);
-      expect(s.intakeKcal, 40);
+      expect(s.carb, 20);
+      expect(s.intakeKcal, 1019);
+      expect(s.remainKcal, 2020 - 1019);
     });
 
     test('목표를 넘으면 남은 칼로리는 0, 초과분을 따로 넘긴다', () {
@@ -88,9 +92,9 @@ void main() {
       expect(s.flameLine, flameBubbleCopies[FlameState.beforeRecord]!.first);
     });
 
-    test('불꽃이 상태는 대시보드처럼 음식별 kcal 합으로 고른다', () {
-      // 숫자(탄단지 환산)는 40kcal 이지만 kcalOverride 합 999kcal 은
-      // 목표 2020 의 40%(808) 이상이라 "자라는 중"이다.
+    test('불꽃이 상태는 숫자와 같은 음식별 kcal 합으로 고른다', () {
+      // 탄단지 환산은 40kcal 이지만 kcalOverride 합 999kcal 이 숫자이자
+      // 판정 기준이다. 목표 2020 의 40%(808) 이상이라 "자라는 중"이다.
       final s = snapshot([
         MealEntry(
           name: '간식',
@@ -105,7 +109,7 @@ void main() {
           ],
         ),
       ]);
-      expect(s.intakeKcal, 40);
+      expect(s.intakeKcal, 999);
       expect(s.hasRecord, isTrue);
       expect(s.flameState, FlameState.growing);
     });

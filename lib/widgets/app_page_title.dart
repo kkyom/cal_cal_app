@@ -12,26 +12,34 @@ import '../theme/theme.dart';
 /// [AppSpacing.xxs]로 두고, 좌우는 본문과 같은 [AppSpacing.screenHorizontal]에
 /// 맞춘다(이 위젯은 바깥 여백을 갖지 않는다). 높이는 최소값이라 글자를 키우면
 /// 늘어난다.
+///
+/// [trailing]은 제목 줄 오른쪽 끝에 두는 동작(마이 식단 '추가'). 탭 영역 48인
+/// 글자 버튼을 넘기고, 오른쪽 끝은 본문과 같은 여백에 맞는다. 읽기 도구에서
+/// 제목(header)은 글자만이고 [trailing]은 따로 읽힌다.
 class AppPageTitle extends StatelessWidget {
-  const AppPageTitle(this.title, {super.key});
+  const AppPageTitle(this.title, {super.key, this.trailing});
 
   final String title;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
+    final heading = Semantics(
       header: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            title,
-            style: AppTextStyles.headline.copyWith(
-              color: AppColors.textStrong,
-            ),
+      child: Text(
+        title,
+        style: AppTextStyles.headline.copyWith(color: AppColors.textStrong),
+      ),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: heading),
           ),
-        ),
+          ?trailing,
+        ],
       ),
     );
   }

@@ -367,7 +367,11 @@ void main() {
           d.year == lastMonth.year && d.month == lastMonth.month;
 
       // 지난달 1~3일에만 기록이 있다.
-      Widget screen(SelectedDateNotifier selected, {required bool isPro}) =>
+      Widget screen(
+        SelectedDateNotifier selected, {
+        required bool isPro,
+        FlameDexSnapshot dexSnapshot = dex,
+      }) =>
           _app(
             CalendarTabScreen(
               selectedDate: selected,
@@ -376,7 +380,7 @@ void main() {
                   ? FlameMarkKind.big
                   : FlameMarkKind.empty,
               intakeKcalFor: (_) => null,
-              dex: dex,
+              dex: dexSnapshot,
               isPro: isPro,
               dayIntakeFor: (d) => inLastMonth(d) && d.day <= 3
                   ? DayIntake(
@@ -416,6 +420,61 @@ void main() {
           tester.getRect(find.byType(FlameDexRow)).top,
           moreOrLessEquals(calendarCardBottom(tester) + AppSpacing.sm),
         );
+      });
+
+      testWidgets('"공유하기": 구독자에게만 도감에서 모은 불꽃이로 꾸미기 칸이 함께 뜬다',
+          (tester) async {
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        final handle = tester.ensureSemantics();
+        // 완성한 불꽃이만 모았다.
+        final earned = FlameDexSnapshot(
+          entries: [
+            for (final b in FlameBadge.all)
+              FlameDexEntry(
+                badge: b,
+                progress: 1,
+                earnedOn: b.state == FlameState.reached
+                    ? DateTime(2026, 8, 1)
+                    : null,
+              ),
+          ],
+          recordedDays: 3,
+        );
+        Finder inSheet(String label) => find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.bySemanticsLabel(label),
+            );
+
+        await tester.pumpWidget(
+          screen(selected, isPro: false, dexSnapshot: earned),
+        );
+        await tester.tap(find.widgetWithText(TextButton, '공유하기'));
+        await tester.pumpAndSettle();
+        expect(find.text('이미지 공유하기'), findsOneWidget);
+        expect(inSheet('밤 바탕'), findsNothing);
+        expect(inSheet('완성한 불꽃이'), findsNothing);
+        Navigator.of(tester.element(find.text('이미지 공유하기'))).pop();
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          screen(selected, isPro: true, dexSnapshot: earned),
+        );
+        await tester.tap(find.widgetWithText(TextButton, '공유하기'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(inSheet('밤 바탕'), findsOneWidget);
+        bool? enabled(String label) => tester
+            .getSemantics(inSheet(label))
+            .flagsCollection
+            .isEnabled
+            .toBoolOrNull();
+        expect(enabled('완성한 불꽃이'), isTrue);
+        // 자라는 중은 모으지 않았어도 기본 그림이라 고를 수 있다.
+        expect(enabled('자라는 불꽃이'), isTrue);
+        expect(enabled('넘친 불꽃이'), isFalse);
+        handle.dispose();
       });
 
       testWidgets('구독자: 달력과 도감 줄 사이에 보고 있는 달 요약이 있고 달을 따라간다',
@@ -636,7 +695,8 @@ void main() {
       expect(find.byType(AppBar), findsNothing);
       expect(find.byIcon(Icons.arrow_back_ios), findsNothing);
       expect(find.byType(BackButton), findsNothing);
-      expect(find.text('자주 먹는 음식에 별을 눌러 저장해보세요!'), findsOneWidget);
+      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text('음식 추가'), findsOneWidget);
     });
 
     testWidgets('검색 화면에서 push 하면 지금처럼 뒤로 가기로 돌아간다', (tester) async {
@@ -654,6 +714,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
       expect(find.byType(AppPageTitle), findsNothing);
+      // 식사를 담는 중에 연 화면이라 마이 식단에 더하는 버튼은 없다.
+      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text('음식 추가'), findsNothing);
       await tester.tap(find.byIcon(Icons.arrow_back_ios));
       await tester.pumpAndSettle();
       expect(find.byType(MyDietScreen), findsNothing);

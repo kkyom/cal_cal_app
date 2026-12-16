@@ -82,6 +82,35 @@ abstract final class AppSizes {
   static const double skeletonLineHeight = 12;
   static const double skeletonGap = 8;
 
+  // --- 음식 상세(섭취량 조절기) ---
+
+  /// 섭취량 숫자 칸의 폭(+/− 버튼 사이, 단위 글자 제외).
+  static const double detailAmountFieldWidth = 110;
+
+  /// 섭취량 칸 밑줄과 +/− 원 테두리의 굵기 / 칸을 누르고 있을 때 밑줄 굵기.
+  static const double detailAmountLine = 1.5;
+  static const double detailAmountLineFocused = 2;
+
+  // --- 사진 인식 화면(Figma 21절 다듬은 안) ---
+
+  /// 사진 오른쪽 아래 "크게 보기" 흰 원의 지름(안에 `iconXs` 아이콘). 사진 전체가
+  /// 누름 영역이라 이 원은 표시일 뿐이다.
+  static const double photoExpandBadge = 32;
+
+  /// 인식이 잘 됐을 때 결과 면(요약 카드·첫 입력칸) 윗선에 걸쳐 빼꼼 내민
+  /// 불꽃이([FlamePeek])의 자르기 전 상자 높이. 보이는 높이는 이것의 0.62배다.
+  static const double scanResultPeekHeight = 80;
+
+  /// 온보딩 목표 점검의 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이
+  /// ([FlamePeek])의 자르기 전 상자 높이. 카드(약 72)가 낮아 사진 인식 결과(80)
+  /// 보다 작다. 보이는 높이는 약 40.
+  static const double reviewPeekHeight = 64;
+
+  /// 분석 중 사진 아래 가운데의 카메라 불꽃이([ScanAnalyzingFlame]) 상자 높이.
+  /// 사진 · 남은 횟수 · 불꽃이 · 문구 두 줄 · 취소가 작은 폰(SE, 667)에서도
+  /// 스크롤 없이 거의 들어가는 크기. 빼꼼 불꽃이(80)보다 조금 크다.
+  static const double scanAnalyzingMascotHeight = 88;
+
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
   /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 타일의 한 변.
@@ -169,10 +198,39 @@ abstract final class AppSizes {
   static const double shareMascotHeight = 70;
   static const double shareMascotHeightCompact = 50;
 
+  /// 게시물용 겨울 꾸밈(Figma 20절 바-1 353:1705): 달력 카드를 [shareWinterCardScale]
+  /// (86%)로 줄이고, 둘레 전구 줄 바깥으로 [shareWinterNameGap] 띄워 앱 이름을
+  /// 둔다. 이 묶음은 위 [shareWinterCardTop]·아래 [shareWinterContentBottom](바닥 눈
+  /// 자리)을 뺀 자리(28~413) 가운데에 온다. 시안 카드(높이 342)는 이 자리를 꽉
+  /// 채우고(카드 28~370, 앱 이름 393~413), 5주 달은 조금 낮아 가운데에, 6주 달은
+  /// 넘쳐서 통째로 조금(약 95%) 줄어든다.
+  static const double shareWinterCardScale = 0.861;
+  static const double shareWinterCardTop = 28;
+  static const double shareWinterNameGap = 23;
+  static const double shareWinterContentBottom = 37;
+
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
   /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.
   static const double sharePreviewScale = 0.5;
   static const double sharePreviewHeight = 320;
+
+  /// 공유 미리보기 시트의 꾸미기 고르기 칸(구독 전용, Figma 20절 시트 가 291:903).
+  /// 불꽃이 칸: 누르는 칸 [sharePickerFlameTile](48) 안에 원 [sharePickerFlameDisc]
+  /// (40), 그 안 불꽃이 높이 [sharePickerMascotHeight](24), 칸 사이
+  /// [sharePickerFlameGap](6). 바탕색 칸: 누르는 칸은 `minTouchCompact`(44), 그 안
+  /// 색 원 [sharePickerSwatch](36), 칸 사이 `AppSpacing.xs`(48 칸이면 여섯 줄이
+  /// 328이라 미리보기 높이를 넘는다). 고른 칸은 누르는 칸 안쪽에
+  /// [sharePickerRing](2) 테를 두른다. 여섯 칸 세로 줄이 미리보기 높이(320) 안에
+  /// 든다(불꽃이 318, 바탕색 304). 칸 줄이 놓이는 옆 자리 폭은
+  /// [sharePickerSideWidth](66)를 넘지 않는다: 폭 360 화면에서 미리보기(180) 양옆에
+  /// 남는 폭이라, 넓은 시트(iPad 560)에서도 칸이 미리보기 곁에 붙는다.
+  static const double sharePickerFlameTile = 48;
+  static const double sharePickerFlameDisc = 40;
+  static const double sharePickerMascotHeight = 24;
+  static const double sharePickerFlameGap = 6;
+  static const double sharePickerSwatch = 36;
+  static const double sharePickerRing = 2;
+  static const double sharePickerSideWidth = 66;
 
   /// 기록 탭 달 요약 카드(구독 전용): 머리줄("N월 리포트") 최소 높이와 말풍선 옆
   /// 불꽃이 높이. Figma 시안 '가'(폭 320에서 카드 높이 약 168). Figma 변수 없음.
@@ -194,6 +252,11 @@ abstract final class AppSizes {
   static const double legendDot = 8;
   static const double labelDot = 10;
 
+  /// 마이 식단 게스트 예시 카드 밑 세로 '⋮'의 점 지름과 점 사이 간격.
+  /// 목록이 아래로 이어진다는 표시라 범례 점(8)보다 작다.
+  static const double moreDot = 6;
+  static const double moreDotGap = 6;
+
   /// 아이콘 크기.
   /// 16 — 13 글자 옆 안내 아이콘(입력창 오류 줄).
   static const double iconXs = 16;
@@ -207,4 +270,22 @@ abstract final class AppSizes {
   /// 설정 계정 줄의 로그인 수단 배지(지름 22) 안 Google 로고. 로고는 상자를
   /// 꽉 채워 그려서 Material 아이콘보다 한 단계 작게 둔다.
   static const double providerBadgeLogo = 14;
+
+  /// 설정 계정 카드의 로그인 수단 배지(원) 지름. Figma 17절 설정 시안.
+  static const double providerBadge = 22;
+
+  /// 요일 고르기(`WeekdayPicker`) 한 칸의 원 지름. 칸(탭 영역)은
+  /// [minTouchCompact] 44 이고, 폭이 모자라면 원도 칸 폭까지 줄어든다.
+  static const double weekdayDisc = 40;
+
+  /// 알림 설정의 알림 카드(이름·일정·스위치) 최소 높이. 글자를 키우면 늘어난다.
+  static const double reminderCardMinHeight = 72;
+
+  /// 설정 묶음(`SettingsGroup`) 한 행(`SettingsRow`)의 최소 높이. 글자를 키우면
+  /// 늘어난다. Figma 17절 설정 시안.
+  static const double settingsRowMinHeight = 56;
+
+  /// 설정 행(`SettingsRow`) 오른쪽 값 글자(앱 버전 등)의 최대 폭. 값은 이 폭
+  /// 안에서 오른쪽 끝에 붙고, 제목은 남은 폭을 모두 쓴다. 넘으면 값이 줄을 바꾼다.
+  static const double settingsRowValueMaxWidth = 160;
 }

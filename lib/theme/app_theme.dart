@@ -127,8 +127,13 @@ abstract final class AppButtonStyles {
   );
 
   /// [primaryCta]와 모양은 같고 면만 대시보드 카드의 밤색([AppColors.flameNight])인
-  /// 주요 버튼. 웰컴 "로그인하기"에만 쓴다: 첫 화면에서 홈 카드 색을 미리 보여
-  /// 주고, 주황 불꽃이 그림 아래에서 버튼이 또렷하게 선다(흰 글자 대비 약 12:1).
+  /// 주요 버튼. 웰컴 "로그인하기"(첫 화면에서 홈 카드 색을 미리 보여 주고, 주황
+  /// 불꽃이 그림 아래에서 버튼이 또렷하게 선다), 횟수 소진 시트 "구독하기", 그리고
+  /// 기록으로 이어지는 핵심 동작(2026-12-16 사용자 결정: 음식 상세 "기록에 추가하기",
+  /// 음식 분석 "○○에 기록하기"·"기록에 추가하기", 검색 "기록 완료", 직접 기록 시트
+  /// "기록에 추가하기"), 온보딩 마지막 "완료"(2026-12-16 사용자 결정)에 쓴다.
+  /// 단계 버튼("다음")·고치기("양 바꾸기")는 [primaryCta].
+  /// 흰 글자 대비 약 12:1.
   /// 꺼졌을 때(`onPressed: null`)는 [primaryCta]처럼 테마의 옅은 남색이다.
   ///
   /// `primaryCta.merge(...)`로 만들지 않는다. `merge`는 비어 있는 칸만 채우므로
@@ -137,6 +142,36 @@ abstract final class AppButtonStyles {
     backgroundColor: FilledButton.styleFrom(
       backgroundColor: AppColors.flameNight,
     ).backgroundColor,
+  );
+
+  /// [primaryCtaNight]의 처리 중 모양. [primaryCtaBusy]와 같은 까닭으로 면·글자
+  /// 색을 그대로 둔다(온보딩 마지막 "완료"가 저장을 기다리는 동안).
+  static final ButtonStyle primaryCtaNightBusy = primaryCta.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.flameNight),
+    foregroundColor: const WidgetStatePropertyAll(AppColors.textOnDark),
+  );
+
+  /// [primaryCta]와 같고, 꺼졌을 때(`onPressed: null`)만 테마의 옅은 남색 대신
+  /// 흰 면([AppColors.bgSurface]) + 1px [AppColors.borderDefault] 테두리 +
+  /// [AppColors.textMuted] 글자다. 입력을 다 채워야 넘어가는 단계 버튼에서, 아직
+  /// 못 누르는 버튼이 채운 버튼처럼 눈에 띄지 않게 덜 강조한다(2026-12-16 사용자
+  /// 결정: 온보딩 신체 정보 "다음"). 다 채우면 [primaryCta]와 같은 남색이 된다.
+  static final ButtonStyle primaryCtaQuietDisabled = primaryCta.copyWith(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.bgSurface
+          : AppColors.brandPrimary,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.textMuted
+          : AppColors.textOnDark,
+    ),
+    side: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? const BorderSide(color: AppColors.borderDefault)
+          : BorderSide.none,
+    ),
   );
 
   /// 화면 하단 보조 동작 버튼: 옅은 네이비 면 + 네이비 글자, 높이 52, 폭 가득.

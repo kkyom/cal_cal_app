@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kLongPressTimeout, kPressTimeout;
 import 'package:flutter/material.dart';
@@ -337,7 +336,7 @@ class MealDragHandle extends StatelessWidget {
   }
 }
 
-/// 식사 목록 끝 '간식 추가' 점선 칸(Figma 15절 A).
+/// 식사 목록 끝 '간식 추가' 점선 칸(Figma 15절 A). 모양은 공용 [DashedAddSlot].
 class MealAddButton extends StatelessWidget {
   const MealAddButton({super.key, required this.onPressed});
 
@@ -345,74 +344,8 @@ class MealAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.lg);
-    return CustomPaint(
-      foregroundPainter: const _DashedBorderPainter(),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSizes.mealAddSlotHeight,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    LucideIcons.plus,
-                    size: AppSizes.iconSm,
-                    color: AppColors.brandPrimary,
-                  ),
-                  const SizedBox(width: AppSpacing.xxs),
-                  Flexible(
-                    child: Text(
-                      '간식 추가',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: AppColors.brandPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return DashedAddSlot(label: '간식 추가', onPressed: onPressed);
   }
-}
-
-/// 둥근 사각형 점선 테두리. 선은 칸 안쪽에 그린다.
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const width = AppSizes.mealAddSlotBorder;
-    final rrect = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(width / 2),
-      const Radius.circular(AppRadius.lg - width / 2),
-    );
-    final paint = Paint()
-      ..color = AppColors.brandPrimary45
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    for (final metric in (Path()..addRRect(rrect)).computeMetrics()) {
-      var start = 0.0;
-      while (start < metric.length) {
-        final end = math.min(start + AppSizes.mealAddSlotDash, metric.length);
-        canvas.drawPath(metric.extractPath(start, end), paint);
-        start = end + AppSizes.mealAddSlotDashGap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
 }
 
 /// 식사 메뉴에서 고른 것.
@@ -421,7 +354,8 @@ enum MealMenuAction { rename, delete }
 /// 길게 누른 식사 카드 바로 아래에 '이름 바꾸기'·'삭제' 알약을 띄운다(Figma
 /// 15절 M2). 나머지 화면은 밝은 덮개([AppColors.scrimMenu])로 가리고, 누른
 /// 카드([anchor] 자리)는 덮개 위에 그대로 둔다. 아래에 자리가 모자라면 카드
-/// 위에 띄운다. 덮개·카드를 누르거나 뒤로 가면 null.
+/// 위에 띄운다. 덮개·카드를 누르거나 뒤로 가면 null. 모양·움직임은 공용
+/// [showAnchoredMenu](카드 왼쪽 끝 맞춤)다.
 ///
 /// 대화창 경로(`RawDialogRoute`)라 닫혀도 말풍선 문구를 넘기지 않는다.
 Future<MealMenuAction?> showMealMenu(
@@ -429,124 +363,24 @@ Future<MealMenuAction?> showMealMenu(
   required Rect anchor,
   required MealEntry meal,
 }) {
-  return showGeneralDialog<MealMenuAction>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: '닫기',
-    barrierColor: AppColors.scrimMenu,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.mealMenu,
-    // 덮개만 옅어지며 깔리고, 카드는 처음부터 그 자리에 있다. 알약은 페이지가 직접
-    // 나타나게 한다.
-    transitionBuilder: (context, animation, secondaryAnimation, child) => child,
-    pageBuilder: (context, animation, _) =>
-        _MealMenuPage(anchor: anchor, meal: meal, animation: animation),
-  );
-}
-
-class _MealMenuPage extends StatelessWidget {
-  const _MealMenuPage({
-    required this.anchor,
-    required this.meal,
-    required this.animation,
-  });
-
-  final Rect anchor;
-  final MealEntry meal;
-  final Animation<double> animation;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = CurvedAnimation(parent: animation, curve: AppMotion.settle);
-    // 대화창 경로에는 Material 이 없어, 감싸지 않으면 카드 글자가 기본 글자
-    // 모양(노란 두 줄 밑줄)으로 그려진다.
-    return Material(
-      type: MaterialType.transparency,
-      child: Stack(
-        children: [
-          Positioned.fromRect(
-            rect: anchor,
-            child: ExcludeSemantics(
-              child: GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: MealCard(meal: meal),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: CustomSingleChildLayout(
-              delegate: _BesideAnchorLayout(
-                anchor: anchor,
-                padding: MediaQuery.paddingOf(context),
-              ),
-              child: FadeTransition(
-                opacity: shown,
-                child: ScaleTransition(
-                  alignment: Alignment.topLeft,
-                  scale: Tween<double>(
-                    begin: AppMotion.mealMenuFromScale,
-                    end: 1,
-                  ).animate(shown),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MenuPill(
-                        icon: LucideIcons.pencil,
-                        label: '이름 바꾸기',
-                        onTap: () =>
-                            Navigator.pop(context, MealMenuAction.rename),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      MenuPill(
-                        icon: LucideIcons.trash2,
-                        label: '삭제',
-                        tone: MenuPillTone.danger,
-                        onTap: () =>
-                            Navigator.pop(context, MealMenuAction.delete),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+  return showAnchoredMenu<MealMenuAction>(
+    context,
+    anchor: anchor,
+    anchorChild: MealCard(meal: meal),
+    items: const [
+      AnchoredMenuItem(
+        icon: LucideIcons.pencil,
+        label: '이름 바꾸기',
+        value: MealMenuAction.rename,
       ),
-    );
-  }
-}
-
-/// 알약 묶음을 카드 바로 아래(모자라면 바로 위)에 카드 왼쪽 끝을 맞춰 놓는다.
-class _BesideAnchorLayout extends SingleChildLayoutDelegate {
-  const _BesideAnchorLayout({required this.anchor, required this.padding});
-
-  final Rect anchor;
-  final EdgeInsets padding;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(Size(anchor.width, constraints.maxHeight));
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final below = anchor.bottom + AppSpacing.xs;
-    final fitsBelow =
-        below + childSize.height <=
-        size.height - padding.bottom - AppSpacing.xs;
-    final y = fitsBelow
-        ? below
-        : math.max(
-            padding.top + AppSpacing.xs,
-            anchor.top - AppSpacing.xs - childSize.height,
-          );
-    return Offset(anchor.left, y);
-  }
-
-  @override
-  bool shouldRelayout(_BesideAnchorLayout oldDelegate) =>
-      anchor != oldDelegate.anchor || padding != oldDelegate.padding;
+      AnchoredMenuItem(
+        icon: LucideIcons.trash2,
+        label: '삭제',
+        value: MealMenuAction.delete,
+        tone: MenuPillTone.danger,
+      ),
+    ],
+  );
 }
 
 /// 끌기 중 놓일 자리(끌기 전 목록 기준 끼울 칸, `SliverReorderableList` 의

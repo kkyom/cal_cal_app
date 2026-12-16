@@ -10,9 +10,8 @@ import 'models.dart';
 
 /// 홈 화면·잠금 화면 위젯(iOS WidgetKit)에 넘기는 "오늘" 요약.
 ///
-/// 대시보드 카드와 같은 숫자가 보이도록 [MacroData] 로 계산한다
-/// (탄·단·지 g → kcal 환산, `kcalOverride` 는 쓰지 않음).
-/// 불꽃이 상태는 대시보드처럼 음식별 kcal 합으로 고른다.
+/// 대시보드 카드와 같은 숫자가 보이도록 [MacroData] 로 계산한다.
+/// 먹은 kcal 과 불꽃이 상태 모두 음식별 kcal 합([MealEntry.kcal])이 기준이다.
 @immutable
 class HomeWidgetSnapshot {
   const HomeWidgetSnapshot({
@@ -76,13 +75,14 @@ class HomeWidgetSnapshot {
       carb: carb,
       protein: protein,
       fat: fat,
+      intakeKcal: meals.fold<double>(0, (total, m) => total + m.kcal),
       totalKcal: goalKcal,
     );
     final hasRecord = meals.any((m) => m.foods.isNotEmpty);
     // 위젯은 기록 없는 날을 시간대 장면으로 그려 "어제도 없음"을 따로 보지 않는다.
     final flameState = flameStateFor(
       hasRecord: hasRecord,
-      intakeKcal: meals.fold<double>(0, (total, m) => total + m.kcal),
+      intakeKcal: data.intakeKcal,
       goalKcal: goalKcal.toDouble(),
       yesterdayHasRecord: true,
     );

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/theme.dart';
 import 'keep_all.dart';
+import 'top_edge_overlay.dart';
 
 /// 칸 위 고정 레이블 + 높이 56 칸 + 칸 안 오른쪽 단위 + 칸 아래 오류 줄.
 ///
@@ -31,10 +32,12 @@ class AppTextField extends StatefulWidget {
     this.textInputAction,
     this.onChanged,
     this.onSubmitted,
+    this.onEditingComplete,
     this.maxLength,
     this.autofocus = false,
     this.enabled = true,
     this.textAlign = TextAlign.start,
+    this.boxTopOverlay,
   });
 
   /// 칸 위 레이블. 한 줄로 자른다(나란한 칸의 높이를 맞추려고).
@@ -45,6 +48,11 @@ class AppTextField extends StatefulWidget {
 
   /// 레이블 줄 오른쪽 보조 문구(예: "1g당 4kcal").
   final String? labelTrailing;
+
+  /// 칸(테두리 상자) 윗선 가운데에 바닥을 맞춰 겹쳐 그리는 장식([TopEdgeOverlay]).
+  /// 영양성분표 분석의 빼꼼 불꽃이([FlamePeek]) 자리다. 칸 크기에 들어가지 않고
+  /// 누르기를 막지 않는다. 위로 넘친 부분은 레이블 줄 오른쪽 빈 곳에 그려진다.
+  final Widget? boxTopOverlay;
 
   /// 칸 안 오른쪽 단위(kg, cm, 세, g). 빈 칸에도 늘 보인다.
   final String? suffix;
@@ -66,6 +74,11 @@ class AppTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// 키보드 동작 키('완료' 등)를 눌렀을 때. 넘기면 입력칸이 포커스를 놓지 않아
+  /// 키보드가 그대로 남는다(넘기지 않으면 '완료'는 포커스를 놓아 키보드를
+  /// 내린다). 저장을 기다리는 대화창처럼 키보드를 창과 함께 닫아야 할 때 쓴다.
+  final VoidCallback? onEditingComplete;
 
   /// 글자 수 제한. 글자 수 표시는 하지 않는다.
   final int? maxLength;
@@ -113,6 +126,12 @@ class _AppTextFieldState extends State<AppTextField> {
   // 레이블·테두리 색이 포커스를 따라 바뀌어야 한다.
   void _onFocusChanged() => setState(() {});
 
+  Widget _withBoxTopOverlay(Widget box) {
+    final overlay = widget.boxTopOverlay;
+    if (overlay == null) return box;
+    return TopEdgeOverlay(overlay: overlay, child: box);
+  }
+
   @override
   Widget build(BuildContext context) {
     final label = widget.label;
@@ -144,6 +163,7 @@ class _AppTextFieldState extends State<AppTextField> {
       textInputAction: widget.textInputAction,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
+      onEditingComplete: widget.onEditingComplete,
       maxLength: widget.maxLength,
       buildCounter: _noCounter,
       autofocus: widget.autofocus,
@@ -199,7 +219,7 @@ class _AppTextFieldState extends State<AppTextField> {
             const SizedBox(height: AppSpacing.xs),
           ],
           // 단위·여백을 눌러도 입력이 시작되게 칸 전체를 탭 대상으로 둔다.
-          GestureDetector(
+          _withBoxTopOverlay(GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.enabled ? _focusNode.requestFocus : null,
             child: Container(
@@ -229,7 +249,7 @@ class _AppTextFieldState extends State<AppTextField> {
                 ],
               ),
             ),
-          ),
+          )),
           if (hasError) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(

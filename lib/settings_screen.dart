@@ -10,7 +10,11 @@ import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
-import 'legal_policy_screen.dart';
+import 'keyboard_dismiss.dart';
+import 'legal_document.dart';
+import 'legal_document_screen.dart';
+import 'models.dart';
+import 'nickname_update.dart';
 import 'notification_settings_screen.dart';
 import 'pro_access.dart';
 import 'responsive_content.dart';
@@ -18,7 +22,25 @@ import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 대시보드에서 진입하는 설정 화면. 로그아웃 / 회원 탈퇴를 제공한다.
+/// 설정 첫 화면 알림 카드의 상태 요약 한 줄. 하루 기록 리마인더가 켜졌는지와
+/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 가운뎃점으로 잇는다.
+String notificationSummary({
+  required bool dailyReminderEnabled,
+  required List<HabitReminder> habitReminders,
+}) {
+  final habitCount =
+      habitReminders.where((r) => r.enabled && r.weekdays.isNotEmpty).length;
+  final parts = [
+    if (dailyReminderEnabled) '저녁 8시 리마인더',
+    if (habitCount > 0) '내 알림 $habitCount개',
+  ];
+  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join(' · ');
+}
+
+/// 하단 메뉴바의 설정 탭. 위에서부터 계정 카드(게스트면 로그인 권유, 로그인이면
+/// 닉네임·로그인 수단), 알림 카드(상태 요약), 흰 카드 묶음 둘(목표·안내 /
+/// 문의·약관·앱 정보), 맨 아래 계정 관리 글자 버튼(로그아웃·회원 탈퇴, 게스트는
+/// 기록 삭제)을 둔다.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.onReplayGuide});
 
@@ -31,19 +53,54 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _busy = false;
+  /// 게스트 전환·탈퇴가 두 번 시작되지 않게 막는다. 화면에는 아무것도 띄우지
+  /// 않는다(게스트 전환은 시트와 계정 창이, 탈퇴는 로딩 화면이 화면을 덮는다).
+  bool _upgrading = false;
+  bool _deleting = false;
+
+  /// 탭은 계속 살아 있으므로, 다른 기기에서 바뀐 알림·닉네임을 실시간 리스너
+  /// 알림을 받아 다시 그린다(마이 식단 탭과 같은 방식).
+  StreamSubscription<void>? _changesSub;
+
+  /// 닉네임 바꾸기. 새 닉네임을 바로 보이고 저장은 뒤에서 차례로 한다.
+  late final NicknameUpdater _nicknameUpdater = NicknameUpdater(
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _changesSub = FirestoreService.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _changesSub?.cancel();
+    super.dispose();
+  }
+
+  String get _notificationSummary => notificationSummary(
+        dailyReminderEnabled: FirestoreService.loadDailyReminderEnabled(),
+        habitReminders: FirestoreService.loadHabitReminders(),
+      );
 
   bool get _isGuest => AuthService.isGuest;
 
+  /// 지금 보일 닉네임: 저장을 기다리는 새 닉네임이 있으면 그것, 없으면 저장된 값.
+  String? get _currentNickname =>
+      _nicknameUpdater.pending ?? FirestoreService.loadNickname();
+
   String get _nickname {
-    final name = FirestoreService.loadNickname();
+    final name = _currentNickname;
     if (name != null && name.isNotEmpty) return name;
-    if (_isGuest) return '게스트';
     return '닉네임 없음';
   }
 
   String get _email {
-    if (_isGuest) return '로그인하고 기록을 백업하세요';
     final user = AuthService.currentUser;
     if (user == null) return '이메일 없음';
     var email = user.email?.trim();
@@ -67,42 +124,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String? get _authProvider => FirestoreService.resolveAuthProvider();
 
-  /// 닉네임 수정 다이얼로그: 확인 시 중복확인 후 Auth displayName + Firestore
-  /// nickname을 원자적으로 갱신한다(Cloud Function `updateNickname`).
+  /// 닉네임 수정 대화창. 창은 저장을 기다리지 않고 닫히며, 새 닉네임은 계정
+  /// 카드에 바로 보인다. 저장(Cloud Function `updateNickname`: 중복 확인 +
+  /// Auth displayName·Firestore nickname 갱신)은 뒤에서 하고, 실패하면 원래
+  /// 닉네임으로 돌아가며 토스트로 알린다. 토스트는 앱 맨 위 오버레이에 띄우므로
+  /// 그새 다른 탭·화면으로 가도 보인다.
   Future<void> _editNickname() async {
-    if (_busy) return;
-    final current = FirestoreService.loadNickname() ?? '';
-    final saved = await showDialog<String>(
+    final nickname = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => _NicknameEditDialog(initialNickname: current),
+      builder: (ctx) => NicknameEditDialog(
+        initialNickname: _currentNickname ?? '',
+      ),
     );
-    if (saved == null || !mounted) return;
-    if (saved.isEmpty || saved == current) return;
-
-    setState(() => _busy = true);
-    try {
-      await FirestoreService.updateNickname(saved);
-      if (mounted) setState(() {});
-    } on NicknameTakenException {
-      if (!mounted) return;
-      showAppToast(context, '이미 사용 중인 닉네임이에요', kind: AppToastKind.error);
-    } catch (e) {
-      debugPrint('닉네임 수정 실패: $e');
-      if (!mounted) return;
-      showAppToast(
-        context,
-        '닉네임 수정에 실패했어요. 잠시 후 다시 시도해 주세요',
-        kind: AppToastKind.error,
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (nickname == null || !mounted) return;
+    final toaster = AppToaster.of(context);
+    unawaited(
+      _nicknameUpdater.update(
+        nickname,
+        onFailed: (error) {
+          debugPrint('닉네임 저장 실패: $error');
+          toaster.show(
+            nicknameSaveFailedMessage(error),
+            kind: AppToastKind.error,
+          );
+        },
+      ),
+    );
   }
 
   /// 로그아웃 확인 다이얼로그: 확인 시 세션을 종료하고 루트 화면으로 돌아간다.
   Future<void> _confirmSignOut() async {
-    if (_busy) return;
     final confirmed = await showConfirmDialog(
       context,
       title: '로그아웃',
@@ -117,25 +169,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// 게스트 → 로그인 전환 진입점. 수단 선택부터 연결·기록 이전까지
-  /// [runGuestUpgrade] 가 처리한다.
+  /// [runGuestUpgrade] 가 처리하고, 그동안 화면을 막는 것도 그쪽이 한다.
   Future<void> _startGuestUpgrade() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (_upgrading) return;
+    _upgrading = true;
     final result = await runGuestUpgrade(context, source: 'settings');
+    _upgrading = false;
     // 다른 계정으로 넘어간 경우 이 화면은 이미 걷혔다.
     if (!mounted || result == GuestUpgradeResult.switched) return;
-    setState(() => _busy = false);
-  }
-
-  void _openLegalPolicy() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const LegalPolicyScreen()),
-    );
+    setState(() {});
   }
 
   /// 목표 설정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
   Future<void> _openGoalEdit() async {
-    if (_busy) return;
     final result = await Navigator.of(context).push<GoalData>(
       MaterialPageRoute(
         builder: (_) => GoalEditScreen(
@@ -156,10 +202,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _openNotificationSettings() {
-    Navigator.of(context).push(
+  /// 알림 설정에서 돌아오면 알림 카드 요약을 바로 맞춘다.
+  Future<void> _openNotificationSettings() async {
+    await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const NotificationSettingsScreen()),
     );
+    if (mounted) setState(() {});
   }
 
   void _openAppInfo() {
@@ -174,254 +222,396 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// 회원 탈퇴 확인 다이얼로그: 확인 시 계정·데이터를 삭제한다.
+  /// 회원 탈퇴(게스트는 기록 삭제) 확인 창. 확정하면 로딩 화면을 덮고 계정·
+  /// 데이터를 지운다. 성공하면 첫 화면까지 걷고, 실패하면 로딩 화면만 걷어
+  /// 오류 토스트를 띄운다.
   Future<void> _confirmDeleteAccount() async {
-    if (_busy) return;
+    if (_deleting) return;
+    final guest = _isGuest;
     final confirmed = await showConfirmDialog(
       context,
-      title: _isGuest ? '기록 삭제' : '회원 탈퇴',
-      message: _isGuest
+      title: guest ? '기록 삭제' : '회원 탈퇴',
+      message: guest
           ? '지금까지의 식단·목표 기록이 모두 삭제되며 되돌릴 수 없어요.\n정말 삭제하시겠어요?'
           : '탈퇴하면 계정과 식단·목표 데이터가 모두 삭제되며 되돌릴 수 없어요.\n정말 탈퇴하시겠어요?',
-      confirmLabel: _isGuest ? '삭제' : '탈퇴',
+      confirmLabel: guest ? '삭제' : '탈퇴',
       destructive: true,
     );
-    if (!confirmed) return;
-    if (!mounted) return;
+    if (!confirmed || !mounted || _deleting) return;
 
-    setState(() => _busy = true);
+    _deleting = true;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final toaster = AppToaster.of(context);
+    final loading = appLoadingRoute();
+    unawaited(navigator.push(loading));
     try {
       await AuthService.deleteAccount();
-      if (!mounted) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      // 로그아웃된 AuthGate 가 첫 화면을 그리고 있다. 로딩 화면까지 걷는다.
+      navigator.popUntil((route) => route.isFirst);
     } catch (e) {
       debugPrint('회원 탈퇴 실패: $e');
-      if (!mounted) return;
-      showAppToast(
-        context,
-        '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해 주세요',
+      if (loading.isActive) navigator.removeRoute(loading);
+      toaster.show(
+        guest
+            ? '기록을 삭제하지 못했어요. 잠시 후 다시 시도해주세요'
+            : '회원 탈퇴에 실패했어요. 잠시 후 다시 시도해주세요',
         kind: AppToastKind.error,
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _deleting = false;
     }
   }
 
-  /// 설정 메뉴, 탈퇴 중 로딩 오버레이
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Scaffold(
-          // 하단 메뉴바의 설정 탭으로만 열리므로 뒤로 가기 버튼과 고정 바를 두지 않는다.
-          // 광고 비활성화로 배너 바 임시 제거
-          // bottomNavigationBar: SafeArea(
-          //   top: false,
-          //   child: Padding(
-          //     padding: const EdgeInsets.symmetric(vertical: 8),
-          //     child: SizedBox(
-          //       height: 50,
-          //       child: Center(child: AdBannerWidget(adUnitId: AdUnitIds.settings)),
-          //     ),
-          //   ),
-          // ),
-          body: SafeArea(
-            bottom: false,
-            child: ResponsiveContent(
-              child: ListView(
+    final guest = _isGuest;
+    final onReplayGuide = widget.onReplayGuide;
+    return Scaffold(
+      // 하단 메뉴바의 설정 탭으로만 열리므로 뒤로 가기 버튼과 고정 바를 두지 않는다.
+      // 광고 비활성화로 배너 바 임시 제거(예전 bottomNavigationBar 의 AdBannerWidget).
+      body: SafeArea(
+        bottom: false,
+        child: ResponsiveContent(
+          // controller 를 두지 않는다: 셸이 내려 주는 PrimaryScrollController 로
+          // 메뉴바 설정 칸을 다시 누르면 맨 위로 올라간다.
+          child: ListView(
+            padding: SettingsGroup.listPadding(context),
+            children: [
+              // 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
+              const AppPageTitle('설정'),
+              if (guest)
+                _GuestAccountCard(onLogin: _startGuestUpgrade)
+              else
+                _AccountCard(
+                  nickname: _nickname,
+                  email: _email,
+                  authProvider: _authProvider,
+                  onEditNickname: _editNickname,
+                ),
+              const SizedBox(height: AppSpacing.sm),
+              // 알림은 자주 확인하는 상태라 묶음에 넣지 않고 단독 카드로 올린다.
+              SettingsGroup(
                 children: [
-                  // 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.screenHorizontal,
-                      AppSpacing.xxs,
-                      AppSpacing.screenHorizontal,
-                      0,
-                    ),
-                    child: AppPageTitle('설정'),
-                  ),
-                  // 닉네임 · 연동 이메일 · 소셜 로그인 제공자 아이콘.
-                  _ProfileHeader(
-                    nickname: _nickname,
-                    email: _email,
-                    authProvider: _authProvider,
-                    isGuest: _isGuest,
-                    onEditNickname: (_busy || _isGuest) ? null : _editNickname,
-                  ),
-                  const Divider(height: 1),
-                  if (_isGuest) ...[
-                    ListTile(
-                      leading: const Icon(Icons.cloud_upload_outlined,
-                          color: AppColors.brandPrimary),
-                      title: const Text(
-                        '로그인하고 기록 백업하기',
-                        style: TextStyle(
-                          color: AppColors.textStrong,
-                          fontWeight: AppFontWeight.semibold,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        '로그인하면 지금 기록이 그대로 유지돼요',
-                        style: TextStyle(fontSize: AppFontSize.small),
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _busy ? null : _startGuestUpgrade,
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  ListTile(
-                    leading: const Icon(
-                      Icons.flag_outlined,
-                      color: AppColors.brandPrimary,
-                    ),
-                    title: const Text(
-                      '목표 설정',
-                      style: TextStyle(color: AppColors.textStrong),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : _openGoalEdit,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.notifications_outlined,
-                      color: AppColors.brandPrimary,
-                    ),
-                    title: const Text(
-                      '알림 설정',
-                      style: TextStyle(color: AppColors.textStrong),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : _openNotificationSettings,
-                  ),
-                  const Divider(height: 1),
-                  if (widget.onReplayGuide != null) ...[
-                    ListTile(
-                      leading: const Icon(
-                        LucideIcons.flame,
-                        color: AppColors.brandPrimary,
-                      ),
-                      title: const Text(
-                        '불꽃이 안내 다시 보기',
-                        style: TextStyle(color: AppColors.textStrong),
-                      ),
-                      onTap: _busy ? null : widget.onReplayGuide,
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  ListTile(
-                    leading: const Icon(
-                      Icons.help_outline,
-                      color: AppColors.brandPrimary,
-                    ),
-                    title: const Text(
-                      '문의 및 피드백',
-                      style: TextStyle(color: AppColors.textStrong),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : _openSupport,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.info_outline,
-                      color: AppColors.brandPrimary,
-                    ),
-                    title: const Text(
-                      '앱 정보',
-                      style: TextStyle(color: AppColors.textStrong),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : _openAppInfo,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.gavel_outlined,
-                      color: AppColors.brandPrimary,
-                    ),
-                    title: const Text(
-                      '이용 약관 및 정책',
-                      style: TextStyle(color: AppColors.textStrong),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : _openLegalPolicy,
-                  ),
-                  const Divider(height: 1),
-                  // 결제가 꺼져 있어 구독 전용 화면을 기기에서 보려면 필요하다.
-                  // 디버그 빌드에만 있고 앱을 끄면 꺼진다(pro_access.dart).
-                  if (kDebugMode) ...[
-                    ValueListenableBuilder<bool>(
-                      valueListenable: debugProOverride,
-                      builder: (context, on, _) => SwitchListTile(
-                        secondary: const Icon(
-                          LucideIcons.bug,
-                          color: AppColors.brandPrimary,
-                        ),
-                        title: const Text(
-                          '(디버그) 구독 상태로 보기',
-                          style: TextStyle(color: AppColors.textStrong),
-                        ),
-                        activeThumbColor: AppColors.brandPrimary,
-                        value: on,
-                        onChanged: (v) => debugProOverride.value = v,
-                      ),
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  if (!_isGuest) ...[
-                    ListTile(
-                      leading: const Icon(Icons.logout, color: AppColors.brandPrimary),
-                      title: const Text(
-                        '로그아웃',
-                        style: TextStyle(color: AppColors.textStrong),
-                      ),
-                      onTap: _busy ? null : _confirmSignOut,
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  ListTile(
-                    title: Text(
-                      _isGuest ? '기록 삭제' : '회원 탈퇴',
-                      style: const TextStyle(
-                        color: AppColors.textFaint,
-                        fontSize: AppFontSize.small,
-                        fontWeight: AppFontWeight.regular,
-                      ),
-                    ),
-                    onTap: _busy ? null : _confirmDeleteAccount,
+                  SettingsRow(
+                    icon: LucideIcons.bell,
+                    title: '알림',
+                    subtitle: _notificationSummary,
+                    onTap: _openNotificationSettings,
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: AppSpacing.sm),
+              SettingsGroup(
+                children: [
+                  SettingsRow(
+                    icon: LucideIcons.target,
+                    title: '목표 설정',
+                    onTap: _openGoalEdit,
+                  ),
+                  if (onReplayGuide != null)
+                    SettingsRow(
+                      icon: LucideIcons.flame,
+                      title: '불꽃이 안내 다시 보기',
+                      showChevron: false,
+                      onTap: onReplayGuide,
+                    ),
+                ],
+              ),
+              // 결제가 꺼져 있어 구독 전용 화면을 기기에서 보려면 필요하다.
+              // 디버그 빌드에만 있고 앱을 끄면 꺼진다(pro_access.dart).
+              if (kDebugMode) ...[
+                const SizedBox(height: AppSpacing.sm),
+                ValueListenableBuilder<bool>(
+                  valueListenable: debugProOverride,
+                  builder: (context, on, _) => SettingsGroup(
+                    children: [
+                      SettingsRow(
+                        icon: LucideIcons.bug,
+                        title: '(디버그) 구독 상태로 보기',
+                        value: on ? '켬' : '끔',
+                        showChevron: false,
+                        onTap: () => debugProOverride.value = !on,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              SettingsGroup(
+                children: [
+                  SettingsRow(
+                    icon: LucideIcons.messageCircle,
+                    title: '문의 및 피드백',
+                    onTap: _openSupport,
+                  ),
+                  SettingsRow(
+                    icon: LucideIcons.fileText,
+                    title: '이용약관',
+                    onTap: () => openLegalDocument(context, LegalDocument.terms),
+                  ),
+                  SettingsRow(
+                    icon: LucideIcons.shieldCheck,
+                    title: '개인정보 처리방침',
+                    onTap: () => openLegalDocument(context, LegalDocument.privacy),
+                  ),
+                  SettingsRow(
+                    icon: LucideIcons.info,
+                    title: '앱 정보',
+                    onTap: _openAppInfo,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _AccountActions(
+                isGuest: guest,
+                onSignOut: _confirmSignOut,
+                onDelete: _confirmDeleteAccount,
+              ),
+            ],
           ),
         ),
-        if (_busy)
-          const ModalBarrier(dismissible: false, color: AppColors.scrimLight),
-        if (_busy)
-          const Center(
-            child: CircularProgressIndicator(color: AppColors.brandPrimary),
+      ),
+    );
+  }
+}
+
+/// 맨 아래 계정 관리 글자 버튼. 자주 쓰지 않고 되돌리기 어려운 동작이라 메뉴
+/// 묶음 밖에 작고 흐린 글자로 둔다. 게스트는 "기록 삭제" 하나, 로그인은
+/// "로그아웃 | 회원 탈퇴".
+class _AccountActions extends StatelessWidget {
+  const _AccountActions({
+    required this.isGuest,
+    required this.onSignOut,
+    required this.onDelete,
+  });
+
+  final bool isGuest;
+  final VoidCallback onSignOut;
+  final VoidCallback onDelete;
+
+  static final ButtonStyle _style = TextButton.styleFrom(
+    foregroundColor: AppColors.textSecondary,
+    minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouch),
+    textStyle: AppTextStyles.small.copyWith(
+      fontWeight: AppFontWeight.regular,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (isGuest) {
+      return Center(
+        child: TextButton(
+          style: _style,
+          onPressed: onDelete,
+          child: const Text('기록 삭제'),
+        ),
+      );
+    }
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: TextButton(
+            style: _style,
+            onPressed: onSignOut,
+            child: const Text('로그아웃'),
           ),
+        ),
+        const SizedBox(
+          width: 1,
+          height: AppSpacing.sm,
+          child: ColoredBox(color: AppColors.textMuted),
+        ),
+        Flexible(
+          child: TextButton(
+            style: _style,
+            onPressed: onDelete,
+            child: const Text('회원 탈퇴'),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// 게스트 계정 카드: 지금 상태와 로그인 권유 하나. 로그인 권유 문구는 이 카드에만
+/// 둔다(예전에는 프로필 부제와 별도 행에 같은 말이 두 번 나왔다).
+class _GuestAccountCard extends StatelessWidget {
+  const _GuestAccountCard({required this.onLogin});
+
+  final VoidCallback onLogin;
+
+  static const String _title = '게스트로 쓰는 중';
+  static const String _message = '로그인하면 지금 기록이 그대로 유지돼요';
+  static const String _action = '로그인하고 기록 백업하기';
+
+  @override
+  Widget build(BuildContext context) {
+    return _CardSurface(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            keepAll(_title),
+            semanticsLabel: _title,
+            // 로그인 계정 카드의 닉네임과 같은 크기(18)로 두어, 계정 카드의 제목이
+            // 아래 메뉴 행 제목(16)보다 한 단계 위로 읽히게 한다.
+            style: AppTextStyles.title.copyWith(color: AppColors.textStrong),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            keepAll(_message),
+            semanticsLabel: _message,
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textSecondary,
+              height: AppLineHeight.normal,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          FilledButton(
+            onPressed: onLogin,
+            child: Text(
+              keepAll(_action),
+              semanticsLabel: _action,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 로그인 계정 카드: 닉네임과 수정 버튼, 로그인 수단 배지와 이메일.
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.nickname,
+    required this.email,
+    required this.authProvider,
+    required this.onEditNickname,
+  });
+
+  final String nickname;
+  final String email;
+  final String? authProvider;
+  final VoidCallback onEditNickname;
+
+  @override
+  Widget build(BuildContext context) {
+    return _CardSurface(
+      // 닉네임 줄은 연필 버튼의 탭 영역(48)만큼 높아서 위 여백을 줄여, 닉네임
+      // 글자가 카드 위에서 다른 카드의 안쪽 여백(16)쯤에 오게 한다.
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xxs,
+        AppSpacing.xxs,
+        AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  nickname,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.title.copyWith(
+                    color: AppColors.textStrong,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: onEditNickname,
+                icon: const Icon(LucideIcons.pencil, size: AppSizes.iconSm),
+                color: AppColors.brandPrimary,
+                tooltip: '닉네임 수정',
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: Row(
+              children: [
+                _AuthProviderBadge(provider: authProvider),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 설정 첫 화면의 계정 카드 면. 아래 묶음(`SettingsGroup`)과 같은 흰 카드다.
+class _CardSurface extends StatelessWidget {
+  const _CardSurface({required this.padding, required this.child});
+
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: child,
     );
   }
 }
 
 enum _NicknameCheckStatus { idle, checking, available, taken }
 
-/// 닉네임 입력 다이얼로그. TextEditingController는 이 State에서 소유·해제하고,
+/// 닉네임 입력 대화창. TextEditingController는 이 State에서 소유·해제하고,
 /// 입력이 바뀔 때마다 디바운스 후 `nicknames/{normalized}` 인덱스를 읽어
 /// 가벼운 실시간 중복 힌트를 보여준다. 최종 중복확인은 저장 시 Cloud Function이 한다.
-class _NicknameEditDialog extends StatefulWidget {
+///
+/// 저장을 누르면('완료' 키 포함) 서버를 기다리지 않고 새 닉네임을 돌려주며
+/// 바로 닫힌다. 저장은 부른 쪽이 뒤에서 한다(`NicknameUpdater`). 같은 닉네임이거나
+/// 취소하면 null 이다.
+///
+/// 키보드와 창은 함께 닫힌다. 키보드가 먼저 내려가던 길은 둘이다: '완료' 키는
+/// 입력칸 기본 동작이 포커스를 놓고([onEditingComplete] 를 넘겨 막는다), '저장'
+/// 버튼은 앱 전체의 [KeyboardDismissWrapper] 가 손가락이 닿는 순간 포커스를
+/// 놓는다([KeepKeyboardOnTap] 으로 막는다).
+class NicknameEditDialog extends StatefulWidget {
   final String initialNickname;
 
-  const _NicknameEditDialog({required this.initialNickname});
+  /// 입력 중 중복 힌트(기본: [FirestoreService.isNicknameAvailable]). 테스트에서
+  /// 바꿔 넣는다.
+  final Future<bool> Function(String nickname)? checkAvailable;
+
+  const NicknameEditDialog({
+    super.key,
+    required this.initialNickname,
+    @visibleForTesting this.checkAvailable,
+  });
 
   @override
-  State<_NicknameEditDialog> createState() => _NicknameEditDialogState();
+  State<NicknameEditDialog> createState() => _NicknameEditDialogState();
 }
 
-class _NicknameEditDialogState extends State<_NicknameEditDialog> {
+class _NicknameEditDialogState extends State<NicknameEditDialog> {
+  static const String _takenMessage = '이미 사용 중인 닉네임이에요';
+  static const String _availableMessage = '사용할 수 있는 닉네임이에요';
+
   late final TextEditingController _controller;
   Timer? _debounce;
   _NicknameCheckStatus _status = _NicknameCheckStatus.idle;
@@ -451,13 +641,15 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
       setState(() => _status = _NicknameCheckStatus.idle);
       return;
     }
+    // 확인 중에는 아무것도 띄우지 않는다(1초 안에 끝나는 기다림). 저장만 막는다.
     setState(() => _status = _NicknameCheckStatus.checking);
     _debounce = Timer(const Duration(milliseconds: 400), () async {
       bool available;
       try {
-        available = await FirestoreService.isNicknameAvailable(trimmed);
+        available = await (widget.checkAvailable ??
+            FirestoreService.isNicknameAvailable)(trimmed);
       } catch (_) {
-        // 힌트 조회 실패는 무시한다. 실제 저장 시 서버가 다시 확인한다.
+        // 힌트 조회 실패는 무시한다. 뒤에서 저장할 때 서버가 다시 확인한다.
         if (mounted && _controller.text.trim() == trimmed) {
           setState(() => _status = _NicknameCheckStatus.idle);
         }
@@ -472,202 +664,51 @@ class _NicknameEditDialogState extends State<_NicknameEditDialog> {
     });
   }
 
+  /// 서버를 기다리지 않고 닫는다. 확인 중이거나 이미 쓰는 닉네임이면 막는다.
   void _submit() {
     if (!_canSubmit) return;
-    Navigator.pop(context, _controller.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AppDialog(
-      title: '닉네임 수정',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppTextField(
-            controller: _controller,
-            hint: '닉네임을 입력하세요',
-            autofocus: true,
-            maxLength: 20,
-            textInputAction: TextInputAction.done,
-            onChanged: _onChanged,
-            onSubmitted: (_) => _submit(),
-          ),
-          // 중복 확인 상태 줄. 높이를 고정해 상태가 바뀌어도 버튼이 움직이지 않는다.
-          SizedBox(
-            height: 28,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _NicknameStatusLabel(status: _status),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        AppDialogAction(
-          label: '취소',
-          variant: AppDialogActionVariant.neutral,
-          onPressed: () => Navigator.pop(context),
-        ),
-        AppDialogAction(
-          label: '저장',
-          onPressed: _canSubmit ? _submit : null,
-        ),
-      ],
+    final nickname = _controller.text.trim();
+    _debounce?.cancel();
+    Navigator.pop(
+      context,
+      nickname == widget.initialNickname.trim() ? null : nickname,
     );
   }
-}
-
-/// 닉네임 필드 아래 표시되는 실시간 중복확인 힌트.
-class _NicknameStatusLabel extends StatelessWidget {
-  final _NicknameCheckStatus status;
-
-  const _NicknameStatusLabel({required this.status});
 
   @override
   Widget build(BuildContext context) {
-    switch (status) {
-      case _NicknameCheckStatus.idle:
-        return const SizedBox.shrink();
-      case _NicknameCheckStatus.checking:
-        return const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.black38,
-                ),
-              ),
-              SizedBox(width: 6),
-              Text(
-                '중복 확인 중...',
-                style: TextStyle(fontSize: AppFontSize.caption, color: AppColors.textTertiary),
-              ),
-            ],
+    final error =
+        _status == _NicknameCheckStatus.taken ? _takenMessage : null;
+    // 창 안(저장·취소 버튼 포함)을 눌러도 키보드를 내리지 않는다. 키보드는 창이
+    // 닫힐 때 함께 내려간다.
+    return KeepKeyboardOnTap(
+      child: AppDialog(
+        title: '닉네임 수정',
+        content: AppTextField(
+          controller: _controller,
+          hint: '닉네임을 입력하세요',
+          autofocus: true,
+          maxLength: 20,
+          textInputAction: TextInputAction.done,
+          onChanged: _onChanged,
+          // '완료' 키: 포커스를 놓지 않고(키보드를 남긴 채) 저장 버튼과 같이
+          // 닫는다. 저장할 수 없으면 키보드가 그대로 남는다.
+          onEditingComplete: _submit,
+          errorText: error,
+          // 결과 줄 자리를 늘 비워 둔다. 빈 글자도 한 줄 높이(글자 배율을
+          // 따른다)를 차지해서, 결과가 나타나도 버튼이 밀리지 않는다.
+          helperText:
+              _status == _NicknameCheckStatus.available ? _availableMessage : '',
+        ),
+        actions: [
+          AppDialogAction(
+            label: '취소',
+            variant: AppDialogActionVariant.neutral,
+            onPressed: () => Navigator.pop(context),
           ),
-        );
-      case _NicknameCheckStatus.available:
-        return const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              Icon(Icons.check_circle, size: 14, color: Colors.green),
-              SizedBox(width: 6),
-              Text(
-                '사용할 수 있는 닉네임이에요',
-                style: TextStyle(fontSize: AppFontSize.caption, color: AppColors.statusSuccess),
-              ),
-            ],
-          ),
-        );
-      case _NicknameCheckStatus.taken:
-        return const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              Icon(Icons.cancel, size: 14, color: Colors.redAccent),
-              SizedBox(width: 6),
-              Text(
-                '이미 사용 중인 닉네임이에요',
-                style: TextStyle(fontSize: AppFontSize.caption, color: AppColors.textDanger),
-              ),
-            ],
-          ),
-        );
-    }
-  }
-}
-
-/// 설정 상단: 닉네임 · 연동 이메일 · 소셜 로그인 제공자 아이콘.
-class _ProfileHeader extends StatelessWidget {
-  final String nickname;
-  final String email;
-  final String? authProvider;
-  final bool isGuest;
-  final VoidCallback? onEditNickname;
-
-  const _ProfileHeader({
-    required this.nickname,
-    required this.email,
-    required this.authProvider,
-    this.isGuest = false,
-    this.onEditNickname,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = !isGuest && nickname.isNotEmpty && nickname != '닉네임 없음'
-        ? nickname.substring(0, 1)
-        : '?';
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: AppColors.brandPrimary12,
-            foregroundColor: AppColors.brandPrimary,
-            child: Text(
-              initial,
-              style: const TextStyle(
-                fontSize: AppFontSize.display,
-                fontWeight: AppFontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        nickname,
-                        style: const TextStyle(
-                          fontSize: AppFontSize.title,
-                          fontWeight: AppFontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (!isGuest)
-                      IconButton(
-                        onPressed: onEditNickname,
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        color: AppColors.brandPrimary,
-                        tooltip: '닉네임 수정',
-                      ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    _AuthProviderIcon(provider: authProvider),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        email,
-                        style: const TextStyle(
-                          fontSize: AppFontSize.small,
-                          color: Colors.black54,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          AppDialogAction(
+            label: '저장',
+            onPressed: _canSubmit ? _submit : null,
           ),
         ],
       ),
@@ -675,39 +716,49 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// google / apple / kakao 브랜드 아이콘.
-class _AuthProviderIcon extends StatelessWidget {
+/// 계정 카드의 로그인 수단 배지(google / apple / kakao). 색은 로그인 버튼
+/// (`SocialLoginButton`)과 같은 브랜드 토큰이다. Apple·카카오 기호는 브랜드
+/// 표시라 Lucide 에 없어 로그인 버튼과 같은 Material 기호를 쓴다.
+class _AuthProviderBadge extends StatelessWidget {
   final String? provider;
 
-  const _AuthProviderIcon({required this.provider});
+  const _AuthProviderBadge({required this.provider});
 
   @override
   Widget build(BuildContext context) {
     switch (provider) {
       case 'google':
         return const _ProviderBadge(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.bgSurface,
           borderColor: AppColors.borderStrong,
           child: GoogleLogo(size: AppSizes.providerBadgeLogo),
         );
       case 'apple':
         return const _ProviderBadge(
-          backgroundColor: Colors.black,
-          child: Icon(Icons.apple, size: 14, color: Colors.white),
+          backgroundColor: AppColors.appleBlack,
+          child: Icon(
+            Icons.apple,
+            size: AppSizes.providerBadgeLogo,
+            color: AppColors.textOnDark,
+          ),
         );
       case 'kakao':
         return const _ProviderBadge(
           backgroundColor: AppColors.kakaoYellow,
           child: Icon(
             Icons.chat_bubble_rounded,
-            size: 12,
-            color: Colors.black87,
+            size: AppSizes.providerBadgeLogo,
+            color: AppColors.textPrimary,
           ),
         );
       default:
         return const _ProviderBadge(
           backgroundColor: AppColors.bgBadgeNeutral,
-          child: Icon(Icons.person_outline, size: 14, color: Colors.black45),
+          child: Icon(
+            LucideIcons.user,
+            size: AppSizes.providerBadgeLogo,
+            color: AppColors.textSecondary,
+          ),
         );
     }
   }
@@ -726,16 +777,15 @@ class _ProviderBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final borderColor = this.borderColor;
     return Container(
-      width: 22,
-      height: 22,
+      width: AppSizes.providerBadge,
+      height: AppSizes.providerBadge,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: backgroundColor,
         shape: BoxShape.circle,
-        border: borderColor != null
-            ? Border.all(color: borderColor!, width: 1)
-            : null,
+        border: borderColor != null ? Border.all(color: borderColor) : null,
       ),
       child: child,
     );
