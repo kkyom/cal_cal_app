@@ -1,0 +1,175 @@
+import 'dart:ui' as ui;
+
+import 'package:cal_cal_app/record_share_winter.dart';
+import 'package:cal_cal_app/theme/theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 공유 이미지 겨울 꾸밈 그림: SVG 경로 읽기, 카드 둘레 전구 줄, 고르기 칸 땡땡이.
+
+/// [painter]를 [size]로 그려 칠해진 점(알파 > 0)의 경계 상자, 칠한 칸 수, 칸마다
+/// 칠했는지 묻는 함수를 돌려준다.
+Future<(Rect, int, bool Function(int x, int y))> _ink(
+  CustomPainter painter,
+  Size size,
+) async {
+  final w = size.width.ceil(), h = size.height.ceil();
+  final recorder = ui.PictureRecorder();
+  painter.paint(Canvas(recorder), size);
+  final image = await recorder.endRecording().toImage(w, h);
+  final data = (await image.toByteData(
+    format: ui.ImageByteFormat.rawStraightRgba,
+  ))!;
+  image.dispose();
+  var bounds = Rect.zero;
+  var count = 0;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      if (data.getUint8((y * w + x) * 4 + 3) == 0) continue;
+      final px = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+      bounds = count == 0 ? px : bounds.expandToInclude(px);
+      count++;
+    }
+  }
+  return (
+    bounds,
+    count,
+    (int x, int y) => data.getUint8((y * w + x) * 4 + 3) > 0,
+  );
+}
+
+/// 둘레 전구 줄을 카드 바깥 여유까지 담아 그리는 페인터.
+class _Padded extends CustomPainter {
+  _Padded(this.inner, this.card);
+
+  final CustomPainter inner;
+  final Size card;
+  static const double pad = 20;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(pad, pad);
+    inner.paint(canvas, card);
+  }
+
+  @override
+  bool shouldRepaint(_Padded oldDelegate) => true;
+}
+
+void main() {
+  group('parseSvgPath', () {
+    test('M·L·H·V·Z 로 닫힌 네모를 그린다(M 뒤 좌표 쌍은 선)', () {
+      final path = parseSvgPath('M10 20 30 20V50H10Z');
+      expect(path.getBounds(), const Rect.fromLTRB(10, 20, 30, 50));
+      expect(path.contains(const Offset(20, 35)), isTrue);
+      expect(path.contains(const Offset(35, 35)), isFalse);
+    });
+
+    test('C 는 세 점 곡선이다', () {
+      final path = parseSvgPath('M0 0C0 -10 10 -10 10 0Z');
+      // 곡선 꼭대기(t=0.5)는 -7.5: 그 바로 아래는 안, 바로 위는 밖이다.
+      expect(path.contains(const Offset(5, -7.3)), isTrue);
+      expect(path.contains(const Offset(5, -7.7)), isFalse);
+      expect(path.contains(const Offset(5, 0.5)), isFalse);
+    });
+
+    test('음수·소수점으로 시작하는 수(.5-.5)도 읽는다', () {
+      final path = parseSvgPath('M.5-.5H10V-2.5Z');
+      expect(path.getBounds(), const Rect.fromLTRB(0.5, -2.5, 10, -0.5));
+    });
+
+    test('여러 조각을 이어 붙인 경로도 하나로 읽는다', () {
+      final path = parseSvgPath(
+        'M0 0H10V10H0Z'
+        'M20 0H30V10H20Z',
+      );
+      expect(path.contains(const Offset(5, 5)), isTrue);
+      expect(path.contains(const Offset(25, 5)), isTrue);
+      expect(path.contains(const Offset(15, 5)), isFalse);
+    });
+
+    test('지원하지 않는 명령(상대 좌표 소문자 포함)은 잘못 그리지 않고 오류를 낸다', () {
+      for (final d in ['M0 0l10 10', 'M0 0Q1 1 2 2', 'M0 0A1 1 0 0 1 2 2']) {
+        expect(() => parseSvgPath(d), throwsFormatException, reason: d);
+      }
+    });
+  });
+
+  group('카드 둘레 전구 줄', () {
+    // 6주 달 겨울 게시물 카드(Figma 바-1 353:1705).
+    const sixWeeks = Size(268.63, 342.07);
+    const radius = 20.66;
+
+    test('6주 달 카드 둘레에는 Figma 처럼 전구 40개, 짧은 카드는 간격을 지켜 줄인다', () {
+      expect(RecordShareBulbStringPainter.bulbCount(sixWeeks, radius), 40);
+      final shorter = RecordShareBulbStringPainter.bulbCount(
+        const Size(268.63, 290),
+        radius,
+      );
+      expect(shorter, lessThan(40));
+      // 둘레가 52 줄면 전구도 52 / 29.65 ≈ 2개 가까이 준다.
+      expect(shorter, inInclusiveRange(36, 38));
+      // 아주 작아도 네 귀퉁이 몫은 남는다.
+      expect(RecordShareBulbStringPainter.bulbCount(const Size(10, 10), 5), 4);
+    });
+
+    test('카드 바깥 reach(약 14)까지만 그리고 카드 안쪽은 비운다', () async {
+      const painter = RecordShareBulbStringPainter(radius: radius);
+      final canvasSize = Size(
+        sixWeeks.width + _Padded.pad * 2,
+        sixWeeks.height + _Padded.pad * 2,
+      );
+      final (bounds, count, painted) = await _ink(
+        _Padded(painter, sixWeeks),
+        canvasSize,
+      );
+      expect(count, greaterThan(0));
+      expect(RecordShareBulbStringPainter.reach, moreOrLessEquals(14));
+      final card = Offset(_Padded.pad, _Padded.pad) & sixWeeks;
+      final outer = card.inflate(RecordShareBulbStringPainter.reach + 1);
+      expect(outer.contains(bounds.topLeft), isTrue, reason: '$bounds');
+      expect(
+        outer.contains(bounds.bottomRight - const Offset(1, 1)),
+        isTrue,
+        reason: '$bounds',
+      );
+      // 전구가 위·아래·양옆으로 고루 나가 있다.
+      expect(bounds.top, lessThan(card.top - 10));
+      expect(bounds.bottom, greaterThan(card.bottom + 10));
+      expect(bounds.left, lessThan(card.left - 10));
+      expect(bounds.right, greaterThan(card.right + 10));
+      // 카드 안쪽(가장자리에서 1 안으로 들어온 곳)은 칠하지 않는다.
+      final inner = card.deflate(1);
+      for (var y = inner.top.ceil(); y < inner.bottom.floor(); y += 3) {
+        for (var x = inner.left.ceil(); x < inner.right.floor(); x += 3) {
+          final p = Offset(x + 0.5, y + 0.5);
+          // 둥근 모서리 바깥 자리는 뺀다.
+          if (!(RRect.fromRectAndRadius(
+            inner,
+            const Radius.circular(radius - 1),
+          )).contains(p)) {
+            continue;
+          }
+          expect(painted(x, y), isFalse, reason: '$p');
+        }
+      }
+    });
+  });
+
+  test('땡땡이는 고르기 칸 원 안에만 흰 점 12개를 찍는다', () async {
+    const size = Size.square(AppSizes.sharePickerSwatch);
+    final (bounds, count, painted) = await _ink(
+      const RecordShareWinterDotsPainter(),
+      size,
+    );
+    expect(count, greaterThan(0));
+    // 점 가운데는 칠하고 점 사이는 비운다.
+    expect(painted(18, 12), isTrue);
+    expect(painted(12, 12), isFalse);
+    // 원(지름 36) 안쪽: 가장자리 점 중심 6 - 반지름 1.8.
+    expect(bounds.left, greaterThanOrEqualTo(4));
+    expect(bounds.top, greaterThanOrEqualTo(4));
+    expect(bounds.right, lessThanOrEqualTo(32));
+    expect(bounds.bottom, lessThanOrEqualTo(32));
+  });
+}
