@@ -57,10 +57,13 @@ function decideScanQuota({ quotaData, subscriptionData, today, nowMillis, limit 
 function subscriptionFromTransaction(payload, nowMillis) {
   const expiresMillis =
     typeof payload.expiresDate === "number" ? payload.expiresDate : null;
+  const purchaseMillis =
+    typeof payload.purchaseDate === "number" ? payload.purchaseDate : null;
   const isRevoked = Boolean(payload.revocationDate);
   return {
     isPro: !isRevoked && expiresMillis != null && expiresMillis > nowMillis,
     expiresMillis,
+    purchaseMillis,
     productId: payload.productId ?? null,
     originalTransactionId: payload.originalTransactionId ?? null,
     environment: payload.environment ?? null,
@@ -71,19 +74,23 @@ function subscriptionFromTransaction(payload, nowMillis) {
  * 이미 저장된 구독 문서 위에 이 거래를 써도 되는지.
  *
  * 서버 알림은 순서가 바뀌어 올 수 있고, 앱은 끝내지 못한 옛 거래를 다시
- * 확인하러 보낼 수 있다. 그런 옛 거래가 더 뒤의 만료일을 덮으면 살아 있는
- * 구독이 꺼진다. 그래서 만료일이 저장된 것과 같거나 뒤인 거래만 쓴다.
+ * 확인하러 보낼 수 있다. 그런 옛 거래가 나중에 도착해 새 상태를 덮으면 살아
+ * 있는 구독이 꺼진다. 그래서 거래의 구매 시각(purchaseDate, 갱신마다 새로
+ * 찍힌다)이 저장된 것(purchasedAt)과 같거나 뒤인 거래만 쓴다.
  *
- * - 저장된 만료일이 없으면 쓴다(첫 구매).
- * - 같은 기간의 환불은 만료일이 같으니 쓴다(구독이 꺼진다).
- * - 지난 기간의 환불·업그레이드로 끝난 옛 거래는 만료일이 앞이라 쓰지 않는다.
- * - 만료일이 없는 거래는 견줄 수 없어 저장된 값이 있으면 쓰지 않는다.
+ * 만료일이 아니라 구매 시각으로 견주는 까닭: 더 짧은 상품으로 바로 바꾸는
+ * 업그레이드는 새 거래의 만료일이 옛 거래보다 앞이어도 새 상태가 맞다.
+ *
+ * - 저장된 구매 시각이 없으면 쓴다(첫 구매, 손으로 만든 문서).
+ * - 같은 거래의 환불·만료 알림은 구매 시각이 같으니 쓴다(구독이 꺼진다).
+ * - 지난 기간의 환불, 업그레이드로 끝난 옛 거래는 구매 시각이 앞이라 쓰지 않는다.
+ * - 구매 시각이 없는 거래는 견줄 수 없어 저장된 값이 있으면 쓰지 않는다.
  */
-function shouldApplyTransaction(storedData, incomingExpiresMillis) {
-  const storedMillis = toMillis(storedData?.expiresAt);
+function shouldApplyTransaction(storedData, incomingPurchaseMillis) {
+  const storedMillis = toMillis(storedData?.purchasedAt);
   if (storedMillis == null) return true;
-  if (incomingExpiresMillis == null) return false;
-  return incomingExpiresMillis >= storedMillis;
+  if (incomingPurchaseMillis == null) return false;
+  return incomingPurchaseMillis >= storedMillis;
 }
 
 module.exports = {

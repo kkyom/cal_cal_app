@@ -1848,9 +1848,10 @@ function createAppStoreServerAPIClient() {
  * 토큰이 없거나 매핑을 못 찾으면 아무도 갱신하지 않고 로그만 남긴다 —
  * 여기서 uid를 함부로 추측해 잘못된 유저에게 Pro를 부여하면 안 되기 때문이다.
  *
- * 저장된 만료일보다 앞선 옛 거래는 쓰지 않는다(shouldApplyTransaction). 순서가
- * 바뀐 알림이나 다시 확인하러 온 옛 거래가 살아 있는 구독을 끄지 않게 하려는
- * 것이다. 읽고 쓰기를 한 트랜잭션에서 해 verifyPurchase와 알림이 겹쳐도 맞는다.
+ * 저장된 거래보다 먼저 구매된 옛 거래는 쓰지 않는다(shouldApplyTransaction).
+ * 순서가 바뀐 알림이나 다시 확인하러 온 옛 거래가 살아 있는 구독을 끄지 않게
+ * 하려는 것이다. 읽고 쓰기를 한 트랜잭션에서 해 verifyPurchase와 알림이 겹쳐도
+ * 맞는다.
  */
 async function upsertSubscriptionFromTransaction(payload) {
   const token = payload.appAccountToken;
@@ -1877,7 +1878,7 @@ async function upsertSubscriptionFromTransaction(payload) {
   const applied = await db.runTransaction(async (tx) => {
     const storedSnap = await tx.get(subscriptionRef);
     const stored = storedSnap.exists ? storedSnap.data() : null;
-    if (!shouldApplyTransaction(stored, next.expiresMillis)) return false;
+    if (!shouldApplyTransaction(stored, next.purchaseMillis)) return false;
     tx.set(
       subscriptionRef,
       {
@@ -1888,6 +1889,11 @@ async function upsertSubscriptionFromTransaction(payload) {
           next.expiresMillis == null
             ? null
             : admin.firestore.Timestamp.fromMillis(next.expiresMillis),
+        // 이 문서를 마지막으로 쓴 거래의 구매 시각. 늦게 온 옛 거래를 거르는 기준.
+        purchasedAt:
+          next.purchaseMillis == null
+            ? null
+            : admin.firestore.Timestamp.fromMillis(next.purchaseMillis),
         store: "appstore",
         environment: next.environment,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -1904,7 +1910,7 @@ async function upsertSubscriptionFromTransaction(payload) {
       productId: next.productId,
     });
   } else {
-    console.log("저장된 만료일보다 앞선 거래라 건너뜀", {
+    console.log("저장된 거래보다 먼저 구매된 거래라 건너뜀", {
       uid,
       transactionId: payload.transactionId,
       productId: next.productId,

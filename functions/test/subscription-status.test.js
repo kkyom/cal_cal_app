@@ -145,6 +145,7 @@ describe("subscriptionFromTransaction", () => {
     productId: "com.kyom.calCalApp.pro_6months",
     originalTransactionId: "2000000000000001",
     environment: "Sandbox",
+    purchaseDate: NOW - HOUR,
     expiresDate: NOW + HOUR,
   };
 
@@ -152,6 +153,7 @@ describe("subscriptionFromTransaction", () => {
     assert.deepEqual(subscriptionFromTransaction(payload, NOW), {
       isPro: true,
       expiresMillis: NOW + HOUR,
+      purchaseMillis: NOW - HOUR,
       productId: "com.kyom.calCalApp.pro_6months",
       originalTransactionId: "2000000000000001",
       environment: "Sandbox",
@@ -182,6 +184,7 @@ describe("subscriptionFromTransaction", () => {
 
   it("빠진 값은 null로 둔다", () => {
     const result = subscriptionFromTransaction({ expiresDate: NOW + HOUR }, NOW);
+    assert.equal(result.purchaseMillis, null);
     assert.equal(result.productId, null);
     assert.equal(result.originalTransactionId, null);
     assert.equal(result.environment, null);
@@ -189,26 +192,35 @@ describe("subscriptionFromTransaction", () => {
 });
 
 describe("shouldApplyTransaction", () => {
-  const stored = { isPro: true, expiresAt: timestamp(NOW + HOUR) };
+  // 저장된 문서: NOW에 구매한 거래로 쓴 것.
+  const stored = {
+    isPro: true,
+    purchasedAt: timestamp(NOW),
+    expiresAt: timestamp(NOW + 180 * 24 * HOUR),
+  };
 
-  it("저장된 구독이 없거나 만료일이 없으면 쓴다", () => {
-    assert.equal(shouldApplyTransaction(null, NOW + HOUR), true);
-    assert.equal(shouldApplyTransaction({ isPro: true }, NOW + HOUR), true);
+  it("저장된 구독이 없으면 쓴다", () => {
+    assert.equal(shouldApplyTransaction(null, NOW), true);
   });
 
-  it("더 뒤의 만료일(갱신)은 쓴다", () => {
-    assert.equal(shouldApplyTransaction(stored, NOW + 2 * HOUR), true);
+  it("구매 시각이 없는 문서(손으로 만든 문서)는 만료일이 멀어도 덮어쓴다", () => {
+    const manual = { isPro: true, expiresAt: timestamp(NOW + 3650 * 24 * HOUR) };
+    assert.equal(shouldApplyTransaction(manual, NOW), true);
   });
 
-  it("만료일이 같으면 쓴다(같은 기간의 환불이 구독을 끈다)", () => {
+  it("더 늦게 구매된 거래(갱신·업그레이드)는 만료일이 앞이어도 쓴다", () => {
     assert.equal(shouldApplyTransaction(stored, NOW + HOUR), true);
   });
 
-  it("앞선 만료일(늦게 온 옛 거래)은 쓰지 않는다", () => {
-    assert.equal(shouldApplyTransaction(stored, NOW), false);
+  it("같은 거래의 환불·만료 알림은 쓴다(구독이 꺼진다)", () => {
+    assert.equal(shouldApplyTransaction(stored, NOW), true);
   });
 
-  it("만료일이 없는 거래는 저장된 만료일이 있으면 쓰지 않는다", () => {
+  it("먼저 구매된 옛 거래(늦게 온 알림, 지난 기간 환불)는 쓰지 않는다", () => {
+    assert.equal(shouldApplyTransaction(stored, NOW - HOUR), false);
+  });
+
+  it("구매 시각이 없는 거래는 저장된 구매 시각이 있으면 쓰지 않는다", () => {
     assert.equal(shouldApplyTransaction(stored, null), false);
   });
 });
