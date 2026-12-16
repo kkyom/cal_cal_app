@@ -1,6 +1,7 @@
 /// 공용 컴포넌트. 화면 코드는 `import 'widgets/widgets.dart';` 한 줄로 쓴다.
 library;
 
+export 'anchored_menu.dart';
 export 'app_dialog.dart';
 export 'app_loading_screen.dart';
 export 'app_page_title.dart';
@@ -15,6 +16,7 @@ export 'flame_mascot.dart';
 export 'home_guide.dart';
 export 'keep_all.dart';
 export 'light_bubble.dart';
+export 'meal_icon.dart';
 export 'menu_pill.dart';
 export 'record_menu.dart';
 export 'settings_group.dart';

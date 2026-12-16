@@ -117,7 +117,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
 /// - 탭 내용은 처음 열 때 만들고, 그 뒤로는 [IndexedStack]에 남겨 스크롤·입력
 ///   상태를 유지한다.
 /// - 탭 위로 여는 화면(검색·상세·목표 수정 등)은 앱의 루트 Navigator 로 push 해
-///   메뉴바를 덮고, 메뉴바 높이만큼 띄우는 [AppToastScope] 밖에 놓인다.
+///   메뉴바를 덮고, 토스트를 메뉴바 위로 띄우는 [AppToastScope] 밖에 놓인다.
 class MainTabShell extends StatefulWidget {
   const MainTabShell({
     super.key,
@@ -521,10 +521,13 @@ class MainTabShellState extends State<MainTabShell> {
 
   @override
   Widget build(BuildContext context) {
-    final barHeight = AppTabBar.heightFor(
+    // 탭 안의 토스트는 모든 탭에서 바(알약) 바로 위 12에 뜬다. 기록 버튼 몫은
+    // 빼므로 버튼이 있는 탭에서는 토스트가 버튼과 겹친다(토스트는 누름을 막지
+    // 않는다).
+    final toastInset = AppTabBar.heightFor(
       MediaQuery.textScalerOf(context),
       safeBottom: MediaQuery.paddingOf(context).bottom,
-      showRecordButton: _showsRecordButton,
+      showRecordButton: false,
     );
     final guideIndex = _guideIndex;
     return PopScope(
@@ -553,7 +556,7 @@ class MainTabShellState extends State<MainTabShell> {
               fit: StackFit.expand,
               children: [
                 AppToastScope(
-                  bottomInset: barHeight,
+                  bottomInset: toastInset,
                   child: IndexedStack(
                     index: _tab.index,
                     children: [

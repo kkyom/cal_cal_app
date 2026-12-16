@@ -1,0 +1,183 @@
+import 'package:cal_cal_app/flame_status.dart';
+import 'package:cal_cal_app/record_share_style.dart';
+import 'package:cal_cal_app/theme/theme.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 공유 이미지 꾸밈: 바탕색 여섯과 고른 값 기억하기.
+
+void main() {
+  group('바탕색', () {
+    test('고르기 칸 순서는 밤 · 겨울 초록 · 겨울 버건디 · 분홍 · 민트 · 하늘', () {
+      expect(RecordSharePalette.values.map((p) => p.label), [
+        '밤',
+        '겨울 초록',
+        '겨울 버건디',
+        '분홍',
+        '민트',
+        '하늘',
+      ]);
+    });
+
+    test('밤은 지금까지의 공유 이미지 색 그대로다', () {
+      const night = RecordSharePalette.night;
+      expect(night.background, AppColors.flameNight);
+      expect(night.bubble, AppColors.navyRaised);
+      expect(night.onBubble, AppColors.textOnDark);
+      expect(night.appName, AppColors.textOnDarkMuted);
+      expect(night.isLight, isFalse);
+    });
+
+    test('짙은 겨울 바탕은 바탕을 섞은 말풍선에 흰 글자다', () {
+      for (final p in [
+        RecordSharePalette.winterGreen,
+        RecordSharePalette.winterBurgundy,
+      ]) {
+        expect(p.isLight, isFalse, reason: p.label);
+        expect(p.onBubble, AppColors.textOnDark, reason: p.label);
+        expect(p.bubble, isNot(p.background), reason: p.label);
+      }
+      // Figma 20절 마-2·마-3 값.
+      expect(RecordSharePalette.winterGreen.background.toARGB32(), 0xFF1F4B40);
+      expect(RecordSharePalette.winterGreen.bubble.toARGB32(), 0xFF577870);
+      expect(RecordSharePalette.winterGreen.appName.toARGB32(), 0xFFBCC9C6);
+      expect(
+        RecordSharePalette.winterBurgundy.background.toARGB32(),
+        0xFF7A1F2E,
+      );
+      expect(RecordSharePalette.winterBurgundy.bubble.toARGB32(), 0xFF9B5762);
+      expect(RecordSharePalette.winterBurgundy.appName.toARGB32(), 0xFFDAC0C4);
+    });
+
+    test('겨울 꾸밈 색은 겨울 초록·버건디에만 있고 Figma 20절 값이다', () {
+      for (final p in RecordSharePalette.values) {
+        final winter =
+            p == RecordSharePalette.winterGreen ||
+            p == RecordSharePalette.winterBurgundy;
+        expect(p.winter != null, winter, reason: p.label);
+      }
+      // 마-2(초록)·마-3(버건디)의 열매 두 색과 바닥 눈 뒤 언덕.
+      for (final (p, berry, berryLight, hill) in [
+        (RecordSharePalette.winterGreen, 0xFFE0524A, 0xFFEE6A5E, 0xFFCFE3DA),
+        (RecordSharePalette.winterBurgundy, 0xFFFF4F45, 0xFFFF7468, 0xFFE7D7D9),
+      ]) {
+        expect(p.winter!.berry.toARGB32(), berry, reason: p.label);
+        expect(p.winter!.berryLight.toARGB32(), berryLight, reason: p.label);
+        expect(p.winter!.hill.toARGB32(), hill, reason: p.label);
+      }
+    });
+
+    test('밝은 바탕은 흰 말풍선에 남색 글자·앱 이름이다', () {
+      for (final (p, argb) in [
+        (RecordSharePalette.pink, 0xFFFFC7D6),
+        (RecordSharePalette.mint, 0xFFCEEFDF),
+        (RecordSharePalette.sky, 0xFFC5E4F7),
+      ]) {
+        expect(p.isLight, isTrue, reason: p.label);
+        expect(p.background.toARGB32(), argb, reason: p.label);
+        expect(p.bubble, AppColors.bgSurface, reason: p.label);
+        expect(p.onBubble.toARGB32(), 0xFF26335F, reason: p.label);
+        expect(p.appName.toARGB32(), 0xFF26335F, reason: p.label);
+      }
+    });
+  });
+
+  group('꾸밈 값', () {
+    test('기본은 밤 + 자라는 중', () {
+      expect(
+        RecordShareStyle.standard,
+        const RecordShareStyle(
+          palette: RecordSharePalette.night,
+          flame: FlameState.growing,
+        ),
+      );
+    });
+
+    test('copyWith 는 준 칸만 바꾼다', () {
+      const style = RecordShareStyle(
+        palette: RecordSharePalette.mint,
+        flame: FlameState.reached,
+      );
+      expect(
+        style.copyWith(flame: FlameState.over),
+        const RecordShareStyle(
+          palette: RecordSharePalette.mint,
+          flame: FlameState.over,
+        ),
+      );
+      expect(
+        style.copyWith(palette: RecordSharePalette.sky),
+        const RecordShareStyle(
+          palette: RecordSharePalette.sky,
+          flame: FlameState.reached,
+        ),
+      );
+    });
+
+    test('모든 바탕 × 불꽃이를 글자로 저장했다가 그대로 읽는다', () {
+      for (final palette in RecordSharePalette.values) {
+        for (final flame in FlameState.values) {
+          final style = RecordShareStyle(palette: palette, flame: flame);
+          expect(decodeRecordShareStyle(encodeRecordShareStyle(style)), style);
+        }
+      }
+      expect(
+        encodeRecordShareStyle(
+          const RecordShareStyle(
+            palette: RecordSharePalette.pink,
+            flame: FlameState.reached,
+          ),
+        ),
+        'pink,reached',
+      );
+    });
+
+    test('없거나 모르는 이름은 그 칸만 기본값으로 읽는다', () {
+      expect(decodeRecordShareStyle(null), RecordShareStyle.standard);
+      expect(decodeRecordShareStyle(''), RecordShareStyle.standard);
+      expect(
+        decodeRecordShareStyle('butter,reached').palette,
+        RecordSharePalette.night,
+      );
+      expect(
+        decodeRecordShareStyle('butter,reached').flame,
+        FlameState.reached,
+      );
+      expect(
+        decodeRecordShareStyle('sky,santa'),
+        const RecordShareStyle(palette: RecordSharePalette.sky),
+      );
+      expect(decodeRecordShareStyle('mint').palette, RecordSharePalette.mint);
+    });
+  });
+
+  group('기억하기', () {
+    test('처음에는 기본값이고, 저장하면 다음에 그 값을 읽는다', () async {
+      SharedPreferences.setMockInitialValues({});
+      expect(await loadRecordShareStyle('u1'), RecordShareStyle.standard);
+
+      const picked = RecordShareStyle(
+        palette: RecordSharePalette.winterGreen,
+        flame: FlameState.beforeRecord,
+      );
+      await saveRecordShareStyle('u1', picked);
+      expect(await loadRecordShareStyle('u1'), picked);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString(recordShareStylePrefKey('u1')),
+        'winterGreen,beforeRecord',
+      );
+    });
+
+    test('계정마다 따로 기억한다', () async {
+      SharedPreferences.setMockInitialValues({});
+      const a = RecordShareStyle(palette: RecordSharePalette.pink);
+      const b = RecordShareStyle(flame: FlameState.missedYesterday);
+      await saveRecordShareStyle('a', a);
+      await saveRecordShareStyle('b', b);
+      expect(await loadRecordShareStyle('a'), a);
+      expect(await loadRecordShareStyle('b'), b);
+      expect(await loadRecordShareStyle('c'), RecordShareStyle.standard);
+    });
+  });
+}

@@ -22,6 +22,12 @@ abstract final class AppColors {
   /// `bg/icon-tile` 식사 아이콘 같은 작은 타일 바탕.
   static const Color bgIconTile = Color(0xFFF0F4FA);
 
+  /// 식사 아이콘(`MealIcon`) 그림 안의 주황 면(해·해돋이·쿠키, 달 옆 별).
+  /// 불꽃이 몸 색과 같은 값이지만 뜻이 달라 따로 둔다. 타일 위 대비가 약
+  /// 1.7:1이라 혼자 뜻을 나르지 않고, 남색 선·점과 함께 모양을 만든다.
+  /// 글자·버튼에 쓰지 않는다. Figma 26절 C(375:1729).
+  static const Color mealIconAccent = Color(0xFFFFA93A);
+
   /// 목록 행·보조 카드 바탕. Figma 변수 없음.
   static const Color bgSubtle = Color(0xFFF8F8F8);
 
@@ -184,6 +190,71 @@ abstract final class AppColors {
   /// 글자를 얹지 않는다. 그 위 `macro*OnDark` 막대 대비 3.5:1 이상.
   static const Color macroTrack = Color(0xFF48537C);
 
+  // --- 기록 공유 이미지 꾸미기(구독 전용, Figma 20절 291:902) ---
+  // 공유 이미지 바탕과 그 위 말풍선·앱 이름 색, 미리보기 시트의 고르기 칸에만
+  // 쓴다. 밤 바탕은 위 [flameNight] 묶음 그대로다.
+
+  /// 겨울 초록 바탕. Figma 변수 없음.
+  static const Color shareWinterGreen = Color(0xFF1F4B40);
+
+  /// 겨울 초록 바탕 위 말풍선(바탕에 흰색 25%를 섞음). 흰 글자 대비 4.9:1.
+  static const Color shareWinterGreenBubble = Color(0xFF577870);
+
+  /// 겨울 초록 바탕 위 앱 이름(바탕에 흰색 72%를 섞음).
+  static const Color shareWinterGreenName = Color(0xFFBCC9C6);
+
+  /// 겨울 버건디 바탕. Figma 변수 없음.
+  static const Color shareWinterBurgundy = Color(0xFF7A1F2E);
+
+  /// 겨울 버건디 바탕 위 말풍선(바탕에 흰색 25%를 섞음). 흰 글자 대비 5.3:1.
+  static const Color shareWinterBurgundyBubble = Color(0xFF9B5762);
+
+  /// 겨울 버건디 바탕 위 앱 이름(바탕에 흰색 72%를 섞음).
+  static const Color shareWinterBurgundyName = Color(0xFFDAC0C4);
+
+  /// 분홍·민트·하늘 밝은 바탕. 위 말풍선은 흰 면([bgSurface]), 글자·앱 이름은
+  /// [shareInkOnLight]. Figma 변수 없음.
+  static const Color sharePink = Color(0xFFFFC7D6);
+  static const Color shareMint = Color(0xFFCEEFDF);
+  static const Color shareSky = Color(0xFFC5E4F7);
+
+  /// 밝은 공유 바탕 위 말풍선 글자·앱 이름. [flameNight]와 값이 같지만 바탕이
+  /// 아니라 글자라 따로 둔다.
+  static const Color shareInkOnLight = Color(0xFF26335F);
+
+  /// 꾸미기 고르기 칸에서 아직 못 모은 불꽃이 원 바탕(Figma 291:1127).
+  /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
+  static const Color shareFlameLockedTile = Color(0xFFE7EBF6);
+
+  // 겨울 꾸밈(Figma 20절 마-2·3 303:1531·305:1589, 바-1·2 353:1705·357:1647).
+  // 겨울 초록·버건디 바탕에 그리는 가랜드·전구 줄·눈 그림 안에서만 쓴다.
+
+  /// 가랜드 줄, 카드 둘레 전구 줄 전선과 전구 소켓.
+  static const Color shareWinterWire = Color(0xFF3F8463);
+
+  /// 가랜드 잎(위 잎 / 아래 잎).
+  static const Color shareWinterLeaf = Color(0xFF4E9A76);
+  static const Color shareWinterLeafLight = Color(0xFF7CC29B);
+
+  /// 가랜드 전구와 카드 둘레 전구 몸통.
+  static const Color shareWinterBulb = Color(0xFFFFD777);
+
+  /// 가랜드 열매(짙은 것 / 밝은 것). 버건디 바탕에서는 묻히지 않게 더 밝다.
+  static const Color shareWinterBerryOnGreen = Color(0xFFE0524A);
+  static const Color shareWinterBerryLightOnGreen = Color(0xFFEE6A5E);
+  static const Color shareWinterBerryOnBurgundy = Color(0xFFFF4F45);
+  static const Color shareWinterBerryLightOnBurgundy = Color(0xFFFF7468);
+
+  /// 바닥 눈의 뒤 언덕(앞 언덕은 [shareSnow]).
+  static const Color shareWinterHillOnGreen = Color(0xFFCFE3DA);
+  static const Color shareWinterHillOnBurgundy = Color(0xFFE7D7D9);
+
+  /// 눈: 바닥 눈 앞 언덕, 내리는 눈, 고르기 칸의 겨울 땡땡이.
+  static const Color shareSnow = Color(0xFFFFFFFF);
+
+  /// 옅은 내리는 눈(흰색 70%).
+  static const Color shareSnowFaint = Color(0xB3FFFFFF);
+
   // --- 상태 ---
 
   /// `status/remain` 남은 칼로리(민트).
@@ -239,6 +310,11 @@ abstract final class AppColors {
 
   /// `v2/neutral-button` 흰 카드 위 진행 막대의 빈 바탕(검색 화면 탄단지 비율).
   static const Color barTrackLight = Color(0xFFEEF1F5);
+
+  /// `v2/neutral-button` 흰 카드 위 회색 꼬리표 바탕(마이 식단 '직접 입력').
+  /// 글자는 [textSecondary]. 값은 [bgNeutralButton] 과 같지만 누르는 면이
+  /// 아니라 따로 둔다.
+  static const Color tagNeutral = Color(0xFFEEF1F5);
 
   // --- 반투명 변형 ---
   // 화면 코드에서 `.withValues(alpha: ...)` 를 직접 붙이지 않도록 자주 쓰는

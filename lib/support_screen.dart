@@ -108,7 +108,7 @@ class SupportScreen extends StatelessWidget {
                   onTap: () => composeSupportMail(context, SupportTopic.inquiry),
                 ),
                 SettingsRow(
-                  icon: LucideIcons.bug,
+                  icon: LucideIcons.circleAlert,
                   title: '오류 신고하기',
                   subtitle: '검색이 안 되거나 값이 이상할 때',
                   onTap: () => composeSupportMail(context, SupportTopic.bug),

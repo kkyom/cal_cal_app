@@ -901,23 +901,26 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3]) {
-      testWidgets('글자 $scale배: 탭 안의 토스트는 기록 버튼 위 12에 뜬다', (tester) async {
+      testWidgets('글자 $scale배: 탭 안의 토스트는 바 바로 위 12에 뜨고 기록 버튼과 겹친다',
+          (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls()), textScale: scale));
         await tester.tap(_inTab(find.text('홈 토스트 띄우기')));
         await tester.pump();
 
-        // 메뉴바 위젯의 맨 위가 기록 버튼의 위쪽이다.
-        final bar = tester.getRect(find.byType(AppTabBar));
-        final button = tester.getRect(
-          find.ancestor(
-            of: find.byIcon(LucideIcons.plus),
-            matching: find.byType(InkWell),
-          ),
-        );
+        final barTop = tester
+                .getRect(find.ancestor(
+                  of: _barItem('홈'),
+                  matching: find.byType(InkWell),
+                ))
+                .top -
+            AppSpacing.xxs;
+        final button = tester.getRect(_recordButton());
         final toast = tester.getRect(find.byType(AppToastBar));
-        expect(button.top, moreOrLessEquals(bar.top));
-        expect(toast.bottom, moreOrLessEquals(button.top - AppSpacing.sm));
+        expect(toast.bottom, moreOrLessEquals(barTop - AppSpacing.sm));
+        // 기록 버튼도 바 위 12에 있어 토스트와 같은 줄에 놓인다.
+        expect(button.bottom, moreOrLessEquals(toast.bottom));
+        expect(toast.right, greaterThan(button.left));
       });
     }
 
@@ -1030,7 +1033,7 @@ void main() {
         expect(tester.getRect(find.text('홈 줄 39')), before);
       });
 
-      testWidgets('설정 탭에서 쓰던 토스트 높이는 다른 탭에서 기록 버튼 위로 돌아온다',
+      testWidgets('설정 탭을 다녀와도 홈의 토스트는 같은 바 위 12에 뜬다',
           (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls())));
@@ -1042,7 +1045,7 @@ void main() {
         await tester.pump();
         expect(
           tester.getRect(find.byType(AppToastBar)).bottom,
-          moreOrLessEquals(tester.getRect(_recordButton()).top - AppSpacing.sm),
+          moreOrLessEquals(barTop(tester) - AppSpacing.sm),
         );
       });
     });
@@ -1185,6 +1188,37 @@ void main() {
       await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
       expect(find.byType(HomeGuideOverlay), findsNothing);
+    });
+
+    testWidgets('사진으로 기록 배너는 식사 카드와 같은 타일에 불꽃이 카메라를 둔다', (tester) async {
+      // Figma 29절 B. 빈 계정은 사진으로 기록한 적이 없어 배너가 보인다.
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      final camera = find.byType(FlameCameraIcon);
+      expect(camera, findsOneWidget);
+      expect(
+        tester.getSize(camera),
+        Size(
+          AppSizes.photoBannerCamera,
+          AppSizes.photoBannerCamera / FlameCameraIcon.aspectRatio,
+        ),
+      );
+      final tile = tester.widget<Container>(
+        find.ancestor(of: camera, matching: find.byType(Container)).first,
+      );
+      final deco = tile.decoration! as BoxDecoration;
+      expect(deco.color, AppColors.bgIconTile);
+      expect(deco.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(
+        tester.getSize(
+          find.ancestor(of: camera, matching: find.byType(Container)).first,
+        ),
+        const Size.square(AppSizes.mealIconTile),
+      );
     });
 
     testWidgets('머리줄은 날짜 이동만, 기록 버튼은 메뉴바의 하나뿐, 탭 영역 48', (tester) async {

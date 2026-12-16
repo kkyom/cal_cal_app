@@ -1,9 +1,13 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
 import 'package:cal_cal_app/record_share_image.dart';
+import 'package:cal_cal_app/record_share_style.dart';
+import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +37,8 @@ Widget _app(
   RecordShareShape shape, {
   Key? boundaryKey,
   double textScale = 1,
+  RecordShareStyle style = RecordShareStyle.standard,
+  bool winter = false,
 }) {
   final size = shape.logicalSize;
   return MaterialApp(
@@ -51,13 +57,66 @@ Widget _app(
           child: FittedBox(
             child: RepaintBoundary(
               key: boundaryKey,
-              child: RecordShareImage(summary: summary, shape: shape),
+              child: RecordShareImage(
+                summary: summary,
+                shape: shape,
+                style: style,
+                winter: winter,
+              ),
             ),
           ),
         ),
       ),
     ),
   );
+}
+
+/// 말풍선(꼬리를 그리는 CustomPaint) 자리.
+Rect _bubbleRect(WidgetTester tester, String copy) => tester.getRect(
+  find.ancestor(of: find.text(copy), matching: find.byType(CustomPaint)).first,
+);
+
+/// 크기 고정 불꽃이를 4배로 그려 칠해진 점(위젯 좌표, 상자 높이 120 기준)을 모은다.
+/// 위젯 상자 밖으로 나간 소품도 담게 넓게 찍는다.
+Future<List<Offset>> _flameInk(FlameState state) async {
+  const k = 4;
+  const w = 160 * k, h = 120 * k;
+  final recorder = ui.PictureRecorder();
+  FlameMascotPainter(
+    state,
+    fixedBodySize: true,
+  ).paint(Canvas(recorder), const Size(136.0 * k, 120.0 * k));
+  final image = await recorder.endRecording().toImage(w, h);
+  final data = (await image.toByteData(
+    format: ui.ImageByteFormat.rawStraightRgba,
+  ))!;
+  image.dispose();
+  return [
+    for (var y = 0; y < h; y++)
+      for (var x = 0; x < w; x++)
+        if (data.getUint8((y * w + x) * 4 + 3) > 0)
+          Offset((x + 0.5) / k, (y + 0.5) / k),
+  ];
+}
+
+/// PNG 를 풀어 (x, y) 픽셀 색을 돌려주는 함수로 바꾼다.
+Future<Color Function(int x, int y)> _decode(Uint8List png) async {
+  final codec = await ui.instantiateImageCodec(png);
+  final image = (await codec.getNextFrame()).image;
+  final width = image.width;
+  final data = (await image.toByteData(
+    format: ui.ImageByteFormat.rawStraightRgba,
+  ))!;
+  image.dispose();
+  return (x, y) {
+    final i = (y * width + x) * 4;
+    return Color.fromARGB(
+      data.getUint8(i + 3),
+      data.getUint8(i),
+      data.getUint8(i + 1),
+      data.getUint8(i + 2),
+    );
+  };
 }
 
 /// PNG 머리(IHDR)에 적힌 가로·세로 픽셀 수.
@@ -178,7 +237,10 @@ void main() {
     expect(bubble.bottom, moreOrLessEquals(bodyBottom, epsilon: 0.5));
     // 꼬리(몸통 쪽으로 8 튀어나온다) 끝이 몸통에서 조금(화면 절반 배율로 4/2) 떨어진다.
     final tailTip = bubble.left - AppSizes.bubbleTailHeight / 2;
-    expect(tailTip - bodyRight, moreOrLessEquals(AppSpacing.xxs / 2, epsilon: 1));
+    expect(
+      tailTip - bodyRight,
+      moreOrLessEquals(AppSpacing.xxs / 2, epsilon: 1),
+    );
     // 꼬리(말풍선 가운데)는 눈(y 88.21) 근처를 가리킨다. 글꼴 높이에 따라 조금 다르다.
     final eyeY = mascot.top + mascot.height * 88.21 / 120;
     expect(bubble.center.dy, moreOrLessEquals(eyeY, epsilon: 3));
@@ -188,9 +250,7 @@ void main() {
     await tester.pumpWidget(_app(_august(31), RecordShareShape.post));
     final mascot = tester.getRect(find.byType(FlameMascot));
     final title = tester.getRect(find.text('2026년 8월'));
-    final count = tester.getRect(
-      find.text('기록한 날 31일', findRichText: true),
-    );
+    final count = tester.getRect(find.text('기록한 날 31일', findRichText: true));
     final bodyTop = mascot.top + mascot.height * 29.75 / 120;
     final bodyBottom = mascot.top + mascot.height * 116 / 120;
     // 몸통 가운데가 글자 묶음 가운데에 온다.
@@ -229,5 +289,419 @@ void main() {
   testWidgets('그려지지 않은 자리를 찍으려 하면 오류를 낸다', (tester) async {
     await tester.pumpWidget(const SizedBox());
     await expectLater(captureRecordShareImage(GlobalKey()), throwsStateError);
+  });
+
+  group('꾸밈', () {
+    final inks = <FlameState, List<Offset>>{};
+    setUpAll(() async {
+      for (final state in FlameState.values) {
+        inks[state] = await _flameInk(state);
+      }
+    });
+
+    for (final palette in RecordSharePalette.values) {
+      testWidgets('${palette.label}: 바탕·말풍선·앱 이름이 고른 색이다', (tester) async {
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          _app(
+            _august(31),
+            RecordShareShape.story,
+            boundaryKey: key,
+            style: RecordShareStyle(palette: palette),
+          ),
+        );
+        expect(
+          tester.widget<Text>(find.text('8월도 잘 탔다!')).style?.color,
+          palette.onBubble,
+        );
+        final footer = tester.widget<RichText>(
+          find.text(_footer, findRichText: true),
+        );
+        // Text.rich 는 기본 글자 모양 span 안에 우리 span 을 넣는다.
+        final span = (footer.text as TextSpan).children!.single as TextSpan;
+        expect(span.style?.color, palette.appName);
+
+        // 찍힌 그림에서 바탕(왼쪽 위 모서리)과 말풍선 면(글자 왼쪽 여백)을 읽는다.
+        final image = tester.getRect(find.byType(RecordShareImage));
+        final bubble = _bubbleRect(tester, '8월도 잘 탔다!');
+        final png = await tester.runAsync(() => captureRecordShareImage(key));
+        final pixel = (await tester.runAsync(() => _decode(png!)))!;
+        // 화면에는 절반으로 줄어 있으므로 화면 1 = 찍힌 그림 2 × 3배.
+        const toPx = 2 * RecordShareShape.pixelRatio;
+        expect(pixel(2, 2), palette.background);
+        expect(
+          pixel(
+            ((bubble.left - image.left + 3) * toPx).round(),
+            ((bubble.center.dy - image.top) * toPx).round(),
+          ),
+          palette.bubble,
+        );
+      });
+    }
+
+    testWidgets('고른 불꽃이를 크기 고정 그림으로 그리고, 밝은 바탕·흰 카드 위에서는 소품을 잉크로 그린다', (
+      tester,
+    ) async {
+      for (final palette in RecordSharePalette.values) {
+        for (final flame in FlameState.values) {
+          final style = RecordShareStyle(palette: palette, flame: flame);
+          await tester.pumpWidget(
+            _app(_august(31), RecordShareShape.story, style: style),
+          );
+          var mascot = tester.widget<FlameMascot>(find.byType(FlameMascot));
+          expect(mascot.state, flame);
+          expect(mascot.fixedBodySize, isTrue);
+          expect(mascot.onLightSurface, palette.isLight, reason: '$style');
+
+          await tester.pumpWidget(
+            _app(_august(31), RecordShareShape.post, style: style),
+          );
+          mascot = tester.widget<FlameMascot>(find.byType(FlameMascot));
+          expect(mascot.state, flame);
+          expect(mascot.fixedBodySize, isTrue);
+          // 게시물용은 불꽃이가 흰 카드 머리에 있다.
+          expect(mascot.onLightSurface, isTrue, reason: '$style');
+        }
+      }
+    });
+
+    for (final flame in FlameState.values) {
+      testWidgets('스토리용 ${flame.name}: 말풍선(꼬리 포함)이 그림과 겹치지 않고 꼬리 끝은 '
+          '그 높이 그림의 오른쪽에서 조금 떨어진다', (tester) async {
+        await tester.pumpWidget(
+          _app(
+            _august(31),
+            RecordShareShape.story,
+            style: RecordShareStyle(flame: flame),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final mascot = tester.getRect(find.byType(FlameMascot));
+        final bubble = _bubbleRect(tester, '8월도 잘 탔다!');
+        // 화면 좌표 → 불꽃이 상자 좌표(높이 120).
+        final unit = mascot.height / 120;
+        final toLogical = mascot.height / AppSizes.shareMascotHeight;
+        final body = Rect.fromLTRB(
+          (bubble.left - mascot.left) / unit,
+          (bubble.top - mascot.top) / unit,
+          (bubble.right - mascot.left) / unit,
+          (bubble.bottom - mascot.top) / unit,
+        );
+        // 꼬리: 말풍선 왼쪽 끝(1 겹침)에서 왼쪽으로 튀어나온 삼각형.
+        final out = (AppSizes.bubbleTailHeight - 1) * toLogical / unit;
+        final half = AppSizes.bubbleTailWidth / 2 * toLogical / unit;
+        final tip = Offset(body.left - out, body.center.dy);
+        bool inTail(Offset p) =>
+            p.dx >= tip.dx &&
+            p.dx <= body.left &&
+            (p.dy - tip.dy).abs() <= half * (p.dx - tip.dx) / out;
+
+        final ink = inks[flame]!;
+        final hits = ink.where((p) => body.contains(p) || inTail(p));
+        expect(hits, isEmpty, reason: '말풍선에 걸린 그림 ${hits.take(3)}');
+
+        // 꼬리가 걸치는 높이에서 그림의 오른쪽 끝.
+        final right = ink
+            .where((p) => (p.dy - tip.dy).abs() <= half)
+            .map((p) => p.dx)
+            .reduce(math.max);
+        final gap = AppSpacing.xxs * toLogical / unit;
+        expect(tip.dx - right, moreOrLessEquals(gap, epsilon: 1.5));
+      });
+    }
+
+    testWidgets('어제 없음만 달력만큼 말풍선을 밀고, 나머지는 자라는 중과 거의 같은 자리다', (tester) async {
+      Future<double> bubbleLeft(FlameState flame) async {
+        await tester.pumpWidget(
+          _app(
+            _august(31),
+            RecordShareShape.story,
+            style: RecordShareStyle(flame: flame),
+          ),
+        );
+        return _bubbleRect(tester, '8월도 잘 탔다!').left;
+      }
+
+      final growing = await bubbleLeft(FlameState.growing);
+      // 화면은 절반 배율이라 1 = 실제 2.
+      for (final flame in [
+        FlameState.beforeRecord,
+        FlameState.started,
+        FlameState.reached,
+        FlameState.over,
+      ]) {
+        expect(
+          (await bubbleLeft(flame)) - growing,
+          moreOrLessEquals(0, epsilon: 2.5),
+          reason: flame.name,
+        );
+      }
+      expect(
+        (await bubbleLeft(FlameState.missedYesterday)) - growing,
+        greaterThan(5),
+      );
+    });
+  });
+
+  group('겨울 꾸밈', () {
+    const winterPalettes = [
+      RecordSharePalette.winterGreen,
+      RecordSharePalette.winterBurgundy,
+    ];
+
+    /// 이미지 위에 덮어 그리는 겨울 그림.
+    Finder overlay<T extends CustomPainter>() => find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.foregroundPainter is T,
+    );
+
+    /// 게시물용 카드 둘레 전구 줄(그 크기가 카드 크기다).
+    final bulbString = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is RecordShareBulbStringPainter,
+    );
+
+    for (final palette in winterPalettes) {
+      testWidgets('${palette.label}: 스토리용은 가랜드·눈, 게시물용은 전구 줄·눈을 그 바탕 색으로 '
+          '그린다', (tester) async {
+        final style = RecordShareStyle(palette: palette);
+        await tester.pumpWidget(
+          _app(_august(31), RecordShareShape.story, style: style, winter: true),
+        );
+        expect(tester.takeException(), isNull);
+        final story = tester.widget<CustomPaint>(
+          overlay<RecordShareWinterStoryPainter>(),
+        );
+        expect(
+          (story.foregroundPainter! as RecordShareWinterStoryPainter).colors,
+          palette.winter,
+        );
+        expect(bulbString, findsNothing);
+        // 스토리용은 말풍선·카드 자리를 그대로 둔다.
+        expect(find.text('8월도 잘 탔다!'), findsOneWidget);
+
+        await tester.pumpWidget(
+          _app(_august(31), RecordShareShape.post, style: style, winter: true),
+        );
+        expect(tester.takeException(), isNull);
+        final post = tester.widget<CustomPaint>(
+          overlay<RecordShareWinterPostPainter>(),
+        );
+        expect(
+          (post.foregroundPainter! as RecordShareWinterPostPainter).colors,
+          palette.winter,
+        );
+        expect(bulbString, findsOneWidget);
+      });
+    }
+
+    testWidgets('꾸밈을 끄거나 겨울 바탕이 아니면 아무것도 덧그리지 않는다', (tester) async {
+      for (final palette in RecordSharePalette.values) {
+        for (final winter in [false, true]) {
+          if (winter && winterPalettes.contains(palette)) continue;
+          for (final shape in RecordShareShape.values) {
+            await tester.pumpWidget(
+              _app(
+                _august(31),
+                shape,
+                style: RecordShareStyle(palette: palette),
+                winter: winter,
+              ),
+            );
+            final reason = '${palette.label} $winter ${shape.label}';
+            expect(
+              overlay<RecordShareWinterStoryPainter>(),
+              findsNothing,
+              reason: reason,
+            );
+            expect(
+              overlay<RecordShareWinterPostPainter>(),
+              findsNothing,
+              reason: reason,
+            );
+            expect(bulbString, findsNothing, reason: reason);
+          }
+        }
+      }
+    });
+
+    /// [month] 달(2026년)을 날마다 달성으로 채운 요약.
+    MonthRecordSummary full(int month) => MonthRecordSummary.of(
+      DateTime(2026, month),
+      markKindFor: (_) => FlameMarkKind.big,
+      today: DateTime(2026, 12, 14),
+    );
+
+    // 2026년 2월은 4주, 10월은 5주, 8월은 6주다.
+    for (final (month, weeks) in [(2, 4), (10, 5), (8, 6)]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('게시물용 $weeks주 달: 카드를 86%로 줄여 위 28·아래 37을 뺀 자리 가운데에 '
+            '앱 이름과 함께 두고 전구 줄이 이미지 안에 든다(글자 $scale배)', (tester) async {
+          await tester.pumpWidget(
+            _app(
+              full(month),
+              RecordShareShape.post,
+              style: const RecordShareStyle(
+                palette: RecordSharePalette.winterGreen,
+              ),
+              winter: true,
+              textScale: scale,
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final image = tester.getRect(find.byType(RecordShareImage));
+          // 화면에는 절반으로 줄어 있다: 이미지 좌표 = 화면 거리 × 2.
+          Rect logical(Rect r) => Rect.fromLTRB(
+            (r.left - image.left) * 2,
+            (r.top - image.top) * 2,
+            (r.right - image.left) * 2,
+            (r.bottom - image.top) * 2,
+          );
+          final card = logical(tester.getRect(bulbString));
+          final name = logical(
+            tester.getRect(find.text(_footer, findRichText: true)),
+          );
+          const contentWidth = 360 - AppSpacing.xl * 2;
+          const cardWidth = contentWidth * AppSizes.shareWinterCardScale;
+          const top = AppSizes.shareWinterCardTop;
+          const bottom = 450 - AppSizes.shareWinterContentBottom;
+          // 넘치는 6주 달만 통째로 조금 줄고, 그 밖에는 시안 폭 그대로다.
+          final fit = card.width / cardWidth;
+          if (weeks < 6) {
+            expect(fit, moreOrLessEquals(1, epsilon: 0.001));
+          } else {
+            expect(fit, inInclusiveRange(0.9, 0.99));
+            expect(card.top, moreOrLessEquals(top, epsilon: 0.5));
+            expect(name.bottom, moreOrLessEquals(bottom, epsilon: 0.5));
+          }
+          expect(card.center.dx, moreOrLessEquals(180, epsilon: 0.1));
+          // 카드~앱 이름 묶음이 자리 가운데에 온다.
+          expect(
+            card.top - top,
+            moreOrLessEquals(bottom - name.bottom, epsilon: 0.5),
+          );
+          expect(
+            name.top - card.bottom,
+            moreOrLessEquals(AppSizes.shareWinterNameGap * fit, epsilon: 0.5),
+          );
+          // 전구 줄(카드 바깥 reach 까지)이 이미지 안에 들고 앱 이름과 닿지 않는다.
+          const reach = RecordShareBulbStringPainter.reach;
+          expect(card.top - reach * fit, greaterThan(0));
+          expect(card.left - reach * fit, greaterThan(0));
+          expect(card.bottom + reach * fit, lessThan(name.top));
+        });
+      }
+    }
+
+    testWidgets('게시물용: 카드가 높은 달일수록 같은 간격을 지키도록 전구가 많다', (tester) async {
+      Future<int> bulbs(int month) async {
+        await tester.pumpWidget(
+          _app(
+            full(month),
+            RecordShareShape.post,
+            style: const RecordShareStyle(
+              palette: RecordSharePalette.winterGreen,
+            ),
+            winter: true,
+          ),
+        );
+        // 페인터가 받는 크기(줄이기 전 카드 크기).
+        final painted = tester.getSize(bulbString);
+        expect(
+          painted.width,
+          moreOrLessEquals(
+            (360 - AppSpacing.xl * 2) * AppSizes.shareWinterCardScale,
+            epsilon: 0.01,
+          ),
+        );
+        return RecordShareBulbStringPainter.bulbCount(
+          painted,
+          AppRadius.xl * AppSizes.shareWinterCardScale,
+        );
+      }
+
+      final four = await bulbs(2);
+      final five = await bulbs(10);
+      final six = await bulbs(8);
+      expect(four, lessThan(five));
+      expect(five, lessThan(six));
+      // 시안 카드(40개) 근처.
+      expect([four, five, six], everyElement(inInclusiveRange(34, 44)));
+    });
+
+    // 찍힌 그림(이미지 좌표 × 3)에서 꾸밈 자리 색을 읽는다. 마지막 값은 꾸밈을
+    // 꺼도 같은 배치라 그 자리가 바탕색이어야 하는지다(게시물용은 끄면 카드가
+    // 커져 자리가 달라진다).
+    for (final (shape, checks) in [
+      (
+        RecordShareShape.story,
+        <(String, Offset, Color Function(RecordSharePalette), bool)>[
+          // 가랜드 첫 전구(Figma 39.5, 38 → 이미지 28, 30).
+          (
+            '가랜드 전구',
+            const Offset(28, 30),
+            (_) => AppColors.shareWinterBulb,
+            true,
+          ),
+          // 가랜드 열매(Figma 80.19, 50.69 → 이미지 68.7, 42.7).
+          ('가랜드 열매', const Offset(68.7, 42.7), (p) => p.winter!.berry, true),
+          // 내리는 눈(300, 104, 반지름 4).
+          ('눈송이', const Offset(300, 104), (_) => AppColors.shareSnow, true),
+          // 바닥 눈: 뒤 언덕(위끝 592)과 앞 언덕(위끝 618) 사이, 앞 언덕 안.
+          ('뒤 언덕', const Offset(250, 605), (p) => p.winter!.hill, true),
+          ('앞 언덕', const Offset(250, 635), (_) => AppColors.shareSnow, true),
+        ],
+      ),
+      (
+        RecordShareShape.post,
+        <(String, Offset, Color Function(RecordSharePalette), bool)>[
+          // 6주 달은 묶음이 약 0.945배로 줄어 카드 위끝이 28 이다. 윗변 가운데 첫
+          // 전구는 +8° 기울어 몸통 가운데가 약 (180.8, 18.8).
+          (
+            '카드 위 전구',
+            const Offset(180.8, 18.8),
+            (_) => AppColors.shareWinterBulb,
+            false,
+          ),
+          // 내리는 눈(13, 55, 반지름 3).
+          ('눈송이', const Offset(13, 55), (_) => AppColors.shareSnow, true),
+          // 바닥 눈(0.6배): 뒤 언덕 위끝 421, 앞 언덕 위끝 437.
+          ('뒤 언덕', const Offset(250, 428), (p) => p.winter!.hill, false),
+          ('앞 언덕', const Offset(250, 446), (_) => AppColors.shareSnow, false),
+        ],
+      ),
+    ]) {
+      testWidgets('${shape.label}: 찍힌 그림에 꾸밈이 담기고, 끄면 그 자리가 바탕색이다', (
+        tester,
+      ) async {
+        for (final palette in winterPalettes) {
+          for (final winter in [true, false]) {
+            final key = GlobalKey();
+            await tester.pumpWidget(
+              _app(
+                _august(31),
+                shape,
+                boundaryKey: key,
+                style: RecordShareStyle(palette: palette),
+                winter: winter,
+              ),
+            );
+            final png = await tester.runAsync(
+              () => captureRecordShareImage(key),
+            );
+            final pixel = (await tester.runAsync(() => _decode(png!)))!;
+            for (final (name, at, color, sameWhenOff) in checks) {
+              if (!winter && !sameWhenOff) continue;
+              expect(
+                pixel(
+                  (at.dx * RecordShareShape.pixelRatio).round(),
+                  (at.dy * RecordShareShape.pixelRatio).round(),
+                ),
+                winter ? color(palette) : palette.background,
+                reason: '${palette.label} $winter $name',
+              );
+            }
+          }
+        }
+      });
+    }
   });
 }
