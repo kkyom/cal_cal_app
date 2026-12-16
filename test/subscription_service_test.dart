@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/subscription_store.dart';
@@ -520,6 +522,24 @@ void main() {
       SubscriptionPlan.sixMonths,
     );
     expect(SubscriptionPlan.fromProductId('other'), isNull);
+  });
+
+  test('시뮬레이터 시험용 .storekit의 상품이 SubscriptionPlan과 같다', () {
+    final config =
+        jsonDecode(
+              File('ios/StoreKit/Subscriptions.storekit').readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    final groups = config['subscriptionGroups'] as List<dynamic>;
+    expect(groups, hasLength(1), reason: '두 상품은 같은 구독 그룹에 둔다');
+    final periods = {
+      for (final sub in (groups.single as Map)['subscriptions'] as List)
+        (sub as Map)['productID']: sub['recurringSubscriptionPeriod'],
+    };
+    expect(periods, {
+      for (final plan in SubscriptionPlan.values)
+        plan.productId: 'P${plan.months}M',
+    });
   });
 }
 
