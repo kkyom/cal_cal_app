@@ -574,6 +574,222 @@ void main() {
       );
       expect(fading.opacity.value, 1);
     });
+
+    // --- 선택 알약 움직임 ---
+
+    /// 누르거나 끌어 놓으면 그 칸으로 바뀌는 바. 부른 칸을 [tapped] 에 모은다.
+    Widget liveBar(List<int> tapped, {int initial = 0}) {
+      var selected = initial;
+      return StatefulBuilder(
+        builder: (context, setState) => bar(
+          selectedIndex: selected,
+          onTap: (i) {
+            tapped.add(i);
+            setState(() => selected = i);
+          },
+        ),
+      );
+    }
+
+    Rect pillOf(WidgetTester tester) =>
+        tester.getRect(find.byKey(AppTabBar.indicatorKey));
+    Rect cellOf(WidgetTester tester, String label) => tester.getRect(
+          find.ancestor(of: _barItem(label), matching: find.byType(InkWell)),
+        );
+    Color labelColorOf(WidgetTester tester, String label) =>
+        tester.widget<Text>(_barItem(label)).style!.color!;
+    Rect iconOf(WidgetTester tester, IconData icon) => tester.getRect(
+          find.descendant(
+            of: find.byType(AppTabBar),
+            matching: find.byIcon(icon),
+          ),
+        );
+
+    testWidgets('칸을 누르면 선택 알약이 늘어나며 미끄러져 가서 그 칸에 맞춰 멈춘다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(liveBar(tapped)));
+      final home = cellOf(tester, '홈');
+      final settings = cellOf(tester, '설정');
+      expect(pillOf(tester), home);
+      expect(labelColorOf(tester, '홈'), AppColors.brandPrimary);
+
+      await tester.tap(_barItem('설정'));
+      await tester.pump(); // 탭이 바뀌고 스프링이 출발한다.
+      await tester.pump(const Duration(milliseconds: 100));
+      // 세 칸 옮기는 중: 두 칸 사이에 있고, 빨라서 가로로 늘어나 있다.
+      final moving = pillOf(tester);
+      expect(
+        moving.center.dx,
+        inExclusiveRange(home.center.dx, settings.center.dx),
+      );
+      expect(moving.width, greaterThan(home.width * 1.2));
+      // 지나가는 칸(마이 식단)의 색은 알약이 걸친 만큼만 남색으로 옮겨 가 있다.
+      final passing = labelColorOf(tester, '마이 식단');
+      expect(passing, isNot(AppColors.textSecondary));
+      expect(passing, isNot(AppColors.brandPrimary));
+
+      await tester.pumpAndSettle();
+      expect(pillOf(tester), rectMoreOrLessEquals(settings));
+      expect(labelColorOf(tester, '설정'), AppColors.brandPrimary);
+      expect(labelColorOf(tester, '마이 식단'), AppColors.textSecondary);
+      expect(labelColorOf(tester, '홈'), AppColors.textSecondary);
+      expect(tapped, [3]);
+    });
+
+    testWidgets('누르는 동안 바 전체가 살짝 커진 채 있다가 떼면 돌아오고, 누른 칸에는 물결이 없다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(liveBar(tapped)));
+      final record = cellOf(tester, '기록');
+
+      final gesture = await tester.startGesture(record.center);
+      await tester.pump(); // 손가락이 닿은 다음 프레임에 커지기 시작한다.
+      await tester.pump(AppMotion.tabPressIn);
+      final pressed = cellOf(tester, '기록');
+      expect(
+        pressed.width,
+        moreOrLessEquals(record.width * AppMotion.tabPressScale),
+      );
+      // 길게 누르기 전까지 더 기다려도 커진 채 그대로다.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(cellOf(tester, '기록'), rectMoreOrLessEquals(pressed));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(cellOf(tester, '기록'), rectMoreOrLessEquals(record));
+      expect(tapped, [1]);
+
+      // 칸의 누름 면: 물결도, 눌림·포커스 색도 그리지 않는다.
+      final ink = tester.widget<InkWell>(
+        find.ancestor(of: _barItem('기록'), matching: find.byType(InkWell)),
+      );
+      expect(ink.splashFactory, NoSplash.splashFactory);
+      expect(
+        ink.overlayColor!.resolve({WidgetState.pressed}),
+        Colors.transparent,
+      );
+    });
+
+    testWidgets('빨리 톡 눌러도 바가 끝까지 커졌다가 돌아온다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(liveBar(<int>[])));
+      final home = cellOf(tester, '홈');
+
+      await tester.tap(_barItem('홈'));
+      await tester.pump();
+      await tester.pump(AppMotion.tabPressIn);
+      expect(
+        cellOf(tester, '홈').width,
+        moreOrLessEquals(home.width * AppMotion.tabPressScale),
+      );
+      await tester.pumpAndSettle();
+      expect(cellOf(tester, '홈'), rectMoreOrLessEquals(home));
+    });
+
+    testWidgets('동작 줄이기: 선택 알약이 한 프레임 만에 새 칸에 있다', (tester) async {
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(liveBar(<int>[]), reduceMotion: true));
+      await tester.tap(_barItem('마이 식단'));
+      await tester.pump();
+      expect(pillOf(tester), rectMoreOrLessEquals(cellOf(tester, '마이 식단')));
+      expect(labelColorOf(tester, '마이 식단'), AppColors.brandPrimary);
+    });
+
+    testWidgets('옆으로 끌면 알약이 부풀어 손가락을 따라오고, 놓은 칸으로 간다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(liveBar(tapped)));
+      final home = cellOf(tester, '홈');
+      final diet = cellOf(tester, '마이 식단');
+
+      final gesture = await tester.startGesture(home.center);
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await gesture.moveTo(diet.center);
+      await tester.pumpAndSettle();
+      // 들고 있는 동안: 손가락 밑 칸에서 바 테두리 1px 안쪽까지 부풀고, 그 칸의
+      // 아이콘이 커진다. 바 전체도 손을 뗄 때까지 커져 있다. 놓기 전에는 탭이
+      // 바뀌지 않는다.
+      final held = pillOf(tester);
+      expect(
+        held.center.dx,
+        moreOrLessEquals(cellOf(tester, '마이 식단').center.dx),
+      );
+      expect(
+        held.height,
+        moreOrLessEquals(
+          (diet.height + 2 * (AppSpacing.xxs - 1)) * AppMotion.tabPressScale,
+        ),
+      );
+      expect(
+        iconOf(tester, LucideIcons.star).width,
+        moreOrLessEquals(
+          AppSizes.iconNav * AppMotion.tabMagnify * AppMotion.tabPressScale,
+        ),
+      );
+      expect(tapped, isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tapped, [2]);
+      expect(pillOf(tester), rectMoreOrLessEquals(diet));
+      expect(
+        iconOf(tester, LucideIcons.star).width,
+        moreOrLessEquals(AppSizes.iconNav),
+      );
+    });
+
+    testWidgets('길게 누른 채 옮겨 놓아도 그 칸으로 가고, 지금 칸에서 놓으면 부르지 않는다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(liveBar(tapped, initial: 1)));
+      final record = cellOf(tester, '기록');
+
+      // 지금 칸에서 끌었다가 지금 칸에 놓으면 아무 일도 없다(맨 위로도 가지 않는다).
+      var gesture = await tester.startGesture(record.center);
+      await gesture.moveBy(const Offset(60, 0));
+      await tester.pump();
+      await gesture.moveTo(record.center);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tapped, isEmpty);
+      expect(pillOf(tester), rectMoreOrLessEquals(record));
+
+      // 길게 누르면 그 자리에서 부풀고, 옮겨 놓은 칸으로 간다.
+      gesture = await tester.startGesture(record.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(pillOf(tester).height, greaterThan(record.height));
+      await gesture.moveTo(cellOf(tester, '설정').center);
+      await tester.pumpAndSettle();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tapped, [3]);
+      expect(pillOf(tester), rectMoreOrLessEquals(cellOf(tester, '설정')));
+    });
+
+    testWidgets('끌어 놓은 칸으로 탭이 바뀌지 않으면 알약은 지금 칸으로 돌아온다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(bar(onTap: tapped.add)));
+      final home = cellOf(tester, '홈');
+
+      final gesture = await tester.startGesture(home.center);
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await gesture.moveTo(cellOf(tester, '마이 식단').center);
+      await tester.pumpAndSettle();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tapped, [2]);
+      expect(pillOf(tester), rectMoreOrLessEquals(home));
+    });
   });
 
   group('MainTabShell', () {
