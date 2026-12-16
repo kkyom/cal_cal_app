@@ -53,6 +53,8 @@ const String nbsp = '\u00A0';
 
 /// [keepAll] 이 넣은 보이지 않는 글자를 빼고 원문 꼴로 돌린다. U+2060 을 빼고
 /// U+00A0 을 띄어쓰기로 바꾼다(테스트에서 화면 글자를 원문과 비교할 때).
+/// 문구에 직접 쓴 U+00A0 도 띄어쓰기가 되므로, 그런 원문은 원문 쪽도 이 함수에
+/// 넣어 비교한다.
 String keepAllPlain(String shown) =>
     shown.replaceAll('\u2060', '').replaceAll(nbsp, ' ');
 
