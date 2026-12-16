@@ -10,6 +10,7 @@ const {
 } = require("@apple/app-store-server-library");
 
 const {
+  APP_STORE_APP_APPLE_ID,
   APP_STORE_BUNDLE_ID,
   APP_STORE_ENVIRONMENTS,
   AllEnvironmentsFailedError,
@@ -202,6 +203,13 @@ describe("createSignedDataVerifier", () => {
     assert.doesNotThrow(() =>
       createSignedDataVerifier(Environment.SANDBOX, { appAppleId: null })
     );
+  });
+
+  it("코드에 넣은 앱 Apple ID로 운영 검증기를 만든다", () => {
+    // 배포되는 설정 그대로 운영 검증기가 만들어지는지 본다.
+    assert.ok(Number.isSafeInteger(APP_STORE_APP_APPLE_ID));
+    const verifier = createSignedDataVerifier(Environment.PRODUCTION);
+    assert.equal(verifier.appAppleId, APP_STORE_APP_APPLE_ID);
   });
 
   it("certs 폴더의 애플 루트 인증서를 읽는다", () => {

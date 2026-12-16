@@ -24,9 +24,7 @@ const APP_STORE_BUNDLE_ID = "com.kyom.calCalApp";
 // (라이브러리가 알림 안의 숫자와 ===로 비교한다). 운영 서명을 검증할 때 꼭
 // 필요하다(라이브러리가 이 값 없이는 운영 검증기를 만들지 않는다). 공개된 값이라
 // 비밀이 아니고, 앱을 다른 계정으로 옮겨도 바뀌지 않는다.
-// TODO(심사 제출 전): 값을 넣는다. 비어 있는 동안에는 Sandbox 결제 확인만 되고,
-// 운영 결제 확인과 모든 서버 알림(Sandbox 포함)이 실패한다.
-const APP_STORE_APP_APPLE_ID = null;
+const APP_STORE_APP_APPLE_ID = 6802026331;
 
 // 찾는 순서. 운영에서 먼저 찾고, 없으면 Sandbox에서 찾는다.
 const APP_STORE_ENVIRONMENTS = Object.freeze([
