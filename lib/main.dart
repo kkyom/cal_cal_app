@@ -63,13 +63,17 @@ void main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  /// 모든 화면(대화창·시트·토스트 포함)을 감싸는 [MaterialApp.builder].
+  /// 글자 배율은 1.25배까지만 따르고([TextScaleCap]), 입력칸 밖을 누르면
+  /// 키보드를 내린다([KeyboardDismissWrapper]).
+  static Widget appBuilder(BuildContext context, Widget? child) =>
+      TextScaleCap(child: KeyboardDismissWrapper(child: child));
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      // 글자 배율은 1.25배까지만 따른다(TextScaleCap).
-      builder: (context, child) =>
-          TextScaleCap(child: KeyboardDismissWrapper(child: child)),
+      builder: appBuilder,
       locale: const Locale('ko'),
       supportedLocales: const [Locale('ko')],
       localizationsDelegates: const [

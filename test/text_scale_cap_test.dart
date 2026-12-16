@@ -1,3 +1,4 @@
+import 'package:cal_cal_app/main.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,13 +36,15 @@ void main() {
     }
   });
 
-  testWidgets('대화창처럼 위에 올라간 화면도 같은 상한을 받는다', (tester) async {
+  // 앱이 실제로 쓰는 builder(MyApp.appBuilder)로 본다. main.dart 에서 상한을
+  // 빼면 여기서 실패한다.
+  testWidgets('앱 builder 는 대화창처럼 위에 올라간 화면까지 상한을 건다', (tester) async {
     late double seen;
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2)),
         child: MaterialApp(
-          builder: (context, child) => TextScaleCap(child: child),
+          builder: MyApp.appBuilder,
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () => showDialog<void>(
