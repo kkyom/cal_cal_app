@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -342,6 +343,10 @@ class _PressGrowState extends State<_PressGrow>
 /// 부풀어(물방울), 출발과 멈춤에서는 빠르기가 0이라 저절로 칸 크기로 돌아온다.
 /// 칸의 아이콘·글자 색은 알약이 걸친 만큼 회색에서 남색으로 옮겨 간다.
 ///
+/// 알약은 손가락이 칸에 닿는 순간 그 칸으로 출발한다. 탭(화면)은 손을 뗄 때
+/// 바뀐다. 아무 칸도 고르지 않고 끝난 누름(위로 밀어 취소 등)이면 지금 칸으로
+/// 돌아온다.
+///
 /// 길게 누르거나 옆으로 끌면 알약이 부풀어 손가락을 따라오고, 밑의 칸이 조금
 /// 커진다. 놓은 자리에서 가장 가까운 칸으로 가고, 그 칸이 지금 탭이 아니면
 /// [onTap] 을 부른다(지금 탭이면 부르지 않아 맨 위로 올라가지 않는다).
@@ -379,6 +384,13 @@ class _TabTrackState extends State<_TabTrack> with TickerProviderStateMixin {
 
   /// 길게 누르거나 끌어서 알약을 들고 있는지.
   bool _held = false;
+
+  /// 칸에 닿아 있는 손가락. 첫 손가락만 본다.
+  int? _pointer;
+
+  /// 이번 누름이 칸을 골랐는지(눌렀다 떼기, 끌어 놓기). 고르지 않고 끝난
+  /// 누름은 알약을 지금 칸으로 되돌린다.
+  bool _committed = false;
 
   /// 스프링을 한 프레임씩 진행한다. 목표가 바뀌어도 다시 시작하지 않고 지금
   /// 자리·빠르기에서 이어 가야 끄는 동안 끊기지 않는다(새 스프링을 매번
@@ -467,6 +479,49 @@ class _TabTrackState extends State<_TabTrack> with TickerProviderStateMixin {
     return (dx / cell - 0.5).clamp(0.0, count - 1.0);
   }
 
+  /// 손가락이 닿는 순간 알약이 그 칸으로 출발한다. 칸 누르기·끌기·길게
+  /// 누르기 인식과 다투지 않도록 날것의 포인터로 본다: 탭 인식은 경쟁자가
+  /// 있으면 눌림(onTapDown)을 100ms 늦게 알리고, 탭은 손을 뗄 때 정해진다.
+  void _touch(PointerDownEvent event) {
+    if (_pointer != null) return;
+    _pointer = event.pointer;
+    _committed = false;
+    final count = widget.items.length;
+    final cell = (event.localPosition.dx / (context.size!.width / count))
+        .floor()
+        .clamp(0, count - 1);
+    _moveTo(cell.toDouble());
+  }
+
+  void _untouch(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    // 뗌은 누름 인식보다 먼저 여기에 온다. 탭·끌어 놓기가 처리된 뒤에 보고,
+    // 아무 칸도 고르지 않았으면 지금 칸으로 돌아온다.
+    scheduleMicrotask(() {
+      if (!mounted || _held || _committed || _pointer != null) return;
+      _moveTo(widget.selectedIndex.toDouble());
+    });
+  }
+
+  /// 칸 [index] 를 고른다. [notify] 면 [_TabTrack.onTap] 을 부른다.
+  void _commit(int index, {required bool notify}) {
+    _committed = true;
+    _moveTo(index.toDouble());
+    if (!notify) return;
+    widget.onTap(index);
+    if (index == widget.selectedIndex) return;
+    // 셸이 그 칸으로 가지 않았으면(selectedIndex 그대로) 원래 칸으로 돌아온다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !_held &&
+          _pointer == null &&
+          _target != widget.selectedIndex) {
+        _moveTo(widget.selectedIndex.toDouble());
+      }
+    });
+  }
+
   void _hold(Offset position) {
     _held = true;
     if (!_reduceMotion) _lift.forward();
@@ -482,15 +537,8 @@ class _TabTrackState extends State<_TabTrack> with TickerProviderStateMixin {
     _held = false;
     _lift.reverse();
     final index = select ? _target.round() : widget.selectedIndex;
-    _moveTo(index.toDouble());
-    if (index == widget.selectedIndex) return;
-    widget.onTap(index);
-    // 셸이 그 칸으로 가지 않았으면(selectedIndex 그대로) 원래 칸으로 돌아온다.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_held && _target != widget.selectedIndex) {
-        _moveTo(widget.selectedIndex.toDouble());
-      }
-    });
+    // 지금 탭에 놓으면 부르지 않는다(맨 위로 올라가지 않는다).
+    _commit(index, notify: index != widget.selectedIndex);
   }
 
   /// 칸 영역([size]) 안에서 알약이 차지하는 자리. [stretch] 는 빠르기에서 나온
@@ -519,52 +567,57 @@ class _TabTrackState extends State<_TabTrack> with TickerProviderStateMixin {
         : 1 - math.exp(-_v.abs() / AppMotion.tabStretchSpeed);
     final hold = reduceMotion ? 0.0 : _liftCurve.value;
     final lift = math.max(hold, stretch);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      // 칸마다 버튼으로 읽힌다. 끌기·길게 누르기는 읽기 도구에 내놓지 않는다.
-      excludeFromSemantics: true,
-      onLongPressStart: (details) => _hold(details.localPosition),
-      onLongPressMoveUpdate: (details) => _follow(details.localPosition),
-      onLongPressEnd: (_) => _release(select: true),
-      onHorizontalDragStart: (details) => _hold(details.localPosition),
-      onHorizontalDragUpdate: (details) => _follow(details.localPosition),
-      onHorizontalDragEnd: (_) => _release(select: true),
-      onHorizontalDragCancel: () => _release(select: false),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fromRect(
-              rect: _indicatorRect(constraints.biggest, stretch, lift),
-              child: const DecoratedBox(
-                key: AppTabBar.indicatorKey,
-                decoration: ShapeDecoration(
-                  color: AppColors.brandPrimaryTint,
-                  shape: StadiumBorder(),
+    return Listener(
+      onPointerDown: _touch,
+      onPointerUp: _untouch,
+      onPointerCancel: _untouch,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // 칸마다 버튼으로 읽힌다. 끌기·길게 누르기는 읽기 도구에 내놓지 않는다.
+        excludeFromSemantics: true,
+        onLongPressStart: (details) => _hold(details.localPosition),
+        onLongPressMoveUpdate: (details) => _follow(details.localPosition),
+        onLongPressEnd: (_) => _release(select: true),
+        onHorizontalDragStart: (details) => _hold(details.localPosition),
+        onHorizontalDragUpdate: (details) => _follow(details.localPosition),
+        onHorizontalDragEnd: (_) => _release(select: true),
+        onHorizontalDragCancel: () => _release(select: false),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fromRect(
+                rect: _indicatorRect(constraints.biggest, stretch, lift),
+                child: const DecoratedBox(
+                  key: AppTabBar.indicatorKey,
+                  decoration: ShapeDecoration(
+                    color: AppColors.brandPrimaryTint,
+                    shape: StadiumBorder(),
+                  ),
                 ),
               ),
-            ),
-            // 칸의 InkWell 이 붙을 Material. 물결은 그리지 않는다([_TabItem]).
-            Material(
-              type: MaterialType.transparency,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < widget.items.length; i++)
-                    Expanded(
-                      child: _TabItem(
-                        item: widget.items[i],
-                        selected: i == widget.selectedIndex,
-                        emphasis: (1 - (_x - i).abs()).clamp(0.0, 1.0),
-                        magnify: hold,
-                        onTap: () => widget.onTap(i),
+              // 칸의 InkWell 이 붙을 Material. 물결은 그리지 않는다([_TabItem]).
+              Material(
+                type: MaterialType.transparency,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < widget.items.length; i++)
+                      Expanded(
+                        child: _TabItem(
+                          item: widget.items[i],
+                          selected: i == widget.selectedIndex,
+                          emphasis: (1 - (_x - i).abs()).clamp(0.0, 1.0),
+                          magnify: hold,
+                          onTap: () => _commit(i, notify: true),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

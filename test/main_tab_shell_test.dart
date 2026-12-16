@@ -638,6 +638,45 @@ void main() {
       expect(tapped, [3]);
     });
 
+    testWidgets('손가락이 닿는 순간 알약이 그 칸으로 출발하고, 탭은 뗄 때 바뀐다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(liveBar(tapped)));
+      final home = cellOf(tester, '홈');
+
+      final gesture = await tester.startGesture(cellOf(tester, '설정').center);
+      await tester.pump(); // 닿은 다음 프레임부터 움직인다.
+      await tester.pump(const Duration(milliseconds: 100));
+      // 아직 떼지 않았는데 알약이 설정 쪽으로 가 있다. 탭은 그대로다.
+      expect(pillOf(tester).center.dx, greaterThan(home.center.dx + home.width));
+      expect(tapped, isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tapped, [3]);
+      expect(pillOf(tester), rectMoreOrLessEquals(cellOf(tester, '설정')));
+    });
+
+    testWidgets('누르는 중에 시스템이 누름을 가져가면 알약이 지금 칸으로 돌아온다',
+        (tester) async {
+      _useNarrowView(tester);
+      final tapped = <int>[];
+      await tester.pumpWidget(_app(liveBar(tapped)));
+      final home = cellOf(tester, '홈');
+
+      final gesture = await tester.startGesture(cellOf(tester, '마이 식단').center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pillOf(tester).center.dx, greaterThan(home.center.dx));
+      // 홈 제스처·알림 센터처럼 OS 가 터치를 가져가면 탭도 끌기도 아니다.
+      // (위로 밀어 떼는 것은 끌기로 남아 손가락 밑 칸을 고른다.)
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(tapped, isEmpty);
+      expect(pillOf(tester), rectMoreOrLessEquals(home));
+    });
+
     testWidgets('누르는 동안 바 전체가 살짝 커진 채 있다가 떼면 돌아오고, 누른 칸에는 물결이 없다',
         (tester) async {
       _useNarrowView(tester);
