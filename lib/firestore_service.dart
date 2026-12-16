@@ -862,8 +862,11 @@ class FirestoreService {
     _writeDataDoc(_myDietDocId, _myDietDoc);
   }
 
-  static bool isInMyDiet(FoodItem item) =>
-      loadMyDiet().any((e) => MyDietItem.sameFood(e.food, item));
+  /// 같은 음식([MyDietItem.sameFood])이 이미 있는가. [exceptId]는 고치는 중인
+  /// 그 항목이라 빼고 본다.
+  static bool isInMyDiet(FoodItem item, {String? exceptId}) => loadMyDiet().any(
+        (e) => e.id != exceptId && MyDietItem.sameFood(e.food, item),
+      );
 
   /// 이미 저장된 음식이면 아무 것도 하지 않는다(중복 방지). 새로 넣었으면 true.
   static bool addToMyDiet(
@@ -881,6 +884,18 @@ class FirestoreService {
     final items = loadMyDiet()
       ..removeWhere((e) => MyDietItem.sameFood(e.food, item));
     _writeMyDiet(items);
+  }
+
+  /// [id] 항목의 음식만 [food]로 바꾼다(자리·들어온 길은 그대로). 없으면 false.
+  /// 같은 음식이 둘이 되지 않게 하는 검사는 부르는 쪽(고치기 시트)이 한다.
+  static bool updateMyDietItem(String id, FoodItem food) {
+    final items = loadMyDiet();
+    final index = items.indexWhere((e) => e.id == id);
+    if (index < 0) return false;
+    final old = items[index];
+    items[index] = MyDietItem(id: old.id, food: food, source: old.source);
+    _writeMyDiet(items);
+    return true;
   }
 
   static void removeFromMyDietById(String id) {

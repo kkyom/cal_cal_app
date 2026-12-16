@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'food_item.dart';
 import 'home_meal_list.dart' show withObjectParticle;
 import 'keyboard_actions_config.dart';
 import 'models.dart';
@@ -43,6 +44,20 @@ Future<DirectRecordResult?> showFoodEntrySheet(
   );
 }
 
+/// 고칠 때 칸에 미리 채울 숫자. 정수면 소수점 없이, 아니면 소수 셋째 자리까지
+/// 두고 끝의 0은 뗀다(나눗셈에서 생긴 14.000000000000002 같은 꼬리를 감춘다).
+String _inputText(double v) {
+  if (v.isNaN || v.isInfinite) return '';
+  return v.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+/// 읽기 전용 영양 줄의 숫자. 목록 카드와 같이 정수 근처면 정수, 아니면 한 자리.
+String _displayText(double v) {
+  if (v.isNaN || v.isInfinite) return '0';
+  if ((v - v.round()).abs() < 0.05) return v.round().toString();
+  return v.toStringAsFixed(1);
+}
+
 /// 빈 칸은 0, 숫자가 아니거나 음수면 null. 소수점은 쉼표도 받는다.
 double? _parseGram(String raw) {
   final t = raw.trim().replaceAll(',', '.');
@@ -59,6 +74,9 @@ double? _parseGram(String raw) {
 ///   둔다. 버튼은 기록으로 이어지는 핵심 동작이라 밤색(`primaryCtaNight`).
 /// - 마이 식단 "직접 입력": 제목 '직접 입력', 칸 이름 '기준량', 버튼 '마이 식단에
 ///   저장'. 기록이 아니라 [recordsMeal] false 로 남색(`primaryCta`).
+/// - 마이 식단 "음식 수정": 제목 '음식 수정', 버튼 '저장'. 직접 입력한 음식은
+///   [initialFood]로 모든 칸을 채워 열고, 검색한 음식은 [nutritionLocked]로 이름과
+///   기준량만 받고 영양은 1g(ml)당 값으로 셈해 읽기 전용으로 보인다.
 ///
 /// 입력이 모자라거나 틀리면 버튼 위 한 줄로 알리고 그 칸으로 옮긴다. 버튼 줄은
 /// 스크롤 밖 아래에 붙어 있어, 작은 화면에서 키보드가 올라와 칸이 스크롤돼도
@@ -73,7 +91,9 @@ class DirectRecordSheet extends StatefulWidget {
     this.initialName = '',
     this.offerMyDietSave = false,
     this.validate,
-  });
+    this.initialFood,
+    this.nutritionLocked = false,
+  }) : assert(!nutritionLocked || initialFood != null);
 
   /// 시트 제목.
   final String title;
@@ -99,17 +119,28 @@ class DirectRecordSheet extends StatefulWidget {
   /// 보이고 음식명 칸으로 옮긴다(마이 식단에 같은 음식이 이미 있을 때).
   final String? Function(FoodRecord record)? validate;
 
+  /// 고칠 때 칸에 미리 채울 음식(이름·기준량·탄단지·식이섬유). 식이섬유가
+  /// 있으면 그 칸을 펼쳐 둔다. 주면 [initialName]은 쓰지 않는다.
+  final FoodItem? initialFood;
+
+  /// 검색한 음식을 고칠 때(Figma 20절 I-2): 이름과 양만 받고, 영양은
+  /// [initialFood]의 1g(ml)당 값에 양을 곱해 읽기 전용으로 보인다. 양 칸 단위는
+  /// 그 음식의 단위(g 또는 ml)다.
+  final bool nutritionLocked;
+
   @override
   State<DirectRecordSheet> createState() => _DirectRecordSheetState();
 }
 
 class _DirectRecordSheetState extends State<DirectRecordSheet> {
-  late final _nameCtrl = TextEditingController(text: widget.initialName);
-  final _amountCtrl = TextEditingController();
-  final _carbCtrl = TextEditingController();
-  final _proteinCtrl = TextEditingController();
-  final _fatCtrl = TextEditingController();
-  final _fiberCtrl = TextEditingController();
+  late final _nameCtrl = TextEditingController(
+    text: widget.initialFood?.name ?? widget.initialName,
+  );
+  late final _amountCtrl = _initial((f) => f.servingAmount);
+  late final _carbCtrl = _initial((f) => f.carb);
+  late final _proteinCtrl = _initial((f) => f.protein);
+  late final _fatCtrl = _initial((f) => f.fat);
+  late final _fiberCtrl = _initial((f) => f.fiber);
 
   final _nameFocus = FocusNode();
   final _amountFocus = FocusNode();
@@ -137,7 +168,9 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
   ];
 
   /// "+ 식이섬유"를 눌러 식이섬유 칸을 펼쳤는가. 한 번 펼치면 접지 않는다.
-  bool _fiberOpen = false;
+  /// 고치는 음식에 식이섬유가 있으면 펼친 채로 연다.
+  late bool _fiberOpen =
+      !widget.nutritionLocked && (widget.initialFood?.fiber ?? 0) > 0;
 
   /// '마이 식단에도 저장' 스위치. 시트를 열 때마다 꺼진 채로 시작한다.
   bool _saveToMyDiet = false;
@@ -154,9 +187,23 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
 
   bool get _hasFieldFocus => _focusNodes.any((n) => n.hasFocus);
 
-  /// 키보드 완료 바의 위아래 이동 순서. 접힌 식이섬유 칸은 건너뛴다.
-  List<FocusNode> get _visibleFocusNodes =>
-      _fiberOpen ? _focusNodes : _focusNodes.sublist(0, 5);
+  /// 키보드 완료 바의 위아래 이동 순서. 접힌 식이섬유 칸은 건너뛴다. 영양을
+  /// 고칠 수 없으면 음식명·양뿐이다.
+  List<FocusNode> get _visibleFocusNodes {
+    if (widget.nutritionLocked) return _focusNodes.sublist(0, 2);
+    return _fiberOpen ? _focusNodes : _focusNodes.sublist(0, 5);
+  }
+
+  /// 양 칸 단위. 검색한 음식은 그 음식의 단위(g 또는 ml).
+  String get _amountUnit =>
+      widget.nutritionLocked ? widget.initialFood!.servingUnit : 'g';
+
+  TextEditingController _initial(double Function(FoodItem food) pick) {
+    final food = widget.initialFood;
+    return TextEditingController(
+      text: food == null ? '' : _inputText(pick(food)),
+    );
+  }
 
   @override
   void initState() {
@@ -243,6 +290,20 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
         _amountFocus,
       );
     }
+    if (widget.nutritionLocked) {
+      final food = widget.initialFood!;
+      return _accept(
+        FoodRecord(
+          name: name,
+          carb: food.carbFor(amount),
+          protein: food.proteinFor(amount),
+          fat: food.fatFor(amount),
+          fiber: food.fiberFor(amount),
+          kcalOverride: food.kcalFor(amount),
+          sourceLoggedAmount: amount,
+        ),
+      );
+    }
     if (carb == null) {
       return _reject('탄수화물은 숫자로 입력해주세요', _carbFocus);
     }
@@ -262,14 +323,21 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
       return _reject('식이섬유는 탄수화물보다 많을 수 없어요', _fiberFocus);
     }
 
-    final record = FoodRecord(
-      name: name,
-      carb: carb,
-      protein: protein,
-      fat: fat,
-      fiber: fiber,
-      sourceLoggedAmount: amount,
+    _accept(
+      FoodRecord(
+        name: name,
+        carb: carb,
+        protein: protein,
+        fat: fat,
+        fiber: fiber,
+        sourceLoggedAmount: amount,
+      ),
     );
+  }
+
+  /// 칸 검사를 통과한 [record]를 마지막 검사([DirectRecordSheet.validate])에
+  /// 걸고, 통과하면 시트를 닫으며 돌려준다.
+  void _accept(FoodRecord record) {
     if (widget.validate?.call(record) case final message?) {
       return _reject(message, _nameFocus);
     }
@@ -289,13 +357,14 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
     required TextEditingController controller,
     required FocusNode focusNode,
     Color? dot,
+    String unit = 'g',
     TextInputAction action = TextInputAction.next,
     ValueChanged<String>? onSubmitted,
   }) {
     return AppTextField(
       label: label,
       labelLeading: dot == null ? null : _MacroDot(color: dot),
-      suffix: 'g',
+      suffix: unit,
       controller: controller,
       focusNode: focusNode,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -304,14 +373,24 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
     );
   }
 
+  static const String _lockedNote = '검색한 음식은 영양 값을 고칠 수 없어요';
+
   /// 스크롤하는 칸들: 머리 → 음식명·양 → 탄단지 → (식이섬유) → 칼로리 줄 →
-  /// (스위치).
+  /// (스위치). 검색한 음식을 고칠 때는 탄단지 대신 읽기 전용 영양 상자.
   Widget _fields(int kcal) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppSheetHeader(title: widget.title),
+        if (widget.nutritionLocked) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            keepAll(_lockedNote),
+            semanticsLabel: _lockedNote,
+            style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,90 +410,23 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                 label: widget.amountLabel,
                 controller: _amountCtrl,
                 focusNode: _amountFocus,
+                unit: _amountUnit,
+                action: widget.nutritionLocked
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                onSubmitted: widget.nutritionLocked ? (_) => _submit() : null,
               ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _gramField(
-                label: '탄수화물',
-                dot: AppColors.macroCarbOnLight,
-                controller: _carbCtrl,
-                focusNode: _carbFocus,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: _gramField(
-                label: '단백질',
-                dot: AppColors.macroProteinOnLight,
-                controller: _proteinCtrl,
-                focusNode: _proteinFocus,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: _gramField(
-                label: '지방',
-                dot: AppColors.macroFatOnLight,
-                controller: _fatCtrl,
-                focusNode: _fatFocus,
-                action: _fiberOpen
-                    ? TextInputAction.next
-                    : TextInputAction.done,
-                onSubmitted: _fiberOpen ? null : (_) => _submit(),
-              ),
-            ),
-          ],
-        ),
-        if (_fiberOpen) ...[
-          const SizedBox(height: AppSpacing.md),
-          _gramField(
-            label: '식이섬유 (선택)',
-            dot: AppColors.macroFiber,
-            controller: _fiberCtrl,
-            focusNode: _fiberFocus,
-            action: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.xs),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
-          child: Row(
-            children: [
-              if (!_fiberOpen)
-                TextButton.icon(
-                  onPressed: _openFiber,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.brandPrimary,
-                    textStyle: AppTextStyles.small.copyWith(
-                      fontWeight: AppFontWeight.bold,
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons.plus, size: AppSizes.iconSm),
-                  label: const Text('식이섬유'),
-                ),
-              const Spacer(),
-              Semantics(
-                liveRegion: true,
-                label: '계산된 칼로리 $kcal 킬로칼로리',
-                excludeSemantics: true,
-                child: Text(
-                  '$kcal kcal',
-                  style: AppTextStyles.body.copyWith(
-                    color: AppColors.textStrong,
-                    fontWeight: AppFontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        if (widget.nutritionLocked)
+          _LockedNutrition(
+            food: widget.initialFood!,
+            amount: _parseGram(_amountCtrl.text) ?? 0,
+          )
+        else
+          ..._macroFields(kcal),
         if (widget.offerMyDietSave)
           _MyDietSaveSwitch(
             value: _saveToMyDiet,
@@ -422,6 +434,89 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
           ),
       ],
     );
+  }
+
+  /// 탄단지 줄 → (식이섬유) → 칼로리 줄. 영양을 고칠 수 있을 때만.
+  List<Widget> _macroFields(int kcal) {
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _gramField(
+              label: '탄수화물',
+              dot: AppColors.macroCarbOnLight,
+              controller: _carbCtrl,
+              focusNode: _carbFocus,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _gramField(
+              label: '단백질',
+              dot: AppColors.macroProteinOnLight,
+              controller: _proteinCtrl,
+              focusNode: _proteinFocus,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _gramField(
+              label: '지방',
+              dot: AppColors.macroFatOnLight,
+              controller: _fatCtrl,
+              focusNode: _fatFocus,
+              action: _fiberOpen ? TextInputAction.next : TextInputAction.done,
+              onSubmitted: _fiberOpen ? null : (_) => _submit(),
+            ),
+          ),
+        ],
+      ),
+      if (_fiberOpen) ...[
+        const SizedBox(height: AppSpacing.md),
+        _gramField(
+          label: '식이섬유 (선택)',
+          dot: AppColors.macroFiber,
+          controller: _fiberCtrl,
+          focusNode: _fiberFocus,
+          action: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+        ),
+      ],
+      const SizedBox(height: AppSpacing.xs),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
+        child: Row(
+          children: [
+            if (!_fiberOpen)
+              TextButton.icon(
+                onPressed: _openFiber,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brandPrimary,
+                  textStyle: AppTextStyles.small.copyWith(
+                    fontWeight: AppFontWeight.bold,
+                  ),
+                ),
+                icon: const Icon(LucideIcons.plus, size: AppSizes.iconSm),
+                label: const Text('식이섬유'),
+              ),
+            const Spacer(),
+            Semantics(
+              liveRegion: true,
+              label: '계산된 칼로리 $kcal 킬로칼로리',
+              excludeSemantics: true,
+              child: Text(
+                '$kcal kcal',
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textStrong,
+                  fontWeight: AppFontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   @override
@@ -539,6 +634,65 @@ class _MyDietSaveSwitch extends StatelessWidget {
           ),
           AppSwitch(value: value, onChanged: onChanged),
         ],
+      ),
+    );
+  }
+}
+
+/// 검색한 음식을 고칠 때의 영양(Figma 20절 I-2): 지금 양에 맞춰 셈한 kcal 과
+/// 탄단지 한 줄. 고칠 수 없어 입력칸이 아니라 옅은 면 위 글자다. 양을 바꾸면
+/// 읽기 도구가 바뀐 값을 알린다.
+class _LockedNutrition extends StatelessWidget {
+  const _LockedNutrition({required this.food, required this.amount});
+
+  final FoodItem food;
+  final double amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final basis = FoodItem.formatServingLabel(amount, food.servingUnit);
+    final kcal = _displayText(food.kcalFor(amount));
+    final macros =
+        '탄 ${_displayText(food.carbFor(amount))}g · '
+        '단 ${_displayText(food.proteinFor(amount))}g · '
+        '지 ${_displayText(food.fatFor(amount))}g';
+    final secondary = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+    );
+    return Semantics(
+      liveRegion: true,
+      child: MergeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.bgApp,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(child: Text('영양성분 ($basis 기준)', style: secondary)),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    '$kcal kcal',
+                    style: AppTextStyles.bodyStrong.copyWith(
+                      color: AppColors.textStrong,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(macros, style: secondary),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -190,6 +190,32 @@ class FoodItem {
     );
   }
 
+  /// 마이 식단에서 검색한 음식을 고칠 때: 이름과 기준량만 바꾸고 1g(ml)당
+  /// 영양은 그대로 둔다. 기준량이 같으면 개수 이름·용량 표시([unitName]·
+  /// [rawServingSize])와 영양 값도 그대로, 바뀌면 "350g"처럼 용량만 보인다.
+  FoodItem withServing({required String name, required double amount}) {
+    final same = amount == servingAmount;
+    return FoodItem._(
+      name: name,
+      brand: brand,
+      rawServingSize:
+          same ? rawServingSize : formatServingLabel(amount, servingUnit),
+      servingAmount: amount,
+      servingUnit: servingUnit,
+      unitName: same ? unitName : '',
+      kcal: same ? kcal : kcalFor(amount),
+      carb: same ? carb : carbFor(amount),
+      protein: same ? protein : proteinFor(amount),
+      fat: same ? fat : fatFor(amount),
+      fiber: same ? fiber : fiberFor(amount),
+      kcalPerUnit: kcalPerUnit,
+      carbPerUnit: carbPerUnit,
+      proteinPerUnit: proteinPerUnit,
+      fatPerUnit: fatPerUnit,
+      fiberPerUnit: fiberPerUnit,
+    );
+  }
+
   // ── SERVING_SIZE / 식품중량 파싱 ───────────────────────────
   /// "100g", "100 G", "200ml", "100mL", "130.000g", "100" 형태 처리.
   /// 단위가 없으면 기본 "g", 숫자가 없거나 0이면 기본 100g.
