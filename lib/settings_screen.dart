@@ -470,8 +470,12 @@ class _GuestAccountCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
+          // 스타일 없는 FilledButton 은 머티리얼 기본 알약 모양이라 앱의 다른 주요
+          // 버튼(모서리 AppRadius.lg)과 따로 논다. 웰컴 "로그인하기"와 같은 로그인
+          // 동작이라 같은 밤색 주 버튼을 쓴다(2026-12-16 사용자 결정).
           FilledButton(
             onPressed: onLogin,
+            style: AppButtonStyles.primaryCtaNight,
             child: Text(
               keepAll(_action),
               semanticsLabel: _action,
