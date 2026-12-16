@@ -20,10 +20,12 @@ const {
 // SignedDataVerifier가 이 값과 다른 앱의 트랜잭션을 자동으로 거부한다.
 const APP_STORE_BUNDLE_ID = "com.kyom.calCalApp";
 
-// App Store Connect > 앱 정보 > 일반 정보의 Apple ID(숫자). 운영 서명을
-// 검증할 때 꼭 필요하다(라이브러리가 이 값 없이는 운영 검증기를 만들지 않는다).
-// 공개된 값이라 비밀이 아니고, 앱을 다른 계정으로 옮겨도 바뀌지 않는다.
-// TODO(출시 전): 값을 넣는다. 비어 있으면 결제 확인과 서버 알림이 모두 실패한다.
+// App Store Connect > 앱 정보 > 일반 정보의 Apple ID. 따옴표 없는 숫자로 넣는다
+// (라이브러리가 알림 안의 숫자와 ===로 비교한다). 운영 서명을 검증할 때 꼭
+// 필요하다(라이브러리가 이 값 없이는 운영 검증기를 만들지 않는다). 공개된 값이라
+// 비밀이 아니고, 앱을 다른 계정으로 옮겨도 바뀌지 않는다.
+// TODO(심사 제출 전): 값을 넣는다. 비어 있는 동안에는 Sandbox 결제 확인만 되고,
+// 운영 결제 확인과 모든 서버 알림(Sandbox 포함)이 실패한다.
 const APP_STORE_APP_APPLE_ID = null;
 
 // 찾는 순서. 운영에서 먼저 찾고, 없으면 Sandbox에서 찾는다.
@@ -72,6 +74,14 @@ function createSignedDataVerifier(
         "functions/app-store.js에 App Store Connect의 앱 Apple ID를 넣어주세요."
     );
   }
+  // 문자열로 넣으면 검증기는 만들어지지만 운영 알림이 전부 앱 ID 불일치로
+  // 거절된다. 결제 확인은 앱 ID를 보지 않아 멀쩡해 보이므로 여기서 막는다.
+  if (isProduction && !Number.isSafeInteger(appAppleId)) {
+    throw new Error(
+      "APP_STORE_APP_APPLE_ID는 따옴표 없는 숫자여야 합니다. " +
+        `지금 값: ${JSON.stringify(appAppleId)}`
+    );
+  }
   return new SignedDataVerifier(
     rootCertificates,
     true, // enableOnlineChecks: 인증서 폐기 여부까지 온라인으로 확인
@@ -115,21 +125,77 @@ function createAppStoreServerAPIClient(environment, env = process.env) {
 }
 
 /**
+ * 모든 환경에서 넘어가는 실패가 났다. 환경마다 원인을 [attempts]에 담는다.
+ * 마지막 원인만 남기면 진짜 원인(예: 운영의 앱 ID 불일치)이 가려진다.
+ */
+class AllEnvironmentsFailedError extends Error {
+  constructor(attempts) {
+    super("모든 App Store 환경에서 실패했습니다.");
+    this.name = "AllEnvironmentsFailedError";
+    this.attempts = attempts;
+  }
+}
+
+/**
  * [environments]를 차례로 [attempt]해 처음 성공한 환경과 결과를 돌려준다.
  * 실패가 [shouldTryNext]에 맞으면 다음 환경으로 넘어가고, 그 밖의 실패는 바로
- * 던진다. 모든 환경에서 넘어가는 실패가 나면 마지막 실패를 던진다.
+ * 던진다. 모든 환경에서 넘어가는 실패가 나면 [AllEnvironmentsFailedError]를 던진다.
  */
 async function inFirstEnvironment(environments, attempt, shouldTryNext) {
-  let lastError = new Error("확인할 App Store 환경이 없습니다.");
+  const attempts = [];
   for (const environment of environments) {
     try {
       return { environment, value: await attempt(environment) };
     } catch (error) {
       if (!shouldTryNext(error)) throw error;
-      lastError = error;
+      attempts.push({ environment, error });
     }
   }
-  throw lastError;
+  throw new AllEnvironmentsFailedError(attempts);
+}
+
+/**
+ * [transactionId] 거래를 찾아 서명을 검증한다. 운영에서 먼저 찾고 없으면
+ * Sandbox에서 찾으며, 검증은 거래를 찾은 그 환경의 검증기로 한다.
+ */
+async function findVerifiedTransaction(
+  transactionId,
+  {
+    clientFor = createAppStoreServerAPIClient,
+    verifierFor = signedDataVerifierFor,
+  } = {}
+) {
+  const { environment, value: info } = await inFirstEnvironment(
+    APP_STORE_ENVIRONMENTS,
+    (env) => clientFor(env).getTransactionInfo(transactionId),
+    isTransactionNotFound
+  );
+  return verifierFor(environment).verifyAndDecodeTransaction(
+    info.signedTransactionInfo
+  );
+}
+
+/**
+ * 서버 알림을 검증하고, 거래 정보가 있으면 같은 환경의 검증기로 그것도 검증한다.
+ * 운영 검증기로 먼저 보고, 다른 환경의 알림이면 Sandbox 검증기로 다시 본다.
+ * 그래서 같은 URL로 두 환경의 알림을 모두 받는다.
+ */
+async function verifyNotification(
+  signedPayload,
+  { verifierFor = signedDataVerifierFor } = {}
+) {
+  const { environment, value: notification } = await inFirstEnvironment(
+    APP_STORE_ENVIRONMENTS,
+    (env) => verifierFor(env).verifyAndDecodeNotification(signedPayload),
+    isOtherEnvironmentNotification
+  );
+  const signedTransactionInfo = notification.data?.signedTransactionInfo;
+  const transaction = signedTransactionInfo
+    ? await verifierFor(environment).verifyAndDecodeTransaction(
+        signedTransactionInfo
+      )
+    : null;
+  return { notification, transaction };
 }
 
 /** 그 환경에 없는 거래 번호다. Sandbox 거래를 운영에서 찾으면 이 답이 온다. */
@@ -159,6 +225,14 @@ function isOtherEnvironmentNotification(error) {
  * 아무것도 남지 않는다.
  */
 function describeAppStoreError(error) {
+  if (error instanceof AllEnvironmentsFailedError) {
+    return error.attempts
+      .map(
+        ({ environment, error: cause }) =>
+          `${environment}: ${describeAppStoreError(cause)}`
+      )
+      .join(" / ");
+  }
   if (error instanceof VerificationException) {
     const status = VerificationStatus[error.status] ?? error.status;
     return `서명 검증 실패(${status})`;
@@ -174,11 +248,14 @@ module.exports = {
   APP_STORE_BUNDLE_ID,
   APP_STORE_APP_APPLE_ID,
   APP_STORE_ENVIRONMENTS,
+  AllEnvironmentsFailedError,
   loadAppleRootCertificates,
   createSignedDataVerifier,
   signedDataVerifierFor,
   createAppStoreServerAPIClient,
   inFirstEnvironment,
+  findVerifiedTransaction,
+  verifyNotification,
   isTransactionNotFound,
   isOtherEnvironmentNotification,
   describeAppStoreError,

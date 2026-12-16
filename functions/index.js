@@ -3,13 +3,9 @@ const axios = require("axios");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const {
-  APP_STORE_ENVIRONMENTS,
-  createAppStoreServerAPIClient,
   describeAppStoreError,
-  inFirstEnvironment,
-  isOtherEnvironmentNotification,
-  isTransactionNotFound,
-  signedDataVerifierFor,
+  findVerifiedTransaction,
+  verifyNotification,
 } = require("./app-store");
 const {
   RAW_FOOD_OVERRIDES,
@@ -1892,15 +1888,7 @@ exports.verifyPurchase = functions
     try {
       // 운영에서 먼저 찾고 없으면 Sandbox에서 찾는다. 심사자·TestFlight 결제는
       // 운영 앱에서도 Sandbox 거래다. 검증도 거래를 찾은 그 환경으로 한다.
-      const { environment, value: transactionInfo } = await inFirstEnvironment(
-        APP_STORE_ENVIRONMENTS,
-        (env) =>
-          createAppStoreServerAPIClient(env).getTransactionInfo(transactionId),
-        isTransactionNotFound
-      );
-      const payload = await signedDataVerifierFor(
-        environment
-      ).verifyAndDecodeTransaction(transactionInfo.signedTransactionInfo);
+      const payload = await findVerifiedTransaction(transactionId);
 
       if (!payload.appAccountToken) {
         throw new functions.https.HttpsError(
@@ -1963,19 +1951,12 @@ exports.appStoreServerNotifications = functions
     try {
       // 운영 검증기로 먼저 보고, 다른 환경의 알림이면 Sandbox 검증기로 다시
       // 본다. 같은 URL로 두 환경의 알림을 모두 받는다.
-      const { environment, value: notification } = await inFirstEnvironment(
-        APP_STORE_ENVIRONMENTS,
-        (env) =>
-          signedDataVerifierFor(env).verifyAndDecodeNotification(signedPayload),
-        isOtherEnvironmentNotification
+      const { notification, transaction } = await verifyNotification(
+        signedPayload
       );
 
-      const signedTransactionInfo = notification.data?.signedTransactionInfo;
-      if (signedTransactionInfo) {
-        const payload = await signedDataVerifierFor(
-          environment
-        ).verifyAndDecodeTransaction(signedTransactionInfo);
-        await upsertSubscriptionFromTransaction(payload);
+      if (transaction) {
+        await upsertSubscriptionFromTransaction(transaction);
       } else {
         console.log("트랜잭션 정보 없는 알림 수신", {
           type: notification.notificationType,
