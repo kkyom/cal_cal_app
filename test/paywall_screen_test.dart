@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/subscription_service.dart';
@@ -555,19 +556,55 @@ void main() {
       expect(logins, 1);
     });
 
-    testWidgets('자동 갱신 고지와 약관 링크가 있고, 링크는 앱 안 문서를 연다', (tester) async {
+    testWidgets('자동 갱신 고지는 문장마다 줄을 나눠 보인다', (tester) async {
       await _open(tester, _FakePurchases());
 
-      expect(_label(paywallRenewalNotice), findsOneWidget);
+      expect(paywallRenewalNoticeItems, hasLength(4));
+      for (final item in paywallRenewalNoticeItems) {
+        expect(_label(item), findsOneWidget);
+      }
+      expect(paywallRenewalNotice, paywallRenewalNoticeItems.join(' '));
       expect(paywallRenewalNotice, contains('24시간 전까지 해지하지 않으면'));
       expect(paywallRenewalNotice, contains('iPhone 설정 > 내 이름 > 구독'));
-      await tester.ensureVisible(find.text('이용약관'));
-      await tester.pumpAndSettle();
-      expect(find.text('개인정보 처리방침'), findsOneWidget);
-      await tester.tap(find.text('이용약관'));
-      await tester.pumpAndSettle();
-      expect(find.byType(LegalDocumentScreen), findsOneWidget);
     });
+
+    testWidgets('고지는 어색하게 갈리는 자리를 줄바꿈 없는 공백으로 묶는다', (tester) async {
+      await _open(tester, _FakePurchases());
+
+      // keepAll 이 낱말 안 글자 사이에 U+2060 을 넣으므로 묶은 자리의 앞뒤 글자로 본다.
+      String shown(int i) =>
+          tester.widget<Text>(_label(paywallRenewalNoticeItems[i])).data!;
+      expect(shown(0), contains('은\u00A0기'));
+      expect(shown(1), contains('기\u00A0전'));
+      expect(shown(1), contains('e\u00A0계'));
+      expect(shown(1), contains('로\u00A0청'));
+      // '>'는 줄 첫머리에 오지 않게 앞 말에 붙인다.
+      expect(shown(2), contains('\u00A0>'));
+      expect(shown(2), isNot(contains(' >')));
+      expect(shown(3), contains('서\u00A0할'));
+    });
+
+    for (final (label, document) in [
+      ('이용약관', LegalDocument.terms),
+      ('개인정보 처리방침', LegalDocument.privacy),
+    ]) {
+      testWidgets('$label 링크는 앱 안 문서를 연다', (tester) async {
+        await _open(tester, _FakePurchases());
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<LegalDocumentScreen>(find.byType(LegalDocumentScreen))
+              .document,
+          document,
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsOneWidget);
+      });
+    }
 
     testWidgets('닫기를 누르면 false 로 닫는다', (tester) async {
       final host = await _open(tester, _FakePurchases());

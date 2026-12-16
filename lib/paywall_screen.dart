@@ -81,14 +81,50 @@ const String _bubbleCopy = '내가 더 꼼꼼히 봐줄게';
 /// 두 글자 조각 사이에서 줄이 바뀌지 않게 붙이는 보이지 않는 글자(U+2060).
 const String _wordJoiner = '\u2060';
 
-/// 자동 갱신 고지. 이용약관 제6조의2와 같은 말이다(24시간 전 자동 갱신, 해지 경로,
-/// 구매 복원은 결제한 계정으로 로그인한 상태에서).
-const String paywallRenewalNotice =
+const String _noticeRenewal =
     '구독은 이용 기간이 끝나기 24시간 전까지 해지하지 않으면 같은 기간과 요금으로 '
-    '자동 갱신돼요. 갱신 요금은 기간이 끝나기 전 24시간 안에 Apple 계정으로 '
-    '청구돼요. 해지는 iPhone 설정 > 내 이름 > 구독에서 언제든 할 수 있고, '
-    '해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요. 구매 복원은 구독을 결제한 '
-    '계정으로 로그인한 상태에서 할 수 있어요.';
+    '자동 갱신돼요.';
+const String _noticeBilling = '갱신 요금은 기간이 끝나기 전 24시간 안에 Apple 계정으로 청구돼요.';
+const String _noticeCancel =
+    '해지는 iPhone 설정 > 내 이름 > 구독에서 언제든 할 수 있고, 해지해도 결제한 '
+    '기간이 끝날 때까지 쓸 수 있어요.';
+const String _noticeRestore = '구매 복원은 구독을 결제한 계정으로 로그인한 상태에서 할 수 있어요.';
+
+/// 자동 갱신 고지를 문장마다 나눈 줄(갱신·청구·해지·복원). 화면은 줄마다 새 줄에서
+/// 시작한다.
+const List<String> paywallRenewalNoticeItems = [
+  _noticeRenewal,
+  _noticeBilling,
+  _noticeCancel,
+  _noticeRestore,
+];
+
+/// 자동 갱신 고지 전체. 이용약관 제6조의2와 같은 말이다(24시간 전 자동 갱신, 해지
+/// 경로, 구매 복원은 결제한 계정으로 로그인한 상태에서).
+const String paywallRenewalNotice =
+    '$_noticeRenewal $_noticeBilling $_noticeCancel $_noticeRestore';
+
+/// 고지를 그릴 때 줄이 바뀌면 어색한 자리를 줄이 바뀌지 않는 공백(U+00A0)으로 묶는다.
+/// '같은 / 기간과', '끝나기 / 전', 'Apple / 계정으로', 줄 첫머리의 '>', 마지막 줄에
+/// '청구돼요.'·'할 수 있어요.'만 남는 것을 막는다. 경로 전체를 묶지는 않는다(글꼴 폭에 따라
+/// '해지는'이 한 줄에 혼자 남는다). [keepAll]의 묶음(띄어쓰기 + U+2060)은 Flutter가
+/// 띄어쓰기를 늘 줄바꿈 자리로 봐서 지켜지지 않아, 꼭 붙일 곳은 U+00A0을 쓴다.
+const List<(String, String)> _noticeBindings = [
+  ('같은 기간과', '같은\u00A0기간과'),
+  ('끝나기 전', '끝나기\u00A0전'),
+  ('Apple 계정으로', 'Apple\u00A0계정으로'),
+  ('계정으로 청구돼요', '계정으로\u00A0청구돼요'),
+  (' > ', '\u00A0> '),
+  ('상태에서 할', '상태에서\u00A0할'),
+];
+
+String _bindNoticePhrases(String text) {
+  var out = text;
+  for (final (from, to) in _noticeBindings) {
+    out = out.replaceAll(from, to);
+  }
+  return out;
+}
 
 /// 혜택 셋의 제목과 설명.
 ({String title, String description}) paywallBenefitCopy(PaywallBenefit b) =>
@@ -413,14 +449,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     children: [
                       ..._plans(busy),
                       const SizedBox(height: AppSpacing.md),
-                      Text(
-                        keepAll(paywallRenewalNotice),
-                        semanticsLabel: paywallRenewalNotice,
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textTertiary,
-                          height: AppLineHeight.normal,
-                        ),
-                      ),
+                      const _RenewalNotice(),
                       const SizedBox(height: AppSpacing.xs),
                       const _LegalLinks(),
                     ],
@@ -1081,25 +1110,67 @@ class _LoadFailedCard extends StatelessWidget {
   }
 }
 
-/// 이용약관 · 개인정보 처리방침(앱 안 문서 화면).
+/// 자동 갱신 고지. 문장마다 '·'로 시작하는 줄로 나누고, 줄이 넘치면 글머리표 뒤에
+/// 맞춰 들여 쓴다.
+class _RenewalNotice extends StatelessWidget {
+  const _RenewalNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTextStyles.caption.copyWith(
+      color: AppColors.textTertiary,
+      height: AppLineHeight.normal,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in paywallRenewalNoticeItems) ...[
+          if (item != paywallRenewalNoticeItems.first)
+            const SizedBox(height: AppSpacing.xxs),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(child: Text('·', style: style)),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: Text(
+                  keepAll(_bindNoticePhrases(item)),
+                  semanticsLabel: item,
+                  style: style,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 이용약관 · 개인정보 처리방침(앱 안 문서 화면). 앱의 다른 약관 링크(서비스 이용
+/// 동의 창)처럼 밑줄 없는 `brandPrimary` 굵은 글자다. 밑줄은 시스템 글꼴에서 한글과
+/// 띄어쓰기의 밑줄 높이가 달라 '개인정보 처리방침' 가운데가 끊겨 보였다.
 class _LegalLinks extends StatelessWidget {
   const _LegalLinks();
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTextStyles.caption.copyWith(
-      color: AppColors.textSecondary,
-      fontWeight: AppFontWeight.semibold,
-      decoration: TextDecoration.underline,
-      decorationColor: AppColors.textSecondary,
+    final style = TextButton.styleFrom(
+      foregroundColor: AppColors.brandPrimary,
+      minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouchCompact),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      textStyle: AppTextStyles.caption.copyWith(
+        fontWeight: AppFontWeight.semibold,
+      ),
     );
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         TextButton(
+          style: style,
           onPressed: () => openLegalDocument(context, LegalDocument.terms),
-          child: Text('이용약관', style: style),
+          child: const Text('이용약관'),
         ),
         ExcludeSemantics(
           child: Text(
@@ -1110,8 +1181,9 @@ class _LegalLinks extends StatelessWidget {
           ),
         ),
         TextButton(
+          style: style,
           onPressed: () => openLegalDocument(context, LegalDocument.privacy),
-          child: Text('개인정보 처리방침', style: style),
+          child: const Text('개인정보 처리방침'),
         ),
       ],
     );
