@@ -535,13 +535,13 @@ void main() {
       );
       expect(_inSheet(find.byType(TextField)), findsNWidgets(2));
       expect(_inSheet(find.text('탄수화물')), findsNothing);
-      expect(_inSheet(find.text('영양 (100g 기준)')), findsOneWidget);
+      expect(_inSheet(find.text('영양성분 (100g 기준)')), findsOneWidget);
       expect(_inSheet(find.text('245 kcal')), findsOneWidget);
 
       await tester.enterText(_field(0), '회사 샐러드');
       await tester.enterText(_field(1), '210');
       await tester.pump();
-      expect(_inSheet(find.text('영양 (210g 기준)')), findsOneWidget);
+      expect(_inSheet(find.text('영양성분 (210g 기준)')), findsOneWidget);
       expect(_inSheet(find.text('514.5 kcal')), findsOneWidget);
       expect(_inSheet(find.text('탄 42g · 단 0g · 지 0g')), findsOneWidget);
 

@@ -678,7 +678,7 @@ class _LockedNutrition extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Expanded(child: Text('영양 ($basis 기준)', style: secondary)),
+                  Expanded(child: Text('영양성분 ($basis 기준)', style: secondary)),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     '$kcal kcal',
