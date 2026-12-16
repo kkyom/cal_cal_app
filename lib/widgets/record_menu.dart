@@ -137,36 +137,40 @@ class _RecordMenuState extends State<RecordMenu>
                       constraints: const BoxConstraints(maxWidth: 560),
                       child: Align(
                         alignment: Alignment.bottomRight,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            _Rising(
-                              shown: _entrance(count - 1, count),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: widget.notices,
-                              ),
-                            ),
-                            for (var i = 0; i < widget.items.length; i++) ...[
-                              if (i > 0) const SizedBox(height: AppSpacing.sm),
+                        // 작은 폰에서 글자를 아주 키우면 안내 줄과 선택지가 화면 높이를 넘는다.
+                        // 그때만 메뉴 전체를 비율대로 줄여 맞춘다(들어가면 그대로).
+                        child: _ScaleDownToFit(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
                               _Rising(
-                                shown: _entrance(
-                                  widget.items.length - 1 - i,
-                                  count,
-                                ),
-                                child: MenuPill(
-                                  icon: widget.items[i].icon,
-                                  label: widget.items[i].label,
-                                  onTap: widget.items[i].onTap,
-                                  iconColor: widget.items[i].iconColor,
-                                  iconFace: widget.items[i].iconFace,
-                                  floating: true,
+                                shown: _entrance(count - 1, count),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: widget.notices,
                                 ),
                               ),
+                              for (var i = 0; i < widget.items.length; i++) ...[
+                                if (i > 0) const SizedBox(height: AppSpacing.sm),
+                                _Rising(
+                                  shown: _entrance(
+                                    widget.items.length - 1 - i,
+                                    count,
+                                  ),
+                                  child: MenuPill(
+                                    icon: widget.items[i].icon,
+                                    label: widget.items[i].label,
+                                    onTap: widget.items[i].onTap,
+                                    iconColor: widget.items[i].iconColor,
+                                    iconFace: widget.items[i].iconFace,
+                                    floating: true,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -233,6 +237,31 @@ class RecordMenuNotice extends StatelessWidget {
                   strong ? AppFontWeight.heavy : AppFontWeight.bold,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 자리가 모자랄 때만 [child] 전체를 비율대로 줄인다. 들어가면 크기·자리 그대로다.
+///
+/// 스크롤로 감싸지 않는 것은 스크롤 뷰가 바깥을 잘라, 평소에도 알약의 그림자와
+/// 아래에서 올라오는 움직임이 잘리기 때문이다. [FittedBox]는 자식에게 폭 제한을
+/// 주지 않아 [MenuPill]의 글자(`Flexible`)가 깨지므로, 쓸 수 있는 폭은 그대로 준다.
+class _ScaleDownToFit extends StatelessWidget {
+  const _ScaleDownToFit({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.bottomRight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+          child: child,
         ),
       ),
     );

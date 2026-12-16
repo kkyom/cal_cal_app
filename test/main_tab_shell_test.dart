@@ -873,6 +873,32 @@ void main() {
         );
       });
 
+      testWidgets('작은 폰·가장 큰 글자에 안내 줄이 둘이어도 넘치지 않고 화면 안에 든다',
+          (tester) async {
+        // iPhone SE(375×667, 위 안전 영역 20), iOS 접근성 가장 큰 글자(약 3.1배).
+        tester.view.physicalSize = const Size(750, 1334);
+        tester.view.devicePixelRatio = 2;
+        tester.view.padding = const FakeViewPadding(top: 20 * 2);
+        tester.view.viewPadding = const FakeViewPadding(top: 20 * 2);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_app(_shell(_Calls()), textScale: 3.1));
+        await tester.tap(_barItem('기록'));
+        await tester.pump();
+        await tester.tap(find.text('3월 5일 고르기'));
+        await tester.pump();
+
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        // 안내 줄 둘(기록될 날짜 · 남은 횟수)과 선택지 넷이 모두 보인다.
+        final notice = recordDateNotice(DateTime(2026, 3, 5))!;
+        expect(tester.getRect(_menuItem(notice)).top, greaterThanOrEqualTo(20));
+        expect(find.textContaining('무료 인식'), findsOneWidget);
+        expect(
+          tester.getRect(_menuPill('음식 촬영')).bottom,
+          lessThanOrEqualTo(tester.getRect(_recordButton()).top),
+        );
+      });
+
       testWidgets('남은 횟수 조회가 실패하면 그 줄만 숨긴다', (tester) async {
         _useNarrowView(tester);
         final calls = _Calls();
