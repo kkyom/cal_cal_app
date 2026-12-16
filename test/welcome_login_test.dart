@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 웰컴·로그인 화면과 로그인 버튼. 버튼을 누르지 않으면 Firebase 를 쓰지 않는다.
@@ -148,32 +150,28 @@ void main() {
       }
     });
 
-    test('등장 시간표: 모두 welcomeIntro 안에 끝나고, 빼꼼은 성이 다 나온 뒤', () {
+    test('등장 시간표: 모두 welcomeIntro 안에 끝나고, 숟가락은 주인공이 다 온 뒤', () {
       const intro = AppMotion.welcomeIntro;
       bool within(Duration start, Duration length) => start + length <= intro;
       expect(within(Duration.zero, AppMotion.welcomeFlight), isTrue);
       expect(
-        within(AppMotion.welcomeCastleStart, AppMotion.welcomeCastleFade),
+        within(AppMotion.welcomeTableStart, AppMotion.welcomeTableFade),
         isTrue,
       );
-      expect(
-        within(AppMotion.welcomeCushionStart, AppMotion.welcomeCushionGrow),
-        isTrue,
-      );
-      // 신하 여섯 중 마지막(5번째 차례).
+      // 손님 넷 중 마지막(3번째 차례).
       expect(
         within(
-          AppMotion.welcomeSubjectsStart + AppMotion.welcomeSubjectStagger * 5,
-          AppMotion.welcomeSubjectPop,
+          AppMotion.welcomeGuestsStart + AppMotion.welcomeGuestStagger * 3,
+          AppMotion.welcomeGuestPop,
         ),
         isTrue,
       );
       expect(
-        within(AppMotion.welcomeCrownStart, AppMotion.welcomeCrownDrop),
+        within(AppMotion.welcomeSpoonStart, AppMotion.welcomeSpoonPop),
         isTrue,
       );
       expect(
-        within(AppMotion.welcomeKingSettleStart, AppMotion.welcomeKingSettle),
+        within(AppMotion.welcomeHeroSettleStart, AppMotion.welcomeHeroSettle),
         isTrue,
       );
       expect(
@@ -184,18 +182,94 @@ void main() {
         within(AppMotion.welcomeTextStart, AppMotion.welcomeTextFade),
         isTrue,
       );
-      // 빼꼼(4번째 차례)을 가리는 탑 앞면은 성이 다 나온 뒤에만 그린다.
+      // 숟가락은 주인공이 다 날아온 뒤에 손에 들어오고, 받는 순간 눌림이 온다.
       expect(
-        AppMotion.welcomeSubjectsStart + AppMotion.welcomeSubjectStagger * 4,
-        greaterThanOrEqualTo(
-          AppMotion.welcomeCastleStart + AppMotion.welcomeCastleFade,
-        ),
-      );
-      // 왕관은 왕이 다 날아온 뒤에 내려온다.
-      expect(
-        AppMotion.welcomeCrownStart,
+        AppMotion.welcomeSpoonStart,
         greaterThanOrEqualTo(AppMotion.welcomeFlight),
       );
+      expect(
+        AppMotion.welcomeHeroSettleStart,
+        greaterThan(AppMotion.welcomeSpoonStart),
+      );
+    });
+
+    testWidgets('불꽃이 식당은 등장 연출 어느 순간에 멈춰도 그리다 깨지지 않는다', (tester) async {
+      _useView(tester);
+      final from = AppLoadingScreen.mascotRectFor(const Size(360, 780));
+      for (final t in [0.0, 0.3, 0.6, 1.0]) {
+        await tester.pumpWidget(
+          _app(
+            Scaffold(
+              body: Center(
+                child: FlameDiner(
+                  intro: AlwaysStoppedAnimation(t),
+                  introFrom: from,
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('진행 0의 불꽃이 식당은 같은 자리 로딩 화면 불꽃이와 픽셀까지 같다', (tester) async {
+      _useView(tester);
+      final from = AppLoadingScreen.mascotRectFor(const Size(360, 780));
+
+      Future<Uint8List> shot(Widget picture) async {
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: ColoredBox(
+              color: AppColors.bgApp,
+              child: Stack(
+                textDirection: TextDirection.ltr,
+                children: [picture],
+              ),
+            ),
+          ),
+        );
+        final bytes = await tester.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 2);
+          final data = await image.toByteData();
+          image.dispose();
+          return data!.buffer.asUint8List();
+        });
+        return bytes!;
+      }
+
+      // 웰컴 그림은 화면 위쪽 아무 데나 둔다. 출발 자리는 화면 좌표로 맞춘다.
+      final diner = await shot(
+        Positioned(
+          left: 0,
+          top: 120,
+          width: 360,
+          child: FlameDiner(
+            intro: const AlwaysStoppedAnimation(0),
+            introFrom: from,
+          ),
+        ),
+      );
+      final loading = await shot(
+        Positioned.fromRect(
+          rect: from,
+          child: FlameMascot(
+            state: AppLoadingScreen.mascotState,
+            height: from.height,
+            onLightSurface: true,
+          ),
+        ),
+      );
+      expect(diner.length, loading.length);
+      var differ = 0;
+      for (var i = 0; i < diner.length; i++) {
+        if ((diner[i] - loading[i]).abs() > 8) differ++;
+      }
+      expect(differ, 0);
     });
 
     testWidgets('등장 연출은 welcomeIntro 동안 돌고 멈춘다', (tester) async {
@@ -228,31 +302,28 @@ void main() {
       expect(title.opacity, 1);
     });
 
-    testWidgets('불꽃이 왕국은 화면 폭(최대 420)에 시안 비율, 제목 바로 위', (tester) async {
+    testWidgets('불꽃이 식당은 화면 폭(최대 420)에 시안 비율, 제목 바로 위', (tester) async {
       for (final width in [360.0, 430.0]) {
         _useView(tester, width: width, height: 844, bottomPadding: 34);
         await tester.pumpWidget(_app(const WelcomeScreen()));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        final kingdom = tester.getRect(find.byType(FlameKingdom));
+        final diner = tester.getRect(find.byType(FlameDiner));
         final drawn = math.min(width, 420.0);
-        expect(kingdom.width, moreOrLessEquals(drawn));
-        expect(kingdom.left, moreOrLessEquals((width - drawn) / 2));
-        expect(
-          kingdom.height,
-          moreOrLessEquals(drawn / FlameKingdom.aspectRatio),
-        );
+        expect(diner.width, moreOrLessEquals(drawn));
+        expect(diner.left, moreOrLessEquals((width - drawn) / 2));
+        expect(diner.height, moreOrLessEquals(drawn / FlameDiner.aspectRatio));
         expect(
           tester.getRect(find.text('먹든말든')).top,
-          moreOrLessEquals(kingdom.bottom + AppSpacing.md),
+          moreOrLessEquals(diner.bottom + AppSpacing.md),
         );
         // 그림·제목 위 빈칸이 버튼 앞 빈칸보다 넓다.
         final subtitle = tester.getRect(find.text(keepAll(appSubtitle)));
         final login = tester.getRect(
           find.widgetWithText(FilledButton, '로그인하기'),
         );
-        expect(kingdom.top, greaterThan(login.top - subtitle.bottom));
+        expect(diner.top, greaterThan(login.top - subtitle.bottom));
         expect(find.byType(FlameMascot), findsNothing);
       }
     });

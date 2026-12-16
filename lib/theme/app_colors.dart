@@ -191,8 +191,18 @@ abstract final class AppColors {
   /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
   static const Color flameProp = Color(0xFFFFFFFF);
 
-  /// `flame/cushion` "기록 전" 불꽃이가 앉은 쿠션.
+  /// `flame/cushion` "기록 전" 불꽃이가 앉은 쿠션. 웰컴 그림 '불꽃이 식당'의
+  /// 식탁보·접시 안쪽·감자튀김·닭다리 윤기처럼 가장 옅은 남색 면에도 쓴다.
   static const Color flameCushion = Color(0xFFD9E0F5);
+
+  /// `navy/300` 불꽃이 그림 안 남색 면: 웰컴 그림 '불꽃이 식당'의 식탁 상판·빵·
+  /// 감자튀김 통·닭다리 뼈·경찰 모자 띠 줄과 땀·속도선·패티 뒤집는 선. 음식이
+  /// 주황(불꽃이 몸)과 섞이지 않게 남색으로 그린다. 불꽃이 그림 안에서만 쓴다.
+  static const Color flameScene = Color(0xFFB5BDD8);
+
+  /// `navy/500` 불꽃이 그림 안 짙은 남색 면: 패티·닭다리 살. 불꽃이 그림
+  /// 안에서만 쓴다.
+  static const Color flameSceneDeep = Color(0xFF65709C);
 
   /// `flame/empty-dot` Flame Mark "기록 없음" 점.
   static const Color flameEmptyDot = Color(0xFFA9B4C2);
