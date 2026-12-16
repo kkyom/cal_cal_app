@@ -49,6 +49,24 @@ void main() {
       expect(RecordSharePalette.winterBurgundy.appName.toARGB32(), 0xFFDAC0C4);
     });
 
+    test('겨울 꾸밈 색은 겨울 초록·버건디에만 있고 Figma 20절 값이다', () {
+      for (final p in RecordSharePalette.values) {
+        final winter =
+            p == RecordSharePalette.winterGreen ||
+            p == RecordSharePalette.winterBurgundy;
+        expect(p.winter != null, winter, reason: p.label);
+      }
+      // 마-2(초록)·마-3(버건디)의 열매 두 색과 바닥 눈 뒤 언덕.
+      for (final (p, berry, berryLight, hill) in [
+        (RecordSharePalette.winterGreen, 0xFFE0524A, 0xFFEE6A5E, 0xFFCFE3DA),
+        (RecordSharePalette.winterBurgundy, 0xFFFF4F45, 0xFFFF7468, 0xFFE7D7D9),
+      ]) {
+        expect(p.winter!.berry.toARGB32(), berry, reason: p.label);
+        expect(p.winter!.berryLight.toARGB32(), berryLight, reason: p.label);
+        expect(p.winter!.hill.toARGB32(), hill, reason: p.label);
+      }
+    });
+
     test('밝은 바탕은 흰 말풍선에 남색 글자·앱 이름이다', () {
       for (final (p, argb) in [
         (RecordSharePalette.pink, 0xFFFFC7D6),

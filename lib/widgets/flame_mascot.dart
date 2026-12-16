@@ -208,6 +208,48 @@ enum FlameOverPose {
   static set debugSession(FlameOverPose? pose) => _session = pose;
 }
 
+/// 홈 '사진으로 기록' 배너의 아이콘(Figma 29절 B, 2026-12-16 사용자 확정).
+/// 분석 중 화면에서 불꽃이가 드는 카메라([FlameMascotProp.camera])와 같은
+/// 물건을 손 없이, 기울이지 않고 그린다. 밝은 바탕 전용(잉크 몸체). 옆 글자가
+/// 뜻을 전하는 장식이라 읽기 도구에서 빠진다.
+class FlameCameraIcon extends StatelessWidget {
+  const FlameCameraIcon({super.key, this.width = AppSizes.photoBannerCamera});
+
+  /// 카메라 폭. 높이는 [aspectRatio]로 정해진다.
+  final double width;
+
+  /// 폭 ÷ 높이(뷰파인더 혹 꼭대기부터 몸체 바닥까지).
+  static double get aspectRatio => _cameraBounds.width / _cameraBounds.height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: CustomPaint(
+        size: Size(width, width / aspectRatio),
+        painter: const FlameCameraIconPainter(),
+      ),
+    );
+  }
+}
+
+/// [FlameCameraIcon]을 그린다. 카메라 시안 단위(몸체 폭 34)를 칸 폭에 맞춘다.
+class FlameCameraIconPainter extends CustomPainter {
+  const FlameCameraIconPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / _cameraBounds.width;
+    canvas.save();
+    canvas.scale(scale);
+    canvas.translate(-_cameraBounds.left, -_cameraBounds.top);
+    _drawCameraBody(canvas, _Pens(scale));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(FlameCameraIconPainter oldDelegate) => false;
+}
+
 /// 주간 줄·캘린더용 Flame Mark(53:1609). 원 타일 + 얼굴 없는 불꽃.
 class FlameMark extends StatelessWidget {
   const FlameMark({
@@ -632,16 +674,16 @@ void _drawCalendar(
   }
 }
 
-/// 카메라 소품: 몸통 오른쪽 아래 가장자리에 걸쳐 든 모양. 잉크색 몸체 + 위
-/// 뷰파인더 혹, 흰 렌즈 테 + 잉크 렌즈 + 흰 반짝임, 흰 플래시 점. 조금 기울여
-/// 들고 있는 느낌을 낸다. growing 몸통(0.8배, 오른쪽 끝 x≈97)을 기준으로 둔다.
-void _drawCamera(Canvas canvas, _Pens p) {
+/// 카메라가 차지하는 시안 단위 범위(원점 = 몸체 가운데). 왼쪽·오른쪽은 몸체
+/// 끝, 위는 뷰파인더 혹 꼭대기, 아래는 몸체 바닥이다.
+const Rect _cameraBounds = Rect.fromLTRB(-17, -14.5, 17, 11);
+
+/// 카메라 한 대: 잉크색 몸체 + 위 뷰파인더 혹, 흰 렌즈 테 + 잉크 렌즈 + 흰
+/// 반짝임, 흰 플래시 점. 원점이 몸체 가운데이고 기울이지 않는다. 불꽃이가 드는
+/// 소품([_drawCamera])과 홈 배너 아이콘([FlameCameraIcon])이 같이 쓴다.
+void _drawCameraBody(Canvas canvas, _Pens p) {
   final ink = p.ink;
   final white = p.fill(AppColors.flameProp);
-  canvas.save();
-  canvas.translate(93, 101);
-  canvas.rotate(-10 * math.pi / 180);
-  // 여기부터 원점이 카메라 몸체 가운데다.
   canvas.drawRRect(
     RRect.fromLTRBR(-11, -14.5, -1, -9, const Radius.circular(2)),
     ink,
@@ -654,6 +696,17 @@ void _drawCamera(Canvas canvas, _Pens p) {
   canvas.drawCircle(const Offset(2, 0.5), 5, ink);
   canvas.drawCircle(const Offset(3.8, -1.3), 1.6, white);
   canvas.drawCircle(const Offset(-12, -5.5), 1.6, white);
+}
+
+/// 카메라 소품: 몸통 오른쪽 아래 가장자리에 걸쳐 든 모양. [_drawCameraBody]를
+/// 조금 기울여 들고 있는 느낌을 내고, 몸통색 손을 더한다. growing 몸통(0.8배,
+/// 오른쪽 끝 x≈97)을 기준으로 둔다.
+void _drawCamera(Canvas canvas, _Pens p) {
+  canvas.save();
+  canvas.translate(93, 101);
+  canvas.rotate(-10 * math.pi / 180);
+  // 여기부터 원점이 카메라 몸체 가운데다.
+  _drawCameraBody(canvas, p);
   // 몸체 왼쪽 아래를 감싼 몸통색 손.
   canvas.drawOval(
     Rect.fromCenter(center: const Offset(-16, 3), width: 9, height: 13),

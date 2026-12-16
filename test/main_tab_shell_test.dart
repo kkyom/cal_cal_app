@@ -1406,6 +1406,37 @@ void main() {
       expect(find.byType(HomeGuideOverlay), findsNothing);
     });
 
+    testWidgets('사진으로 기록 배너는 식사 카드와 같은 타일에 불꽃이 카메라를 둔다', (tester) async {
+      // Figma 29절 B. 빈 계정은 사진으로 기록한 적이 없어 배너가 보인다.
+      _useNarrowView(tester);
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      final camera = find.byType(FlameCameraIcon);
+      expect(camera, findsOneWidget);
+      expect(
+        tester.getSize(camera),
+        Size(
+          AppSizes.photoBannerCamera,
+          AppSizes.photoBannerCamera / FlameCameraIcon.aspectRatio,
+        ),
+      );
+      final tile = tester.widget<Container>(
+        find.ancestor(of: camera, matching: find.byType(Container)).first,
+      );
+      final deco = tile.decoration! as BoxDecoration;
+      expect(deco.color, AppColors.bgIconTile);
+      expect(deco.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(
+        tester.getSize(
+          find.ancestor(of: camera, matching: find.byType(Container)).first,
+        ),
+        const Size.square(AppSizes.mealIconTile),
+      );
+    });
+
     testWidgets('머리줄은 날짜 이동만, 기록 버튼은 메뉴바의 하나뿐, 탭 영역 48', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(realShell(), textScale: 1.3));
