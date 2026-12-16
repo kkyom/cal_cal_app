@@ -190,6 +190,11 @@ enum FlameMascotProp {
   /// 사진 인식(영양성분표 분석·음식 분석)의 분석 중 화면(`ScanAnalyzingFlame`)에
   /// 쓴다(2026-12-16 사용자 결정). 실패 화면에는 두지 않는다.
   camera,
+
+  /// 어두운 바탕(밤색) 전용 카메라. 흰 몸체·뷰파인더, 잉크 렌즈(렌즈 테와 렌즈를
+  /// 합친 원), 흰 반짝임, 잉크 플래시. iOS 위젯의 카메라 불꽃이와 같은 그림이다
+  /// (Figma 24절 24-1d 369:1005). 구독 화면 머리 블록에 쓴다(Figma 32절 2차 안).
+  cameraOnDark,
 }
 
 /// 목표 넘음 불꽃이의 세 모양(Figma F7-0 101:2124). 같은 상태라도 앱을 켤
@@ -690,32 +695,40 @@ const Rect _cameraBounds = Rect.fromLTRB(-17, -14.5, 17, 11);
 /// 카메라 한 대: 잉크색 몸체 + 위 뷰파인더 혹, 흰 렌즈 테 + 잉크 렌즈 + 흰
 /// 반짝임, 흰 플래시 점. 원점이 몸체 가운데이고 기울이지 않는다. 불꽃이가 드는
 /// 소품([_drawCamera])과 홈 배너 아이콘([FlameCameraIcon])이 같이 쓴다.
-void _drawCameraBody(Canvas canvas, _Pens p) {
+///
+/// [onDark]면 어두운 바탕용으로 몸체가 흰색이다: 렌즈는 잉크 원 하나(테와 렌즈를
+/// 합침), 플래시는 잉크 점이다([FlameMascotProp.cameraOnDark]).
+void _drawCameraBody(Canvas canvas, _Pens p, {bool onDark = false}) {
   final ink = p.ink;
   final white = p.fill(AppColors.flameProp);
+  final body = onDark ? white : ink;
   canvas.drawRRect(
     RRect.fromLTRBR(-11, -14.5, -1, -9, const Radius.circular(2)),
-    ink,
+    body,
   );
   canvas.drawRRect(
     RRect.fromLTRBR(-17, -11, 17, 11, const Radius.circular(5)),
-    ink,
+    body,
   );
-  canvas.drawCircle(const Offset(2, 0.5), 8, white);
-  canvas.drawCircle(const Offset(2, 0.5), 5, ink);
+  if (onDark) {
+    canvas.drawCircle(const Offset(2, 0.5), 8, ink);
+  } else {
+    canvas.drawCircle(const Offset(2, 0.5), 8, white);
+    canvas.drawCircle(const Offset(2, 0.5), 5, ink);
+  }
   canvas.drawCircle(const Offset(3.8, -1.3), 1.6, white);
-  canvas.drawCircle(const Offset(-12, -5.5), 1.6, white);
+  canvas.drawCircle(const Offset(-12, -5.5), 1.6, onDark ? ink : white);
 }
 
 /// 카메라 소품: 몸통 오른쪽 아래 가장자리에 걸쳐 든 모양. [_drawCameraBody]를
 /// 조금 기울여 들고 있는 느낌을 내고, 몸통색 손을 더한다. growing 몸통(0.8배,
 /// 오른쪽 끝 x≈97)을 기준으로 둔다.
-void _drawCamera(Canvas canvas, _Pens p) {
+void _drawCamera(Canvas canvas, _Pens p, {bool onDark = false}) {
   canvas.save();
   canvas.translate(93, 101);
   canvas.rotate(-10 * math.pi / 180);
   // 여기부터 원점이 카메라 몸체 가운데다.
-  _drawCameraBody(canvas, p);
+  _drawCameraBody(canvas, p, onDark: onDark);
   // 몸체 왼쪽 아래를 감싼 몸통색 손.
   canvas.drawOval(
     Rect.fromCenter(center: const Offset(-16, 3), width: 9, height: 13),
@@ -892,6 +905,8 @@ class FlameMascotPainter extends CustomPainter {
     switch (prop) {
       case FlameMascotProp.camera:
         _drawCamera(canvas, pens);
+      case FlameMascotProp.cameraOnDark:
+        _drawCamera(canvas, pens, onDark: true);
       case null:
         break;
     }

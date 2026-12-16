@@ -1,0 +1,975 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'auth_service.dart';
+import 'flame_report_copy.dart';
+import 'flame_status.dart';
+import 'guest_upgrade.dart';
+import 'legal_document.dart';
+import 'legal_document_screen.dart';
+import 'nutrition_scan_quota.dart';
+import 'subscription_service.dart';
+import 'theme/theme.dart';
+import 'widgets/widgets.dart';
+
+/// 이 기기에서 구독을 열 수 있는지(iOS만). 진입점(횟수 소진 시트·설정 줄·잠긴
+/// 요약 카드·공유 시트 안내)은 false 면 숨는다.
+bool paywallAvailable() =>
+    debugPaywallAvailableOverride ?? SubscriptionService.instance.isSupported;
+
+/// 테스트에서 진입점을 보이게 하는 덮어쓰기. 앱 코드에서는 쓰지 않는다.
+@visibleForTesting
+bool? debugPaywallAvailableOverride;
+
+/// 페이월을 연다. 구독(또는 구매 복원)을 마치고 닫히면 true.
+Future<bool> openPaywall(BuildContext context) async {
+  final subscribed = await Navigator.of(
+    context,
+  ).push<bool>(PaywallScreen.route());
+  return subscribed ?? false;
+}
+
+/// 사진으로 기록 시트의 "구독하기"(`showPhotoRecordSheet(onSubscribe:)`)에 넘기는
+/// 함수. 시트를 닫고 페이월을 연다. 구독을 열 수 없는 기기면 null 이라 시트가
+/// 구독 문장과 버튼을 뺀다.
+void Function(BuildContext sheetContext)? paywallFromSheet(
+  BuildContext context,
+) {
+  if (!paywallAvailable()) return null;
+  return (sheetContext) {
+    Navigator.of(sheetContext).pop();
+    unawaited(openPaywall(context));
+  };
+}
+
+const String _chipCopy = '먹든말든 구독';
+const String _headlineLead = '사진은 ';
+const String _headlineAccent1 = '무제한';
+const String _headlineMid = ',\n내 기록을 ';
+const String _headlineAccent2 = '리포트';
+const String _headlineTail = '로';
+const String _bubbleCopy = '내가 더 꼼꼼히 봐줄게';
+
+/// 자동 갱신 고지. 이용약관 제6조의2와 같은 말이다(24시간 전 자동 갱신, 해지 경로,
+/// 구매 복원은 결제한 계정으로 로그인한 상태에서).
+const String paywallRenewalNotice =
+    '구독은 이용 기간이 끝나기 24시간 전까지 해지하지 않으면 같은 기간과 요금으로 '
+    '자동 갱신돼요. 갱신 요금은 기간이 끝나기 전 24시간 안에 Apple 계정으로 '
+    '청구돼요. 해지는 iPhone 설정 > 내 이름 > 구독에서 언제든 할 수 있고, '
+    '해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요. 구매 복원은 구독을 결제한 '
+    '계정으로 로그인한 상태에서 할 수 있어요.';
+
+/// 혜택 셋의 제목과 설명.
+({String title, String description}) paywallBenefitCopy(PaywallBenefit b) =>
+    switch (b) {
+      PaywallBenefit.unlimitedScan => (
+        title: '사진 인식 무제한',
+        description: '하루 $kFreeDailyScanLimit회 제한 없이 마음껏 찍어요',
+      ),
+      PaywallBenefit.flameReport => (
+        title: '불꽃이 리포트',
+        description: '한 달 기록을 읽고 짚어줘요',
+      ),
+      PaywallBenefit.shareDecor => (
+        title: '공유 이미지 꾸미기',
+        description: '모은 불꽃이와 배경을 골라요',
+      ),
+    };
+
+/// 청구 금액 글자. 원화는 "9,900원", 그 밖은 스토어가 현지화한 글자 그대로다.
+String paywallPriceText(SubscriptionProduct p) => p.currencyCode == 'KRW'
+    ? '${withThousands(p.rawPrice.round())}원'
+    : p.priceLabel;
+
+/// 여러 달 상품의 한 달 환산 글자("월 1,650원"). 청구 금액보다 작게 보조로만 쓴다.
+String paywallPerMonthText(SubscriptionProduct p) => p.currencyCode == 'KRW'
+    ? '월 ${withThousands(p.rawPricePerMonth.round())}원'
+    : '월 ${p.currencySymbol}${p.rawPricePerMonth.toStringAsFixed(2)}';
+
+/// 6개월 상품이 매달 결제보다 몇 % 싼지. 두 상품의 통화가 다르거나 싸지 않으면 null.
+int? paywallSavingsPercent(
+  SubscriptionProduct sixMonths,
+  SubscriptionProduct monthly,
+) {
+  if (sixMonths.currencyCode != monthly.currencyCode) return null;
+  final full = monthly.rawPrice * sixMonths.months;
+  if (full <= 0) return null;
+  final percent = ((1 - sixMonths.rawPrice / full) * 100).floor();
+  return percent >= 1 ? percent : null;
+}
+
+/// 고른 상품의 청구 주기 요약(버튼 위 한 줄).
+String paywallPlanSummary(SubscriptionProduct p) {
+  final price = paywallPriceText(p);
+  final cycle = p.months == 1 ? '매달 $price' : '${p.months}개월마다 $price';
+  return '$cycle · 언제든 해지할 수 있어요';
+}
+
+/// 결과마다 띄울 토스트. 아무것도 띄우지 않으면 null.
+({String message, AppToastKind kind})? paywallResultToast(
+  PurchaseFlowState state,
+) {
+  final restore = state.action == PurchaseFlowAction.restore;
+  switch (state.status) {
+    case PurchaseFlowStatus.idle:
+    case PurchaseFlowStatus.processing:
+    case PurchaseFlowStatus.cancelled:
+      return null;
+    case PurchaseFlowStatus.success:
+      return (
+        message: restore ? '구독을 다시 연결했어요' : '구독을 시작했어요',
+        kind: AppToastKind.success,
+      );
+    case PurchaseFlowStatus.awaitingApproval:
+      return (message: '결제 승인을 기다리고 있어요', kind: AppToastKind.info);
+    case PurchaseFlowStatus.nothingToRestore:
+      return (message: '이 계정으로 결제한 구독이 없어요', kind: AppToastKind.info);
+    case PurchaseFlowStatus.otherAccount:
+      return (
+        message: '다른 계정에 연결된 구독이에요. 결제한 계정으로 로그인해주세요',
+        kind: AppToastKind.info,
+      );
+    case PurchaseFlowStatus.failed:
+      switch (state.failure) {
+        // 다른 구매·복원이 진행 중이다. 그쪽 결과가 따로 온다.
+        case SubscriptionFailure.busy:
+          return null;
+        // 결제는 됐을 수 있다. 다시 결제하라고 하지 않는다(이중 결제 걱정).
+        case SubscriptionFailure.notConfirmed:
+          return (
+            message: '결제 확인이 늦어지고 있어요. 앱을 다시 열면 자동으로 반영돼요',
+            kind: AppToastKind.info,
+          );
+        default:
+          return (
+            message: restore
+                ? '구매 복원을 마치지 못했어요. 잠시 후 다시 시도해주세요'
+                : '결제를 마치지 못했어요. 잠시 후 다시 시도해주세요',
+            kind: AppToastKind.error,
+          );
+      }
+  }
+}
+
+enum _Load { loading, ready, failed }
+
+/// 구독 화면(페이월, Figma 32절 2차 안 428:219, 2026-12-16 사용자 확정).
+///
+/// 밤색 머리 블록(꼬리표 · 두 줄 제목 · 말풍선 · 카메라 든 불꽃이) → 그 위로 겹쳐
+/// 올라온 혜택 카드 → 상품 둘(6개월 기본 선택, 월) → 자동 갱신 고지 · 약관 링크,
+/// 아래 고정 바에 고른 상품 요약과 주황 "구독하기". 닫기·구매 복원은 위 고정 바다.
+///
+/// 결제는 [SubscriptionPurchases]만 거친다(앱은 [SubscriptionService.instance]).
+/// 게스트는 결제하지 않고 "로그인하고 구독하기"로 로그인부터 한다(구독은 로그인한
+/// 계정에 묶여, 게스트는 앱을 지우면 복원할 수 없다).
+class PaywallScreen extends StatefulWidget {
+  const PaywallScreen({super.key, this.purchases, this.isGuest, this.login});
+
+  /// 결제 서비스. null 이면 [SubscriptionService.instance].
+  final SubscriptionPurchases? purchases;
+
+  /// 지금 게스트인지. null 이면 [AuthService.isGuest]. 테스트용.
+  final bool Function()? isGuest;
+
+  /// 게스트 로그인. 로그인했으면 true. null 이면 [runGuestUpgrade]. 테스트용.
+  final Future<bool> Function(BuildContext context)? login;
+
+  static Route<bool> route({SubscriptionPurchases? purchases}) =>
+      MaterialPageRoute<bool>(
+        fullscreenDialog: true,
+        builder: (_) => PaywallScreen(purchases: purchases),
+      );
+
+  @override
+  State<PaywallScreen> createState() => _PaywallScreenState();
+}
+
+class _PaywallScreenState extends State<PaywallScreen> {
+  late final SubscriptionPurchases _purchases =
+      widget.purchases ?? SubscriptionService.instance;
+  final GlobalKey _bottomBarKey = GlobalKey();
+
+  _Load _load = _Load.loading;
+  Map<SubscriptionPlan, SubscriptionProduct> _products = const {};
+  SubscriptionPlan _selected = SubscriptionPlan.sixMonths;
+
+  /// 로그인 시트처럼 결제 밖의 일을 기다리는 중.
+  bool _working = false;
+
+  bool get _isGuest => (widget.isGuest ?? () => AuthService.isGuest)();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadProducts());
+  }
+
+  Future<void> _loadProducts() async {
+    setState(() => _load = _Load.loading);
+    final products = await _purchases.loadProducts();
+    if (!mounted) return;
+    setState(() {
+      _products = products;
+      _load = products.isEmpty ? _Load.failed : _Load.ready;
+      if (!products.containsKey(_selected) && products.isNotEmpty) {
+        _selected = SubscriptionPlan.values.firstWhere(products.containsKey);
+      }
+    });
+  }
+
+  /// 토스트가 아래 고정 바(요약 줄·버튼)를 가리지 않게 바 높이만큼 올린다.
+  AppToaster _toaster() {
+    final box = _bottomBarKey.currentContext?.findRenderObject() as RenderBox?;
+    final safe = MediaQuery.paddingOf(context).bottom;
+    final bar = box == null ? 0.0 : (box.size.height - safe).clamp(0.0, 400.0);
+    return AppToaster.of(context, extraBottomInset: bar);
+  }
+
+  Future<void> _subscribe() async {
+    if (_isGuest) return _loginFirst();
+    final toaster = _toaster();
+    final result = await _purchases.buy(_selected);
+    if (!mounted) return;
+    _finish(result, toaster);
+  }
+
+  Future<void> _restore() async {
+    if (_isGuest) return _loginFirst();
+    final toaster = _toaster();
+    final result = await _purchases.restore();
+    if (!mounted) return;
+    _finish(result, toaster);
+  }
+
+  void _finish(PurchaseFlowState result, AppToaster toaster) {
+    final toast = paywallResultToast(result);
+    if (result.status == PurchaseFlowStatus.success) {
+      Navigator.of(context).pop(true);
+    }
+    if (toast != null) toaster.show(toast.message, kind: toast.kind);
+  }
+
+  /// 게스트: 로그인부터 한다. 로그인하면 이 화면에 남아 버튼이 "구독하기"로 바뀐다.
+  Future<void> _loginFirst() async {
+    setState(() => _working = true);
+    try {
+      final login = widget.login ?? _runGuestUpgrade;
+      await login(context);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  static Future<bool> _runGuestUpgrade(BuildContext context) async {
+    final result = await runGuestUpgrade(
+      context,
+      source: 'paywall',
+      title: '로그인하고 구독하기',
+      message:
+          '구독은 로그인한 계정에 연결돼요. 앱을 지우거나 기기를 바꿔도 '
+          '이어서 쓸 수 있어요.',
+    );
+    return result == GuestUpgradeResult.linked;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: ValueListenableBuilder<PurchaseFlowState>(
+          valueListenable: _purchases.flow,
+          builder: (context, flow, _) {
+            final busy = flow.isBusy || _working;
+            return Column(
+              children: [
+                _TopBar(
+                  onClose: () => Navigator.of(context).maybePop(false),
+                  onRestore: _restore,
+                  busy: busy,
+                ),
+                Expanded(child: _scrollBody(busy)),
+                _bottomBar(busy),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _scrollBody(bool busy) {
+    return Stack(
+      children: [
+        // 위로 당겨 늘어날 때 드러나는 자리도 머리 블록과 같은 밤색이다.
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: AppSizes.paywallMascotHeight,
+          child: ColoredBox(color: AppColors.flameNight),
+        ),
+        SingleChildScrollView(
+          child: ColoredBox(
+            color: AppColors.bgApp,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _Hero(),
+                const _BenefitsCard(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.md,
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.lg,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ..._plans(busy),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        keepAll(paywallRenewalNotice),
+                        semanticsLabel: paywallRenewalNotice,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textTertiary,
+                          height: AppLineHeight.normal,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      const _LegalLinks(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _plans(bool busy) {
+    switch (_load) {
+      case _Load.failed:
+        return [_LoadFailedCard(onRetry: busy ? null : _loadProducts)];
+      case _Load.loading:
+        return [
+          for (final plan in SubscriptionPlan.values) ...[
+            if (plan != SubscriptionPlan.values.first)
+              const SizedBox(height: AppSpacing.xs),
+            _PlanCard(
+              plan: plan,
+              product: null,
+              selected: plan == _selected,
+              onTap: null,
+            ),
+          ],
+        ];
+      case _Load.ready:
+        final six = _products[SubscriptionPlan.sixMonths];
+        final monthly = _products[SubscriptionPlan.monthly];
+        final savings = six != null && monthly != null
+            ? paywallSavingsPercent(six, monthly)
+            : null;
+        final shown = SubscriptionPlan.values.where(_products.containsKey);
+        return [
+          for (final plan in shown) ...[
+            if (plan != shown.first) const SizedBox(height: AppSpacing.xs),
+            _PlanCard(
+              plan: plan,
+              product: _products[plan],
+              selected: plan == _selected,
+              tag: switch (plan) {
+                SubscriptionPlan.sixMonths =>
+                  savings == null ? null : '$savings% 아껴요',
+                SubscriptionPlan.monthly => '출시 기념가',
+              },
+              onTap: busy ? null : () => setState(() => _selected = plan),
+            ),
+          ],
+        ];
+    }
+  }
+
+  Widget _bottomBar(bool busy) {
+    final guest = _isGuest;
+    final product = _products[_selected];
+    final ready = _load == _Load.ready && product != null;
+    final String? summary = guest
+        ? '구독은 로그인한 계정에 연결돼요'
+        : (ready ? paywallPlanSummary(product) : null);
+    final label = guest ? '로그인하고 구독하기' : '구독하기';
+    final canPress = guest || ready;
+    return DecoratedBox(
+      key: _bottomBarKey,
+      decoration: const BoxDecoration(
+        color: AppColors.bgApp,
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenHorizontal,
+            AppSpacing.sm,
+            AppSpacing.screenHorizontal,
+            AppSpacing.sm,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (summary != null) ...[
+                Text(
+                  keepAll(summary),
+                  semanticsLabel: summary,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              FilledButton(
+                style: busy
+                    ? AppButtonStyles.primaryCtaFlameBusy
+                    : AppButtonStyles.primaryCtaFlame,
+                onPressed: canPress && !busy ? _subscribe : null,
+                child: Text(label),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 위 고정 바: 닫기와 구매 복원. 머리 블록과 같은 밤색이라 경계가 보이지 않는다.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.onClose,
+    required this.onRestore,
+    required this.busy,
+  });
+
+  final VoidCallback onClose;
+  final VoidCallback onRestore;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppColors.flameNight,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+          child: Row(
+            children: [
+              IconButton(
+                onPressed: onClose,
+                tooltip: '닫기',
+                icon: const Icon(
+                  LucideIcons.x,
+                  size: AppSizes.iconNav,
+                  color: AppColors.textOnDark,
+                ),
+              ),
+              const Spacer(),
+              // 처리 중에도 글자를 옅게 바꾸지 않는다(누름만 막는다).
+              TextButton(
+                onPressed: busy ? null : onRestore,
+                style: const ButtonStyle(
+                  foregroundColor: WidgetStatePropertyAll(
+                    AppColors.textOnDarkMuted,
+                  ),
+                ),
+                child: Text(
+                  '구매 복원',
+                  style: AppTextStyles.small.copyWith(
+                    fontWeight: AppFontWeight.semibold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 밤색 머리 블록. 아래끝이 혜택 카드 윗선이고, 카메라 든 불꽃이의 몸통 바닥이
+/// 거기 앉는다. 말풍선은 불꽃이 몸통 높이에 둔다.
+class _Hero extends StatelessWidget {
+  const _Hero();
+
+  static const FlameState _state = FlameState.growing;
+
+  @override
+  Widget build(BuildContext context) {
+    const height = AppSizes.paywallMascotHeight;
+    const width = height * FlameMascot.aspectRatio;
+    final sink = height - FlameMascot.floorY(_state, height);
+    final headline = AppTextStyles.hero.copyWith(
+      color: AppColors.textOnDark,
+      fontWeight: AppFontWeight.heavy,
+      height: AppLineHeight.tight,
+    );
+    final accent = headline.copyWith(color: AppColors.paywallAccent);
+    const headlineText =
+        '$_headlineLead$_headlineAccent1$_headlineMid$_headlineAccent2'
+        '$_headlineTail';
+    return ColoredBox(
+      color: AppColors.flameNight,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Positioned.fill(
+            child: ExcludeSemantics(
+              child: CustomPaint(painter: PaywallSparklesPainter()),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xs,
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _Tag(
+                  _chipCopy,
+                  face: AppColors.paywallAccent,
+                  ink: AppColors.onPaywallAccent,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Semantics(
+                  header: true,
+                  label: headlineText.replaceAll('\n', ' '),
+                  excludeSemantics: true,
+                  child: Text.rich(
+                    TextSpan(
+                      style: headline,
+                      children: [
+                        const TextSpan(text: _headlineLead),
+                        TextSpan(text: _headlineAccent1, style: accent),
+                        const TextSpan(text: _headlineMid),
+                        TextSpan(text: _headlineAccent2, style: accent),
+                        const TextSpan(text: _headlineTail),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxl + AppSpacing.xs),
+                // 말풍선 끝은 불꽃이 몸통 앞에서 멈춘다.
+                const Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: AppSpacing.xs,
+                    end: width - AppSpacing.lg,
+                  ),
+                  child: PaywallBubble(_bubbleCopy),
+                ),
+              ],
+            ),
+          ),
+          PositionedDirectional(
+            end: AppSpacing.xxs,
+            bottom: -sink,
+            child: const ExcludeSemantics(
+              child: FlameMascot(
+                state: _state,
+                height: height,
+                prop: FlameMascotProp.cameraOnDark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 꼬리표(알약). 머리 블록 '먹든말든 구독', 상품 카드 '31% 아껴요'·'출시 기념가'.
+class _Tag extends StatelessWidget {
+  const _Tag(this.text, {required this.face, required this.ink});
+
+  final String text;
+  final Color face;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs / 2,
+      ),
+      decoration: BoxDecoration(
+        color: face,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.caption.copyWith(
+          color: ink,
+          fontWeight: AppFontWeight.heavy,
+        ),
+      ),
+    );
+  }
+}
+
+/// 혜택 셋. 머리 블록 밤색 위로 [AppSizes.paywallHeroOverlap]만큼 겹쳐 올라온다.
+class _BenefitsCard extends StatelessWidget {
+  const _BenefitsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: AppSizes.paywallHeroOverlap,
+          child: ColoredBox(color: AppColors.flameNight),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.bgSurface,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
+            child: Column(
+              children: [
+                for (final b in PaywallBenefit.values) ...[
+                  if (b != PaywallBenefit.values.first)
+                    const SizedBox(height: AppSpacing.md),
+                  _BenefitRow(b),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BenefitRow extends StatelessWidget {
+  const _BenefitRow(this.benefit);
+
+  final PaywallBenefit benefit;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = paywallBenefitCopy(benefit);
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Container(
+            width: AppSizes.paywallBenefitTile,
+            height: AppSizes.paywallBenefitTile,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.bgIconTile,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: PaywallBenefitIcon(benefit),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  copy.title,
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textStrong,
+                    fontWeight: AppFontWeight.heavy,
+                  ),
+                ),
+                Text(
+                  keepAll(copy.description),
+                  semanticsLabel: copy.description,
+                  style: AppTextStyles.small.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 상품 한 장. [product]가 null 이면 가격을 불러오는 중이라 꼬리표·보조 줄·가격
+/// 자리에 회색 막대를 둔다(움직이지 않는다). 6개월은 가격을 가장 크게 보인다.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.plan,
+    required this.product,
+    required this.selected,
+    required this.onTap,
+    this.tag,
+  });
+
+  final SubscriptionPlan plan;
+  final SubscriptionProduct? product;
+  final bool selected;
+  final VoidCallback? onTap;
+  final String? tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = this.product;
+    final six = plan == SubscriptionPlan.sixMonths;
+    final name = '${plan.months}개월';
+    final sub = product == null
+        ? null
+        : (six ? paywallPerMonthText(product) : '매달 결제');
+    final price = product == null ? null : paywallPriceText(product);
+    final tag = product == null ? null : this.tag;
+    final semantics = [name, ?price, ?sub, ?tag].join(', ');
+    final side = BorderSide(
+      color: selected ? AppColors.paywallSelected : AppColors.borderDefault,
+      width: selected ? AppSizes.paywallPlanBorderSelected : 1,
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      side: side,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      label: semantics,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.bgSurface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: shape,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                _Radio(selected: selected),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xxs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            name,
+                            style: AppTextStyles.title.copyWith(
+                              color: AppColors.textStrong,
+                              fontWeight: AppFontWeight.heavy,
+                            ),
+                          ),
+                          if (tag != null)
+                            six
+                                ? _Tag(
+                                    tag,
+                                    face: AppColors.paywallAccent,
+                                    ink: AppColors.onPaywallAccent,
+                                  )
+                                : _Tag(
+                                    tag,
+                                    face: AppColors.brandPrimaryTint,
+                                    ink: AppColors.brandPrimary,
+                                  ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xxs / 2),
+                      if (sub != null)
+                        Text(
+                          sub,
+                          style: AppTextStyles.small.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        )
+                      else
+                        const _Skeleton(
+                          width: AppSizes.summaryLockedBarWidth,
+                          height: AppSizes.skeletonLineHeight,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                if (price != null)
+                  Text(
+                    price,
+                    style: six
+                        ? AppTextStyles.display.copyWith(
+                            color: AppColors.textStrong,
+                            fontWeight: AppFontWeight.heavy,
+                          )
+                        : AppTextStyles.headline.copyWith(
+                            color: AppColors.textStrong,
+                            fontWeight: AppFontWeight.bold,
+                          ),
+                  )
+                else
+                  const _Skeleton(
+                    width: AppSizes.paywallPriceSkeletonWidth,
+                    height: AppSizes.skeletonTitleHeight,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Radio extends StatelessWidget {
+  const _Radio({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppSizes.paywallRadio,
+      height: AppSizes.paywallRadio,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? AppColors.paywallSelected : AppColors.bgSurface,
+        border: selected
+            ? null
+            : Border.all(color: AppColors.brandPrimary45, width: 2),
+      ),
+      child: selected
+          ? Container(
+              width: AppSpacing.xs,
+              height: AppSpacing.xs,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.textOnDark,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+class _Skeleton extends StatelessWidget {
+  const _Skeleton({required this.width, required this.height});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.skeletonFill,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+    );
+  }
+}
+
+/// 가격을 못 불러왔을 때 상품 자리에 두는 안내와 "다시 시도".
+class _LoadFailedCard extends StatelessWidget {
+  const _LoadFailedCard({required this.onRetry});
+
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '가격을 불러오지 못했어요',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.body.copyWith(
+              color: AppColors.textStrong,
+              fontWeight: AppFontWeight.heavy,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            keepAll('인터넷 연결을 확인하고 다시 시도해주세요'),
+            semanticsLabel: '인터넷 연결을 확인하고 다시 시도해주세요',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
+        ],
+      ),
+    );
+  }
+}
+
+/// 이용약관 · 개인정보 처리방침(앱 안 문서 화면).
+class _LegalLinks extends StatelessWidget {
+  const _LegalLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTextStyles.caption.copyWith(
+      color: AppColors.textSecondary,
+      fontWeight: AppFontWeight.semibold,
+      decoration: TextDecoration.underline,
+      decorationColor: AppColors.textSecondary,
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton(
+          onPressed: () => openLegalDocument(context, LegalDocument.terms),
+          child: Text('이용약관', style: style),
+        ),
+        TextButton(
+          onPressed: () => openLegalDocument(context, LegalDocument.privacy),
+          child: Text('개인정보 처리방침', style: style),
+        ),
+      ],
+    );
+  }
+}

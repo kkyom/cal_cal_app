@@ -170,6 +170,37 @@ abstract final class AppColors {
   static const Color recordButton = flameBody;
   static const Color onRecordButton = flameInk;
 
+  // 구독 화면(페이월, `lib/paywall_screen.dart`, Figma 32절 2차 안 428:219). 시선을
+  // 끌어야 하는 화면이라 앱의 다른 화면보다 화려하게 간다(2026-12-16 사용자 확정):
+  // 밤색 머리 블록([flameNight]) + 주황 강조. 이 화면과 혜택 아이콘에만 쓴다.
+
+  /// 페이월 "구독하기" 면과 글자. 기록 버튼([recordButton])과 같은 주황·잉크 짝이다.
+  static const Color paywallCta = flameBody;
+  static const Color onPaywallCta = flameInk;
+
+  /// [paywallCta]가 꺼졌을 때(가격을 불러오는 중·못 불러옴)의 면과 글자. 주황과
+  /// 잉크를 화면 바탕([bgApp]) 위 40%로 섞은 불투명 색. Figma 변수 없음.
+  static const Color paywallCtaDisabled = Color(0xFFF9D8AE);
+  static const Color onPaywallCtaDisabled = Color(0xFFA69088);
+
+  /// 머리 블록의 꼬리표('먹든말든 구독')·제목 강조 낱말, 6개월 상품의 '31% 아껴요'
+  /// 꼬리표. 꼬리표 글자는 [onPaywallAccent].
+  static const Color paywallAccent = flameBody;
+  static const Color onPaywallAccent = flameInk;
+
+  /// 머리 블록 불티 가운데 노란 별. 주황 점은 [paywallAccent], 흐린 점은
+  /// [textOnDarkMuted]. Figma 변수 없음.
+  static const Color paywallSparkle = Color(0xFFFFD777);
+
+  /// 고른 상품 카드의 테두리와 채운 라디오. 머리 블록과 같은 밤색이다.
+  static const Color paywallSelected = flameNight;
+
+  /// 혜택 아이콘(`PaywallBenefitIcon`)의 잉크 면과 주황 점. 식사 아이콘·불꽃이
+  /// 카메라와 같은 문법이다(Figma 32절 427:198). 면 위 선은 [textOnDark], 꾸미기
+  /// 팔레트 점은 공유 바탕색([sharePink]·[shareMint]·[shareSky])을 같이 쓴다.
+  static const Color benefitIconInk = flameInk;
+  static const Color benefitIconAccent = flameBody;
+
   // 기록 메뉴(`RecordMenu`) 선택지의 40 원 아이콘. 선택지마다 색을 달리해 한눈에
   // 고르게 한다(사용자 결정, 2026-12-15). 검색은 `brandPrimaryTint` 면 +
   // `brandPrimary` 아이콘 그대로다. 면은 불투명한 옅은 색이고 아이콘은 그 면 위에서
