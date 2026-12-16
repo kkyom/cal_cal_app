@@ -202,6 +202,17 @@ abstract final class AppSizes {
   static const double shareMascotHeight = 70;
   static const double shareMascotHeightCompact = 50;
 
+  /// 게시물용 겨울 꾸밈(Figma 20절 바-1 353:1705): 달력 카드를 [shareWinterCardScale]
+  /// (86%)로 줄이고, 둘레 전구 줄 바깥으로 [shareWinterNameGap] 띄워 앱 이름을
+  /// 둔다. 이 묶음은 위 [shareWinterCardTop]·아래 [shareWinterContentBottom](바닥 눈
+  /// 자리)을 뺀 자리(28~413) 가운데에 온다. 시안 카드(높이 342)는 이 자리를 꽉
+  /// 채우고(카드 28~370, 앱 이름 393~413), 5주 달은 조금 낮아 가운데에, 6주 달은
+  /// 넘쳐서 통째로 조금(약 95%) 줄어든다.
+  static const double shareWinterCardScale = 0.861;
+  static const double shareWinterCardTop = 28;
+  static const double shareWinterNameGap = 23;
+  static const double shareWinterContentBottom = 37;
+
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
   /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.
   static const double sharePreviewScale = 0.5;

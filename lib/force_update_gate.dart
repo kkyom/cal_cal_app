@@ -7,25 +7,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_identity.dart';
+import 'app_remote_config.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
-
-/// 강제 업데이트에 쓰는 Remote Config 키.
-///
-/// 콘솔에 값을 넣기 전에는 기본값이 빈 문자열이라 강제 업데이트가 꺼져 있다.
-/// - `min_version_ios` / `min_version_android`: 이 버전보다 낮으면 앱을 막는다
-///   (예: `1.1.1`). pubspec 의 `version:` 에서 `+` 앞부분과 비교한다.
-/// - `store_url_ios` / `store_url_android`: 업데이트 버튼이 여는 스토어 주소.
-/// - `force_update_message`: 안내 문구(선택). 비우면 기본 문구를 쓴다.
-class ForceUpdateKeys {
-  ForceUpdateKeys._();
-
-  static const String minVersionIos = 'min_version_ios';
-  static const String minVersionAndroid = 'min_version_android';
-  static const String storeUrlIos = 'store_url_ios';
-  static const String storeUrlAndroid = 'store_url_android';
-  static const String message = 'force_update_message';
-}
 
 /// 업데이트가 필요할 때 화면에 보여 줄 정보.
 class ForceUpdateInfo {
@@ -41,28 +25,6 @@ class ForceUpdateInfo {
 /// Firestore 보안 이슈가 있는 예전 빌드에서도 이 확인은 정상 동작한다.
 class ForceUpdateService {
   ForceUpdateService._();
-
-  static Future<void>? _setup;
-
-  static Future<void> _ensureSetup(FirebaseRemoteConfig rc) {
-    return _setup ??= () async {
-      await rc.setConfigSettings(
-        RemoteConfigSettings(
-          fetchTimeout: const Duration(seconds: 5),
-          minimumFetchInterval: kDebugMode
-              ? Duration.zero
-              : const Duration(minutes: 30),
-        ),
-      );
-      await rc.setDefaults(const {
-        ForceUpdateKeys.minVersionIos: '',
-        ForceUpdateKeys.minVersionAndroid: '',
-        ForceUpdateKeys.storeUrlIos: '',
-        ForceUpdateKeys.storeUrlAndroid: '',
-        ForceUpdateKeys.message: '',
-      });
-    }();
-  }
 
   /// 서버에서 새 값을 받아(최대 6초) 판단한다. 업데이트가 필요하면 정보를,
   /// 아니면 null 을 돌려준다.
@@ -93,7 +55,7 @@ class ForceUpdateService {
     try {
       final rc = FirebaseRemoteConfig.instance;
       try {
-        await _ensureSetup(rc);
+        await AppRemoteConfig.ensureSetup(rc);
         if (fetch) {
           await rc.fetchAndActivate().timeout(const Duration(seconds: 6));
         } else {
@@ -101,7 +63,7 @@ class ForceUpdateService {
           await rc.activate();
         }
       } catch (e) {
-        _setup = null;
+        AppRemoteConfig.resetSetup();
         debugPrint('강제 업데이트: Remote Config 준비 실패(저장된 값 사용): $e');
       }
 

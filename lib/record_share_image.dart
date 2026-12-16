@@ -8,6 +8,7 @@ import 'app_identity.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
 import 'record_share_style.dart';
+import 'record_share_winter.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -81,17 +82,118 @@ class RecordShareImage extends StatelessWidget {
     required this.summary,
     required this.shape,
     this.style = RecordShareStyle.standard,
+    this.winter = false,
   });
 
   final MonthRecordSummary summary;
   final RecordShareShape shape;
   final RecordShareStyle style;
 
+  /// 겨울 꾸밈을 켰는지(Remote Config `share_winter_decor`). 켜져 있어도 겨울
+  /// 바탕(초록·버건디)일 때만 그린다: 스토리용은 가랜드·바닥 눈·내리는 눈을 덮고,
+  /// 게시물용은 달력 카드를 줄여 둘레에 전구 줄을 두르고 바닥 눈·내리는 눈을
+  /// 그린다(Figma 20절 마-2·3, 바-1·2).
+  final bool winter;
+
   @override
   Widget build(BuildContext context) {
     final size = shape.logicalSize;
     final story = shape == RecordShareShape.story;
+    final winterColors = winter ? style.palette.winter : null;
     final contentWidth = size.width - AppSpacing.xl * 2;
+    final card = _CalendarCard(
+      summary: summary,
+      compact: !story,
+      flame: style.flame,
+    );
+    // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지 붙인다. 한 줄에 색
+    // 하나, 이름만 굵게 둬 로고처럼 읽힌다.
+    final appNameLine = Text.rich(
+      TextSpan(
+        style: AppTextStyles.small.copyWith(color: style.palette.appName),
+        children: const [
+          TextSpan(
+            text: appName,
+            style: TextStyle(fontWeight: AppFontWeight.bold),
+          ),
+          TextSpan(text: ' $appTagline'),
+        ],
+      ),
+      maxLines: 1,
+    );
+
+    final Widget body;
+    if (!story && winterColors != null) {
+      // 겨울 게시물용: 카드를 86%로 줄이고 둘레 전구 줄 바깥에 앱 이름을 둔다.
+      // 이 묶음은 위 28·아래 37(바닥 눈 자리)을 뺀 자리 가운데에 오고, 넘치는
+      // 6주 달은 통째로 조금 줄인다(AppSizes.shareWinterCardTop 설명).
+      const scale = AppSizes.shareWinterCardScale;
+      body = Padding(
+        padding: const EdgeInsets.only(
+          top: AppSizes.shareWinterCardTop,
+          bottom: AppSizes.shareWinterContentBottom,
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: contentWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CustomPaint(
+                    painter: const RecordShareBulbStringPainter(
+                      radius: AppRadius.xl * scale,
+                    ),
+                    child: SizedBox(
+                      width: contentWidth * scale,
+                      child: FittedBox(
+                        child: SizedBox(width: contentWidth, child: card),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.shareWinterNameGap),
+                  appNameLine,
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      body = Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: story ? AppSizes.shareStorySafeInset : AppSpacing.sm,
+        ),
+        child: Center(
+          // 6주짜리 달이나 줄이 높은 글꼴에서도 넘치지 않게, 자리보다 크면
+          // 통째로 줄인다.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: contentWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (story) ...[
+                    _MascotLine(
+                      copy: recordShareBubbleCopy(summary),
+                      style: style,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  card,
+                  SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
+                  appNameLine,
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return MediaQuery(
       // 나가는 이미지는 어느 기기에서 만들어도 같아야 한다.
       data: MediaQuery.of(
@@ -102,59 +204,15 @@ class RecordShareImage extends StatelessWidget {
           size: size,
           child: ColoredBox(
             color: style.palette.background,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: story ? AppSizes.shareStorySafeInset : AppSpacing.sm,
-              ),
-              child: Center(
-                // 6주짜리 달이나 줄이 높은 글꼴에서도 넘치지 않게, 자리보다 크면
-                // 통째로 줄인다.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: contentWidth,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (story) ...[
-                          _MascotLine(
-                            copy: recordShareBubbleCopy(summary),
-                            style: style,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        _CalendarCard(
-                          summary: summary,
-                          compact: !story,
-                          flame: style.flame,
-                        ),
-                        SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
-                        // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지
-                        // 붙인다. 한 줄에 색 하나, 이름만 굵게 둬 로고처럼 읽힌다.
-                        Text.rich(
-                          TextSpan(
-                            style: AppTextStyles.small.copyWith(
-                              color: style.palette.appName,
-                            ),
-                            children: const [
-                              TextSpan(
-                                text: appName,
-                                style: TextStyle(
-                                  fontWeight: AppFontWeight.bold,
-                                ),
-                              ),
-                              TextSpan(text: ' $appTagline'),
-                            ],
-                          ),
-                          maxLines: 1,
-                        ),
-                      ],
-                    ),
+            child: winterColors == null
+                ? body
+                // Figma 에서도 꾸밈이 내용 위 층이다(서로 겹치지 않는 자리).
+                : CustomPaint(
+                    foregroundPainter: story
+                        ? RecordShareWinterStoryPainter(winterColors)
+                        : RecordShareWinterPostPainter(winterColors),
+                    child: body,
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

@@ -226,6 +226,35 @@ abstract final class AppColors {
   /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
   static const Color shareFlameLockedTile = Color(0xFFE7EBF6);
 
+  // 겨울 꾸밈(Figma 20절 마-2·3 303:1531·305:1589, 바-1·2 353:1705·357:1647).
+  // 겨울 초록·버건디 바탕에 그리는 가랜드·전구 줄·눈 그림 안에서만 쓴다.
+
+  /// 가랜드 줄, 카드 둘레 전구 줄 전선과 전구 소켓.
+  static const Color shareWinterWire = Color(0xFF3F8463);
+
+  /// 가랜드 잎(위 잎 / 아래 잎).
+  static const Color shareWinterLeaf = Color(0xFF4E9A76);
+  static const Color shareWinterLeafLight = Color(0xFF7CC29B);
+
+  /// 가랜드 전구와 카드 둘레 전구 몸통.
+  static const Color shareWinterBulb = Color(0xFFFFD777);
+
+  /// 가랜드 열매(짙은 것 / 밝은 것). 버건디 바탕에서는 묻히지 않게 더 밝다.
+  static const Color shareWinterBerryOnGreen = Color(0xFFE0524A);
+  static const Color shareWinterBerryLightOnGreen = Color(0xFFEE6A5E);
+  static const Color shareWinterBerryOnBurgundy = Color(0xFFFF4F45);
+  static const Color shareWinterBerryLightOnBurgundy = Color(0xFFFF7468);
+
+  /// 바닥 눈의 뒤 언덕(앞 언덕은 [shareSnow]).
+  static const Color shareWinterHillOnGreen = Color(0xFFCFE3DA);
+  static const Color shareWinterHillOnBurgundy = Color(0xFFE7D7D9);
+
+  /// 눈: 바닥 눈 앞 언덕, 내리는 눈, 고르기 칸의 겨울 땡땡이.
+  static const Color shareSnow = Color(0xFFFFFFFF);
+
+  /// 옅은 내리는 눈(흰색 70%).
+  static const Color shareSnowFaint = Color(0xB3FFFFFF);
+
   // --- 상태 ---
 
   /// `status/remain` 남은 칼로리(민트).

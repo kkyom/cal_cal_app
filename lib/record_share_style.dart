@@ -21,6 +21,11 @@ enum RecordSharePalette {
     bubble: AppColors.shareWinterGreenBubble,
     onBubble: AppColors.textOnDark,
     appName: AppColors.shareWinterGreenName,
+    winter: RecordShareWinterColors(
+      berry: AppColors.shareWinterBerryOnGreen,
+      berryLight: AppColors.shareWinterBerryLightOnGreen,
+      hill: AppColors.shareWinterHillOnGreen,
+    ),
   ),
   winterBurgundy(
     '겨울 버건디',
@@ -28,6 +33,11 @@ enum RecordSharePalette {
     bubble: AppColors.shareWinterBurgundyBubble,
     onBubble: AppColors.textOnDark,
     appName: AppColors.shareWinterBurgundyName,
+    winter: RecordShareWinterColors(
+      berry: AppColors.shareWinterBerryOnBurgundy,
+      berryLight: AppColors.shareWinterBerryLightOnBurgundy,
+      hill: AppColors.shareWinterHillOnBurgundy,
+    ),
   ),
   pink(
     '분홍',
@@ -61,6 +71,7 @@ enum RecordSharePalette {
     required this.onBubble,
     required this.appName,
     this.isLight = false,
+    this.winter,
   });
 
   /// 고르기 칸을 읽기 도구에 읽힐 때 쓰는 이름.
@@ -79,6 +90,29 @@ enum RecordSharePalette {
   /// 밝은 바탕. 흰 소품이 보이지 않아 불꽃이 소품을 잉크로 그리고
   /// (`FlameMascot.onLightSurface`), 고르기 칸의 색 원에 옅은 테를 두른다.
   final bool isLight;
+
+  /// 겨울 꾸밈 색(겨울 초록·버건디만). 꾸밈을 켜면(Remote Config
+  /// `share_winter_decor`) 이 바탕에 가랜드·전구·눈을 그리고 고르기 칸에
+  /// 땡땡이를 찍는다. 꺼져 있으면 무늬 없는 색이다.
+  final RecordShareWinterColors? winter;
+}
+
+/// 겨울 바탕마다 다른 꾸밈 색. 가랜드 줄·잎·전구, 카드 둘레 전구 줄, 눈은 두
+/// 바탕이 같다.
+@immutable
+class RecordShareWinterColors {
+  const RecordShareWinterColors({
+    required this.berry,
+    required this.berryLight,
+    required this.hill,
+  });
+
+  /// 가랜드 열매(짙은 것 / 밝은 것).
+  final Color berry;
+  final Color berryLight;
+
+  /// 바닥 눈의 뒤 언덕.
+  final Color hill;
 }
 
 /// 공유 이미지 꾸밈: 바탕색과 불꽃이. 기본([standard])은 지금까지의 그림(밤 +
