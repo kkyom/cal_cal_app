@@ -16,6 +16,7 @@ import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
 import 'force_update_gate.dart';
+import 'guest_reinstall_reset.dart';
 import 'home_tab.dart';
 import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
@@ -48,6 +49,9 @@ void main() async {
     providerApple:
         kDebugMode ? AppleDebugProvider() : AppleAppAttestProvider(),
   );
+  // 앱을 지웠다 다시 깐 기기에서 되살아난 게스트를 웰컴 화면 전에 버린다.
+  // 서버 함수 호출에 App Check 토큰이 함께 가도록 App Check 를 켠 뒤에 부른다.
+  await discardGuestRestoredAfterReinstall();
   KakaoSdk.init(nativeAppKey: _kakaoNativeAppKey);
   // await MobileAds.instance.initialize(); // 광고 비활성화
   await NotificationService.init();
