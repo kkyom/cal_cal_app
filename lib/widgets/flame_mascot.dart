@@ -78,6 +78,15 @@ class FlameMascot extends StatelessWidget {
     _bodyBottom * 2 / _boxH - 1,
   );
 
+  /// 불꽃이가 서 있는 바닥(몸통 아래끝, 기록 전은 방석 아래끝)이 상자 위에서
+  /// 얼마나 내려와 있는지(높이 [height]로 그렸을 때). 크기 고정 그림도 같다.
+  /// 여러 불꽃이나 옆 그림과 바닥을 맞출 때 상자를 이만큼 올린다(강제 업데이트
+  /// 화면). 넘음은 몸통이 기울어 바닥이 한 줄로 떨어지지 않으니 맞추지 않는다.
+  static double floorY(FlameState state, double height) =>
+      (state == FlameState.beforeRecord ? _cushionBottom : _bodyBottom) *
+      height /
+      _boxH;
+
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
