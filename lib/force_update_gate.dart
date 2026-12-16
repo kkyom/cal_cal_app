@@ -7,25 +7,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_identity.dart';
+import 'app_remote_config.dart';
+import 'flame_status.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
-
-/// 강제 업데이트에 쓰는 Remote Config 키.
-///
-/// 콘솔에 값을 넣기 전에는 기본값이 빈 문자열이라 강제 업데이트가 꺼져 있다.
-/// - `min_version_ios` / `min_version_android`: 이 버전보다 낮으면 앱을 막는다
-///   (예: `1.1.1`). pubspec 의 `version:` 에서 `+` 앞부분과 비교한다.
-/// - `store_url_ios` / `store_url_android`: 업데이트 버튼이 여는 스토어 주소.
-/// - `force_update_message`: 안내 문구(선택). 비우면 기본 문구를 쓴다.
-class ForceUpdateKeys {
-  ForceUpdateKeys._();
-
-  static const String minVersionIos = 'min_version_ios';
-  static const String minVersionAndroid = 'min_version_android';
-  static const String storeUrlIos = 'store_url_ios';
-  static const String storeUrlAndroid = 'store_url_android';
-  static const String message = 'force_update_message';
-}
 
 /// 업데이트가 필요할 때 화면에 보여 줄 정보.
 class ForceUpdateInfo {
@@ -41,28 +26,6 @@ class ForceUpdateInfo {
 /// Firestore 보안 이슈가 있는 예전 빌드에서도 이 확인은 정상 동작한다.
 class ForceUpdateService {
   ForceUpdateService._();
-
-  static Future<void>? _setup;
-
-  static Future<void> _ensureSetup(FirebaseRemoteConfig rc) {
-    return _setup ??= () async {
-      await rc.setConfigSettings(
-        RemoteConfigSettings(
-          fetchTimeout: const Duration(seconds: 5),
-          minimumFetchInterval: kDebugMode
-              ? Duration.zero
-              : const Duration(minutes: 30),
-        ),
-      );
-      await rc.setDefaults(const {
-        ForceUpdateKeys.minVersionIos: '',
-        ForceUpdateKeys.minVersionAndroid: '',
-        ForceUpdateKeys.storeUrlIos: '',
-        ForceUpdateKeys.storeUrlAndroid: '',
-        ForceUpdateKeys.message: '',
-      });
-    }();
-  }
 
   /// 서버에서 새 값을 받아(최대 6초) 판단한다. 업데이트가 필요하면 정보를,
   /// 아니면 null 을 돌려준다.
@@ -93,7 +56,7 @@ class ForceUpdateService {
     try {
       final rc = FirebaseRemoteConfig.instance;
       try {
-        await _ensureSetup(rc);
+        await AppRemoteConfig.ensureSetup(rc);
         if (fetch) {
           await rc.fetchAndActivate().timeout(const Duration(seconds: 6));
         } else {
@@ -101,7 +64,7 @@ class ForceUpdateService {
           await rc.activate();
         }
       } catch (e) {
-        _setup = null;
+        AppRemoteConfig.resetSetup();
         debugPrint('강제 업데이트: Remote Config 준비 실패(저장된 값 사용): $e');
       }
 
@@ -307,11 +270,7 @@ class ForceUpdateScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.system_update_rounded,
-                      size: 64,
-                      color: AppColors.brandPrimary85,
-                    ),
+                    const _ForceUpdateArt(),
                     const SizedBox(height: 20),
                     const Text(
                       '업데이트가 필요해요',
@@ -336,13 +295,9 @@ class ForceUpdateScreen extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brandPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          minimumSize: const Size.fromHeight(
-                            AppSizes.primaryButtonHeight,
-                          ),
-                        ),
+                        // 모서리를 정하지 않은 styleFrom 은 머티리얼 기본 알약
+                        // 모양이라, 같은 색·높이의 primaryCta 로 모양을 맞춘다.
+                        style: AppButtonStyles.primaryCta,
                         onPressed: () => _openStore(context),
                         child: const Text(
                           '업데이트하기',
@@ -359,6 +314,82 @@ class ForceUpdateScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 맨 위 그림: 가운데 폰 아이콘과 그 둘레의 불꽃이 셋(Figma 27절 '불꽃이 가'
+/// 383:67, 2026-12-16 사용자 확정). 왼쪽 바깥부터 졸린(기록 전)·자라는(자라는
+/// 중) 불꽃이, 오른쪽에 완성한(목표 달성) 불꽃이다. 셋이 같은 기준으로 견줘
+/// 보이게 크기 고정 그림을 쓰고, 소품(방석·Zzz·깃발)은 밝은 바탕용 잉크색이다.
+/// 폰 그림과 불꽃이(졸린 불꽃이는 방석)의 아래끝을 그림 상자 아래끝에 맞춰
+/// 같은 바닥에 선 것처럼 둔다. 장식이라 읽기 도구에서 빠진다(제목이 전한다).
+class _ForceUpdateArt extends StatelessWidget {
+  const _ForceUpdateArt();
+
+  // 폰 가운데에서 각 불꽃이 몸통 가운데까지의 가로 거리. 폰 그림 양옆과 불꽃이
+  // 몸통 사이를 10 띄우고, 졸린 불꽃이는 Zzz가 자라는 불꽃이에 닿지 않게 둔다.
+  static const double _sleepyX = -91;
+  static const double _growingX = -47;
+  static const double _reachedX = 46;
+
+  // system_update_rounded 글리프는 24 칸에서 아래끝이 23 이다(위아래 1 여백).
+  static const double _glyphBottom = 23 / 24;
+
+  static Widget _flame(FlameState state, double height, double centerX) {
+    return Positioned(
+      // 불꽃이 위젯은 몸통 가운데를 폭 가운데에 둔다.
+      left:
+          AppSizes.forceUpdateArtWidth / 2 +
+          centerX -
+          height * FlameMascot.aspectRatio / 2,
+      top: AppSizes.forceUpdateArtHeight - FlameMascot.floorY(state, height),
+      child: FlameMascot(
+        state: state,
+        height: height,
+        fixedBodySize: true,
+        onLightSurface: true,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: AppSizes.forceUpdateArtWidth,
+      height: AppSizes.forceUpdateArtHeight,
+      child: Stack(
+        // 졸린 불꽃이 상자의 빈 왼쪽과 깃발이 그림 자리 밖으로 조금 나간다.
+        clipBehavior: Clip.none,
+        children: [
+          _flame(
+            FlameState.beforeRecord,
+            AppSizes.forceUpdateFlameSleepy,
+            _sleepyX,
+          ),
+          _flame(
+            FlameState.growing,
+            AppSizes.forceUpdateFlameGrowing,
+            _growingX,
+          ),
+          const Positioned(
+            left: (AppSizes.forceUpdateArtWidth - AppSizes.forceUpdateIcon) / 2,
+            top:
+                AppSizes.forceUpdateArtHeight -
+                AppSizes.forceUpdateIcon * _glyphBottom,
+            child: Icon(
+              Icons.system_update_rounded,
+              size: AppSizes.forceUpdateIcon,
+              color: AppColors.brandPrimary,
+            ),
+          ),
+          _flame(
+            FlameState.reached,
+            AppSizes.forceUpdateFlameReached,
+            _reachedX,
+          ),
+        ],
       ),
     );
   }

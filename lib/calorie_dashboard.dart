@@ -20,6 +20,7 @@ import 'home_meal_list.dart';
 import 'home_tab.dart';
 import 'meal_picker_sheet.dart';
 import 'models.dart';
+import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 // import 'subscription_screen.dart'; // 결제 비활성화
 import 'onboarding_goal_calculator.dart';
@@ -27,6 +28,7 @@ import 'onboarding_screen.dart';
 import 'record_reveal.dart';
 import 'reminder_permission_screen.dart';
 import 'responsive_content.dart';
+import 'scan_source_widgets.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -84,6 +86,14 @@ class CalorieDashboardPage extends StatefulWidget {
 
   /// 불꽃이 안내가 짚을 자리. 셸이 넘기면 주간 줄과 목표 버튼에 키를 단다.
   final HomeGuideTargets? guideTargets;
+
+  /// 테스트가 사진 인식 화면 대신 끼울 화면. null 이거나 null 을 돌려주면 실제
+  /// 화면이다(영양성분표 [NutritionLabelScanScreen] · 음식 분석
+  /// [FoodPhotoAnalysisScreen]). 끼운 화면도 실제 화면처럼 결과를 pop 으로
+  /// 돌려준다(성분표는 [FoodRecord], 음식은 [FoodPhotoLogResult]).
+  @visibleForTesting
+  static Widget? Function(PhotoRecordKind kind, ImageSource source)?
+      debugScanScreen;
 
   @override
   State<CalorieDashboardPage> createState() => _CalorieDashboardPageState();
@@ -485,7 +495,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   /// 음식 사진 AI 기록. 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을
   /// 한 번에 추가한다. [quota]는 기록 버튼 메뉴가 이미 조회를 시작한 남은 횟수.
   ///
-  /// [source]를 받으면(기록 버튼 메뉴에서 촬영·앨범을 이미 골랐다) 고르는 시트를
+  /// [source]를 받으면(기록 버튼 메뉴에서 촬영을 이미 골랐다) 고르는 시트를
   /// 건너뛴다. 무료 횟수를 다 썼을 때는 시트의 안내를 보여 줘야 하므로 띄운다.
   Future<void> _openPhotoAi({
     Future<NutritionScanQuotaStatus>? quota,
@@ -494,31 +504,31 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     // 남은 횟수를 기다리는 동안은 메뉴바·캘린더를 누를 수 있다. 그 사이 홈의
     // 날짜가 바뀌면 사용자가 고른 날과 다른 날에 기록되지 않도록 멈춘다.
     final date = _selectedDate;
-    NutritionScanQuotaStatus status;
-    try {
-      status = await (quota ?? fetchNutritionScanQuotaStatus());
-    } catch (e) {
-      // 남은 횟수 조회가 실패해도 기능은 쓸 수 있게 한다 — 실제 한도는 서버가 막는다.
-      debugPrint('사진 AI 남은 횟수 조회 실패: $e');
-      status = const NutritionScanQuotaStatus(
-        isSubscribed: false,
-        remaining: kFreeDailyScanLimit,
-      );
-    }
+    final status = await _awaitScanQuota(quota);
     if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
 
     final picked = (source != null && !status.isExhausted)
         ? source
         : await showFoodPhotoSourceSheet(context, status);
     if (picked == null || !mounted) return;
+    await _analyzeFoodPhoto(picked);
+  }
 
+  /// 음식 분석 화면을 [source]로 연다. 분석 결과에서 고른 식사에 음식들을 한
+  /// 번에 추가한다.
+  Future<void> _analyzeFoodPhoto(ImageSource source) async {
     final result = await Navigator.push<FoodPhotoLogResult>(
       context,
       MaterialPageRoute(
-        builder: (_) => FoodPhotoAnalysisScreen(
-          initialSource: picked,
-          meals: List.of(_meals),
-        ),
+        builder: (_) =>
+            CalorieDashboardPage.debugScanScreen?.call(
+              PhotoRecordKind.foodPhoto,
+              source,
+            ) ??
+            FoodPhotoAnalysisScreen(
+              initialSource: source,
+              meals: List.of(_meals),
+            ),
       ),
     );
     if (!mounted || result == null || result.foods.isEmpty) return;
@@ -548,6 +558,89 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     FirestoreService.markPhotoAiIntroDone();
     _showToast('${meal.name}에 기록했어요', kind: AppToastKind.success);
     unawaited(_afterMealLogged());
+  }
+
+  /// 남은 사진 인식 횟수. 조회가 실패해도 기능은 쓸 수 있게 하루 무료 횟수로
+  /// 본다 — 실제 한도는 서버가 막는다.
+  Future<NutritionScanQuotaStatus> _awaitScanQuota(
+    Future<NutritionScanQuotaStatus>? quota,
+  ) async {
+    try {
+      return await (quota ?? fetchNutritionScanQuotaStatus());
+    } catch (e) {
+      debugPrint('사진 AI 남은 횟수 조회 실패: $e');
+      return const NutritionScanQuotaStatus(
+        isSubscribed: false,
+        remaining: kFreeDailyScanLimit,
+      );
+    }
+  }
+
+  @override
+  Future<void> openLabelRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {
+    final date = _selectedDate;
+    final status = await _awaitScanQuota(quota);
+    if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
+
+    if (status.isExhausted) {
+      // 횟수를 다 썼으면 시트가 선택지 대신 안내만 보인다(고를 것이 없다).
+      await showPhotoRecordSheet(
+        context,
+        quota: status,
+        only: PhotoRecordKind.nutritionLabel,
+        // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+        onWatchAd: closeSheetForPendingAdCharge,
+      );
+      return;
+    }
+    await _recordLabelScan(ImageSource.camera, date);
+  }
+
+  @override
+  Future<void> openAlbumRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {
+    final date = _selectedDate;
+    final status = await _awaitScanQuota(quota);
+    if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
+
+    // 영양성분표 / 음식 사진을 고르면 바로 앨범으로 간다(Figma 22절 C). 횟수를
+    // 다 썼으면 시트가 선택지 대신 안내만 보이고 아무것도 돌려주지 않는다.
+    final choice = await showPhotoRecordSheet(
+      context,
+      quota: status,
+      source: ImageSource.gallery,
+      // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+      onWatchAd: closeSheetForPendingAdCharge,
+    );
+    if (choice == null || !mounted) return;
+    switch (choice.kind) {
+      case PhotoRecordKind.nutritionLabel:
+        await _recordLabelScan(choice.source, date);
+      case PhotoRecordKind.foodPhoto:
+        await _analyzeFoodPhoto(choice.source);
+    }
+  }
+
+  /// 영양성분표 화면을 [source]로 연다. 화면이 상세(먹은 양)까지 거쳐 돌려준
+  /// 음식 하나를 식사 고르기 시트([recordFood])로 [date]에 기록한다.
+  Future<void> _recordLabelScan(ImageSource source, DateTime date) async {
+    final record = await Navigator.push<FoodRecord>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            CalorieDashboardPage.debugScanScreen?.call(
+              PhotoRecordKind.nutritionLabel,
+              source,
+            ) ??
+            NutritionLabelScanScreen(initialSource: source),
+      ),
+    );
+    if (!mounted || record == null) return;
+    if (!_isSameCalendarDay(_selectedDate, date)) return;
+    await recordFood(record, method: AnalyticsService.logMethodLabelScan);
   }
 
   /// 음식을 기록한 직후. 아직 묻지 않았다면 하루 기록 리마인더를 받을지 묻는다.
@@ -1334,7 +1427,8 @@ class _BackupBanner extends StatelessWidget {
 // --- 사진 AI 기록 안내 배너 ---
 /// 처음 쓰는 사람에게 사진 AI 기록을 알려주는 배너. 닫거나 한 번 쓰면
 /// 사라지고, 그 뒤로는 하단 메뉴바 위 기록 버튼으로 같은 기능을 연다.
-/// 바로 위 밤색 카드와 남색 면이 겹치지 않도록 흰 면에 옅은 네이비 아이콘을 둔다.
+/// 흰 면에 바로 아래 식사 카드와 같은 옅은 타일을 두고, 그 안에 분석 중
+/// 화면에서 불꽃이가 드는 카메라([FlameCameraIcon])를 그린다(Figma 29절 B).
 class _PhotoAiBanner extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDismiss;
@@ -1359,18 +1453,14 @@ class _PhotoAiBanner extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: AppSizes.mealIconTile,
+                height: AppSizes.mealIconTile,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.brandPrimaryTint,
-                  shape: BoxShape.circle,
+                decoration: BoxDecoration(
+                  color: AppColors.bgIconTile,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: const Icon(
-                  Icons.photo_camera_outlined,
-                  color: AppColors.brandPrimary,
-                  size: AppSizes.iconMd,
-                ),
+                child: const FlameCameraIcon(),
               ),
               const SizedBox(width: 14),
               Expanded(

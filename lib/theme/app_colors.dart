@@ -22,6 +22,12 @@ abstract final class AppColors {
   /// `bg/icon-tile` 식사 아이콘 같은 작은 타일 바탕.
   static const Color bgIconTile = Color(0xFFF0F4FA);
 
+  /// 식사 아이콘(`MealIcon`) 그림 안의 주황 면(해·해돋이·쿠키, 달 옆 별).
+  /// 불꽃이 몸 색과 같은 값이지만 뜻이 달라 따로 둔다. 타일 위 대비가 약
+  /// 1.7:1이라 혼자 뜻을 나르지 않고, 남색 선·점과 함께 모양을 만든다.
+  /// 글자·버튼에 쓰지 않는다. Figma 26절 C(375:1729).
+  static const Color mealIconAccent = Color(0xFFFFA93A);
+
   /// 목록 행·보조 카드 바탕. Figma 변수 없음.
   static const Color bgSubtle = Color(0xFFF8F8F8);
 
@@ -164,6 +170,24 @@ abstract final class AppColors {
   static const Color recordButton = flameBody;
   static const Color onRecordButton = flameInk;
 
+  // 기록 메뉴(`RecordMenu`) 선택지의 40 원 아이콘. 선택지마다 색을 달리해 한눈에
+  // 고르게 한다(사용자 결정, 2026-12-15). 검색은 `brandPrimaryTint` 면 +
+  // `brandPrimary` 아이콘 그대로다. 면은 불투명한 옅은 색이고 아이콘은 그 면 위에서
+  // 4.2:1 이상이다. 기록 메뉴에만 쓴다. Figma 변수 없음.
+
+  /// 앨범에서 선택: 파랑. 면 위 4.49:1, 흰 바탕 위 5.22:1.
+  static const Color recordMenuAlbum = Color(0xFF2F6FB0);
+  static const Color recordMenuAlbumFace = Color(0xFFE5EFF9);
+
+  /// 영양성분표 촬영: 초록. 면 위 4.28:1(셋 중 가장 낮다), 흰 바탕 위 4.92:1.
+  static const Color recordMenuLabel = Color(0xFF1E7F63);
+  static const Color recordMenuLabelFace = Color(0xFFE2F3EC);
+
+  /// 음식 촬영: 주황. 기록 버튼(`recordButton`) 바로 위라 같은 계열 색을 골랐다(값은
+  /// 더 짙다). 면 위 4.52:1, 흰 바탕 위 5.18:1.
+  static const Color recordMenuFood = Color(0xFFC2410C);
+  static const Color recordMenuFoodFace = Color(0xFFFFEDD5);
+
   /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
   static const Color flameProp = Color(0xFFFFFFFF);
 
@@ -229,6 +253,35 @@ abstract final class AppColors {
   /// 꾸미기 고르기 칸에서 아직 못 모은 불꽃이 원 바탕(Figma 291:1127).
   /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
   static const Color shareFlameLockedTile = Color(0xFFE7EBF6);
+
+  // 겨울 꾸밈(Figma 20절 마-2·3 303:1531·305:1589, 바-1·2 353:1705·357:1647).
+  // 겨울 초록·버건디 바탕에 그리는 가랜드·전구 줄·눈 그림 안에서만 쓴다.
+
+  /// 가랜드 줄, 카드 둘레 전구 줄 전선과 전구 소켓.
+  static const Color shareWinterWire = Color(0xFF3F8463);
+
+  /// 가랜드 잎(위 잎 / 아래 잎).
+  static const Color shareWinterLeaf = Color(0xFF4E9A76);
+  static const Color shareWinterLeafLight = Color(0xFF7CC29B);
+
+  /// 가랜드 전구와 카드 둘레 전구 몸통.
+  static const Color shareWinterBulb = Color(0xFFFFD777);
+
+  /// 가랜드 열매(짙은 것 / 밝은 것). 버건디 바탕에서는 묻히지 않게 더 밝다.
+  static const Color shareWinterBerryOnGreen = Color(0xFFE0524A);
+  static const Color shareWinterBerryLightOnGreen = Color(0xFFEE6A5E);
+  static const Color shareWinterBerryOnBurgundy = Color(0xFFFF4F45);
+  static const Color shareWinterBerryLightOnBurgundy = Color(0xFFFF7468);
+
+  /// 바닥 눈의 뒤 언덕(앞 언덕은 [shareSnow]).
+  static const Color shareWinterHillOnGreen = Color(0xFFCFE3DA);
+  static const Color shareWinterHillOnBurgundy = Color(0xFFE7D7D9);
+
+  /// 눈: 바닥 눈 앞 언덕, 내리는 눈, 고르기 칸의 겨울 땡땡이.
+  static const Color shareSnow = Color(0xFFFFFFFF);
+
+  /// 옅은 내리는 눈(흰색 70%).
+  static const Color shareSnowFaint = Color(0xB3FFFFFF);
 
   // --- 상태 ---
 

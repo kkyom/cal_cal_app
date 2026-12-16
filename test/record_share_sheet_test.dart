@@ -7,6 +7,7 @@ import 'package:cal_cal_app/month_record_summary.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_share_sheet.dart';
 import 'package:cal_cal_app/record_share_style.dart';
+import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -75,6 +76,14 @@ RecordShareShape _previewShape(WidgetTester tester) =>
 
 RecordShareStyle _previewStyle(WidgetTester tester) =>
     tester.widget<RecordShareImage>(find.byType(RecordShareImage)).style;
+
+bool _previewWinter(WidgetTester tester) =>
+    tester.widget<RecordShareImage>(find.byType(RecordShareImage)).winter;
+
+/// 바탕색 칸 색 원 안의 겨울 땡땡이.
+Finder get _winterDots => find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is RecordShareWinterDotsPainter,
+);
 
 /// 고르기 칸 불꽃이(미리보기 속 불꽃이는 뺀다).
 Finder get _pickerFlames => find.byWidgetPredicate(
@@ -289,16 +298,57 @@ void main() {
     RecordShareDecor decor({
       RecordShareStyle initial = RecordShareStyle.standard,
       ValueChanged<RecordShareStyle>? onChanged,
+      bool winter = false,
     }) => RecordShareDecor(
       collected: const {FlameState.beforeRecord, FlameState.reached},
       initial: initial,
       onChanged: onChanged,
+      winter: winter,
     );
 
     testWidgets('꾸미기를 주지 않으면(무료) 고르기 칸이 없고 기본 그림이다', (tester) async {
       await _open(tester, send: _send);
       expect(_pickerFlames, findsNothing);
       expect(_previewStyle(tester), RecordShareStyle.standard);
+      expect(_previewWinter(tester), isFalse);
+    });
+
+    testWidgets('겨울 꾸밈을 켜면 미리보기에 넘기고 겨울 색 칸에만 땡땡이를 찍는다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(tester, send: _send, decor: decor(winter: true));
+      expect(tester.takeException(), isNull);
+      expect(_previewWinter(tester), isTrue);
+      final dots = _winterDots.evaluate().toList();
+      expect(dots, hasLength(2));
+      final rects = [
+        for (var i = 0; i < dots.length; i++) tester.getRect(_winterDots.at(i)),
+      ];
+      for (final (i, p) in [
+        RecordSharePalette.winterGreen,
+        RecordSharePalette.winterBurgundy,
+      ].indexed) {
+        final cell = tester.getRect(_paletteCell(p));
+        // 땡땡이는 그 칸 색 원(지름 36) 자리에 꼭 맞는다.
+        expect(rects[i].center, cell.center, reason: p.label);
+        expect(
+          rects[i].size,
+          const Size.square(AppSizes.sharePickerSwatch),
+          reason: p.label,
+        );
+      }
+
+      // 바탕색을 바꿔도 꾸밈 켬은 그대로 넘긴다.
+      await tester.tap(_paletteCell(RecordSharePalette.winterBurgundy));
+      await tester.pumpAndSettle();
+      expect(_previewStyle(tester).palette, RecordSharePalette.winterBurgundy);
+      expect(_previewWinter(tester), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('겨울 꾸밈을 끄면 땡땡이 없이 무늬 없는 색 원이고 미리보기에도 끈다', (tester) async {
+      await _open(tester, send: _send, decor: decor());
+      expect(_winterDots, findsNothing);
+      expect(_previewWinter(tester), isFalse);
     });
 
     for (final scale in [1.0, 1.3]) {
@@ -685,6 +735,20 @@ void main() {
       final guest = await loadRecordShareDecor(dex: dex, uid: null);
       expect(guest.initial, RecordShareStyle.standard);
       expect(guest.onChanged, isNull);
+    });
+
+    test('겨울 꾸밈은 기기에 받아 둔 Remote Config 값을 따르고, 읽지 못하면 끈다', () async {
+      SharedPreferences.setMockInitialValues({});
+      for (final on in [true, false]) {
+        final decor = await loadRecordShareDecor(
+          dex: dex,
+          uid: 'u1',
+          readWinter: () async => on,
+        );
+        expect(decor.winter, on);
+      }
+      // 기본 읽기: 테스트에는 Firebase 가 없어 읽지 못하므로 끈다.
+      expect((await loadRecordShareDecor(dex: dex, uid: 'u1')).winter, isFalse);
     });
   });
 }

@@ -72,6 +72,16 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
   }) async {}
 
   @override
+  Future<void> openLabelRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {}
+
+  @override
+  Future<void> openAlbumRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {}
+
+  @override
   Future<void> recordFood(FoodRecord record, {required String method}) async {}
 
   @override
@@ -291,7 +301,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RecordMenu),
-        matching: find.text('사진 촬영'),
+        matching: find.byType(MenuPill),
       ),
       findsNothing,
     );

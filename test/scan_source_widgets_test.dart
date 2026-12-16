@@ -89,6 +89,7 @@ void main() {
       void Function(BuildContext sheetContext)? onWatchAd,
       ValueChanged<PhotoRecordChoice?>? onPicked,
       PhotoRecordKind? only,
+      ImageSource? source,
     }) async {
       await _pump(
         tester,
@@ -100,6 +101,7 @@ void main() {
                 quota: quota,
                 onWatchAd: onWatchAd ?? (_) {},
                 only: only,
+                source: source,
               );
               onPicked?.call(picked);
             },
@@ -202,6 +204,74 @@ void main() {
 
       expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
       expect(find.byType(SheetOption), findsNothing);
+    });
+
+    testWidgets('출처를 정해 열면(기록 메뉴 앨범) 종류만 묻고, 고르면 바로 그 출처로 돌려준다',
+        (tester) async {
+      final picked = <PhotoRecordChoice?>[];
+      await openSheet(
+        tester,
+        _left,
+        source: ImageSource.gallery,
+        onPicked: picked.add,
+      );
+
+      // Figma 22절 C: 제목은 출처, 그 아래 고를 것을 알리는 한 줄, 남은 횟수, 종류 둘.
+      expect(find.text('앨범에서 선택'), findsOneWidget);
+      final prompt = find.text(keepAll('어떤 사진을 고를지 골라주세요.'));
+      expect(prompt, findsOneWidget);
+      expect(
+        tester.widget<Text>(prompt).style?.color,
+        AppColors.textSecondary,
+      );
+      expect(find.text('오늘 남은 횟수'), findsOneWidget);
+      expect(find.byType(SheetOption), findsNWidgets(2));
+      expect(find.byTooltip('뒤로'), findsNothing);
+
+      await tester.tap(find.text('영양성분표'));
+      await tester.pumpAndSettle();
+      // 촬영·앨범 단계 없이 닫힌다.
+      expect(find.text('앨범에서 선택'), findsNothing);
+      expect(find.byType(ScanSourceOption), findsNothing);
+      expect(picked, [
+        (kind: PhotoRecordKind.nutritionLabel, source: ImageSource.gallery),
+      ]);
+
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(picked.last, (
+        kind: PhotoRecordKind.foodPhoto,
+        source: ImageSource.gallery,
+      ));
+    });
+
+    testWidgets('출처를 정해 열어도 다 썼으면 안내만 보이고 고르라는 말은 없다', (tester) async {
+      await openSheet(tester, _exhausted, source: ImageSource.gallery);
+
+      expect(find.text('앨범에서 선택'), findsOneWidget);
+      expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
+      expect(find.text(keepAll('어떤 사진을 고를지 골라주세요.')), findsNothing);
+      expect(find.byType(SheetOption), findsNothing);
+    });
+
+    testWidgets('출처를 카메라로 정하면 제목이 출처 이름 "사진 촬영"이다', (tester) async {
+      PhotoRecordChoice? picked;
+      await openSheet(
+        tester,
+        _left,
+        source: ImageSource.camera,
+        onPicked: (c) => picked = c,
+      );
+
+      expect(find.text('사진 촬영'), findsOneWidget);
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(picked, (
+        kind: PhotoRecordKind.foodPhoto,
+        source: ImageSource.camera,
+      ));
     });
   });
 

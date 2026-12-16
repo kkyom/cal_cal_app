@@ -7,7 +7,8 @@ import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 홈으로 돌아올 때마다 말풍선 문구가 다음 후보로 넘어가는지.
+/// 다른 탭에서 홈 탭으로 돌아올 때만 말풍선 문구가 다음 후보로 넘어가는지.
+/// 홈에서 연 화면·시트·대화창이 닫힐 때는 그대로다.
 /// 실제 대시보드는 Firebase 가 필요해, 대시보드와 같은 방식(HomeReturnWatcher +
 /// FlameBubbleRotation)으로 문구를 고르는 가짜 홈을 실제 셸에 넣어 본다.
 
@@ -126,16 +127,28 @@ class _RotatingHomeState extends State<_RotatingHome> {
               builder: (_, day, _) => HomeReturnWatcher(
                 routes: m.routes,
                 onReturn: m.rotation.markReturned,
-                builder: (_) => Text(
-                  m.rotation.copyFor(
-                    day: day,
-                    state: state,
-                    priorRunLength: () {
-                      m.priorRunLengthCalls++;
-                      return m.priorRunLength;
-                    },
-                  ),
-                  key: const Key('bubble'),
+                builder: (_) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      m.rotation.copyFor(
+                        day: day,
+                        state: state,
+                        priorRunLength: () {
+                          m.priorRunLengthCalls++;
+                          return m.priorRunLength;
+                        },
+                      ),
+                      key: const Key('bubble'),
+                    ),
+                    // 기록 직후 연출이 읽는 보임 여부.
+                    Builder(
+                      builder: (ctx) => Text(
+                        '${HomeVisibility.maybeOf(ctx)}',
+                        key: const Key('visible'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -208,6 +221,10 @@ Widget _app(_HomeModel model) => MaterialApp(
 
 String _bubble(WidgetTester tester) => tester
     .widget<Text>(find.byKey(const Key('bubble'), skipOffstage: false))
+    .data!;
+
+String _visible(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const Key('visible'), skipOffstage: false))
     .data!;
 
 /// AppDialog 글자는 keepAll 로 글자 사이에 U+2060 이 들어 있어 그것을 빼고 찾는다.
@@ -351,26 +368,26 @@ void main() {
         expect(_bubble(tester), copies()[2]);
       });
 
-      testWidgets('홈에서 연 화면을 닫으면 다음 후보', (tester) async {
+      testWidgets('홈에서 연 화면을 닫아도 그대로', (tester) async {
         await tester.pumpWidget(_app(model));
         await tester.tap(find.text('화면 열기'));
         await tester.pumpAndSettle();
         expect(find.text('위에 연 화면'), findsOneWidget);
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
-        expect(_bubble(tester), copies()[1]);
+        expect(_bubble(tester), copies()[0]);
       });
 
-      testWidgets('홈에서 연 시트를 닫으면 다음 후보', (tester) async {
+      testWidgets('홈에서 연 시트를 닫아도 그대로', (tester) async {
         await tester.pumpWidget(_app(model));
         await tester.tap(find.text('시트 열기'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('시트 닫기'));
         await tester.pumpAndSettle();
-        expect(_bubble(tester), copies()[1]);
+        expect(_bubble(tester), copies()[0]);
       });
 
-      testWidgets('시트를 닫자마자 화면이 열리면, 그 화면을 닫을 때 한 번만 넘어간다', (tester) async {
+      testWidgets('시트를 닫자마자 연 화면까지 닫아도 그대로', (tester) async {
         await tester.pumpWidget(_app(model));
         await tester.tap(find.text('시트 뒤 화면'));
         await tester.pumpAndSettle();
@@ -379,7 +396,46 @@ void main() {
         expect(find.text('위에 연 화면'), findsOneWidget);
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
+        expect(_bubble(tester), copies()[0]);
+      });
+
+      testWidgets('시트·화면을 여닫은 뒤에도 탭 돌아옴은 한 칸', (tester) async {
+        await tester.pumpWidget(_app(model));
+        await tester.tap(find.text('시트 열기'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('시트 닫기'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('화면 열기'));
+        await tester.pumpAndSettle();
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        await _tapTab(tester, '기록');
+        await _tapTab(tester, '홈');
         expect(_bubble(tester), copies()[1]);
+      });
+
+      testWidgets('보임 여부는 그대로: 화면·시트·다른 탭이면 안 보임', (tester) async {
+        await tester.pumpWidget(_app(model));
+        expect(_visible(tester), 'true');
+
+        await tester.tap(find.text('화면 열기'));
+        await tester.pumpAndSettle();
+        expect(_visible(tester), 'false');
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(_visible(tester), 'true');
+
+        await tester.tap(find.text('시트 열기'));
+        await tester.pumpAndSettle();
+        expect(_visible(tester), 'false');
+        await tester.tap(find.text('시트 닫기'));
+        await tester.pumpAndSettle();
+        expect(_visible(tester), 'true');
+
+        await _tapTab(tester, '기록');
+        expect(_visible(tester), 'false');
+        await _tapTab(tester, '홈');
+        expect(_visible(tester), 'true');
       });
 
       testWidgets('홈에서 다시 그려지기만 하면 그대로', (tester) async {
@@ -438,7 +494,7 @@ void main() {
     });
   }
 
-  group('대화창은 돌아옴으로 세지 않는다 (앱처럼 관찰자 있음)', () {
+  group('대화창도 돌아옴으로 세지 않는다 (앱처럼 관찰자 있음)', () {
     late _HomeModel model;
     List<String> copies() => _copies(model.state.value);
 
@@ -489,14 +545,22 @@ void main() {
       expect(_bubble(tester), copies()[0]);
     });
 
-    testWidgets('대화창 다음에 화면이 열리면 그 화면을 닫을 때 한 번 센다', (tester) async {
+    testWidgets('대화창 다음에 연 화면까지 닫아도 그대로', (tester) async {
       await tester.pumpWidget(_app(model));
       await openAndPump(tester, '창 뒤 화면');
       await openAndPump(tester, '저장');
       expect(find.text('위에 연 화면'), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
-      expect(_bubble(tester), copies()[1]);
+      expect(_bubble(tester), copies()[0]);
+    });
+
+    testWidgets('대화창이 떠 있어도 홈은 보이는 것으로 본다', (tester) async {
+      await tester.pumpWidget(_app(model));
+      await openAndPump(tester, '확인 창');
+      expect(_visible(tester), 'true');
+      await openAndPump(tester, '취소');
+      expect(_visible(tester), 'true');
     });
 
     testWidgets('대화창을 여러 번 열고 닫은 뒤에도 탭 돌아옴은 한 칸', (tester) async {

@@ -225,6 +225,11 @@ typedef PhotoRecordChoice = ({PhotoRecordKind kind, ImageSource source});
 /// 음식 사진 기록). 이때는 돌아갈 단계가 없어 뒤로 꺾쇠를 두지 않고, 제목은
 /// 첫 단계와 같은 '사진으로 기록하기'다.
 ///
+/// [source]를 주면 거꾸로 출처가 정해져 있고 종류만 묻는다(홈 기록 메뉴의
+/// '앨범에서 선택', Figma 22절 C). 종류를 고르면 둘째 단계 없이 바로 닫으며
+/// 그 출처로 돌려준다. 제목은 출처 이름이고, 아래에 무엇을 고르는지 한 줄 알린다.
+/// [only]와 함께 주지 않는다.
+///
 /// [onSubscribe]·[onWatchAd]는 시트의 context 를 받는다(시트를 닫을지는
 /// 호출부가 정한다). [onSubscribe]가 null 이면 구독 안내를 뺀다.
 Future<PhotoRecordChoice?> showPhotoRecordSheet(
@@ -233,7 +238,9 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
   required void Function(BuildContext sheetContext) onWatchAd,
   void Function(BuildContext sheetContext)? onSubscribe,
   PhotoRecordKind? only,
+  ImageSource? source,
 }) {
+  assert(only == null || source == null, 'only와 source는 함께 주지 않는다');
   return showModalBottomSheet<PhotoRecordChoice>(
     context: context,
     isScrollControlled: true,
@@ -250,6 +257,7 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
         child: _PhotoRecordSheet(
           quota: quota,
           only: only,
+          source: source,
           onWatchAd: () => onWatchAd(ctx),
           onSubscribe: onSubscribe == null ? null : () => onSubscribe(ctx),
         ),
@@ -262,12 +270,14 @@ class _PhotoRecordSheet extends StatefulWidget {
   const _PhotoRecordSheet({
     required this.quota,
     required this.only,
+    required this.source,
     required this.onWatchAd,
     required this.onSubscribe,
   });
 
   final NutritionScanQuotaStatus quota;
   final PhotoRecordKind? only;
+  final ImageSource? source;
   final VoidCallback onWatchAd;
   final VoidCallback? onSubscribe;
 
@@ -276,6 +286,9 @@ class _PhotoRecordSheet extends StatefulWidget {
 }
 
 class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
+  /// 출처가 정해진 시트([showPhotoRecordSheet]의 source)에서 종류 위에 두는 한 줄.
+  static const _kindPrompt = '어떤 사진을 고를지 골라주세요.';
+
   /// 고른 종류. null 이면 첫 단계(무엇을 찍는지).
   late PhotoRecordKind? _kind = widget.only;
 
@@ -283,17 +296,32 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
     Navigator.pop<PhotoRecordChoice>(context, (kind: _kind!, source: source));
   }
 
+  /// 첫 단계에서 종류를 고른다. 출처가 정해져 있으면 둘째 단계 없이 닫는다.
+  void _pickKind(PhotoRecordKind kind) {
+    final source = widget.source;
+    if (source == null) {
+      setState(() => _kind = kind);
+    } else {
+      Navigator.pop<PhotoRecordChoice>(context, (kind: kind, source: source));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final kind = _kind;
     final isLabel = kind == PhotoRecordKind.nutritionLabel;
     final fixed = widget.only != null;
+    final source = widget.source;
     final title = switch (kind) {
+      null when source == ImageSource.gallery => '앨범에서 선택',
+      null when source == ImageSource.camera => '사진 촬영',
       null => '사진으로 기록하기',
       _ when fixed => '사진으로 기록하기',
       PhotoRecordKind.nutritionLabel => '영양성분표',
       PhotoRecordKind.foodPhoto => '음식 사진',
     };
+    // 고를 것이 없으면(횟수 소진) 고르라는 말도 두지 않는다.
+    final prompt = source != null && !widget.quota.isExhausted;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -304,7 +332,18 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
               ? null
               : () => setState(() => _kind = null),
         ),
-        const SizedBox(height: AppSpacing.xs),
+        if (prompt) ...[
+          Text(
+            keepAll(_kindPrompt),
+            semanticsLabel: _kindPrompt,
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textSecondary,
+              height: AppLineHeight.normal,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else
+          const SizedBox(height: AppSpacing.xs),
         if (widget.quota.isExhausted)
           ScanQuotaExhaustedNotice(
             onWatchAd: widget.onWatchAd,
@@ -318,15 +357,14 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
               icon: LucideIcons.scanText,
               title: '영양성분표',
               subtitle: '제품 뒷면의 표를 읽어요',
-              onTap: () =>
-                  setState(() => _kind = PhotoRecordKind.nutritionLabel),
+              onTap: () => _pickKind(PhotoRecordKind.nutritionLabel),
             ),
             const SizedBox(height: AppSpacing.xs),
             SheetOption(
               icon: LucideIcons.utensils,
               title: '음식 사진',
               subtitle: '음식을 보고 영양을 추정해요',
-              onTap: () => setState(() => _kind = PhotoRecordKind.foodPhoto),
+              onTap: () => _pickKind(PhotoRecordKind.foodPhoto),
             ),
           ] else ...[
             ScanSourceOption(

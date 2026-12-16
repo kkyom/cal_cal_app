@@ -126,6 +126,10 @@ abstract final class AppSizes {
   /// 순서 바꾸기에서 끄는 카드의 남색 테두리 굵기.
   static const double mealDragBorder = 2;
 
+  /// 홈 '사진으로 기록' 배너의 불꽃이 카메라(`FlameCameraIcon`) 폭(높이 18).
+  /// 타일은 바로 아래 식사 카드와 같은 [mealIconTile]이다(Figma 29절 B).
+  static const double photoBannerCamera = 24;
+
   // --- 대시보드 카드·불꽃이 (Figma F/Dashboard Card 다, Flame Mark, Week Strip) ---
 
   /// 카드의 불꽃이 상자. 말풍선 꼬리는 이 상자 가운데를 가리킨다.
@@ -140,6 +144,23 @@ abstract final class AppSizes {
   /// `tool/launch_flame/render.dart`로 그림을 다시 만든다. 15의 배수로 두면
   /// 폭이 정수로 떨어진다.
   static const double launchMascotHeight = 180;
+
+  // --- 강제 업데이트 화면 (Figma 27절 '불꽃이 가' 383:67) ---
+
+  /// 맨 위 그림(폰 아이콘 + 둘레 불꽃이 셋)의 자리. 아래끝이 바닥선이라 폰
+  /// 그림과 불꽃이(졸린 불꽃이는 방석)의 아래끝이 여기에 닿는다. 폭은 가장
+  /// 바깥 졸린 불꽃이의 방석까지 좌우를 같게 잡았다(폰이 화면 가운데에 남는다).
+  static const double forceUpdateArtWidth = 218;
+  static const double forceUpdateArtHeight = 72;
+
+  /// 가운데 폰 아이콘(Material `system_update_rounded`) 크기.
+  static const double forceUpdateIcon = 64;
+
+  /// 불꽃이 셋의 상자 높이. 크기 고정 그림이라 몸통은 상자의 0.72배다:
+  /// 자라는 60(몸통 43), 졸린 42(몸통 30), 완성한 56(몸통 40).
+  static const double forceUpdateFlameGrowing = 60;
+  static const double forceUpdateFlameSleepy = 42;
+  static const double forceUpdateFlameReached = 56;
 
   /// 바텀시트 맨 위 손잡이 막대(폭×높이). 색은 `AppColors.borderChip`.
   static const double sheetHandleWidth = 36;
@@ -197,6 +218,17 @@ abstract final class AppSizes {
   /// 게시물용은 몸통이 달 이름 윗부분부터 '기록한 날' 아래끝까지 오는 크기다.
   static const double shareMascotHeight = 70;
   static const double shareMascotHeightCompact = 50;
+
+  /// 게시물용 겨울 꾸밈(Figma 20절 바-1 353:1705): 달력 카드를 [shareWinterCardScale]
+  /// (86%)로 줄이고, 둘레 전구 줄 바깥으로 [shareWinterNameGap] 띄워 앱 이름을
+  /// 둔다. 이 묶음은 위 [shareWinterCardTop]·아래 [shareWinterContentBottom](바닥 눈
+  /// 자리)을 뺀 자리(28~413) 가운데에 온다. 시안 카드(높이 342)는 이 자리를 꽉
+  /// 채우고(카드 28~370, 앱 이름 393~413), 5주 달은 조금 낮아 가운데에, 6주 달은
+  /// 넘쳐서 통째로 조금(약 95%) 줄어든다.
+  static const double shareWinterCardScale = 0.861;
+  static const double shareWinterCardTop = 28;
+  static const double shareWinterNameGap = 23;
+  static const double shareWinterContentBottom = 37;
 
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
   /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.

@@ -340,20 +340,31 @@ class MainTabShellState extends State<MainTabShell> {
           label: '검색',
           onTap: () => _pickRecord((home) => home.openSearchRecord()),
         ),
+        // 앨범은 영양성분표 / 음식 사진 중 무엇을 고를지 먼저 묻는다(Figma 22절 C).
         RecordMenuItem(
           icon: LucideIcons.image,
           label: '앨범에서 선택',
+          iconColor: AppColors.recordMenuAlbum,
+          iconFace: AppColors.recordMenuAlbumFace,
           onTap: () => _pickRecord(
-            (home) => home.openPhotoRecord(
-              source: ImageSource.gallery,
-              quota: _recordQuota,
-            ),
+            (home) => home.openAlbumRecord(quota: _recordQuota),
+          ),
+        ),
+        RecordMenuItem(
+          icon: LucideIcons.scanText,
+          label: '영양성분표 촬영',
+          iconColor: AppColors.recordMenuLabel,
+          iconFace: AppColors.recordMenuLabelFace,
+          onTap: () => _pickRecord(
+            (home) => home.openLabelRecord(quota: _recordQuota),
           ),
         ),
         // 가장 자주 쓰는 것을 버튼 바로 위(엄지에 가까운 자리)에 둔다.
         RecordMenuItem(
           icon: LucideIcons.camera,
-          label: '사진 촬영',
+          label: '음식 촬영',
+          iconColor: AppColors.recordMenuFood,
+          iconFace: AppColors.recordMenuFoodFace,
           onTap: () => _pickRecord(
             (home) => home.openPhotoRecord(
               source: ImageSource.camera,
@@ -564,9 +575,12 @@ class MainTabShellState extends State<MainTabShell> {
                         _opened.contains(tab)
                             ? TickerMode(
                                 enabled: tab == _tab,
-                                child: KeyedSubtree(
-                                  key: ValueKey(tab),
-                                  child: _buildTab(context, tab),
+                                child: MainTabActive(
+                                  active: tab == _tab,
+                                  child: KeyedSubtree(
+                                    key: ValueKey(tab),
+                                    child: _buildTab(context, tab),
+                                  ),
                                 ),
                               )
                             : const SizedBox.shrink(),

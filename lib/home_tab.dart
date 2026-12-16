@@ -23,9 +23,9 @@ class SelectedDateNotifier extends ValueNotifier<DateTime> {
 /// 셸이 홈 탭에 시키는 일. 대시보드 State 가 구현해 [HomeTabController]에 붙인다.
 /// 기록은 모두 홈이 보고 있는 날짜에 들어간다.
 abstract interface class HomeTabActions {
-  /// 사진으로 기록한다.
+  /// 음식 사진으로 기록한다.
   ///
-  /// - 기록 버튼 메뉴의 "사진 촬영"·"앨범에서 선택": 고른 [source]로 바로 간다.
+  /// - 기록 버튼 메뉴의 "음식 촬영": 고른 [source](카메라)로 바로 간다.
   ///   메뉴가 미리 조회해 둔 남은 인식 횟수([quota])를 넘겨 다시 조회하지 않는다.
   ///   무료 횟수를 다 썼으면 [source]가 있어도 안내 시트가 뜬다.
   /// - 홈 화면 위젯의 사진 버튼: [source] 없이 부르면 촬영·앨범을 고르는 시트부터다.
@@ -33,6 +33,17 @@ abstract interface class HomeTabActions {
     ImageSource? source,
     Future<NutritionScanQuotaStatus>? quota,
   });
+
+  /// 기록 버튼 메뉴의 "영양성분표 촬영": 카메라로 성분표를 찍어 읽고, 상세에서
+  /// 먹은 양을 정한 뒤 식사를 골라([recordFood]와 같은 시트) 기록한다. 무료 횟수를
+  /// 다 썼으면 카메라 대신 안내 시트가 뜬다. [quota]는 [openPhotoRecord]와 같다.
+  Future<void> openLabelRecord({Future<NutritionScanQuotaStatus>? quota});
+
+  /// 기록 버튼 메뉴의 "앨범에서 선택": 영양성분표 / 음식 사진 중 무엇을 고를지
+  /// 묻는 시트를 띄우고, 고른 종류로 앨범을 연다. 그 뒤는 [openLabelRecord]·
+  /// [openPhotoRecord]와 같다. 무료 횟수를 다 썼으면 시트가 선택지 대신 안내만
+  /// 보인다. [quota]는 [openPhotoRecord]와 같다.
+  Future<void> openAlbumRecord({Future<NutritionScanQuotaStatus>? quota});
 
   /// 기록 버튼 메뉴의 "검색": 식사를 고르게 한 뒤 그 식사의 검색 화면을 연다.
   Future<void> openSearchRecord();
@@ -77,8 +88,8 @@ class HomeTabController {
 /// 시트(식사 메뉴)처럼, 화면으로 이어지지 않는 창에 붙인다.
 const String homeQuietRouteName = 'home-quiet';
 
-/// 닫혀도 말풍선 문구를 넘기지 않는 창인지. 대화창·날짜·시각 고르는 창은 모두
-/// [RawDialogRoute]다.
+/// 홈 위에 떠도 홈을 가린 것으로 치지 않는 창인지([HomeVisibility]). 대화창·
+/// 날짜·시각 고르는 창은 모두 [RawDialogRoute]다.
 bool isHomeQuietRoute(Route<dynamic> route) =>
     route is RawDialogRoute || route.settings.name == homeQuietRouteName;
 
@@ -128,16 +139,38 @@ class AppRouteStack extends NavigatorObserver with ChangeNotifier {
 /// 앱의 [MaterialApp.navigatorObservers]에 넣는 하나뿐인 관찰자.
 final AppRouteStack appRouteStack = AppRouteStack();
 
-/// 홈이 가려졌다가 다시 보이는 순간에 [onReturn]을 부르고, 이어서 [builder]로
-/// 다시 그린다. 다른 탭에 갔다가 홈 탭으로 돌아오거나, 홈 위에 연 화면·시트가
-/// 닫혔을 때다. 대화창처럼 [isHomeQuietRoute]인 창만 떴다 닫힌 것은 세지 않는다.
+/// 셸이 탭마다 씌워, 그 탭이 지금 하단 메뉴바에서 골라져 있는지 알린다.
+///
+/// 셸은 고르지 않은 탭을 [TickerMode]로도 끄지만, [TickerMode]는 탭 위를 덮은
+/// 화면으로도 꺼져서 "다른 탭에 갔다 왔다"와 "홈에서 연 화면이 닫혔다"를 가를
+/// 수 없다. 그래서 탭 고름만 따로 내려 준다.
+class MainTabActive extends InheritedWidget {
+  const MainTabActive({super.key, required this.active, required super.child});
+
+  final bool active;
+
+  /// 위에 셸이 없으면 null.
+  static bool? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MainTabActive>()?.active;
+
+  @override
+  bool updateShouldNotify(MainTabActive oldWidget) =>
+      active != oldWidget.active;
+}
+
+/// 다른 탭에 갔다가 홈 탭으로 돌아온 순간에 [onReturn]을 부르고, 이어서
+/// [builder]로 다시 그린다. 탭은 셸이 씌운 [MainTabActive]로 알고, 그것이 없으면
+/// 부르지 않는다. 홈에서 연 화면·시트·대화창이 닫힐 때는 부르지 않는다.
+///
 /// [builder]가 만든 위젯 아래에서는 [HomeVisibility.maybeOf]로 지금 홈이
-/// 보이는지 읽을 수 있다(기록 직후 연출이 시작할 때를 고른다).
+/// 보이는지 읽을 수 있다(기록 직후 연출이 시작할 때를 고른다). 보임은 홈 탭이
+/// 켜져 있고 화면·시트에 덮이지 않은 것이다. 대화창처럼 [isHomeQuietRoute]인
+/// 창은 덮은 것으로 치지 않는다.
 ///
 /// 셸은 보이지 않는 탭을 [TickerMode]로 끄고, [AppRouteStack]은 홈 위에 쌓인
-/// route 를 안다. 보임 여부는 빌드 때만 계산하므로 다시 그려지기만 하거나 앱이
+/// route 를 안다. 둘 다 빌드 때만 계산하므로 다시 그려지기만 하거나 앱이
 /// 백그라운드에서 돌아올 때는 바뀌지 않는다. 화면이 닫히자마자 다른 화면이
-/// 열리는(시트 → 검색) 경우는 한 프레임 안에서 끝나 돌아옴으로 치지 않는다.
+/// 열리는(시트 → 검색) 경우는 한 프레임 안에서 끝나 보임이 켜지지 않는다.
 class HomeReturnWatcher extends StatefulWidget {
   const HomeReturnWatcher({
     super.key,
@@ -151,7 +184,7 @@ class HomeReturnWatcher extends StatefulWidget {
   final WidgetBuilder builder;
 
   /// 비우면 [appRouteStack]. 이 관찰자가 붙지 않은 Navigator 에서는 대화창도
-  /// 화면처럼 센다(홈 route 가 current 인지만 본다).
+  /// 화면처럼 홈을 덮은 것으로 본다(홈 route 가 current 인지만 본다).
   final AppRouteStack? routes;
 
   @override
@@ -159,7 +192,8 @@ class HomeReturnWatcher extends StatefulWidget {
 }
 
 class _HomeReturnWatcherState extends State<HomeReturnWatcher> {
-  bool? _visible;
+  /// 지난 빌드 때 홈 탭이 골라져 있었는지. 셸 밖이면 null.
+  bool? _tabActive;
 
   AppRouteStack get _routes => widget.routes ?? appRouteStack;
 
@@ -201,13 +235,15 @@ class _HomeReturnWatcherState extends State<HomeReturnWatcher> {
 
   @override
   Widget build(BuildContext context) {
+    final tabActive = MainTabActive.maybeOf(context);
+    if (_tabActive == false && tabActive == true) widget.onReturn();
+    _tabActive = tabActive;
+
     final route = ModalRoute.of(context);
     final covered = route == null
         ? false
         : (_routes.isCoveredByScreen(route) ?? !route.isCurrent);
     final visible = TickerMode.valuesOf(context).enabled && !covered;
-    if (_visible == false && visible) widget.onReturn();
-    _visible = visible;
     return HomeVisibility(visible: visible, child: widget.builder(context));
   }
 }
