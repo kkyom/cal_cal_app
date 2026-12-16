@@ -760,8 +760,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onSubmitted: (_) => _canProceed ? _goNext() : null,
             ),
           ],
-          const SizedBox(height: 22),
-          _HintText('다음에서 목표를 확인하고 완료할 수 있어요'),
         ],
       ),
     );
@@ -786,6 +784,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     final ratioLabel = NutritionCalculator.macroRatioLabel(purpose);
     final proteinPerKg = targets.proteinGrams / startW;
+    final paceLabel = NutritionCalculator.recommendedPaceLabel(purpose);
+    final proteinNote = targets.proteinCapped
+        ? '단백질은 체중 1kg당 2.2g을 넘지 않도록 조정했고, 남은 칼로리는 탄수화물과 지방에 비율대로 나눴어요'
+        : '단백질은 체중 1kg당 ${proteinPerKg.toStringAsFixed(1)}g으로 계산했어요';
+    // 두 줄이 되면 "의료 조언이 아닙니다."가 통째로 둘째 줄에 오게 줄바꿈 없는
+    // 띄어쓰기로 잇는다. 402폭에서 "아닙니다."만 혼자 남았다(2026-12-16).
+    const disclaimer =
+        '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
+    final kcalLabel = '${targets.targetCalories.round()}';
+
+    // 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이. 머리는 일일 목표 칼로리
+    // 숫자 줄의 오른쪽 빈 곳까지 올라오므로, 숫자 줄은 그 폭만큼 비운다.
+    const double peekEndInset = AppSpacing.sm;
+    const double peekWidth =
+        AppSizes.reviewPeekHeight * FlameMascot.aspectRatio;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
@@ -803,11 +816,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (!isMaintain) ...[
             const SizedBox(height: 8),
             Text(
-              NutritionCalculator.recommendedPaceLabel(purpose),
-              style: TextStyle(
-                fontSize: AppFontSize.small,
-                height: 1.35,
-                color: Colors.black.withValues(alpha: 0.45),
+              keepAll(paceLabel),
+              semanticsLabel: paceLabel,
+              style: AppTextStyles.small.copyWith(
+                height: AppLineHeight.normal,
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 18),
@@ -845,22 +858,65 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 color: Colors.black.withValues(alpha: 0.5),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.xl),
           ] else
-            const SizedBox(height: 18),
-          Text(
-            '일일 목표 칼로리 ${targets.targetCalories.round()} kcal',
-            style: TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: AppFontWeight.semibold,
-              color: Colors.black.withValues(alpha: 0.62),
+            const SizedBox(height: AppSpacing.lg),
+          // 목표 수정 화면의 "총 목표 칼로리"와 같은 모양: 이름 한 줄 + 큰 숫자.
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '일일 목표 칼로리',
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: peekWidth + peekEndInset,
+                  ),
+                  // 아주 큰 글자에서 불꽃이 자리까지 넘으면 통째로 줄인다.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          kcalLabel,
+                          style: AppTextStyles.hero.copyWith(
+                            color: AppColors.textStrong,
+                            fontWeight: AppFontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
+                        Text(
+                          'kcal',
+                          style: AppTextStyles.title.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          _ReadOnlyMacroTile(
-            label: '탄수화물',
-            grams: targets.carbGrams,
-            color: AppColors.macroCarbOnLight,
+          const SizedBox(height: AppSpacing.md),
+          TopEdgeOverlay(
+            alignment: AlignmentDirectional.topEnd,
+            padding: const EdgeInsetsDirectional.only(end: peekEndInset),
+            overlay: const FlamePeek(height: AppSizes.reviewPeekHeight),
+            child: _ReadOnlyMacroTile(
+              label: '탄수화물',
+              grams: targets.carbGrams,
+              color: AppColors.macroCarbOnLight,
+            ),
           ),
           const SizedBox(height: 12),
           _ReadOnlyMacroTile(
@@ -895,12 +951,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  targets.proteinCapped
-                      ? '단백질은 체중 1kg 당 2.2g을 넘지 않도록 조정했고, 남은 칼로리는 탄수화물과 지방에 비율대로 나눴어요'
-                      : '단백질은 체중 1kg 당 ${proteinPerKg.toStringAsFixed(1)} g으로 계산했어요',
-                  style: TextStyle(
-                    fontSize: AppFontSize.small,
-                    height: 1.4,
+                  keepAll(proteinNote),
+                  semanticsLabel: proteinNote,
+                  style: AppTextStyles.small.copyWith(
+                    height: AppLineHeight.normal,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -909,12 +963,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 20),
           Text(
-            '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.',
+            keepAll(disclaimer),
+            semanticsLabel: disclaimer,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppFontSize.caption,
-              height: 1.35,
-              color: Colors.black.withValues(alpha: 0.38),
+            style: AppTextStyles.caption.copyWith(
+              height: AppLineHeight.normal,
+              color: AppColors.textMuted,
             ),
           ),
         ],
@@ -975,26 +1029,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     height: AppSizes.primaryButtonHeight,
                     child: FilledButton(
                       onPressed: (_canProceed && !_submitting) ? _goNext : null,
-                      // 아직 못 누름(_canProceed 아님)은 테마의 옅은 남색, 처리 중은 색 유지.
-                      style: _submitting
-                          ? AppButtonStyles.primaryCtaBusy
-                          : AppButtonStyles.primaryCta,
-                      child: _submitting
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              buttonText,
-                              style: const TextStyle(
-                                fontSize: AppFontSize.title,
-                                fontWeight: AppFontWeight.heavy,
-                              ),
-                            ),
+                      // 신체 정보 "다음"은 다 입력하기 전까지 흰 면으로 덜 강조하고,
+                      // 마지막 "완료"는 핵심 동작이라 밤색이다(2026-12-16 사용자
+                      // 결정). 저장 중에는 글자·색을 그대로 둔다(스피너 없음).
+                      style: _isLastStep
+                          ? (_submitting
+                              ? AppButtonStyles.primaryCtaNightBusy
+                              : AppButtonStyles.primaryCtaNight)
+                          : AppButtonStyles.primaryCtaQuietDisabled,
+                      child: Text(
+                        buttonText,
+                        style: const TextStyle(
+                          fontSize: AppFontSize.title,
+                          fontWeight: AppFontWeight.heavy,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1206,32 +1255,6 @@ class _BigOption<T> extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HintText extends StatelessWidget {
-  final String text;
-
-  const _HintText(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: AppFontSize.small,
-          height: 1.3,
         ),
       ),
     );
