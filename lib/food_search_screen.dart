@@ -27,6 +27,8 @@ import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
+part 'my_diet_search_screen.dart';
+
 const Duration _kSearchDebounce = Duration(milliseconds: 500);
 
 /// `searchFood`가 배포된 리전(콘솔과 동일).
@@ -351,12 +353,25 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return shown.items;
   }
 
+  /// 직접 기록 시트. '마이 식단에도 저장'을 켰으면 담으면서 마이 식단에도
+  /// 직접 입력한 음식으로 저장하고, 토스트는 그 한 번만 띄운다.
   Future<void> _openDirectMemo() async {
     _searchFocus.unfocus();
-    final record = await showDirectRecordSheet(context);
-    if (!mounted) return;
-    if (record != null) {
-      _addFood(record, method: AnalyticsService.logMethodManual);
+    final result = await showDirectRecordSheet(context);
+    if (!mounted || result == null) return;
+    _addFood(
+      result.record,
+      method: AnalyticsService.logMethodManual,
+      toast: !result.saveToMyDiet,
+    );
+    if (result.saveToMyDiet) {
+      FirestoreService.addToMyDiet(
+        FoodItem.fromFoodRecordAtLoggedAmount(result.record),
+        source: MyDietSource.manual,
+      );
+      // 담은 목록의 별을 채운 별로 다시 그린다.
+      setState(() {});
+      _showAddedToast('마이 식단에도 저장했어요');
     }
   }
 
@@ -696,13 +711,16 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                     ? _RemoteSearchResults(
                         query: _searchCtrl.text,
                         search: widget.search ?? _searchRemote,
-                        onAdd: _addFood,
                         onResults: (query, items) => setState(
                           () => _shownResults = (query: query, items: items),
                         ),
-                        onDirectRecord: _openDirectMemo,
-                        onReportMissing: () => _openSearchFeedbackSheet(
-                          initialCategory: SearchFeedbackCategory.missing,
+                        itemBuilder: (context, item) =>
+                            _MealResultCard(item: item, onAdd: _addFood),
+                        noResultsBuilder: (context, query) => _NoResults(
+                          onDirectRecord: _openDirectMemo,
+                          onReportMissing: () => _openSearchFeedbackSheet(
+                            initialCategory: SearchFeedbackCategory.missing,
+                          ),
                         ),
                       )
                     : showRecordedList
@@ -759,11 +777,15 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.hasQuery,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool hasQuery;
+
+  /// 화면이 열리자마자 키보드를 올린다(마이 식단 '음식 검색').
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -787,6 +809,7 @@ class _SearchField extends StatelessWidget {
             child: TextField(
               controller: controller,
               focusNode: focusNode,
+              autofocus: autofocus,
               textInputAction: TextInputAction.search,
               cursorColor: AppColors.brandPrimary,
               style: AppTextStyles.body.copyWith(color: AppColors.textStrong),
@@ -1174,21 +1197,24 @@ class _EmptyState extends StatelessWidget {
 typedef _OnSearchResults = void Function(String query, List<FoodItem> items);
 
 // --- 검색 결과 ---
+/// 검색어로 식품을 찾아 보인다: 디바운스, 늦게 온 결과 버리기, 검색 중 틀,
+/// 오류·다시 시도. 결과 한 줄과 결과 없음은 쓰는 화면이 그린다(식사에 담기 /
+/// 마이 식단에 추가).
 class _RemoteSearchResults extends StatefulWidget {
   final String query;
   final FoodSearchRequest search;
-  final OnFoodRecordAdd onAdd;
-  final _OnSearchResults onResults;
-  final VoidCallback onDirectRecord;
-  final VoidCallback onReportMissing;
+  final _OnSearchResults? onResults;
+  final Widget Function(BuildContext context, FoodItem item) itemBuilder;
+
+  /// [query]는 앞뒤 공백을 뗀 검색어.
+  final Widget Function(BuildContext context, String query) noResultsBuilder;
 
   const _RemoteSearchResults({
     required this.query,
     required this.search,
-    required this.onAdd,
-    required this.onResults,
-    required this.onDirectRecord,
-    required this.onReportMissing,
+    required this.itemBuilder,
+    required this.noResultsBuilder,
+    this.onResults,
   });
 
   @override
@@ -1258,7 +1284,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       _error = parsed.error;
       _resultQuery = q;
     });
-    if (parsed.error == null) widget.onResults(q, parsed.items);
+    if (parsed.error == null) widget.onResults?.call(q, parsed.items);
   }
 
   @override
@@ -1311,10 +1337,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
     if (_resultQuery.isEmpty) return const SizedBox.shrink();
 
     if (_results.isEmpty) {
-      return _NoResults(
-        onDirectRecord: widget.onDirectRecord,
-        onReportMissing: widget.onReportMissing,
-      );
+      return widget.noResultsBuilder(context, _resultQuery);
     }
 
     // 이 화면은 키보드가 올라와도 줄어들지 않아(하단 버튼을 제자리에 두려고)
@@ -1338,50 +1361,61 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
       ),
       itemCount: _results.length,
       separatorBuilder: (_, index) => const SizedBox(height: AppSpacing.xs),
-      itemBuilder: (ctx, index) {
-        final item = _results[index];
-        return _WhiteCard(
-          onTap: () async {
-            final record = await Navigator.push<FoodRecord>(
-              ctx,
-              MaterialPageRoute(builder: (_) => FoodDetailScreen(food: item)),
-            );
-            if (record != null) {
-              widget.onAdd(record, clearSearch: true);
-            }
-          },
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.xxs,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _FoodLines(
-                  brand: item.brand,
-                  name: item.name,
-                  lines: [item.servingLabel],
-                  macroLine:
-                      '${_fmt(item.kcal)} kcal · ${_macroLine(item.carb, item.protein, item.fat)}',
-                ),
-              ),
-              _FavoriteStarButton(food: item),
-              IconButton(
-                onPressed: () => widget.onAdd(
-                  item.toRecord(item.servingAmount),
-                  clearSearch: true,
-                ),
-                icon: const Icon(LucideIcons.circlePlus),
-                iconSize: AppSizes.iconNav,
-                color: AppColors.brandPrimary,
-                tooltip: '바로 추가',
-              ),
-            ],
-          ),
+      itemBuilder: (ctx, index) => widget.itemBuilder(ctx, _results[index]),
+    );
+  }
+}
+
+/// 식사 기록 검색 결과 한 줄: 누르면 상세에서 양을 정해 담고, 별로 마이 식단에
+/// 저장·삭제, 원 안 더하기로 기준량 그대로 바로 담는다.
+class _MealResultCard extends StatelessWidget {
+  const _MealResultCard({required this.item, required this.onAdd});
+
+  final FoodItem item;
+  final OnFoodRecordAdd onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return _WhiteCard(
+      onTap: () async {
+        final record = await Navigator.push<FoodRecord>(
+          context,
+          MaterialPageRoute(builder: (_) => FoodDetailScreen(food: item)),
         );
+        if (record != null) {
+          onAdd(record, clearSearch: true);
+        }
       },
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.xxs,
+        AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _FoodLines(
+              brand: item.brand,
+              name: item.name,
+              lines: [item.servingLabel],
+              macroLine:
+                  '${_fmt(item.kcal)} kcal · ${_macroLine(item.carb, item.protein, item.fat)}',
+            ),
+          ),
+          _FavoriteStarButton(food: item),
+          IconButton(
+            onPressed: () => onAdd(
+              item.toRecord(item.servingAmount),
+              clearSearch: true,
+            ),
+            icon: const Icon(LucideIcons.circlePlus),
+            iconSize: AppSizes.iconNav,
+            color: AppColors.brandPrimary,
+            tooltip: '바로 추가',
+          ),
+        ],
+      ),
     );
   }
 }
