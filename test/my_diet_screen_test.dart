@@ -622,6 +622,21 @@ void main() {
         expect(find.text(name), findsOneWidget);
       }
       expect(find.text('1팩(210g) · 245 kcal'), findsOneWidget);
+      // 셋째 카드 밑 가운데에 세로 '⋮'를 두어 목록이 이어진다는 것을 보인다.
+      final more = find.byIcon(LucideIcons.ellipsisVertical);
+      expect(more, findsOneWidget);
+      expect(
+        tester.getTopLeft(more).dy,
+        greaterThan(tester.getCenter(find.text('삶은 계란')).dy),
+      );
+      expect(
+        tester.getTopLeft(more).dy,
+        lessThan(tester.getTopLeft(find.text(keepAll(headline))).dy),
+      );
+      expect(
+        tester.getCenter(more).dx,
+        closeTo(tester.getCenter(login).dx, 0.5),
+      );
       expect(find.text(keepAll(headline)), findsOneWidget);
       expect(find.text(keepAll(message)), findsOneWidget);
       expect(login, findsOneWidget);

@@ -664,11 +664,21 @@ class _MyDietGuestLock extends StatelessWidget {
                   const SizedBox(height: AppSpacing.xs),
                   _MyDietCard(item: item, onTap: null, onMenu: null),
                 ],
+                // 카드가 아래로 더 이어진다는 표시. 실제 목록이 아니라 예시라는
+                // 것을 더 분명히 한다.
+                const SizedBox(height: AppSpacing.xs),
+                const Center(
+                  child: Icon(
+                    LucideIcons.ellipsisVertical,
+                    size: AppSizes.iconMd,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xxl),
+        const SizedBox(height: AppSpacing.xl),
         Text(
           keepAll(_headline),
           semanticsLabel: _headline,
