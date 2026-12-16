@@ -299,6 +299,9 @@ class _BootstrapErrorScreen extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: onRetry,
+                // 스타일 없는 FilledButton 은 머티리얼 기본 알약 모양이라
+                // 다른 화면의 주요 버튼과 모양을 맞춘다.
+                style: AppButtonStyles.primaryCta,
                 child: const Text('다시 시도'),
               ),
             ],
