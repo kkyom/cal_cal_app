@@ -28,16 +28,20 @@ Widget _app(Widget home, {double textScale = 1}) => MaterialApp(
     );
 
 /// [onPressed] 로 받은 context 로 무언가를 띄우는 버튼 하나짜리 화면.
-Widget _launcher(void Function(BuildContext) onPressed) {
-  return Scaffold(
-    body: Builder(
-      builder: (context) => Center(
-        child: TextButton(
-          onPressed: () => onPressed(context),
-          child: const Text('open'),
-        ),
+/// [toastInset] 이 있으면 메뉴바가 있는 셸처럼 [AppToastScope] 로 감싼다.
+Widget _launcher(void Function(BuildContext) onPressed, {double? toastInset}) {
+  final Widget body = Builder(
+    builder: (context) => Center(
+      child: TextButton(
+        onPressed: () => onPressed(context),
+        child: const Text('open'),
       ),
     ),
+  );
+  return Scaffold(
+    body: toastInset == null
+        ? body
+        : AppToastScope(bottomInset: toastInset, child: body),
   );
 }
 
@@ -86,7 +90,7 @@ void main() {
       expect(find.byType(AppToastBar), findsNothing);
     });
 
-    testWidgets('하단 안전 영역 위 12에 뜬다',
+    testWidgets('하단 안전 영역 위 12에 뜨고, AppToastScope 만큼 더 띄운다',
         (tester) async {
       _useNarrowView(tester, bottomPadding: 34);
       await tester.pumpWidget(
@@ -97,6 +101,20 @@ void main() {
       expect(_toastRect(tester).bottom, 780 - 34 - AppSpacing.sm);
       expect(_toastRect(tester).left, AppSpacing.screenHorizontal);
       expect(_toastRect(tester).right, 360 - AppSpacing.screenHorizontal);
+
+      AppToaster.dismissCurrent();
+      await tester.pumpWidget(
+        _app(
+          _launcher(
+            (c) => showAppToast(c, '메뉴바 위'),
+            toastInset: 64,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      // 시안: 메뉴바(64 + 안전 영역 34) 위 12.
+      expect(_toastRect(tester).bottom, 780 - 34 - 64 - AppSpacing.sm);
     });
 
     testWidgets('extraBottomInset: 확장형 플로팅 버튼 위 12에 뜬다', (tester) async {
@@ -134,7 +152,10 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
       await tester.pumpWidget(
         _app(
-          _launcher((c) => showAppToast(c, '키보드 위')),
+          _launcher(
+            (c) => showAppToast(c, '키보드 위'),
+            toastInset: 64,
+          ),
         ),
       );
       await tester.tap(find.text('open'));

@@ -117,7 +117,7 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
 /// - 탭 내용은 처음 열 때 만들고, 그 뒤로는 [IndexedStack]에 남겨 스크롤·입력
 ///   상태를 유지한다.
 /// - 탭 위로 여는 화면(검색·상세·목표 수정 등)은 앱의 루트 Navigator 로 push 해
-///   메뉴바를 덮는다.
+///   메뉴바를 덮고, 토스트를 메뉴바 위로 띄우는 [AppToastScope] 밖에 놓인다.
 class MainTabShell extends StatefulWidget {
   const MainTabShell({
     super.key,
@@ -521,6 +521,14 @@ class MainTabShellState extends State<MainTabShell> {
 
   @override
   Widget build(BuildContext context) {
+    // 탭 안의 토스트는 모든 탭에서 바(알약) 바로 위 12에 뜬다. 기록 버튼 몫은
+    // 빼므로 버튼이 있는 탭에서는 토스트가 버튼과 겹친다(토스트는 누름을 막지
+    // 않는다).
+    final toastInset = AppTabBar.heightFor(
+      MediaQuery.textScalerOf(context),
+      safeBottom: MediaQuery.paddingOf(context).bottom,
+      showRecordButton: false,
+    );
     final guideIndex = _guideIndex;
     return PopScope(
       // 뒤로 가기: 불꽃이 안내가 떠 있으면 끝내고, 기록 메뉴가 펼쳐져 있으면
@@ -547,20 +555,23 @@ class MainTabShellState extends State<MainTabShell> {
             body: Stack(
               fit: StackFit.expand,
               children: [
-                IndexedStack(
-                  index: _tab.index,
-                  children: [
-                    for (final tab in MainTab.values)
-                      _opened.contains(tab)
-                          ? TickerMode(
-                              enabled: tab == _tab,
-                              child: KeyedSubtree(
-                                key: ValueKey(tab),
-                                child: _buildTab(context, tab),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                  ],
+                AppToastScope(
+                  bottomInset: toastInset,
+                  child: IndexedStack(
+                    index: _tab.index,
+                    children: [
+                      for (final tab in MainTab.values)
+                        _opened.contains(tab)
+                            ? TickerMode(
+                                enabled: tab == _tab,
+                                child: KeyedSubtree(
+                                  key: ValueKey(tab),
+                                  child: _buildTab(context, tab),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                    ],
+                  ),
                 ),
                 // 기록 버튼 메뉴. 덮개가 탭 내용을 가리고, 하단 메뉴바와 기록 버튼은
                 // (Scaffold 가 본문 위에 그려) 그대로 남는다.
