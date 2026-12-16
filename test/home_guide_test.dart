@@ -77,6 +77,11 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
   }) async {}
 
   @override
+  Future<void> openAlbumRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {}
+
+  @override
   Future<void> recordFood(FoodRecord record, {required String method}) async {}
 
   @override

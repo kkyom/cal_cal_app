@@ -495,7 +495,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   /// 음식 사진 AI 기록. 촬영 방법을 고르고, 분석 결과에서 고른 식사에 음식들을
   /// 한 번에 추가한다. [quota]는 기록 버튼 메뉴가 이미 조회를 시작한 남은 횟수.
   ///
-  /// [source]를 받으면(기록 버튼 메뉴에서 촬영·앨범을 이미 골랐다) 고르는 시트를
+  /// [source]를 받으면(기록 버튼 메뉴에서 촬영을 이미 골랐다) 고르는 시트를
   /// 건너뛴다. 무료 횟수를 다 썼을 때는 시트의 안내를 보여 줘야 하므로 띄운다.
   Future<void> _openPhotoAi({
     Future<NutritionScanQuotaStatus>? quota,
@@ -511,14 +511,24 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
         ? source
         : await showFoodPhotoSourceSheet(context, status);
     if (picked == null || !mounted) return;
+    await _analyzeFoodPhoto(picked);
+  }
 
+  /// 음식 분석 화면을 [source]로 연다. 분석 결과에서 고른 식사에 음식들을 한
+  /// 번에 추가한다.
+  Future<void> _analyzeFoodPhoto(ImageSource source) async {
     final result = await Navigator.push<FoodPhotoLogResult>(
       context,
       MaterialPageRoute(
-        builder: (_) => FoodPhotoAnalysisScreen(
-          initialSource: picked,
-          meals: List.of(_meals),
-        ),
+        builder: (_) =>
+            CalorieDashboardPage.debugScanScreen?.call(
+              PhotoRecordKind.foodPhoto,
+              source,
+            ) ??
+            FoodPhotoAnalysisScreen(
+              initialSource: source,
+              meals: List.of(_meals),
+            ),
       ),
     );
     if (!mounted || result == null || result.foods.isEmpty) return;
@@ -586,6 +596,32 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       return;
     }
     await _recordLabelScan(ImageSource.camera, date);
+  }
+
+  @override
+  Future<void> openAlbumRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async {
+    final date = _selectedDate;
+    final status = await _awaitScanQuota(quota);
+    if (!mounted || !_isSameCalendarDay(_selectedDate, date)) return;
+
+    // 영양성분표 / 음식 사진을 고르면 바로 앨범으로 간다(Figma 22절 C). 횟수를
+    // 다 썼으면 시트가 선택지 대신 안내만 보이고 아무것도 돌려주지 않는다.
+    final choice = await showPhotoRecordSheet(
+      context,
+      quota: status,
+      source: ImageSource.gallery,
+      // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
+      onWatchAd: closeSheetForPendingAdCharge,
+    );
+    if (choice == null || !mounted) return;
+    switch (choice.kind) {
+      case PhotoRecordKind.nutritionLabel:
+        await _recordLabelScan(choice.source, date);
+      case PhotoRecordKind.foodPhoto:
+        await _analyzeFoodPhoto(choice.source);
+    }
   }
 
   /// 영양성분표 화면을 [source]로 연다. 화면이 상세(먹은 양)까지 거쳐 돌려준

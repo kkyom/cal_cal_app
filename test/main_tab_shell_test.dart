@@ -83,6 +83,9 @@ class _Calls {
   /// 영양성분표 촬영을 시킬 때마다 넘어온 미리 조회한 횟수.
   final labelQuotas = <Future<NutritionScanQuotaStatus>?>[];
 
+  /// 앨범에서 선택을 시킬 때마다 넘어온 미리 조회한 횟수.
+  final albumQuotas = <Future<NutritionScanQuotaStatus>?>[];
+
   /// 사진 기록을 시킬 때마다 넘어온 출처(위젯에서 오면 null)와 미리 조회한 횟수.
   final photoSources = <ImageSource?>[];
   final photoQuotas = <Future<NutritionScanQuotaStatus>?>[];
@@ -132,6 +135,12 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
     Future<NutritionScanQuotaStatus>? quota,
   }) async =>
       widget.calls.labelQuotas.add(quota);
+
+  @override
+  Future<void> openAlbumRecord({
+    Future<NutritionScanQuotaStatus>? quota,
+  }) async =>
+      widget.calls.albumQuotas.add(quota);
 
   @override
   Future<void> recordFood(FoodRecord record, {required String method}) async {}
@@ -741,7 +750,7 @@ void main() {
         expect(find.byTooltip('기록 추가'), findsOneWidget);
       });
 
-      testWidgets('음식 촬영·앨범에서 선택: 고른 출처와 미리 조회한 횟수를 넘긴다',
+      testWidgets('음식 촬영·앨범에서 선택: 각자의 동작에 미리 조회한 횟수를 넘긴다',
           (tester) async {
         _useNarrowView(tester);
         final calls = _Calls();
@@ -754,9 +763,11 @@ void main() {
         await tester.tap(_menuItem('앨범에서 선택'));
         await tester.pumpAndSettle();
 
-        expect(calls.photoSources, [ImageSource.camera, ImageSource.gallery]);
-        expect(await calls.photoQuotas[0], _quota);
-        expect(await calls.photoQuotas[1], _quota);
+        // 음식 촬영은 카메라로 바로, 앨범은 종류를 묻는 쪽(openAlbumRecord)으로.
+        expect(calls.photoSources, [ImageSource.camera]);
+        expect(await calls.photoQuotas.single, _quota);
+        expect(await calls.albumQuotas.single, _quota);
+        expect(calls.labelQuotas, isEmpty);
         expect(calls.search, 0);
       });
 
@@ -1435,6 +1446,75 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('가짜 결과'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('기록 버튼 → 앨범에서 선택: 종류를 묻고, 고른 종류의 화면을 앨범으로 연다',
+        (tester) async {
+      _useNarrowView(tester);
+      const food = FoodRecord(name: '그래놀라', carb: 30, protein: 5, fat: 6);
+      final opened = fakeScanScreens(result: food);
+      await tester.pumpWidget(_app(realShell(fetchScanQuota: () async => _quota)));
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('앨범에서 선택')),
+        findsOneWidget,
+      );
+      expect(find.byType(SheetOption), findsNWidgets(2));
+      expect(opened, isEmpty);
+
+      // 영양성분표 → 앨범으로 성분표 화면 → 돌려받은 음식을 고른 식사에 기록.
+      await tester.tap(find.text('영양성분표'));
+      await tester.pumpAndSettle();
+      expect(opened, [(PhotoRecordKind.nutritionLabel, ImageSource.gallery)]);
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text('점심')),
+      );
+      await tester.pump();
+      expect(find.text('점심에 기록했어요'), findsOneWidget);
+    });
+
+    testWidgets('앨범에서 선택 → 음식 사진: 음식 분석 화면을 앨범으로 연다', (tester) async {
+      _useNarrowView(tester);
+      final opened = fakeScanScreens();
+      await tester.pumpWidget(_app(realShell(fetchScanQuota: () async => _quota)));
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      await tester.tap(find.text('음식 사진'));
+      await tester.pumpAndSettle();
+      expect(opened, [(PhotoRecordKind.foodPhoto, ImageSource.gallery)]);
+
+      // 분석 없이 나오면 아무것도 기록하지 않는다.
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 결과'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('앨범에서 선택: 무료 횟수를 다 썼으면 종류 대신 안내만 보이고 앨범을 열지 않는다',
+        (tester) async {
+      _useNarrowView(tester);
+      const exhausted =
+          NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
+      final opened = fakeScanScreens();
+      await tester.pumpWidget(
+        _app(realShell(fetchScanQuota: () async => exhausted)),
+      );
+      await tester.pump();
+
+      await tapMenu(tester, '앨범에서 선택');
+      expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
+      expect(find.byType(SheetOption), findsNothing);
+
+      await tester.tapAt(const Offset(180, 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
+      expect(opened, isEmpty);
     });
 
     testWidgets('홈 화면 위젯의 사진 버튼은 촬영·앨범을 고르는 시트부터 연다', (tester) async {

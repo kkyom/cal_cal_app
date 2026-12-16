@@ -23,9 +23,9 @@ class SelectedDateNotifier extends ValueNotifier<DateTime> {
 /// 셸이 홈 탭에 시키는 일. 대시보드 State 가 구현해 [HomeTabController]에 붙인다.
 /// 기록은 모두 홈이 보고 있는 날짜에 들어간다.
 abstract interface class HomeTabActions {
-  /// 사진으로 기록한다.
+  /// 음식 사진으로 기록한다.
   ///
-  /// - 기록 버튼 메뉴의 "음식 촬영"·"앨범에서 선택": 고른 [source]로 바로 간다.
+  /// - 기록 버튼 메뉴의 "음식 촬영": 고른 [source](카메라)로 바로 간다.
   ///   메뉴가 미리 조회해 둔 남은 인식 횟수([quota])를 넘겨 다시 조회하지 않는다.
   ///   무료 횟수를 다 썼으면 [source]가 있어도 안내 시트가 뜬다.
   /// - 홈 화면 위젯의 사진 버튼: [source] 없이 부르면 촬영·앨범을 고르는 시트부터다.
@@ -38,6 +38,12 @@ abstract interface class HomeTabActions {
   /// 먹은 양을 정한 뒤 식사를 골라([recordFood]와 같은 시트) 기록한다. 무료 횟수를
   /// 다 썼으면 카메라 대신 안내 시트가 뜬다. [quota]는 [openPhotoRecord]와 같다.
   Future<void> openLabelRecord({Future<NutritionScanQuotaStatus>? quota});
+
+  /// 기록 버튼 메뉴의 "앨범에서 선택": 영양성분표 / 음식 사진 중 무엇을 고를지
+  /// 묻는 시트를 띄우고, 고른 종류로 앨범을 연다. 그 뒤는 [openLabelRecord]·
+  /// [openPhotoRecord]와 같다. 무료 횟수를 다 썼으면 시트가 선택지 대신 안내만
+  /// 보인다. [quota]는 [openPhotoRecord]와 같다.
+  Future<void> openAlbumRecord({Future<NutritionScanQuotaStatus>? quota});
 
   /// 기록 버튼 메뉴의 "검색": 식사를 고르게 한 뒤 그 식사의 검색 화면을 연다.
   Future<void> openSearchRecord();
