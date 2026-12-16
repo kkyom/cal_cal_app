@@ -101,6 +101,11 @@ abstract final class AppSizes {
   /// 불꽃이([FlamePeek])의 자르기 전 상자 높이. 보이는 높이는 이것의 0.62배다.
   static const double scanResultPeekHeight = 80;
 
+  /// 온보딩 목표 점검의 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이
+  /// ([FlamePeek])의 자르기 전 상자 높이. 카드(약 72)가 낮아 사진 인식 결과(80)
+  /// 보다 작다. 보이는 높이는 약 40.
+  static const double reviewPeekHeight = 64;
+
   /// 분석 중 사진 아래 가운데의 카메라 불꽃이([ScanAnalyzingFlame]) 상자 높이.
   /// 사진 · 남은 횟수 · 불꽃이 · 문구 두 줄 · 취소가 작은 폰(SE, 667)에서도
   /// 스크롤 없이 거의 들어가는 크기. 빼꼼 불꽃이(80)보다 조금 크다.
@@ -202,6 +207,24 @@ abstract final class AppSizes {
   static const double sharePreviewScale = 0.5;
   static const double sharePreviewHeight = 320;
 
+  /// 공유 미리보기 시트의 꾸미기 고르기 칸(구독 전용, Figma 20절 시트 가 291:903).
+  /// 불꽃이 칸: 누르는 칸 [sharePickerFlameTile](48) 안에 원 [sharePickerFlameDisc]
+  /// (40), 그 안 불꽃이 높이 [sharePickerMascotHeight](24), 칸 사이
+  /// [sharePickerFlameGap](6). 바탕색 칸: 누르는 칸은 `minTouchCompact`(44), 그 안
+  /// 색 원 [sharePickerSwatch](36), 칸 사이 `AppSpacing.xs`(48 칸이면 여섯 줄이
+  /// 328이라 미리보기 높이를 넘는다). 고른 칸은 누르는 칸 안쪽에
+  /// [sharePickerRing](2) 테를 두른다. 여섯 칸 세로 줄이 미리보기 높이(320) 안에
+  /// 든다(불꽃이 318, 바탕색 304). 칸 줄이 놓이는 옆 자리 폭은
+  /// [sharePickerSideWidth](66)를 넘지 않는다: 폭 360 화면에서 미리보기(180) 양옆에
+  /// 남는 폭이라, 넓은 시트(iPad 560)에서도 칸이 미리보기 곁에 붙는다.
+  static const double sharePickerFlameTile = 48;
+  static const double sharePickerFlameDisc = 40;
+  static const double sharePickerMascotHeight = 24;
+  static const double sharePickerFlameGap = 6;
+  static const double sharePickerSwatch = 36;
+  static const double sharePickerRing = 2;
+  static const double sharePickerSideWidth = 66;
+
   /// 기록 탭 달 요약 카드(구독 전용): 머리줄("N월 리포트") 최소 높이와 말풍선 옆
   /// 불꽃이 높이. Figma 시안 '가'(폭 320에서 카드 높이 약 168). Figma 변수 없음.
   static const double summaryHeaderMinHeight = 24;
@@ -221,6 +244,11 @@ abstract final class AppSizes {
   /// 범례 점(8)과 입력칸 라벨 앞 점(10). 색을 짚는 그래픽이라 글자보다 작다.
   static const double legendDot = 8;
   static const double labelDot = 10;
+
+  /// 마이 식단 게스트 예시 카드 밑 세로 '⋮'의 점 지름과 점 사이 간격.
+  /// 목록이 아래로 이어진다는 표시라 범례 점(8)보다 작다.
+  static const double moreDot = 6;
+  static const double moreDotGap = 6;
 
   /// 아이콘 크기.
   /// 16 — 13 글자 옆 안내 아이콘(입력창 오류 줄).
