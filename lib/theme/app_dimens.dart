@@ -126,6 +126,10 @@ abstract final class AppSizes {
   /// 순서 바꾸기에서 끄는 카드의 남색 테두리 굵기.
   static const double mealDragBorder = 2;
 
+  /// 홈 '사진으로 기록' 배너의 불꽃이 카메라(`FlameCameraIcon`) 폭(높이 18).
+  /// 타일은 바로 아래 식사 카드와 같은 [mealIconTile]이다(Figma 29절 B).
+  static const double photoBannerCamera = 24;
+
   // --- 대시보드 카드·불꽃이 (Figma F/Dashboard Card 다, Flame Mark, Week Strip) ---
 
   /// 카드의 불꽃이 상자. 말풍선 꼬리는 이 상자 가운데를 가리킨다.
