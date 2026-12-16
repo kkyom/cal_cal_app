@@ -740,7 +740,7 @@ void main() {
         expect(find.byTooltip('기록 추가'), findsOneWidget);
       });
 
-      testWidgets('사진 촬영·앨범에서 선택: 고른 출처와 미리 조회한 횟수를 넘긴다',
+      testWidgets('음식 촬영·앨범에서 선택: 고른 출처와 미리 조회한 횟수를 넘긴다',
           (tester) async {
         _useNarrowView(tester);
         final calls = _Calls();
@@ -1304,7 +1304,7 @@ void main() {
       expect(find.text('기록 완료'), findsOneWidget);
     });
 
-    testWidgets('기록 버튼 → 사진 촬영: 무료 횟수를 다 썼으면 바로 가지 않고 안내 시트를 띄운다',
+    testWidgets('기록 버튼 → 음식 촬영: 무료 횟수를 다 썼으면 바로 가지 않고 안내 시트를 띄운다',
         (tester) async {
       _useNarrowView(tester);
       const exhausted =

@@ -296,7 +296,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(RecordMenu),
-        matching: find.text('사진 촬영'),
+        matching: find.text('음식 촬영'),
       ),
       findsNothing,
     );
