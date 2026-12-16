@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_identity.dart';
 import 'app_remote_config.dart';
+import 'flame_status.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -269,11 +270,7 @@ class ForceUpdateScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.system_update_rounded,
-                      size: 64,
-                      color: AppColors.brandPrimary85,
-                    ),
+                    const _ForceUpdateArt(),
                     const SizedBox(height: 20),
                     const Text(
                       '업데이트가 필요해요',
@@ -321,6 +318,82 @@ class ForceUpdateScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 맨 위 그림: 가운데 폰 아이콘과 그 둘레의 불꽃이 셋(Figma 27절 '불꽃이 가'
+/// 383:67, 2026-12-16 사용자 확정). 왼쪽 바깥부터 졸린(기록 전)·자라는(자라는
+/// 중) 불꽃이, 오른쪽에 완성한(목표 달성) 불꽃이다. 셋이 같은 기준으로 견줘
+/// 보이게 크기 고정 그림을 쓰고, 소품(방석·Zzz·깃발)은 밝은 바탕용 잉크색이다.
+/// 폰 그림과 불꽃이(졸린 불꽃이는 방석)의 아래끝을 그림 상자 아래끝에 맞춰
+/// 같은 바닥에 선 것처럼 둔다. 장식이라 읽기 도구에서 빠진다(제목이 전한다).
+class _ForceUpdateArt extends StatelessWidget {
+  const _ForceUpdateArt();
+
+  // 폰 가운데에서 각 불꽃이 몸통 가운데까지의 가로 거리. 폰 그림 양옆과 불꽃이
+  // 몸통 사이를 10 띄우고, 졸린 불꽃이는 Zzz가 자라는 불꽃이에 닿지 않게 둔다.
+  static const double _sleepyX = -91;
+  static const double _growingX = -47;
+  static const double _reachedX = 46;
+
+  // system_update_rounded 글리프는 24 칸에서 아래끝이 23 이다(위아래 1 여백).
+  static const double _glyphBottom = 23 / 24;
+
+  static Widget _flame(FlameState state, double height, double centerX) {
+    return Positioned(
+      // 불꽃이 위젯은 몸통 가운데를 폭 가운데에 둔다.
+      left:
+          AppSizes.forceUpdateArtWidth / 2 +
+          centerX -
+          height * FlameMascot.aspectRatio / 2,
+      top: AppSizes.forceUpdateArtHeight - FlameMascot.floorY(state, height),
+      child: FlameMascot(
+        state: state,
+        height: height,
+        fixedBodySize: true,
+        onLightSurface: true,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: AppSizes.forceUpdateArtWidth,
+      height: AppSizes.forceUpdateArtHeight,
+      child: Stack(
+        // 졸린 불꽃이 상자의 빈 왼쪽과 깃발이 그림 자리 밖으로 조금 나간다.
+        clipBehavior: Clip.none,
+        children: [
+          _flame(
+            FlameState.beforeRecord,
+            AppSizes.forceUpdateFlameSleepy,
+            _sleepyX,
+          ),
+          _flame(
+            FlameState.growing,
+            AppSizes.forceUpdateFlameGrowing,
+            _growingX,
+          ),
+          const Positioned(
+            left: (AppSizes.forceUpdateArtWidth - AppSizes.forceUpdateIcon) / 2,
+            top:
+                AppSizes.forceUpdateArtHeight -
+                AppSizes.forceUpdateIcon * _glyphBottom,
+            child: Icon(
+              Icons.system_update_rounded,
+              size: AppSizes.forceUpdateIcon,
+              color: AppColors.brandPrimary,
+            ),
+          ),
+          _flame(
+            FlameState.reached,
+            AppSizes.forceUpdateFlameReached,
+            _reachedX,
+          ),
+        ],
       ),
     );
   }
