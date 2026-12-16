@@ -13,6 +13,7 @@ import 'food_item.dart';
 import 'food_photo_analysis.dart';
 import 'models.dart';
 import 'nutrition_scan_quota.dart';
+import 'paywall_screen.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
 import 'theme/theme.dart';
@@ -31,11 +32,11 @@ Future<ImageSource?> showFoodPhotoSourceSheet(
   BuildContext context,
   NutritionScanQuotaStatus quota,
 ) async {
-  // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
   final choice = await showPhotoRecordSheet(
     context,
     quota: quota,
     only: PhotoRecordKind.foodPhoto,
+    onSubscribe: paywallFromSheet(context),
     onWatchAd: closeSheetForPendingAdCharge,
   );
   return choice?.source;
