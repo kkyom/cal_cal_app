@@ -76,7 +76,8 @@ class MyApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: AppTheme.light(),
-      // 홈 말풍선이 "돌아옴"을 셀 때 대화창과 화면을 가를 수 있도록 route 쌓임을 본다.
+      // 홈이 가려졌는지(기록 직후 연출을 언제 틀지) 볼 때 대화창과 화면을 가를 수
+      // 있도록 route 쌓임을 본다.
       navigatorObservers: [appRouteStack],
       // 강제 업데이트 확인은 Firestore 를 쓰기 전(AuthGate 앞)에 한다. 서버 값은
       // 최대 1.5초 기다리고, 넘으면 받아 둔 값으로 들여보낸 뒤 서버 값이 오는 대로

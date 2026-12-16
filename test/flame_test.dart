@@ -217,8 +217,8 @@ void main() {
       }
     });
 
-    // 앱을 켠 뒤 그날을 처음 볼 때의 시작 후보. 그 뒤로는 홈으로 돌아올 때마다
-    // 넘어간다(test/flame_bubble_rotation_test.dart).
+    // 앱을 켠 뒤 그날을 처음 볼 때의 시작 후보. 그 뒤로는 다른 탭에서 홈 탭으로
+    // 돌아올 때마다 넘어간다(test/flame_bubble_rotation_test.dart).
     test('처음 보는 날의 시작 후보: 상태가 바뀐 날은 후보 1, 이어진 날 수만큼 다음 후보', () {
       final c = flameBubbleCopies[FlameState.growing]!;
       expect(flameBubbleCopyFor(FlameState.growing, 0), c[0]);
