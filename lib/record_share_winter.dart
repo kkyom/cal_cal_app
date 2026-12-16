@@ -28,19 +28,24 @@ Path parseSvgPath(String d) {
   var command = '';
   var x = 0.0;
   var y = 0.0;
+  // 지금 조각의 시작점. Z 로 닫으면 현재 위치가 여기로 돌아간다(SVG 규칙).
+  var startX = 0.0;
+  var startY = 0.0;
   double next() => double.parse(tokens[i++]);
   while (i < tokens.length) {
     if (RegExp(r'^[A-Za-z]$').hasMatch(tokens[i])) {
       command = tokens[i++];
       if (command == 'Z') {
         path.close();
+        x = startX;
+        y = startY;
         continue;
       }
     }
     switch (command) {
       case 'M':
-        x = next();
-        y = next();
+        x = startX = next();
+        y = startY = next();
         path.moveTo(x, y);
         // 이어지는 좌표 쌍은 선이다(SVG 규칙).
         command = 'L';
@@ -346,7 +351,8 @@ class _RoundedEdge {
 /// 카드 가장자리를 따라 물결치는 전선과 바깥을 향한 동그란 전구를 같은 간격으로
 /// 그린다. 첫 전구는 윗변 가운데이고 전구는 번갈아 ±8° 기운다. 시안 카드
 /// (268.6×342.1, 모서리 20.7)에서 Figma 전구 40개 자리와 0.01 안쪽으로 같고,
-/// 카드 높이가 달마다 달라도(4~6주) 간격을 지키도록 전구 수를 늘리고 줄인다.
+/// 카드 높이가 달마다 달라도 간격을 지키도록 전구 수를 늘리고 줄인다(앱 달력의
+/// 4·5·6주 카드는 시안보다 낮거나 높아 약 36·39·41개).
 /// 이 페인터의 크기가 카드 크기이고, 전구는 카드 바깥 [reach]까지 그린다.
 class RecordShareBulbStringPainter extends CustomPainter {
   const RecordShareBulbStringPainter({required this.radius});

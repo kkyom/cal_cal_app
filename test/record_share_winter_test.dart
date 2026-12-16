@@ -78,6 +78,16 @@ void main() {
       expect(path.getBounds(), const Rect.fromLTRB(0.5, -2.5, 10, -0.5));
     });
 
+    test('Z 로 닫으면 현재 위치가 조각 시작점으로 돌아간다', () {
+      // 닫은 뒤 H 는 시작점(0, 0)의 높이에서 가로로 긋는다(닫기 전 마지막 점
+      // (10, 10)의 높이가 아니다).
+      final last = parseSvgPath('M0 0H10V10ZH20').computeMetrics().last;
+      expect(
+        last.getTangentForOffset(last.length)!.position,
+        const Offset(20, 0),
+      );
+    });
+
     test('여러 조각을 이어 붙인 경로도 하나로 읽는다', () {
       final path = parseSvgPath(
         'M0 0H10V10H0Z'
@@ -96,12 +106,12 @@ void main() {
   });
 
   group('카드 둘레 전구 줄', () {
-    // 6주 달 겨울 게시물 카드(Figma 바-1 353:1705).
-    const sixWeeks = Size(268.63, 342.07);
+    // 시안 카드(Figma 바-1 353:1705). 앱 달력의 5주(높이 322)와 6주(364) 사이다.
+    const draft = Size(268.63, 342.07);
     const radius = 20.66;
 
-    test('6주 달 카드 둘레에는 Figma 처럼 전구 40개, 짧은 카드는 간격을 지켜 줄인다', () {
-      expect(RecordShareBulbStringPainter.bulbCount(sixWeeks, radius), 40);
+    test('시안 카드 둘레에는 Figma 처럼 전구 40개, 낮은 카드는 간격을 지켜 줄인다', () {
+      expect(RecordShareBulbStringPainter.bulbCount(draft, radius), 40);
       final shorter = RecordShareBulbStringPainter.bulbCount(
         const Size(268.63, 290),
         radius,
@@ -116,16 +126,16 @@ void main() {
     test('카드 바깥 reach(약 14)까지만 그리고 카드 안쪽은 비운다', () async {
       const painter = RecordShareBulbStringPainter(radius: radius);
       final canvasSize = Size(
-        sixWeeks.width + _Padded.pad * 2,
-        sixWeeks.height + _Padded.pad * 2,
+        draft.width + _Padded.pad * 2,
+        draft.height + _Padded.pad * 2,
       );
       final (bounds, count, painted) = await _ink(
-        _Padded(painter, sixWeeks),
+        _Padded(painter, draft),
         canvasSize,
       );
       expect(count, greaterThan(0));
       expect(RecordShareBulbStringPainter.reach, moreOrLessEquals(14));
-      final card = Offset(_Padded.pad, _Padded.pad) & sixWeeks;
+      final card = Offset(_Padded.pad, _Padded.pad) & draft;
       final outer = card.inflate(RecordShareBulbStringPainter.reach + 1);
       expect(outer.contains(bounds.topLeft), isTrue, reason: '$bounds');
       expect(
