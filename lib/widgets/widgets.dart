@@ -15,6 +15,7 @@ export 'flame_mascot.dart';
 export 'home_guide.dart';
 export 'keep_all.dart';
 export 'light_bubble.dart';
+export 'meal_icon.dart';
 export 'menu_pill.dart';
 export 'record_menu.dart';
 export 'settings_group.dart';

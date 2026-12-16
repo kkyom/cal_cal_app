@@ -18,14 +18,16 @@ import 'widgets/widgets.dart';
 // - [showMealMenu]: 누른 카드 바로 아래에 뜨는 '이름 바꾸기'·'삭제' 알약.
 // - [ReorderSlotHaptics]: 순서 바꾸기에서 끄는 카드의 자리가 바뀔 때마다 햅틱.
 
-/// 식사 카드 왼쪽 아이콘. 아침·점심·저녁은 시간대 그림, 추가한 식사(간식)는 쿠키.
-IconData mealIconFor(MealEntry meal) {
-  if (!meal.isFixed) return LucideIcons.cookie;
+/// 식사 카드 왼쪽 아이콘([MealIcon]). 아침·점심·저녁은 시간대 그림, 추가한
+/// 식사(간식)는 쿠키. 고정 식사는 이름을 바꿀 수 없지만, 예전 데이터처럼 다른
+/// 이름이 오면 추가한 식사와 같은 쿠키로 둔다.
+MealIconKind mealIconKindFor(MealEntry meal) {
+  if (!meal.isFixed) return MealIconKind.snack;
   return switch (meal.name) {
-    '아침' => LucideIcons.sunrise,
-    '점심' => LucideIcons.sun,
-    '저녁' => LucideIcons.moon,
-    _ => LucideIcons.utensils,
+    '아침' => MealIconKind.breakfast,
+    '점심' => MealIconKind.lunch,
+    '저녁' => MealIconKind.dinner,
+    _ => MealIconKind.snack,
   };
 }
 
@@ -247,11 +249,7 @@ class _MealCardState extends State<MealCard>
                 color: AppColors.bgIconTile,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              child: Icon(
-                mealIconFor(meal),
-                size: AppSizes.iconSm,
-                color: AppColors.textStrong,
-              ),
+              child: MealIcon(mealIconKindFor(meal)),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
