@@ -1,0 +1,95 @@
+// 구독 상태 판단. index.js의 함수들과 test/가 함께 쓴다.
+//
+// Firestore·App Store 라이브러리에 기대지 않는 순수 함수만 둔다. 시각은
+// 밀리초 숫자로 주고받고, 문서의 Timestamp는 toMillis()로 읽는다.
+//
+// 앱(lib/pro_access.dart의 isSubscriptionActive)도 같은 기준을 쓴다. 한쪽을
+// 바꾸면 다른 쪽도 맞춘다.
+
+/** Firestore Timestamp·Date·밀리초 숫자를 밀리초로. 없거나 모르는 꼴이면 null. */
+function toMillis(value) {
+  if (value == null) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value.toMillis === "function") return value.toMillis();
+  return null;
+}
+
+/**
+ * `subscriptions/{uid}` 문서가 지금 구독 중인지.
+ *
+ * isPro가 true이고 만료일(expiresAt)이 지금보다 뒤여야 한다. 만료일이 없으면
+ * 구독이 아니다. 만료·갱신 알림이 늦거나 오지 않아도, 만료일이 지나면 여기서
+ * 구독이 끝난다.
+ */
+function isSubscriptionActive(data, nowMillis) {
+  if (!data || data.isPro !== true) return false;
+  const expiresMillis = toMillis(data.expiresAt);
+  return expiresMillis != null && expiresMillis > nowMillis;
+}
+
+/**
+ * 사진 인식 1회를 쓸 수 있는지 정한다.
+ *
+ * - 구독 중이면 횟수를 세지 않는다: `{ kind: "unlimited" }`
+ * - 오늘 쓴 횟수가 한도에 닿았으면: `{ kind: "exhausted" }`
+ * - 아니면 1회 쓴다: `{ kind: "consume", nextCount }`
+ *
+ * 날짜(scanDate)가 오늘이 아니면 새 하루로 보고 0회부터 센다.
+ */
+function decideScanQuota({ quotaData, subscriptionData, today, nowMillis, limit }) {
+  if (isSubscriptionActive(subscriptionData, nowMillis)) {
+    return { kind: "unlimited" };
+  }
+  const usedToday =
+    quotaData && quotaData.scanDate === today ? quotaData.scanCount || 0 : 0;
+  if (usedToday >= limit) return { kind: "exhausted" };
+  return { kind: "consume", nextCount: usedToday + 1 };
+}
+
+/**
+ * 검증된 거래(JWSTransactionDecodedPayload)에서 구독 문서에 쓸 값을 뽑는다.
+ *
+ * 환불·취소(revocationDate)됐거나 만료일이 지났으면 isPro는 false다.
+ * 결제 재시도 유예 기간(billing retry)은 실제로 결제되지 않은 상태라 구독으로
+ * 치지 않는다. 필요해지면 이 조건만 바꾸면 된다.
+ */
+function subscriptionFromTransaction(payload, nowMillis) {
+  const expiresMillis =
+    typeof payload.expiresDate === "number" ? payload.expiresDate : null;
+  const isRevoked = Boolean(payload.revocationDate);
+  return {
+    isPro: !isRevoked && expiresMillis != null && expiresMillis > nowMillis,
+    expiresMillis,
+    productId: payload.productId ?? null,
+    originalTransactionId: payload.originalTransactionId ?? null,
+    environment: payload.environment ?? null,
+  };
+}
+
+/**
+ * 이미 저장된 구독 문서 위에 이 거래를 써도 되는지.
+ *
+ * 서버 알림은 순서가 바뀌어 올 수 있고, 앱은 끝내지 못한 옛 거래를 다시
+ * 확인하러 보낼 수 있다. 그런 옛 거래가 더 뒤의 만료일을 덮으면 살아 있는
+ * 구독이 꺼진다. 그래서 만료일이 저장된 것과 같거나 뒤인 거래만 쓴다.
+ *
+ * - 저장된 만료일이 없으면 쓴다(첫 구매).
+ * - 같은 기간의 환불은 만료일이 같으니 쓴다(구독이 꺼진다).
+ * - 지난 기간의 환불·업그레이드로 끝난 옛 거래는 만료일이 앞이라 쓰지 않는다.
+ * - 만료일이 없는 거래는 견줄 수 없어 저장된 값이 있으면 쓰지 않는다.
+ */
+function shouldApplyTransaction(storedData, incomingExpiresMillis) {
+  const storedMillis = toMillis(storedData?.expiresAt);
+  if (storedMillis == null) return true;
+  if (incomingExpiresMillis == null) return false;
+  return incomingExpiresMillis >= storedMillis;
+}
+
+module.exports = {
+  toMillis,
+  isSubscriptionActive,
+  decideScanQuota,
+  subscriptionFromTransaction,
+  shouldApplyTransaction,
+};
