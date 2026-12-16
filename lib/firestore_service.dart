@@ -998,15 +998,18 @@ class FirestoreService {
 
   /// 테스트에서 로그인 없이 사용자 문서를 채운다(목표가 있는 대시보드 등).
   /// 식사 캐시와 `data` 문서(마이 식단·도감 장부)도 비운다. 마이 식단은
-  /// [myDietDoc]으로 채울 수 있다(예전 모양 문서 읽기 등). 서버에는 아무것도
-  /// 쓰지 않는다.
+  /// [myDietDoc]으로 채울 수 있다(예전 모양 문서 읽기 등). 구독 문서
+  /// (`subscriptions/{uid}`)는 [subscriptionDoc]으로 바꿔 끼운다. 서버에는
+  /// 아무것도 쓰지 않는다.
   @visibleForTesting
   static void debugReset({
     Map<String, dynamic> userDoc = const {},
     Map<String, dynamic> myDietDoc = const {},
+    Map<String, dynamic> subscriptionDoc = const {},
   }) {
     _userDoc = {...userDoc};
     _myDietDoc = {...myDietDoc};
+    _subscriptionDoc = {...subscriptionDoc};
     _flameDexDoc = null;
     _mealsCache.clear();
     _goalKcalCache.clear();
