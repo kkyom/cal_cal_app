@@ -298,13 +298,9 @@ class ForceUpdateScreen extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brandPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          minimumSize: const Size.fromHeight(
-                            AppSizes.primaryButtonHeight,
-                          ),
-                        ),
+                        // 모서리를 정하지 않은 styleFrom 은 머티리얼 기본 알약
+                        // 모양이라, 같은 색·높이의 primaryCta 로 모양을 맞춘다.
+                        style: AppButtonStyles.primaryCta,
                         onPressed: () => _openStore(context),
                         child: const Text(
                           '업데이트하기',
