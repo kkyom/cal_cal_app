@@ -124,11 +124,15 @@ void main() {
       ).whereType<LegalTable>().toList();
       expect([for (final t in tables) t.headers.length], [4, 3, 7]);
       expect(tables[0].rows, hasLength(3));
-      expect(tables[1].rows, hasLength(2));
+      expect(tables[1].rows, hasLength(3));
       expect(tables[2].headers.first, '이전받는 자');
       expect(
         [for (final row in tables[2].rows) row.first],
-        ['Google LLC (Google Firebase)', 'Google LLC (Gemini API)'],
+        [
+          'Google LLC (Google Firebase)',
+          'Google LLC (Gemini API)',
+          'Google LLC (Google AdMob)',
+        ],
       );
     });
   });
@@ -196,7 +200,7 @@ void main() {
       expect(heading.flagsCollection.isHeader, isTrue);
       // 굵게 표시는 떼고 글자는 그대로다.
       expect(
-        find.bySemanticsLabel(RegExp(r'운영자"\)이 제공하는 먹든말든: 칼로리 캘린더 모바일')),
+        find.bySemanticsLabel(RegExp(r'운영자"\)가 제공하는 먹든말든: 칼로리 캘린더 모바일')),
         findsOneWidget,
       );
     });
