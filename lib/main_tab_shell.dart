@@ -564,9 +564,12 @@ class MainTabShellState extends State<MainTabShell> {
                         _opened.contains(tab)
                             ? TickerMode(
                                 enabled: tab == _tab,
-                                child: KeyedSubtree(
-                                  key: ValueKey(tab),
-                                  child: _buildTab(context, tab),
+                                child: MainTabActive(
+                                  active: tab == _tab,
+                                  child: KeyedSubtree(
+                                    key: ValueKey(tab),
+                                    child: _buildTab(context, tab),
+                                  ),
                                 ),
                               )
                             : const SizedBox.shrink(),
