@@ -2,13 +2,11 @@ const functions = require("firebase-functions/v1");
 const axios = require("axios");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
 const {
-  AppStoreServerAPIClient,
-  SignedDataVerifier,
-  Environment,
-} = require("@apple/app-store-server-library");
+  describeAppStoreError,
+  findVerifiedTransaction,
+  verifyNotification,
+} = require("./app-store");
 const {
   RAW_FOOD_OVERRIDES,
   RAW_VARIANT_SYNONYMS,
@@ -1777,70 +1775,7 @@ exports.getOrCreateAppAccountToken = functions
 
 // --- 구독(Pro) 검증: App Store Server API / Notifications V2 ---
 //
-// 이 앱의 번들 ID. App Store Connect에 등록한 값과 반드시 일치해야 하며,
-// SignedDataVerifier가 이 값과 다른 앱의 트랜잭션을 자동으로 거부한다.
-const APP_STORE_BUNDLE_ID = "com.kyom.calCalApp";
-
-function appStoreEnvironment() {
-  // 배포 전 실기기 테스트는 전부 Sandbox. 프로덕션 심사 통과 후에만
-  // APP_STORE_ENVIRONMENT=production으로 바꾼다(잘못 바꾸면 실제 결제
-  // 트랜잭션 검증이 전부 실패한다).
-  return process.env.APP_STORE_ENVIRONMENT === "production"
-    ? Environment.PRODUCTION
-    : Environment.SANDBOX;
-}
-
-/**
- * 애플 루트 인증서(DER, .cer)를 functions/certs/에서 읽어온다.
- * https://www.apple.com/certificateauthority/ 에서 다운로드해 넣어야 한다
- * (AppleRootCA-G3.cer 등). 아직 준비되지 않았다면 여기서 명확한 에러로 막는다.
- */
-function loadAppleRootCertificates() {
-  const certsDir = path.join(__dirname, "certs");
-  if (!fs.existsSync(certsDir)) {
-    throw new Error(
-      "functions/certs/ 가 없습니다. https://www.apple.com/certificateauthority/ 에서 " +
-        "애플 루트 인증서(.cer)를 받아 그 폴더에 넣어주세요."
-    );
-  }
-  const files = fs
-    .readdirSync(certsDir)
-    .filter((f) => f.toLowerCase().endsWith(".cer"));
-  if (files.length === 0) {
-    throw new Error("functions/certs/에 .cer 파일이 없습니다.");
-  }
-  return files.map((f) => fs.readFileSync(path.join(certsDir, f)));
-}
-
-function createSignedDataVerifier() {
-  return new SignedDataVerifier(
-    loadAppleRootCertificates(),
-    true, // enableOnlineChecks: 인증서 폐기 여부까지 온라인으로 확인
-    appStoreEnvironment(),
-    APP_STORE_BUNDLE_ID
-  );
-}
-
-/** Secret Manager에 보관한 In-App Purchase 키(Issuer ID/Key ID/.p8)로 클라이언트 생성. */
-function createAppStoreServerAPIClient() {
-  const issuerId = process.env.APP_STORE_ISSUER_ID;
-  const keyId = process.env.APP_STORE_KEY_ID;
-  const signingKey = process.env.APP_STORE_PRIVATE_KEY;
-  if (!issuerId || !keyId || !signingKey) {
-    throw new Error(
-      "APP_STORE_ISSUER_ID / APP_STORE_KEY_ID / APP_STORE_PRIVATE_KEY가 " +
-        "설정되지 않았습니다. Secret Manager에 값을 넣었는지 확인하세요."
-    );
-  }
-  return new AppStoreServerAPIClient(
-    // Secret Manager에 .p8 내용을 한 줄로 넣었을 경우를 대비해 \n을 복원.
-    signingKey.replace(/\\n/g, "\n"),
-    keyId,
-    issuerId,
-    APP_STORE_BUNDLE_ID,
-    appStoreEnvironment()
-  );
-}
+// 검증기·클라이언트 생성과 운영/Sandbox 가리기는 app-store.js에 있다.
 
 /**
  * 검증된 트랜잭션(JWSTransactionDecodedPayload)으로 subscriptions/{uid}를 갱신한다.
@@ -1951,15 +1886,9 @@ exports.verifyPurchase = functions
     }
 
     try {
-      const apiClient = createAppStoreServerAPIClient();
-      const verifier = createSignedDataVerifier();
-
-      const { signedTransactionInfo } = await apiClient.getTransactionInfo(
-        transactionId
-      );
-      const payload = await verifier.verifyAndDecodeTransaction(
-        signedTransactionInfo
-      );
+      // 운영에서 먼저 찾고 없으면 Sandbox에서 찾는다. 심사자·TestFlight 결제는
+      // 운영 앱에서도 Sandbox 거래다. 검증도 거래를 찾은 그 환경으로 한다.
+      const payload = await findVerifiedTransaction(transactionId);
 
       if (!payload.appAccountToken) {
         throw new functions.https.HttpsError(
@@ -1993,7 +1922,7 @@ exports.verifyPurchase = functions
       };
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
-      console.error("구매 검증 실패:", error?.message ?? error);
+      console.error("구매 검증 실패:", describeAppStoreError(error));
       throw new functions.https.HttpsError(
         "internal",
         "구매 검증 중 문제가 발생했습니다."
@@ -2020,17 +1949,14 @@ exports.appStoreServerNotifications = functions
     }
 
     try {
-      const verifier = createSignedDataVerifier();
-      const notification = await verifier.verifyAndDecodeNotification(
+      // 운영 검증기로 먼저 보고, 다른 환경의 알림이면 Sandbox 검증기로 다시
+      // 본다. 같은 URL로 두 환경의 알림을 모두 받는다.
+      const { notification, transaction } = await verifyNotification(
         signedPayload
       );
 
-      const signedTransactionInfo = notification.data?.signedTransactionInfo;
-      if (signedTransactionInfo) {
-        const payload = await verifier.verifyAndDecodeTransaction(
-          signedTransactionInfo
-        );
-        await upsertSubscriptionFromTransaction(payload);
+      if (transaction) {
+        await upsertSubscriptionFromTransaction(transaction);
       } else {
         console.log("트랜잭션 정보 없는 알림 수신", {
           type: notification.notificationType,
@@ -2042,7 +1968,7 @@ exports.appStoreServerNotifications = functions
     } catch (error) {
       // 검증 실패(위조 등)든 우리 쪽 일시 장애든 5xx로 응답해 애플이 재시도하게
       // 둔다 — 200을 잘못 돌려주면 애플이 재전송을 멈춰 상태가 영영 안 바뀐다.
-      console.error("App Store 알림 처리 실패:", error?.message ?? error);
+      console.error("App Store 알림 처리 실패:", describeAppStoreError(error));
       res.status(500).send("Internal Error");
     }
   });

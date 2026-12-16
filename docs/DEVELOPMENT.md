@@ -73,7 +73,8 @@ cp functions/.env.example functions/.env
 |---|---|
 | `FOOD_API_KEY` | 공공데이터포털 식품영양성분DB 인증키 (Encoding 키). 함수 실행에는 쓰지 않고, 음식 데이터를 다시 내려받을 때만 필요 |
 | `GEMINI_API_KEY` | Google AI Studio API 키 |
-| `APP_STORE_ENVIRONMENT` | `sandbox`(기본) 또는 `production` |
+
+App Store 구독 검증 환경은 따로 정하지 않습니다. 함수가 거래를 운영에서 먼저 찾고, 없으면 Sandbox에서 찾습니다. 그래서 심사자·TestFlight 결제와 실제 결제를 모두 받습니다. 운영 검증에는 `functions/app-store.js`의 `APP_STORE_APP_APPLE_ID`(App Store Connect의 앱 Apple ID)가 필요합니다.
 
 ### 3. Secret Manager
 
