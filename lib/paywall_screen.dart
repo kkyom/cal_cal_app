@@ -24,6 +24,10 @@ bool paywallAvailable() =>
 @visibleForTesting
 bool? debugPaywallAvailableOverride;
 
+/// App Store 구독 관리 화면(해지·기간 바꾸기). 설정의 구독 줄이 구독 중일 때 연다.
+const String kManageSubscriptionsUrl =
+    'https://apps.apple.com/account/subscriptions';
+
 /// 페이월을 연다. 구독(또는 구매 복원)을 마치고 닫히면 true.
 Future<bool> openPaywall(BuildContext context) async {
   final subscribed = await Navigator.of(
@@ -964,6 +968,14 @@ class _LegalLinks extends StatelessWidget {
         TextButton(
           onPressed: () => openLegalDocument(context, LegalDocument.terms),
           child: Text('이용약관', style: style),
+        ),
+        ExcludeSemantics(
+          child: Text(
+            '·',
+            style: AppTextStyles.caption.copyWith(
+              color: AppColors.textTertiary,
+            ),
+          ),
         ),
         TextButton(
           onPressed: () => openLegalDocument(context, LegalDocument.privacy),
