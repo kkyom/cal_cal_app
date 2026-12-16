@@ -46,7 +46,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 오류 문구 | `AppColors.textDanger` |
 | 여러 줄 문단 줄 높이 | `height: AppLineHeight.relaxed`(본문·안내문) / `normal`(보조 설명) / `tight`(두 줄 큰 제목). 한 줄 라벨은 지정하지 않는다 |
 | 화면 하단 주요 버튼 | `FilledButton(style: AppButtonStyles.primaryCta, ...)` |
-| 밤색 주 버튼(핵심 동작) | `FilledButton(style: AppButtonStyles.primaryCtaNight, ...)` (`primaryCta`에서 면만 `flameNight`. 앱의 핵심 동작에만 쓴다(2026-12-16 사용자 결정). **기록으로 이어지는 버튼**: 음식 상세 "기록에 추가하기", 음식 분석 "○○에 기록하기 · n kcal"·"기록에 추가하기 · n kcal", 검색 "기록 완료", 직접 기록 시트 "기록에 추가하기". 그 밖에 웰컴 "로그인하기", 마이 식단 게스트 잠금 "로그인하기", 횟수 소진 시트 "구독하기", 온보딩 마지막 "완료"(저장 중은 `primaryCtaNightBusy`). 단계 버튼(성분표 "다음")과 고치기("양 바꾸기")는 `primaryCta`. 같은 직접 기록 시트라도 마이 식단 '직접 입력'의 "마이 식단에 저장"은 기록이 아니라 `primaryCta`. 기록 화면으로 들어가는 입구(검색의 "사진으로 기록"·"직접 기록" 알약, 홈 기록 버튼)는 각자 모양 그대로) |
+| 밤색 주 버튼(핵심 동작) | `FilledButton(style: AppButtonStyles.primaryCtaNight, ...)` (`primaryCta`에서 면만 `flameNight`. 앱의 핵심 동작에만 쓴다(2026-12-16 사용자 결정). **기록으로 이어지는 버튼**: 음식 상세 "기록에 추가하기", 음식 분석 "○○에 기록하기 · n kcal"·"기록에 추가하기 · n kcal", 검색 "기록 완료", 직접 기록 시트 "기록에 추가하기". 그 밖에 웰컴 "로그인하기", 설정 게스트 카드 "로그인하고 기록 백업하기", 마이 식단 게스트 잠금 "로그인하기", 횟수 소진 시트 "구독하기", 온보딩 마지막 "완료"(저장 중은 `primaryCtaNightBusy`). 단계 버튼(성분표 "다음")과 고치기("양 바꾸기")는 `primaryCta`. 같은 직접 기록 시트라도 마이 식단 '직접 입력'의 "마이 식단에 저장"은 기록이 아니라 `primaryCta`. 기록 화면으로 들어가는 입구(검색의 "사진으로 기록"·"직접 기록" 알약, 홈 기록 버튼)는 각자 모양 그대로) |
 | 서비스 이용 동의 창 "동의하고 계속하기" | `showConfirmDialog(..., night: true)` (`AppDialogActionVariant.primaryNight`: 대화창 주 동작에서 면만 `flameNight`. 웰컴 "로그인하기"와 색을 맞춘다. 이 창에만 쓴다) |
 | 그 밖의 채운 버튼 | `FilledButton`(스타일 지정 없음) |
 | 보조 버튼 | `OutlinedButton` 또는 `TextButton`(스타일 지정 없음) |
@@ -72,7 +72,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 테두리 / 옅은 구분선 | `AppColors.borderDefault` / `AppColors.borderSubtle` |
 | 면과 면을 가르는 1px 선(하단 메뉴바 테두리, 홈 날짜 줄 밑선) | `AppColors.divider` (Figma `v2/divider`) |
 | 하단 메뉴바 위 기록 버튼 면 / + 아이콘 | `AppColors.recordButton` / `AppColors.onRecordButton` (그 버튼에만. `AppTabBar`가 그린다) |
-| 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만. 밝은 화면에서는 `primaryCtaNight` 버튼 면(핵심 동작: 기록으로 이어지는 버튼·웰컴 "로그인하기"·마이 식단 게스트 잠금 "로그인하기"·횟수 소진 시트 "구독하기", 2절 표)과 서비스 이용 동의 창 동작 버튼(`primaryNight`)에만. 기록 공유 이미지(`RecordShareImage`, 7절)의 기본 바탕과 공유 꾸미기 불꽃이 칸의 모은 원(도감 뱃지와 같은 문법)도 이 색이다) |
+| 대시보드 밤색 카드 면 | `AppColors.flameNight` (**어두운 면 전용** 묶음의 바탕. 이 위에는 아래 어두운 면 전용 토큰만. 밝은 화면에서는 `primaryCtaNight` 버튼 면(핵심 동작: 기록으로 이어지는 버튼·웰컴 "로그인하기"·설정 게스트 카드 "로그인하고 기록 백업하기"·마이 식단 게스트 잠금 "로그인하기"·횟수 소진 시트 "구독하기", 2절 표)과 서비스 이용 동의 창 동작 버튼(`primaryNight`)에만. 기록 공유 이미지(`RecordShareImage`, 7절)의 기본 바탕과 공유 꾸미기 불꽃이 칸의 모은 원(도감 뱃지와 같은 문법)도 이 색이다) |
 | 어두운 면 위 글자 / 흐린 수치 글자 | `AppColors.textOnDark` / `AppColors.textMacroLabel` |
 | 어두운 면 위 한 단계 밝은 면(말풍선·카드 안 버튼) | `AppColors.navyRaised` (어두운 면 전용, `navy/500`. 흰 글자 대비 4.83:1) |
 | 어두운 면 위 매크로 막대 바탕 | `AppColors.macroTrack` (어두운 면 전용, `navy/700`. 글자를 얹지 않는다) |
@@ -166,7 +166,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `brandPrimary`, `brandPrimaryTint` | 주요 버튼, 강조, 대시보드 카드. 강조색은 이것 하나(예외: 아래 기록 버튼의 주황) |
 | `macroCarbOnLight` / `macroProteinOnLight` / `macroFatOnLight` | 흰·회색 면 위 탄수화물 / 단백질 / 지방 그래픽(막대·점). 다른 용도 금지. `macroCarbOnLight`는 글자에 쓰지 않는다(규칙 7). 단백질·지방은 글자에 써도 4.5:1 이상 |
 | `macroCarbOnDark` / `macroProteinOnDark` / `macroFatOnDark` | **어두운 면 전용**. `flameNight` 카드 위 탄단지 막대. 흰 면에 쓰지 않는다 |
-| `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`). 예외는 웰컴 "로그인하기" 면(`primaryCtaNight`)과 거기서 이어지는 서비스 이용 동의 창의 동작 버튼(`AppDialogActionVariant.primaryNight`): 첫 화면에서 홈 카드 색을 미리 보여 준다. 횟수 소진 시트 "구독하기", 마이 식단 게스트 잠금 "로그인하기", 기록으로 이어지는 버튼, 온보딩 마지막 "완료"(2절 표)도 같은 `primaryCtaNight` 면이다(앱의 핵심 동작을 밤색으로 표시한다). 기록 공유 이미지의 기본(밤) 바탕은 통째로 어두운 면이라 바탕 `flameNight`·말풍선 `navyRaised`를 그대로 쓴다. 공유 시트의 불꽃이 칸(구독자 꾸미기)은 모은 불꽃이를 도감 뱃지(`FlameBadgeTile`)처럼 `flameNight` 원에 그린다 |
+| `flameNight`, `navyRaised`, `macroTrack`, `textMacroLabel`, `dividerOnDark` | **어두운 면 전용**. 대시보드 카드 바탕 / 그 위 밝은 면(말풍선·알약) / 막대 바탕 / 흐린 수치 글자 / 구분선. 밝은 화면의 남색 강조에 빌려 쓰지 않는다(그건 `brandPrimary`). 예외는 웰컴 "로그인하기" 면(`primaryCtaNight`)과 거기서 이어지는 서비스 이용 동의 창의 동작 버튼(`AppDialogActionVariant.primaryNight`): 첫 화면에서 홈 카드 색을 미리 보여 준다. 설정 게스트 카드 "로그인하고 기록 백업하기", 횟수 소진 시트 "구독하기", 마이 식단 게스트 잠금 "로그인하기", 기록으로 이어지는 버튼, 온보딩 마지막 "완료"(2절 표)도 같은 `primaryCtaNight` 면이다(앱의 핵심 동작을 밤색으로 표시한다). 기록 공유 이미지의 기본(밤) 바탕은 통째로 어두운 면이라 바탕 `flameNight`·말풍선 `navyRaised`를 그대로 쓴다. 공유 시트의 불꽃이 칸(구독자 꾸미기)은 모은 불꽃이를 도감 뱃지(`FlameBadgeTile`)처럼 `flameNight` 원에 그린다 |
 | `shareWinterGreen`·`shareWinterBurgundy`·`sharePink`·`shareMint`·`shareSky`, `shareWinterGreenBubble`·`shareWinterBurgundyBubble`, `shareWinterGreenName`·`shareWinterBurgundyName`, `shareInkOnLight` | 기록 공유 이미지 꾸미기(구독 전용)의 바탕 / 짙은 겨울 바탕 위 말풍선(바탕에 흰색 25%, 흰 글자) / 그 위 앱 이름(흰색 72%) / 밝은 바탕(분홍·민트·하늘) 위 말풍선 글자·앱 이름(밝은 바탕 말풍선은 흰 면 `bgSurface`). 공유 이미지와 그 미리보기 시트의 바탕색 칸에서만 쓴다. 다른 화면의 강조·면에 빌려 쓰지 않는다. 묶음은 `RecordSharePalette`(`lib/record_share_style.dart`)가 갖고 있다 |
 | `shareFlameLockedTile` | 꾸미기 불꽃이 칸에서 아직 못 모은 불꽃이의 원 바탕만. `bgBubbleLight`와 값이 같지만 뜻이 달라 따로 둔다 |
 | `shareWinterWire`·`shareWinterLeaf`·`shareWinterLeafLight`·`shareWinterBulb`, `shareWinterBerryOnGreen`·`shareWinterBerryLightOnGreen`·`shareWinterBerryOnBurgundy`·`shareWinterBerryLightOnBurgundy`, `shareWinterHillOnGreen`·`shareWinterHillOnBurgundy`, `shareSnow`·`shareSnowFaint` | 공유 이미지 겨울 꾸밈(구독 전용, Remote Config로 켬)의 그림 색만: 가랜드 줄·전구 줄 전선과 소켓 / 잎 두 색 / 전구 / 바탕마다 다른 열매 두 색 / 바닥 눈 뒤 언덕 / 눈·앞 언덕·고르기 칸 땡땡이(흰색, 옅은 눈송이 70%). 묶음은 `RecordShareWinterColors`(`RecordSharePalette.winter`)와 `lib/record_share_winter.dart`가 갖는다. 다른 화면에 빌려 쓰지 않는다 |
@@ -327,7 +327,7 @@ flutter test
 - [ ] 그림자·그라데이션·블러·`ElevatedButton`이 없다(0절 5)
 - [ ] 움직임은 `AppMotion` 토큰만 쓰고, 끝나지 않는 애니메이션(분석 중 흔들기 예외)·`Timer` 지연이 없고, 동작 줄이기에서 바로 최종 값이다(11절 "움직임")
 - [ ] 색을 5절의 의미대로 썼고 탄단지는 바탕에 맞는 `macro*OnLight`/`macro*OnDark`다. `macroCarbOnLight`를 글자색으로 쓰지 않았다
-- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다(예외: 핵심 동작 `primaryCtaNight`(기록으로 이어지는 버튼·웰컴 "로그인하기"·"구독하기" 시트·온보딩 "완료")·동의 창 `primaryNight`·기록 공유 이미지·공유 꾸미기 불꽃이 칸 원)
+- [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다(예외: 핵심 동작 `primaryCtaNight`(기록으로 이어지는 버튼·웰컴 "로그인하기"·설정 게스트 카드 로그인·"구독하기" 시트·온보딩 "완료")·동의 창 `primaryNight`·기록 공유 이미지·공유 꾸미기 불꽃이 칸 원)
 - [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
 - [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`다(7·8절)
 - [ ] 아직 못 누름은 `onPressed: null`만(색 지정 없음), 처리 중은 `primaryCtaBusy`만(글자 그대로, 스피너 없음)이다. 채운 버튼은 한 화면에 하나, 입력칸은 한 줄에 하나다(11절)
