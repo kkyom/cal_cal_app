@@ -22,5 +22,6 @@ export 'paywall_art.dart';
 export 'record_menu.dart';
 export 'settings_group.dart';
 export 'social_login_button.dart';
+export 'text_scale_cap.dart';
 export 'top_edge_overlay.dart';
 export 'weekday_picker.dart';

@@ -67,7 +67,9 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      builder: (context, child) => KeyboardDismissWrapper(child: child),
+      // 글자 배율은 1.25배까지만 따른다(TextScaleCap).
+      builder: (context, child) =>
+          TextScaleCap(child: KeyboardDismissWrapper(child: child)),
       locale: const Locale('ko'),
       supportedLocales: const [Locale('ko')],
       localizationsDelegates: const [
