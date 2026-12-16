@@ -52,7 +52,10 @@ void main() {
     await tester.pumpWidget(const Center(child: FlameCameraIcon()));
     expect(
       tester.getSize(find.byType(FlameCameraIcon)),
-      const Size(AppSizes.photoBannerCamera, 18),
+      Size(
+        AppSizes.photoBannerCamera,
+        AppSizes.photoBannerCamera / FlameCameraIcon.aspectRatio,
+      ),
     );
   });
 

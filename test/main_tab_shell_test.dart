@@ -1202,7 +1202,10 @@ void main() {
       expect(camera, findsOneWidget);
       expect(
         tester.getSize(camera),
-        const Size(AppSizes.photoBannerCamera, 18),
+        Size(
+          AppSizes.photoBannerCamera,
+          AppSizes.photoBannerCamera / FlameCameraIcon.aspectRatio,
+        ),
       );
       final tile = tester.widget<Container>(
         find.ancestor(of: camera, matching: find.byType(Container)).first,
