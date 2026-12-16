@@ -473,11 +473,16 @@ class _MyDietCard extends StatelessWidget {
     required this.item,
     required this.onTap,
     required this.onMenu,
+    this.starred = false,
   });
 
   final MyDietItem item;
   final VoidCallback? onTap;
   final ValueChanged<Rect>? onMenu;
+
+  /// 메뉴('⋯')가 없는 카드의 오른쪽 끝에 채운 별을 둔다. 게스트 예시 카드가
+  /// "마이 식단에 저장한 음식"처럼 보이게 한다.
+  final bool starred;
 
   void _openMenu(BuildContext context, {bool haptic = false}) {
     final onMenu = this.onMenu;
@@ -491,6 +496,7 @@ class _MyDietCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final food = item.food;
     final hasMenu = onMenu != null;
+    final hasStar = starred && !hasMenu;
     final secondary = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
     );
@@ -519,7 +525,11 @@ class _MyDietCard extends StatelessWidget {
                     padding: EdgeInsets.fromLTRB(
                       AppSpacing.md,
                       AppSpacing.sm,
-                      hasMenu ? AppSpacing.xxs : AppSpacing.md,
+                      hasMenu
+                          ? AppSpacing.xxs
+                          : hasStar
+                              ? AppSpacing.xs
+                              : AppSpacing.md,
                       AppSpacing.sm,
                     ),
                     child: Column(
@@ -569,6 +579,17 @@ class _MyDietCard extends StatelessWidget {
                 iconSize: AppSizes.iconMd,
                 color: AppColors.textSecondary,
                 tooltip: '수정·삭제',
+              ),
+            ),
+          if (hasStar)
+            const Padding(
+              padding: EdgeInsets.only(right: AppSpacing.md),
+              // 채운 별이 있어야 해서 Lucide(선만 있음) 대신 Material 별을 쓴다
+              // (검색 화면의 '저장됨' 별과 같다).
+              child: Icon(
+                Icons.star_rounded,
+                size: AppSizes.iconMd,
+                color: AppColors.accentStar,
               ),
             ),
         ],
@@ -635,6 +656,33 @@ final List<MyDietItem> _guestExamples = [
 /// 게스트 화면(Figma 28절 J-1·J-4): '예시' 꼬리표와 예시 카드 3장, 문구 두 줄,
 /// 채운 '로그인하기'. 예시는 누를 수 없고 읽기 도구도 건너뛴다(아래 문구가
 /// 무엇을 하는 곳인지 말한다).
+/// 게스트 예시 카드 밑 세로 '⋮'. Lucide `ellipsisVertical`은 점이 작고 사이가
+/// 좁아, 점 크기와 간격을 정해 직접 그린다.
+class _MoreDots extends StatelessWidget {
+  const _MoreDots();
+
+  @override
+  Widget build(BuildContext context) {
+    const dot = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.textMuted,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox.square(dimension: AppSizes.moreDot),
+    );
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        dot,
+        SizedBox(height: AppSizes.moreDotGap),
+        dot,
+        SizedBox(height: AppSizes.moreDotGap),
+        dot,
+      ],
+    );
+  }
+}
+
 class _MyDietGuestLock extends StatelessWidget {
   const _MyDietGuestLock({required this.onLogin});
 
@@ -662,18 +710,17 @@ class _MyDietGuestLock extends StatelessWidget {
                 ),
                 for (final item in _guestExamples) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  _MyDietCard(item: item, onTap: null, onMenu: null),
+                  _MyDietCard(
+                    item: item,
+                    onTap: null,
+                    onMenu: null,
+                    starred: true,
+                  ),
                 ],
                 // 카드가 아래로 더 이어진다는 표시. 실제 목록이 아니라 예시라는
                 // 것을 더 분명히 한다.
                 const SizedBox(height: AppSpacing.xs),
-                const Center(
-                  child: Icon(
-                    LucideIcons.ellipsisVertical,
-                    size: AppSizes.iconMd,
-                    color: AppColors.textMuted,
-                  ),
-                ),
+                const Center(child: _MoreDots()),
               ],
             ),
           ),
@@ -700,7 +747,7 @@ class _MyDietGuestLock extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         FilledButton(
-          style: AppButtonStyles.primaryCta,
+          style: AppButtonStyles.primaryCtaNight,
           onPressed: onLogin,
           child: const Text('로그인하기'),
         ),

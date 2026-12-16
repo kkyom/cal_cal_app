@@ -622,25 +622,55 @@ void main() {
         expect(find.text(name), findsOneWidget);
       }
       expect(find.text('1팩(210g) · 245 kcal'), findsOneWidget);
-      // 셋째 카드 밑 가운데에 세로 '⋮'를 두어 목록이 이어진다는 것을 보인다.
-      final more = find.byIcon(LucideIcons.ellipsisVertical);
-      expect(more, findsOneWidget);
+      // 예시 카드 오른쪽 끝마다 채운 별(저장한 음식처럼 보이게).
+      final stars = find.byIcon(Icons.star_rounded);
+      expect(stars, findsNWidgets(3));
+      expect(tester.widget<Icon>(stars.first).color, AppColors.accentStar);
+      final firstCard = find.ancestor(
+        of: find.text('닭가슴살 샐러드'),
+        matching: find.byType(Material),
+      );
       expect(
-        tester.getTopLeft(more).dy,
+        tester.getTopRight(firstCard.first).dx -
+            tester.getTopRight(stars.first).dx,
+        AppSpacing.md,
+      );
+      // 셋째 카드 밑 가운데에 세로 '⋮'(점 셋)를 두어 목록이 이어진다는 것을
+      // 보인다.
+      final dots = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+            (w.decoration as BoxDecoration).color == AppColors.textMuted,
+      );
+      expect(dots, findsNWidgets(3));
+      expect(tester.getSize(dots.first), const Size.square(AppSizes.moreDot));
+      expect(
+        tester.getTopLeft(dots.at(1)).dy - tester.getBottomLeft(dots.first).dy,
+        AppSizes.moreDotGap,
+      );
+      expect(
+        tester.getTopLeft(dots.first).dy,
         greaterThan(tester.getCenter(find.text('삶은 계란')).dy),
       );
       expect(
-        tester.getTopLeft(more).dy,
+        tester.getBottomLeft(dots.last).dy,
         lessThan(tester.getTopLeft(find.text(keepAll(headline))).dy),
       );
       expect(
-        tester.getCenter(more).dx,
+        tester.getCenter(dots.first).dx,
         closeTo(tester.getCenter(login).dx, 0.5),
       );
       expect(find.text(keepAll(headline)), findsOneWidget);
       expect(find.text(keepAll(message)), findsOneWidget);
       expect(login, findsOneWidget);
       expect(tester.getSize(login).height, AppSizes.primaryButtonHeight);
+      // 웰컴 '로그인하기'와 같은 밤색(핵심 동작).
+      expect(
+        tester.widget<FilledButton>(login).style,
+        same(AppButtonStyles.primaryCtaNight),
+      );
 
       // 예시 카드는 눌리지 않는다(상세로 가지 않는다).
       await tester.tap(find.text('그릭요거트'), warnIfMissed: false);
