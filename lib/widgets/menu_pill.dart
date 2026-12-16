@@ -18,6 +18,8 @@ class MenuPill extends StatelessWidget {
     required this.onTap,
     this.tone = MenuPillTone.normal,
     this.floating = false,
+    this.iconColor = AppColors.brandPrimary,
+    this.iconFace = AppColors.brandPrimaryTint,
   });
 
   final IconData icon;
@@ -25,6 +27,10 @@ class MenuPill extends StatelessWidget {
   final VoidCallback onTap;
   final MenuPillTone tone;
   final bool floating;
+
+  /// 원 아이콘의 아이콘색과 면색. [MenuPillTone.danger] 이면 쓰지 않는다.
+  final Color iconColor;
+  final Color iconFace;
 
   @override
   Widget build(BuildContext context) {
@@ -63,17 +69,13 @@ class MenuPill extends StatelessWidget {
                         height: AppSizes.recordMenuIcon,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: danger
-                              ? AppColors.bgNeutralButton
-                              : AppColors.brandPrimaryTint,
+                          color: danger ? AppColors.bgNeutralButton : iconFace,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           icon,
                           size: AppSizes.iconMd,
-                          color: danger
-                              ? AppColors.textDanger
-                              : AppColors.brandPrimary,
+                          color: danger ? AppColors.textDanger : iconColor,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),

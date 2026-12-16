@@ -333,9 +333,12 @@ class MainTabShellState extends State<MainTabShell> {
           label: '검색',
           onTap: () => _pickRecord((home) => home.openSearchRecord()),
         ),
+        // 앨범은 음식 사진으로 간다(성분표 사진은 검색 화면의 '사진으로 기록'에서).
         RecordMenuItem(
           icon: LucideIcons.image,
           label: '앨범에서 선택',
+          iconColor: AppColors.recordMenuAlbum,
+          iconFace: AppColors.recordMenuAlbumFace,
           onTap: () => _pickRecord(
             (home) => home.openPhotoRecord(
               source: ImageSource.gallery,
@@ -343,10 +346,21 @@ class MainTabShellState extends State<MainTabShell> {
             ),
           ),
         ),
+        RecordMenuItem(
+          icon: LucideIcons.scanText,
+          label: '영양성분표 촬영',
+          iconColor: AppColors.recordMenuLabel,
+          iconFace: AppColors.recordMenuLabelFace,
+          onTap: () => _pickRecord(
+            (home) => home.openLabelRecord(quota: _recordQuota),
+          ),
+        ),
         // 가장 자주 쓰는 것을 버튼 바로 위(엄지에 가까운 자리)에 둔다.
         RecordMenuItem(
           icon: LucideIcons.camera,
-          label: '사진 촬영',
+          label: '음식 촬영',
+          iconColor: AppColors.recordMenuFood,
+          iconFace: AppColors.recordMenuFoodFace,
           onTap: () => _pickRecord(
             (home) => home.openPhotoRecord(
               source: ImageSource.camera,

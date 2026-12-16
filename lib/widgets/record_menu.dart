@@ -9,11 +9,17 @@ class RecordMenuItem {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.iconColor = AppColors.brandPrimary,
+    this.iconFace = AppColors.brandPrimaryTint,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// 원 아이콘의 아이콘색·면색. 선택지마다 다르다(`AppColors.recordMenu*`).
+  final Color iconColor;
+  final Color iconFace;
 }
 
 /// 기록 버튼(+)을 누르면 버튼 위로 펼쳐지는 선택지.
@@ -154,6 +160,8 @@ class _RecordMenuState extends State<RecordMenu>
                                   icon: widget.items[i].icon,
                                   label: widget.items[i].label,
                                   onTap: widget.items[i].onTap,
+                                  iconColor: widget.items[i].iconColor,
+                                  iconFace: widget.items[i].iconFace,
                                   floating: true,
                                 ),
                               ),

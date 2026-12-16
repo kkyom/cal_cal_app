@@ -164,6 +164,23 @@ abstract final class AppColors {
   static const Color recordButton = flameBody;
   static const Color onRecordButton = flameInk;
 
+  // 기록 메뉴(`RecordMenu`) 선택지의 40 원 아이콘. 선택지마다 색을 달리해 한눈에
+  // 고르게 한다(사용자 결정, 2026-12-15). 검색은 `brandPrimaryTint` 면 +
+  // `brandPrimary` 아이콘 그대로다. 면은 불투명한 옅은 색이고 아이콘은 그 면 위에서
+  // 4.2:1 이상이다. 기록 메뉴에만 쓴다. Figma 변수 없음.
+
+  /// 앨범에서 선택: 파랑.
+  static const Color recordMenuAlbum = Color(0xFF2F6FB0);
+  static const Color recordMenuAlbumFace = Color(0xFFE5EFF9);
+
+  /// 영양성분표 촬영: 초록.
+  static const Color recordMenuLabel = Color(0xFF1E7F63);
+  static const Color recordMenuLabelFace = Color(0xFFE2F3EC);
+
+  /// 음식 촬영: 주황(기록 버튼 바로 위라 버튼 색과 이어진다).
+  static const Color recordMenuFood = Color(0xFFC2410C);
+  static const Color recordMenuFoodFace = Color(0xFFFFEDD5);
+
   /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
   static const Color flameProp = Color(0xFFFFFFFF);
 
