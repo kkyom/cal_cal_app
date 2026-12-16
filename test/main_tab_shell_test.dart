@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:cal_cal_app/calorie_dashboard.dart';
 import 'package:cal_cal_app/flame_dashboard.dart';
 import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/home_widget_service.dart';
@@ -1217,6 +1218,34 @@ void main() {
           fetchScanQuota: fetchScanQuota,
         );
 
+    /// 사진 인식 화면(성분표·음식 분석) 대신 끼우는 가짜 화면. 열린 화면의
+    /// 종류·출처를 모으고, '가짜 결과'를 누르면 [result]를 돌려주며 닫힌다.
+    List<(PhotoRecordKind, ImageSource)> fakeScanScreens({Object? result}) {
+      final opened = <(PhotoRecordKind, ImageSource)>[];
+      CalorieDashboardPage.debugScanScreen = (kind, source) {
+        opened.add((kind, source));
+        return Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context, result),
+                child: const Text('가짜 결과'),
+              ),
+            ),
+          ),
+        );
+      };
+      addTearDown(() => CalorieDashboardPage.debugScanScreen = null);
+      return opened;
+    }
+
+    Future<void> tapMenu(WidgetTester tester, String label) async {
+      await tester.tap(_recordButton());
+      await tester.pumpAndSettle();
+      await tester.tap(_menuItem(label));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('불꽃이 안내가 실제 주간 줄과 목표 버튼을 짚는다', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(_app(realShell(guide: true)));
@@ -1356,17 +1385,56 @@ void main() {
       _useNarrowView(tester);
       const exhausted =
           NutritionScanQuotaStatus(isSubscribed: false, remaining: 0);
+      final opened = fakeScanScreens();
       await tester.pumpWidget(
         _app(realShell(fetchScanQuota: () async => exhausted)),
       );
       await tester.pump();
 
-      await tester.tap(_recordButton());
-      await tester.pumpAndSettle();
-      await tester.tap(_menuItem('영양성분표 촬영'));
-      await tester.pumpAndSettle();
+      await tapMenu(tester, '영양성분표 촬영');
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
       expect(find.byType(ScanQuotaExhaustedNotice), findsOneWidget);
-      expect(find.byType(ScanSourceOption), findsNothing);
+
+      // 안내를 닫아도 카메라(성분표 화면)는 열리지 않는다.
+      await tester.tapAt(const Offset(180, 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(ScanQuotaExhaustedNotice), findsNothing);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('기록 버튼 → 영양성분표 촬영: 카메라로 성분표를 열고, 돌려받은 음식을 고른 식사에 기록한다',
+        (tester) async {
+      _useNarrowView(tester);
+      const food = FoodRecord(name: '단백질바', carb: 20, protein: 15, fat: 7);
+      final opened = fakeScanScreens(result: food);
+      // Firebase 가 없어 남은 횟수 조회는 실패한다. 그래도 하루 무료 횟수로 보고
+      // 이어 간다(실제 한도는 서버가 막는다).
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pump();
+
+      await tapMenu(tester, '영양성분표 촬영');
+      expect(opened, [(PhotoRecordKind.nutritionLabel, ImageSource.camera)]);
+
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text('점심')),
+      );
+      await tester.pump();
+      expect(find.text('점심에 기록했어요'), findsOneWidget);
+    });
+
+    testWidgets('영양성분표 화면에서 기록 없이 나오면 식사를 묻지 않는다', (tester) async {
+      _useNarrowView(tester);
+      fakeScanScreens();
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pump();
+
+      await tapMenu(tester, '영양성분표 촬영');
+      await tester.tap(find.text('가짜 결과'));
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 결과'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('홈 화면 위젯의 사진 버튼은 촬영·앨범을 고르는 시트부터 연다', (tester) async {

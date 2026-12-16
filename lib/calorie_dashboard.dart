@@ -87,6 +87,14 @@ class CalorieDashboardPage extends StatefulWidget {
   /// 불꽃이 안내가 짚을 자리. 셸이 넘기면 주간 줄과 목표 버튼에 키를 단다.
   final HomeGuideTargets? guideTargets;
 
+  /// 테스트가 사진 인식 화면 대신 끼울 화면. null 이거나 null 을 돌려주면 실제
+  /// 화면이다(영양성분표 [NutritionLabelScanScreen] · 음식 분석
+  /// [FoodPhotoAnalysisScreen]). 끼운 화면도 실제 화면처럼 결과를 pop 으로
+  /// 돌려준다(성분표는 [FoodRecord], 음식은 [FoodPhotoLogResult]).
+  @visibleForTesting
+  static Widget? Function(PhotoRecordKind kind, ImageSource source)?
+      debugScanScreen;
+
   @override
   State<CalorieDashboardPage> createState() => _CalorieDashboardPageState();
 }
@@ -571,18 +579,27 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       await showPhotoRecordSheet(
         context,
         quota: status,
+        only: PhotoRecordKind.nutritionLabel,
         // 결제 비활성화: 구독 화면을 열 수 없어 "구독하기"는 두지 않는다.
         onWatchAd: closeSheetForPendingAdCharge,
       );
       return;
     }
+    await _recordLabelScan(ImageSource.camera, date);
+  }
 
-    // 성분표 화면이 상세(먹은 양)까지 거쳐 기록할 음식 하나를 돌려준다.
+  /// 영양성분표 화면을 [source]로 연다. 화면이 상세(먹은 양)까지 거쳐 돌려준
+  /// 음식 하나를 식사 고르기 시트([recordFood])로 [date]에 기록한다.
+  Future<void> _recordLabelScan(ImageSource source, DateTime date) async {
     final record = await Navigator.push<FoodRecord>(
       context,
       MaterialPageRoute(
         builder: (_) =>
-            const NutritionLabelScanScreen(initialSource: ImageSource.camera),
+            CalorieDashboardPage.debugScanScreen?.call(
+              PhotoRecordKind.nutritionLabel,
+              source,
+            ) ??
+            NutritionLabelScanScreen(initialSource: source),
       ),
     );
     if (!mounted || record == null) return;
