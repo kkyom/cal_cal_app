@@ -142,16 +142,25 @@ void main() {
     for (final s in sentences) {
       test(s, () {
         final shown = keepAll(s);
-        // 묶음(줄을 바꿔도 되는 띄어쓰기 사이) 가운데 가장 긴 것의 폭.
+        // 묶음(줄을 바꿔도 되는 띄어쓰기 사이) 가운데 가장 긴 것의 폭. 묶음이
+        // 한 줄에 들어가는 폭만 본다. 예전 표기('띄어쓰기 + U+2060')도 묶음으로
+        // 읽어, 되돌렸을 때 묶음이 들어가는 폭에서 실패하게 한다.
         final longest = shown
+            .replaceAll(' $_j', _n)
             .split(' ')
             .map((run) => run.replaceAll(_j, '').length * 10.0)
             .reduce((a, b) => a > b ? a : b);
         for (var width = longest; width <= 400; width += 0.5) {
           final lines = _layoutLines(shown, width);
-          for (final line in lines.take(lines.length - 1)) {
+          // 묶음 안에서 줄이 바뀌면 앞 줄이 U+00A0·U+2060 으로 끝나거나 다음
+          // 줄이 그 글자로 시작한다(예전 방식은 다음 줄이 U+2060 으로 시작).
+          for (var i = 1; i < lines.length; i++) {
+            final before = lines[i - 1], after = lines[i];
             expect(
-              line.endsWith(_n) || line.endsWith(_j),
+              before.endsWith(_n) ||
+                  before.endsWith(_j) ||
+                  after.startsWith(_n) ||
+                  after.startsWith(_j),
               isFalse,
               reason: '폭 $width: ${lines.map(keepAllPlain).join(' / ')}',
             );
