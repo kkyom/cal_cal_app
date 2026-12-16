@@ -5,12 +5,14 @@
 ///    "입/력해주세요"처럼 갈린다.
 /// 2. 같이 읽혀야 하는 낱말 사이의 띄어쓰기에서도 줄을 바꾸지 않는다
 ///    ([bindsToNextWord]). "알려 / 드려요", "이 / 기기에서", "끌 수 / 있어요"처럼
-///    갈리지 않게 한다. 띄어쓰기 뒤에 U+2060 을 붙이면 그 자리에서 줄이 바뀌지
-///    않는다(UAX #14 LB11). 띄어쓰기 글자는 그대로라 보이는 모양은 같다.
+///    갈리지 않게 한다. 그 띄어쓰기를 줄바꿈 없는 띄어쓰기(U+00A0)로 바꾼다.
+///    Flutter(SkParagraph)는 띄어쓰기를 늘 줄바꿈 자리로 봐서 '띄어쓰기 + U+2060'
+///    으로는 묶이지 않는다. U+00A0 은 띄어쓰기와 폭이 같아 보이는 모양은 같다.
 ///
 /// 묶음 하나가 한 줄보다 길면 엔진이 글자 단위로 끊으므로 묶음은
-/// [maxBoundLength] 글자까지만 만든다. 목록에 없는데 꼭 붙여야 하는 곳은
-/// 문구에 줄바꿈 없는 띄어쓰기(U+00A0)를 쓴다.
+/// [maxBoundLength] 글자까지만 만든다. 문구에 이미 쓴 U+00A0 도 묶음으로 세어
+/// 그 뒤에 이어 붙일지 정한다. 목록에 없는데 꼭 붙여야 하는 곳은 문구에
+/// U+00A0 을 쓴다.
 /// 화면 낭독기에는 원문을 넘긴다(`Text(keepAll(s), semanticsLabel: s)`).
 String keepAll(String text) {
   const joiner = '⁠';
@@ -27,6 +29,11 @@ String keepAll(String text) {
       boundLength += token.characters.length;
       continue;
     }
+    // 문구에 쓴 줄바꿈 없는 띄어쓰기는 그대로 두고, 앞뒤를 한 묶음으로 센다.
+    if (token == nbsp) {
+      out.write(token);
+      continue;
+    }
     final prev = i > 0 ? tokens[i - 1] : null;
     final next = i + 1 < tokens.length ? tokens[i + 1] : null;
     final bind = token == ' ' &&
@@ -35,11 +42,21 @@ String keepAll(String text) {
         next.trim().isNotEmpty &&
         boundLength + next.characters.length <= maxBoundLength &&
         bindsToNextWord(prev, next);
-    out.write(bind ? ' $joiner' : token);
+    out.write(bind ? nbsp : token);
     if (!bind) boundLength = 0;
   }
   return out.toString();
 }
+
+/// 줄바꿈 없는 띄어쓰기(U+00A0). [keepAll] 이 묶은 띄어쓰기는 이 글자가 된다.
+const String nbsp = '\u00A0';
+
+/// [keepAll] 이 넣은 보이지 않는 글자를 빼고 원문 꼴로 돌린다. U+2060 을 빼고
+/// U+00A0 을 띄어쓰기로 바꾼다(테스트에서 화면 글자를 원문과 비교할 때).
+/// 문구에 직접 쓴 U+00A0 도 띄어쓰기가 되므로, 그런 원문은 원문 쪽도 이 함수에
+/// 넣어 비교한다.
+String keepAllPlain(String shown) =>
+    shown.replaceAll('\u2060', '').replaceAll(nbsp, ' ');
 
 /// 한 묶음의 최대 글자 수(띄어쓰기 제외). 360폭 대화창 본문 한 줄이 약 17자라
 /// 글자를 키워도 한 줄에 들어가는 길이로 둔다.

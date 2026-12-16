@@ -227,7 +227,7 @@ String _visible(WidgetTester tester) => tester
     .widget<Text>(find.byKey(const Key('visible'), skipOffstage: false))
     .data!;
 
-/// AppDialog 글자는 keepAll 로 글자 사이에 U+2060 이 들어 있어 그것을 빼고 찾는다.
+/// AppDialog 글자는 keepAll 을 거쳐 있어 원문으로 돌려 찾는다.
 Finder _plain(String text) => find.byWidgetPredicate((w) {
   final String? shown = switch (w) {
     Text(:final data?) => data,
@@ -235,7 +235,7 @@ Finder _plain(String text) => find.byWidgetPredicate((w) {
     RichText(:final text) => text.toPlainText(),
     _ => null,
   };
-  return shown?.replaceAll('\u2060', '') == text;
+  return shown != null && keepAllPlain(shown) == text;
 });
 
 Future<void> _tapTab(WidgetTester tester, String label) async {

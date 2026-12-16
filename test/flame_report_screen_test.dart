@@ -74,7 +74,7 @@ Widget _app(Widget home, double textScale) => MaterialApp(
 /// 화면에 놓인 글자.
 Iterable<String> _texts(WidgetTester tester) => tester
     .widgetList<Text>(find.byType(Text))
-    .map((t) => (t.data ?? t.textSpan!.toPlainText()).replaceAll('⁠', ''));
+    .map((t) => keepAllPlain(t.data ?? t.textSpan!.toPlainText()));
 
 Finder _text(String s) => find.text(keepAll(s));
 
