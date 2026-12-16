@@ -22,6 +22,12 @@ abstract final class AppColors {
   /// `bg/icon-tile` 식사 아이콘 같은 작은 타일 바탕.
   static const Color bgIconTile = Color(0xFFF0F4FA);
 
+  /// 식사 아이콘(`MealIcon`) 그림 안의 주황 면(해·해돋이·쿠키, 달 옆 별).
+  /// 불꽃이 몸 색과 같은 값이지만 뜻이 달라 따로 둔다. 타일 위 대비가 약
+  /// 1.7:1이라 혼자 뜻을 나르지 않고, 남색 선·점과 함께 모양을 만든다.
+  /// 글자·버튼에 쓰지 않는다. Figma 26절 C(375:1729).
+  static const Color mealIconAccent = Color(0xFFFFA93A);
+
   /// 목록 행·보조 카드 바탕. Figma 변수 없음.
   static const Color bgSubtle = Color(0xFFF8F8F8);
 
