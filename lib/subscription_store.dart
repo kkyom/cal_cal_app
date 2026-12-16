@@ -145,8 +145,8 @@ PurchaseVerification verificationFromErrorCode(String code) => switch (code) {
 /// 서버 함수를 배포하기 전, Xcode StoreKit 설정 파일(.storekit)로 시뮬레이터에서
 /// 구매·복원 흐름을 끝까지 시험하려고 둔다. 늘 구독이 살아 있다고 답하고, 구독
 /// 전용 화면이 열리도록 [debugProOverride]를 켠다. 릴리즈 빌드에서는 쓰지 않는다
-/// (`SubscriptionService`가 kDebugMode일 때만 고른다). 계정 토큰도 서버에서 받지
-/// 않도록 [debugFakeAppAccountToken]과 늘 함께 쓴다.
+/// (`SubscriptionService.serverSideFor`가 디버그 빌드일 때만 고른다). 계정 토큰도
+/// 서버에서 받지 않도록 [debugFakeAppAccountToken]과 늘 함께 쓴다.
 class DebugFakePurchaseVerifier implements PurchaseVerifier {
   const DebugFakePurchaseVerifier();
 
