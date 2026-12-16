@@ -110,9 +110,13 @@ class _FakeVerifier implements PurchaseVerifier {
   final results = <String, PurchaseVerification>{};
   final calls = <String>[];
 
+  /// 거래 번호별로 확인을 붙잡아 두는 문. 열 때까지 답하지 않는다.
+  final gates = <String, Completer<void>>{};
+
   @override
   Future<PurchaseVerification> verify(String transactionId) async {
     calls.add(transactionId);
+    await gates[transactionId]?.future;
     return results[transactionId] ?? PurchaseVerification.active;
   }
 }
@@ -126,6 +130,7 @@ void main() {
   SubscriptionService create({
     bool isSupported = true,
     Future<String> Function()? token,
+    Duration purchaseTimeout = const Duration(minutes: 2),
     Duration restoreTimeout = const Duration(seconds: 10),
   }) => SubscriptionService(
     isSupported: isSupported,
@@ -133,6 +138,7 @@ void main() {
     verifier: verifier,
     appAccountToken: token ?? () async => 'token-1',
     awaitProActive: () async => proWaits++,
+    purchaseResultTimeout: purchaseTimeout,
     restoreResultTimeout: restoreTimeout,
   );
 
@@ -346,6 +352,108 @@ void main() {
       expect((await first).status, PurchaseFlowStatus.cancelled);
     });
 
+    test('시간을 넘긴 구매의 늦은 결과가 다음 구매를 끝내지 않는다', () async {
+      replaceService(
+        create(purchaseTimeout: const Duration(milliseconds: 200)),
+      );
+      final gate = Completer<void>();
+      verifier.gates['7'] = gate;
+      verifier.results['7'] = PurchaseVerification.retryLater;
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '7',
+        ),
+      ];
+      final first = await service.buy(SubscriptionPlan.sixMonths);
+      expect(first.failure, SubscriptionFailure.notConfirmed, reason: '시간 초과');
+
+      store.onBuy = (_) => [
+        _purchase(SubscriptionPlan.sixMonths, PurchaseStatus.canceled),
+      ];
+      final second = service.buy(SubscriptionPlan.sixMonths);
+      await pumpEventQueue();
+      gate.complete(); // 첫 구매의 서버 확인이 이제야 끝난다.
+
+      expect(
+        (await second).status,
+        PurchaseFlowStatus.cancelled,
+        reason: '두 번째 구매는 자기 결제 창 결과로 끝난다',
+      );
+    });
+
+    test('확인 못 받은 결제는 다음 구매 때 다시 확인하고, 됐으면 결제 창 없이 성공', () async {
+      verifier.results['7'] = PurchaseVerification.retryLater;
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '7',
+        ),
+      ];
+      expect(
+        (await service.buy(SubscriptionPlan.sixMonths)).failure,
+        SubscriptionFailure.notConfirmed,
+      );
+
+      verifier.results['7'] = PurchaseVerification.active;
+      final result = await service.buy(SubscriptionPlan.sixMonths);
+      expect(result.status, PurchaseFlowStatus.success);
+      expect(store.boughtTokens, hasLength(1), reason: '결제 창을 다시 열지 않는다');
+      expect(store.completed.single.purchaseID, '7');
+    });
+
+    test('남겨 둔 결제를 아직도 확인 못 하면 결제 창 없이 notConfirmed', () async {
+      verifier.results['7'] = PurchaseVerification.retryLater;
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '7',
+        ),
+      ];
+      await service.buy(SubscriptionPlan.sixMonths);
+
+      final again = await service.buy(SubscriptionPlan.sixMonths);
+      expect(again.failure, SubscriptionFailure.notConfirmed);
+      expect(store.boughtTokens, hasLength(1));
+      expect(store.completed, isEmpty);
+    });
+
+    test('남겨 둔 결제가 만료로 확인되면 끝내고 새로 산다', () async {
+      verifier.results['7'] = PurchaseVerification.retryLater;
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '7',
+        ),
+      ];
+      await service.buy(SubscriptionPlan.sixMonths);
+
+      verifier.results['7'] = PurchaseVerification.inactive;
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '8',
+        ),
+      ];
+      final result = await service.buy(SubscriptionPlan.sixMonths);
+      expect(result.status, PurchaseFlowStatus.success);
+      expect(store.boughtTokens, hasLength(2));
+      expect(store.completed.map((p) => p.purchaseID), ['7', '8']);
+    });
+
+    test('끝나지 않은 앞선 결제로 결제 창이 거절되면 notConfirmed', () async {
+      store.buyError = PlatformException(
+        code: 'storekit_duplicate_product_object',
+      );
+      final result = await service.buy(SubscriptionPlan.sixMonths);
+      expect(result.failure, SubscriptionFailure.notConfirmed);
+    });
+
     test('로그아웃하면 기다리던 구매를 실패로 끝낸다', () async {
       final pending = service.buy(SubscriptionPlan.sixMonths);
       await pumpEventQueue();
@@ -433,6 +541,35 @@ void main() {
       final result = await service.restore();
       expect(result.status, PurchaseFlowStatus.success);
       expect(verifier.calls, ['new']);
+    });
+
+    test('확인 못 받은 결제가 이제 확인되면 그것으로 복원이 끝난다', () async {
+      verifier.results['7'] = PurchaseVerification.retryLater;
+      store.onBuy = (_) => [
+        _purchase(SubscriptionPlan.monthly, PurchaseStatus.purchased, id: '7'),
+      ];
+      await service.buy(SubscriptionPlan.monthly);
+
+      verifier.results['7'] = PurchaseVerification.active;
+      final result = await service.restore();
+      expect(result.status, PurchaseFlowStatus.success);
+      expect(store.restoreCalls, 0);
+      expect(store.completed.single.purchaseID, '7');
+    });
+
+    test('스토어를 기다리는 사이 로그아웃해도 처리 안 된 오류가 남지 않는다', () async {
+      final blocking = _BlockingRestoreStore();
+      store = blocking;
+      replaceService(create());
+
+      final pending = service.restore();
+      await pumpEventQueue();
+      service.stop();
+      blocking.release.complete();
+
+      final result = await pending;
+      expect(result.failure, SubscriptionFailure.storeError);
+      expect(service.flow.value.isBusy, isFalse);
     });
 
     test('스토어 복원이 오류를 내면 실패(storeError)', () async {
@@ -541,6 +678,17 @@ void main() {
         plan.productId: 'P${plan.months}M',
     });
   });
+}
+
+/// 복원을 부르면 [release]가 열릴 때까지 돌아오지 않는 스토어.
+class _BlockingRestoreStore extends _FakeStore {
+  final release = Completer<void>();
+
+  @override
+  Future<void> restorePurchases() async {
+    restoreCalls++;
+    await release.future;
+  }
 }
 
 class _ThrowingRestoreStore extends _FakeStore {

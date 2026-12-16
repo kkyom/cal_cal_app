@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import 'firestore_service.dart';
@@ -291,6 +292,12 @@ class SubscriptionService implements SubscriptionPurchases {
   _PendingPurchase? _pendingPurchase;
   Completer<List<PurchaseDetails>>? _pendingRestore;
 
+  /// 서버 확인을 못 받아 끝내지 않고 남겨 둔 결제(거래 번호 → 거래). StoreKit은
+  /// 같은 상품에 끝나지 않은 거래가 있으면 새 결제 창을 열지 않으므로, 구매·복원
+  /// 전에 이것부터 다시 확인해 끝낸다. 로그아웃해도 비우지 않는다(서버가 다른
+  /// 계정의 결제라고 답하면 그때 끝낸다).
+  final Map<String, PurchaseDetails> _unconfirmed = {};
+
   /// 구매 결과 듣기를 시작한다. 로그인(Firestore 준비) 직후 부른다. 결제 창을 닫은
   /// 뒤 오는 결과, 승인된 대기 구매, 갱신, 앞서 끝내지 못한 거래도 서버 확인을
   /// 거친다.
@@ -308,6 +315,7 @@ class SubscriptionService implements SubscriptionPurchases {
     unawaited(_purchaseSub?.cancel());
     _purchaseSub = null;
     _resolvePurchase(
+      _pendingPurchase,
       PurchaseFlowStatus.failed,
       SubscriptionFailure.notConfirmed,
     );
@@ -377,6 +385,24 @@ class SubscriptionService implements SubscriptionPurchases {
     );
     _ensureListening();
 
+    // 이 상품의 앞선 결제를 서버 확인 없이 남겨 두었으면 새 결제 창 대신 그것을
+    // 다시 확인한다. 만료·거절로 끝난 결제였으면 새로 산다.
+    final earlier = (await _retryUnconfirmed())[plan.productId];
+    if (earlier != null &&
+        earlier != PurchaseVerification.inactive &&
+        earlier != PurchaseVerification.rejected) {
+      if (earlier == PurchaseVerification.active) await _awaitProActive();
+      final (status, failure) = _purchaseResultOf(earlier);
+      return _settle(
+        PurchaseFlowState(
+          status,
+          action: PurchaseFlowAction.purchase,
+          plan: plan,
+          failure: failure,
+        ),
+      );
+    }
+
     var product = _details[plan];
     if (product == null) {
       if (!await _isStoreAvailable()) {
@@ -410,15 +436,21 @@ class SubscriptionService implements SubscriptionPurchases {
       );
       if (!started) {
         _resolvePurchase(
+          pending,
           PurchaseFlowStatus.failed,
           SubscriptionFailure.storeError,
         );
       }
     } catch (e) {
       debugPrint('구독: 결제 창을 띄우지 못함: $e');
+      // 앞선 결제가 끝나지 않은 채 남아 있으면 StoreKit이 결제 창을 거절한다. 그
+      // 결제는 다음 실행 때 다시 확인되므로 '확인 못 함'으로 알린다.
       _resolvePurchase(
+        pending,
         PurchaseFlowStatus.failed,
-        SubscriptionFailure.storeError,
+        _isUnfinishedTransactionError(e)
+            ? SubscriptionFailure.notConfirmed
+            : SubscriptionFailure.storeError,
       );
     }
 
@@ -457,7 +489,17 @@ class SubscriptionService implements SubscriptionPurchases {
     _flow.value = restoreState(PurchaseFlowStatus.processing);
     _ensureListening();
 
+    // 앞서 확인 못 한 결제가 이제 확인되면 그것으로 복원이 끝난다.
+    final retried = await _retryUnconfirmed();
+    if (retried.containsValue(PurchaseVerification.active)) {
+      await _awaitProActive();
+      return _settle(restoreState(PurchaseFlowStatus.success));
+    }
+
     final collector = Completer<List<PurchaseDetails>>();
+    // 스토어를 기다리는 사이 로그아웃(stop)으로 오류가 나도 처리되지 않은 오류로
+    // 남지 않게 한다. 오류는 아래 await에서 그대로 받는다.
+    collector.future.ignore();
     _pendingRestore = collector;
     final List<PurchaseDetails> restored;
     try {
@@ -492,7 +534,7 @@ class SubscriptionService implements SubscriptionPurchases {
     var sawRejected = false;
     for (final purchase in ours) {
       final verification = await _verify(purchase);
-      if (verification.isSettled) await _finishIfNeeded(purchase);
+      await _settleTransaction(purchase, verification);
       switch (verification) {
         case PurchaseVerification.active:
           await _awaitProActive();
@@ -575,15 +617,18 @@ class SubscriptionService implements SubscriptionPurchases {
     switch (purchase.status) {
       case PurchaseStatus.pending:
         if (isPendingPlan) {
-          _resolvePurchase(PurchaseFlowStatus.awaitingApproval);
+          _resolvePurchase(pending, PurchaseFlowStatus.awaitingApproval);
         }
       case PurchaseStatus.canceled:
-        if (isPendingPlan) _resolvePurchase(PurchaseFlowStatus.cancelled);
+        if (isPendingPlan) {
+          _resolvePurchase(pending, PurchaseFlowStatus.cancelled);
+        }
         await _finishIfNeeded(purchase);
       case PurchaseStatus.error:
         debugPrint('구독: 스토어 오류: ${purchase.error}');
         if (isPendingPlan) {
           _resolvePurchase(
+            pending,
             PurchaseFlowStatus.failed,
             SubscriptionFailure.storeError,
           );
@@ -593,13 +638,15 @@ class SubscriptionService implements SubscriptionPurchases {
         // 결제 창 밖에서 온 거래(승인된 대기 구매, 갱신, 끝내지 못한 옛 거래)도
         // 서버에 확인받아 구독 문서를 맞춘다.
         final verification = await _verify(purchase);
-        if (verification.isSettled) await _finishIfNeeded(purchase);
+        await _settleTransaction(purchase, verification);
         if (isPendingPlan && purchase.status == PurchaseStatus.purchased) {
           if (verification == PurchaseVerification.active) {
             await _awaitProActive();
           }
           final (status, failure) = _purchaseResultOf(verification);
-          _resolvePurchase(status, failure);
+          // 처음 잡은 그 구매만 끝낸다. 확인이 길어져 시간을 넘긴 사이 시작된 다음
+          // 구매를 이 결과로 끝내지 않는다.
+          _resolvePurchase(pending, status, failure);
         }
     }
   }
@@ -622,14 +669,15 @@ class SubscriptionService implements SubscriptionPurchases {
     ),
   };
 
-  /// 기다리는 구매가 있으면 [status]로 끝낸다.
+  /// 기다리던 구매 [pending]을 [status]로 끝낸다. 이미 끝났으면(시간 초과 포함)
+  /// 아무것도 하지 않는다.
   void _resolvePurchase(
+    _PendingPurchase? pending,
     PurchaseFlowStatus status, [
     SubscriptionFailure? failure,
   ]) {
-    final pending = _pendingPurchase;
     if (pending == null || pending.completer.isCompleted) return;
-    _pendingPurchase = null;
+    if (identical(_pendingPurchase, pending)) _pendingPurchase = null;
     pending.completer.complete(
       PurchaseFlowState(
         status,
@@ -648,6 +696,38 @@ class SubscriptionService implements SubscriptionPurchases {
     }
     return _verifier.verify(transactionId);
   }
+
+  /// 서버가 본 거래는 끝내고, 확인을 못 받은 결제는 다시 확인하려고 남겨 둔다.
+  Future<void> _settleTransaction(
+    PurchaseDetails purchase,
+    PurchaseVerification verification,
+  ) async {
+    final transactionId = purchase.purchaseID;
+    if (verification.isSettled) {
+      if (transactionId != null) _unconfirmed.remove(transactionId);
+      await _finishIfNeeded(purchase);
+    } else if (transactionId != null && purchase.pendingCompletePurchase) {
+      _unconfirmed[transactionId] = purchase;
+    }
+  }
+
+  /// 남겨 둔 결제를 다시 확인한다. 상품별 결과를 돌려준다(같은 상품에 여럿이면
+  /// 살아 있는 쪽).
+  Future<Map<String, PurchaseVerification>> _retryUnconfirmed() async {
+    final results = <String, PurchaseVerification>{};
+    for (final purchase in List.of(_unconfirmed.values)) {
+      final verification = await _verify(purchase);
+      await _settleTransaction(purchase, verification);
+      if (results[purchase.productID] != PurchaseVerification.active) {
+        results[purchase.productID] = verification;
+      }
+    }
+    return results;
+  }
+
+  static bool _isUnfinishedTransactionError(Object error) =>
+      error is PlatformException &&
+      error.code == 'storekit_duplicate_product_object';
 
   Future<void> _finishIfNeeded(PurchaseDetails purchase) async {
     if (!purchase.pendingCompletePurchase) return;
