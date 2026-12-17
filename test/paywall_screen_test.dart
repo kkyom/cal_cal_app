@@ -64,6 +64,16 @@ class _FakePurchases implements SubscriptionPurchases {
   /// 다음 구매·복원 결과.
   PurchaseFlowState nextResult = _purchase(PurchaseFlowStatus.cancelled);
 
+  /// 다음 결제일에 이어질 상품([loadRenewalPlan]).
+  SubscriptionPlan? renewalPlan;
+  int renewalLoads = 0;
+
+  @override
+  Future<SubscriptionPlan?> loadRenewalPlan() async {
+    renewalLoads++;
+    return renewalPlan;
+  }
+
   int loads = 0;
   final List<SubscriptionPlan> buys = [];
   int restores = 0;
@@ -978,6 +988,60 @@ void main() {
         expect(purchases.buys, isEmpty);
       });
     }
+
+    testWidgets('바꾸기를 예약해 뒀으면 그 상품에 "다음 결제일부터"가 붙고, 골라도 다시 걸지 않는다', (
+      tester,
+    ) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      final purchases = _FakePurchases()
+        ..renewalPlan = SubscriptionPlan.sixMonths;
+      await _open(tester, purchases, isSubscribed: () => true);
+
+      // 쓰는 상품은 그대로 1개월이고 골라져 있다.
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(RegExp('^1개월, .*이용 중')),
+        ),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^6개월, .*$kPaywallScheduledPlanTag')),
+        findsOneWidget,
+      );
+      expect(find.text('31% 아껴요'), findsNothing);
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+
+      await _tapPlan(tester, '6개월');
+      expect(find.text(kPaywallScheduledLabel), findsOneWidget);
+      expect(find.text('6개월 구독으로 바꾸기'), findsNothing);
+      expect(_label('다음 결제일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
+      expect(_cta(tester).onPressed, isNull);
+      expect(purchases.buys, isEmpty);
+    });
+
+    testWidgets('예약이 없으면(다음에도 지금 상품) 꼬리표를 붙이지 않는다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      final purchases = _FakePurchases()
+        ..renewalPlan = SubscriptionPlan.monthly;
+      await _open(tester, purchases, isSubscribed: () => true);
+
+      expect(purchases.renewalLoads, 1);
+      expect(find.text(kPaywallScheduledPlanTag), findsNothing);
+      expect(find.text('31% 아껴요'), findsOneWidget);
+    });
+
+    testWidgets('구독 중이 아니면 다음 갱신 상품을 묻지 않는다', (tester) async {
+      final purchases = _FakePurchases()
+        ..renewalPlan = SubscriptionPlan.sixMonths;
+      await _open(tester, purchases);
+
+      expect(purchases.renewalLoads, 0);
+      expect(find.text(kPaywallScheduledPlanTag), findsNothing);
+    });
 
     testWidgets('게스트는 바꾸기도 결제하지 않고 로그인부터 한다', (tester) async {
       FirestoreService.debugReset(

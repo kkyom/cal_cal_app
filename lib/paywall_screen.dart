@@ -37,6 +37,12 @@ const String kPaywallSubscribedLabel = '구독 중이에요';
 /// 구독 중인 사용자의 상품 카드에 붙는 꼬리표.
 const String kPaywallCurrentPlanTag = '이용 중';
 
+/// 바꾸기를 예약해 둔 상품 카드에 붙는 꼬리표.
+const String kPaywallScheduledPlanTag = '다음 결제일부터';
+
+/// 바꾸기를 예약해 둔 상품을 골랐을 때의 아래 버튼 글자. 누를 수 없다.
+const String kPaywallScheduledLabel = '다음 결제일부터 바뀌어요';
+
 /// 페이월이 일을 마치고 닫힌 까닭. 구독을 연결했거나(구매·복원), 구독 중인
 /// 사용자가 다른 기간 상품으로 바꾸기를 예약했다.
 enum PaywallOutcome {
@@ -351,6 +357,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
     return productId == null ? null : SubscriptionPlan.fromProductId(productId);
   }
 
+  /// 지금 구독이 다음 결제일에 이어질 상품([SubscriptionPurchases.loadRenewalPlan]).
+  SubscriptionPlan? _renewalPlan;
+
+  /// 바꾸기를 예약해 둔 상품. 예약이 없으면(또는 쓰는 상품을 모르면) null.
+  SubscriptionPlan? get _scheduledPlan {
+    final current = _currentPlan;
+    final renewal = _renewalPlan;
+    return current == null || renewal == current ? null : renewal;
+  }
+
+  Future<void> _loadRenewalPlan() async {
+    final plan = await _purchases.loadRenewalPlan();
+    if (!mounted || plan == _renewalPlan) return;
+    setState(() => _renewalPlan = plan);
+  }
+
   /// 구독 중인 사용자가 쓰는 상품과 다른 상품을 골랐는지. 쓰는 상품을 모르면
   /// 바꿀 수 없다.
   bool get _isChange {
@@ -366,6 +388,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _lastBusy = _purchases.flow.value.isBusy;
     _purchases.flow.addListener(_onFlowChanged);
     unawaited(_loadProducts());
+    if (_subscribed) unawaited(_loadRenewalPlan());
   }
 
   @override
@@ -420,11 +443,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _subscribed = true;
           _selected = _currentPlan ?? _selected;
         });
+        unawaited(_loadRenewalPlan());
         return;
       }
       // 구독 중: 쓰는 상품과 다른 상품을 골랐을 때만 바꾸기를 건다. 같은 구독
       // 묶음이라 StoreKit이 다음 결제일부터 바뀌도록 예약한다.
-      if (!_isChange) return;
+      if (!_isChange || _selected == _scheduledPlan) return;
       // 게스트는 여기서도 결제하지 않는다(손으로 켠 문서, 디버그 스위치).
       if (_isGuest) return _loginFirst();
       await _request(() => _purchases.buy(_selected));
@@ -582,6 +606,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     // 고르면 아래 버튼이 그 상품으로 바꾸기가 된다. 쓰는 상품을 모르면 고르지
     // 못하고 어느 카드도 고른 모양이 아니다.
     final current = _currentPlan;
+    final scheduled = _scheduledPlan;
     final canPick = !_subscribed || current != null;
     switch (_load) {
       case _Load.failed:
@@ -615,6 +640,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
               selected: canPick && plan == _selected,
               tag: plan == current
                   ? kPaywallCurrentPlanTag
+                  : plan == scheduled
+                  ? kPaywallScheduledPlanTag
                   : switch (plan) {
                       SubscriptionPlan.sixMonths =>
                         savings == null ? null : '$savings% 아껴요',
@@ -634,16 +661,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final product = _products[_selected];
     final ready = _load == _Load.ready && product != null;
     final subscribed = _subscribed;
-    // 구독 중인데 다른 상품을 골랐다: 그 상품으로 바꾸기.
-    final change = subscribed && _isChange && ready;
-    final String? summary = change
+    // 구독 중인데 다른 상품을 골랐다: 그 상품으로 바꾸기. 이미 그 상품으로 바꾸기를
+    // 예약해 뒀으면 다시 걸지 않고 언제부터 바뀌는지만 알린다.
+    final other = subscribed && _isChange && ready;
+    final scheduled = other && _selected == _scheduledPlan;
+    final change = other && !scheduled;
+    final String? summary = other
         ? paywallChangeSummary(product)
         : subscribed
         ? kPaywallManageNotice
         : guest
         ? '구독은 로그인한 계정에 연결돼요'
         : (ready ? paywallPlanSummary(product) : null);
-    final label = change
+    final label = scheduled
+        ? kPaywallScheduledLabel
+        : change
         ? paywallChangeLabel(_selected)
         : subscribed
         ? kPaywallSubscribedLabel

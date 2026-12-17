@@ -220,6 +220,11 @@ abstract interface class SubscriptionPurchases {
   /// 이 Apple ID의 구독을 되살린다. 결제한 앱 계정으로 로그인해 있어야 한다
   /// (다른 계정이면 [PurchaseFlowStatus.otherAccount]).
   Future<PurchaseFlowState> restore();
+
+  /// 지금 구독이 다음 결제일에 이어질 상품. 다른 기간으로 바꾸기를 예약했으면
+  /// 그 상품이고, 아니면 지금 상품이다. 구독이 없거나 자동 갱신을 껐거나 읽지
+  /// 못하면 null. 기기의 Apple 계정 기준이다.
+  Future<SubscriptionPlan?> loadRenewalPlan();
 }
 
 /// [SubscriptionPurchases]의 실제 구현. StoreKit 2 거래를 받아 서버 확인을 거친다.
@@ -328,6 +333,21 @@ class SubscriptionService implements SubscriptionPurchases {
     _pendingRestore = null;
     if (restore != null && !restore.isCompleted) {
       restore.completeError(StateError('구독: 복원 중 로그아웃'));
+    }
+  }
+
+  @override
+  Future<SubscriptionPlan?> loadRenewalPlan() async {
+    if (!isSupported) return null;
+    try {
+      final productId = await _store.renewalProductId({
+        for (final plan in SubscriptionPlan.values) plan.productId,
+      });
+      if (productId == null) return null;
+      return SubscriptionPlan.fromProductId(productId);
+    } catch (e) {
+      debugPrint('구독: 다음 갱신 상품을 읽지 못함: $e');
+      return null;
     }
   }
 
