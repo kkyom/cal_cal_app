@@ -17,6 +17,7 @@ import 'home_widget_service.dart';
 import 'meal_picker_sheet.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_scan_quota.dart';
+import 'paywall_screen.dart';
 import 'pro_access.dart';
 import 'settings_screen.dart';
 import 'theme/theme.dart';
@@ -127,6 +128,7 @@ class MainTabShell extends StatefulWidget {
     this.fetchScanQuota,
     this.shouldShowHomeGuide,
     this.markHomeGuideSeen,
+    this.reopenPaywall,
     this.readDex,
   });
 
@@ -148,6 +150,11 @@ class MainTabShell extends StatefulWidget {
 
   /// 안내가 뜬 것을 남긴다(기본: [FirestoreService.markHomeGuideSeen]).
   final VoidCallback? markHomeGuideSeen;
+
+  /// 계정이 바뀌는 로그인 뒤에 구독 화면을 다시 연다([PaywallReopen]). 닫히면
+  /// 끝난다. 기본은 [openPaywall]이고, 새 계정이 이미 구독 중이면 열지 않는다.
+  /// 테스트에서 바꿔 넣는다.
+  final Future<void> Function(BuildContext context)? reopenPaywall;
 
   /// 기록 탭에 들어올 때 읽는 불꽃이 도감(기본: 내 정보를 읽은 뒤의
   /// [readFlameDex]). 알리지 않은 새 불꽃이가 있으면 시트를 올린다. null 을
@@ -236,6 +243,13 @@ class MainTabShellState extends State<MainTabShell> {
     _dexSub = FirestoreService.changes.listen((_) => _syncFlameDex());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // 구독 화면에서 로그인해 계정이 바뀌었으면 구독 화면부터 다시 연다. 안내는
+      // 그 화면을 닫은 뒤에 시작한다.
+      final reopen = PaywallReopen.take(uid: FirestoreService.currentUid);
+      if (reopen != null) {
+        await _reopenPaywall(reopen);
+        if (!mounted) return;
+      }
       // 안내를 처음 보는 계정이거나 방금 로그인했으면 불꽃이 안내를 한 번 띄운다.
       if ((widget.shouldShowHomeGuide ?? shouldShowHomeGuide)()) _startGuide();
       final take =
@@ -420,6 +434,28 @@ class MainTabShellState extends State<MainTabShell> {
 
   /// 목표 버튼 구멍이 버튼보다 큰 만큼. 카드 안쪽 여백(24)을 넘지 않게 좁게 둔다.
   static const double _goalHolePadding = 6;
+
+  /// [asked]가 true 로 끝나면(로그인 흐름이 화면을 다 걷은 뒤다) 구독 화면을 열고
+  /// 닫힐 때까지 기다린다.
+  Future<void> _reopenPaywall(Future<bool> asked) async {
+    if (!await asked || !mounted) return;
+    await (widget.reopenPaywall ?? _openPaywallAgain)(context);
+  }
+
+  Future<void> _openPaywallAgain(BuildContext context) async {
+    // 넘어간 계정이 이미 구독 중이면 다시 결제할 일이 없다.
+    if (isProUser() || !paywallAvailable()) return;
+    // 셸은 탭 안 토스트 기준([AppToastScope]) 밖이라, 구독 성공 토스트가 메뉴바
+    // 위에 뜨도록 바 높이를 직접 넘긴다.
+    await openPaywall(
+      context,
+      toastInset: AppTabBar.heightFor(
+        MediaQuery.textScalerOf(context),
+        safeBottom: MediaQuery.paddingOf(context).bottom,
+        showRecordButton: false,
+      ),
+    );
+  }
 
   /// [from]부터 짚을 것이 화면에 있는 첫 단계. 없으면 null.
   int? _guideIndexFrom(int from) {

@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:cal_cal_app/firestore_service.dart';
+import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/subscription_store.dart';
 import 'package:flutter/services.dart';
@@ -103,6 +106,19 @@ class _FakeStore implements PurchaseStore {
     restoreCalls++;
     final response = restoreResponse;
     if (response != null) emit(response);
+  }
+
+  /// 다음 결제일에 이어질 상품 ID. 읽다 실패하는 경우는 [renewalError].
+  String? renewalId;
+  Object? renewalError;
+  final renewalQueries = <Set<String>>[];
+
+  @override
+  Future<String?> renewalProductId(Set<String> productIds) async {
+    renewalQueries.add(productIds);
+    final error = renewalError;
+    if (error != null) throw error;
+    return renewalId;
   }
 }
 
@@ -213,6 +229,143 @@ void main() {
       expect(verifier.calls, ['7']);
       expect(store.completed.single.purchaseID, '7');
       expect(proWaits, 1, reason: '구독 문서가 올 때까지 기다린 뒤 알린다');
+    });
+
+    group('구독 중에 다른 기간 상품으로 바꾸기', () {
+      // 같은 구독 묶음의 같은 등급이라 StoreKit은 새 거래를 만들지 않는다. 결제
+      // 창이 닫힌 뒤 지금 구독(1개월)의 거래를 돌려준다.
+      Future<PurchaseFlowState> changeToSixMonths(
+        List<PurchaseDetails> afterSheet,
+      ) async {
+        final result = service.buy(SubscriptionPlan.sixMonths);
+        await pumpEventQueue();
+        expect(store.boughtTokens, hasLength(1), reason: '결제 창이 닫혔다');
+        store.emit(afterSheet);
+        return result;
+      }
+
+      test('지금 구독의 거래가 돌아오고 살아 있으면 변경 예약으로 끝난다', () async {
+        final result = await changeToSixMonths([
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '11',
+          ),
+        ]);
+
+        expect(
+          result,
+          const PurchaseFlowState(
+            PurchaseFlowStatus.changeScheduled,
+            action: PurchaseFlowAction.purchase,
+            plan: SubscriptionPlan.sixMonths,
+          ),
+        );
+        expect(service.flow.value, result);
+        expect(verifier.calls, ['11']);
+        expect(store.completed.single.purchaseID, '11');
+        expect(proWaits, 1);
+      });
+
+      test('그 구독이 다른 앱 계정 것이면 다른 계정으로 끝난다', () async {
+        verifier.results['12'] = PurchaseVerification.otherAccount;
+        final result = await changeToSixMonths([
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '12',
+          ),
+        ]);
+        expect(result.status, PurchaseFlowStatus.otherAccount);
+        expect(proWaits, 0);
+      });
+
+      test('서버 확인을 못 받으면 확인 지연으로 끝난다', () async {
+        verifier.results['13'] = PurchaseVerification.retryLater;
+        final result = await changeToSixMonths([
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '13',
+          ),
+        ]);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.notConfirmed);
+      });
+
+      test('결제 창이 떠 있는 동안 온 다른 상품 거래는 변경 결과로 보지 않는다', () async {
+        // 창이 닫히기 전에 갱신 거래가 따로 도착하고, 사용자는 창을 닫는다.
+        store.onBuy = (_) => [
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '14',
+          ),
+        ];
+        final result = service.buy(SubscriptionPlan.sixMonths);
+        await pumpEventQueue();
+        expect(verifier.calls, ['14'], reason: '갱신 거래는 평소대로 확인한다');
+        expect(service.flow.value.isBusy, isTrue, reason: '아직 결과를 기다린다');
+
+        store.emit([
+          _purchase(SubscriptionPlan.sixMonths, PurchaseStatus.canceled),
+        ]);
+        expect((await result).status, PurchaseFlowStatus.cancelled);
+      });
+
+      test('결제 창을 닫으면 취소로 끝난다', () async {
+        final result = await changeToSixMonths([
+          _purchase(SubscriptionPlan.sixMonths, PurchaseStatus.canceled),
+        ]);
+        expect(result.status, PurchaseFlowStatus.cancelled);
+        expect(verifier.calls, isEmpty);
+      });
+
+      test('승인 대기면 승인 대기로 끝난다', () async {
+        final result = await changeToSixMonths([
+          _purchase(SubscriptionPlan.sixMonths, PurchaseStatus.pending),
+        ]);
+        expect(result.status, PurchaseFlowStatus.awaitingApproval);
+      });
+
+      test('시간을 넘긴 뒤 늦게 온 거래는 확인만 하고 결과를 바꾸지 않는다', () async {
+        replaceService(
+          create(purchaseTimeout: const Duration(milliseconds: 50)),
+        );
+        final result = await changeToSixMonths(const []);
+        expect(result.failure, SubscriptionFailure.notConfirmed);
+
+        store.emit([
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '16',
+          ),
+        ]);
+        await pumpEventQueue();
+        expect(verifier.calls, ['16']);
+        expect(service.flow.value, result);
+      });
+
+      test('이 앱 상품이 아닌 거래는 변경 결과로 보지 않는다', () async {
+        final other = PurchaseDetails(
+          purchaseID: '15',
+          productID: 'com.example.other',
+          verificationData: PurchaseVerificationData(
+            localVerificationData: '',
+            serverVerificationData: '',
+            source: 'app_store',
+          ),
+          transactionDate: '1000',
+          status: PurchaseStatus.purchased,
+        );
+        replaceService(
+          create(purchaseTimeout: const Duration(milliseconds: 50)),
+        );
+        final result = await changeToSixMonths([other]);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.notConfirmed);
+      });
     });
 
     test('상품을 미리 불러오지 않았어도 살 수 있다', () async {
@@ -464,6 +617,38 @@ void main() {
     });
   });
 
+  group('다음 결제일에 이어질 상품', () {
+    test('스토어가 알려 준 상품을 돌려준다', () async {
+      store.renewalId = kProSixMonthsProductId;
+      expect(await service.loadRenewalPlan(), SubscriptionPlan.sixMonths);
+      expect(store.renewalQueries.single, {
+        kProSixMonthsProductId,
+        kProMonthlyProductId,
+      });
+    });
+
+    test('구독이 없거나 자동 갱신을 껐으면 null', () async {
+      expect(await service.loadRenewalPlan(), isNull);
+    });
+
+    test('이 앱 상품이 아니면 null', () async {
+      store.renewalId = 'com.example.other';
+      expect(await service.loadRenewalPlan(), isNull);
+    });
+
+    test('읽다 실패해도 null (오래된 기기 코드, 채널 없음)', () async {
+      store.renewalError = MissingPluginException();
+      expect(await service.loadRenewalPlan(), isNull);
+    });
+
+    test('iOS가 아니면 스토어에 묻지 않는다', () async {
+      replaceService(create(isSupported: false));
+      store.renewalId = kProSixMonthsProductId;
+      expect(await service.loadRenewalPlan(), isNull);
+      expect(store.renewalQueries, isEmpty);
+    });
+  });
+
   group('복원', () {
     test('살아 있는 구독을 서버가 확인하면 성공', () async {
       store.restoreResponse = [
@@ -623,6 +808,90 @@ void main() {
     });
   });
 
+  group('가짜 확인(FAKE_PURCHASE_VERIFY)', () {
+    // StoreKit(`UUID(uuidString:)`)이 받는 꼴. 판 번호 4, 변형 8·9·a·b.
+    final uuidV4 = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+
+    tearDown(() => debugProOverride.value = false);
+
+    test('디버그 빌드에서 켰을 때만 확인과 계정 토큰이 함께 가짜다', () {
+      final fake = SubscriptionService.serverSideFor(
+        debugBuild: true,
+        fakeRequested: true,
+      );
+      expect(fake.verifier, isA<DebugFakePurchaseVerifier>());
+      expect(fake.appAccountToken, debugFakeAppAccountToken);
+
+      for (final (debugBuild, fakeRequested) in [
+        (true, false),
+        (false, true),
+        (false, false),
+      ]) {
+        final real = SubscriptionService.serverSideFor(
+          debugBuild: debugBuild,
+          fakeRequested: fakeRequested,
+        );
+        final reason = 'debugBuild: $debugBuild, fakeRequested: $fakeRequested';
+        expect(real.verifier, isA<CloudPurchaseVerifier>(), reason: reason);
+        expect(
+          real.appAccountToken,
+          FirestoreService.ensureAppAccountToken,
+          reason: reason,
+        );
+      }
+    });
+
+    test('가짜 계정 토큰은 StoreKit이 받는 UUID 꼴이다', () async {
+      final tokens = {
+        for (var i = 0; i < 50; i++) await debugFakeAppAccountToken(),
+      };
+      expect(tokens, hasLength(50), reason: '부를 때마다 새로 만든다');
+      expect(tokens, everyElement(matches(uuidV4)));
+
+      // 난수가 한쪽 끝으로 쏠려도 판 번호·변형 자리는 그대로다.
+      expect(
+        randomUuidV4(_ConstantRandom(0)),
+        '00000000-0000-4000-8000-000000000000',
+      );
+      expect(
+        randomUuidV4(_ConstantRandom(255)),
+        'ffffffff-ffff-4fff-bfff-ffffffffffff',
+      );
+    });
+
+    test('서버 없이 결제 창을 띄우고 성공까지 간다', () async {
+      final server = SubscriptionService.serverSideFor(
+        debugBuild: true,
+        fakeRequested: true,
+      );
+      replaceService(
+        SubscriptionService(
+          isSupported: true,
+          createStore: () => store,
+          verifier: server.verifier,
+          appAccountToken: server.appAccountToken,
+          awaitProActive: () async => proWaits++,
+        ),
+      );
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '7',
+        ),
+      ];
+
+      final result = await service.buy(SubscriptionPlan.sixMonths);
+
+      expect(result.status, PurchaseFlowStatus.success);
+      expect(store.boughtTokens.single, matches(uuidV4));
+      expect(store.completed.single.purchaseID, '7');
+      expect(debugProOverride.value, isTrue);
+    });
+  });
+
   test('verifyPurchase 오류 코드: 서버가 본 거절만 끝난 것으로 본다', () {
     expect(
       verificationFromErrorCode('permission-denied'),
@@ -678,6 +947,22 @@ void main() {
         plan.productId: 'P${plan.months}M',
     });
   });
+}
+
+/// 늘 같은 값만 내는 난수. UUID의 고정 자리(판 번호·변형)를 시험한다.
+class _ConstantRandom implements Random {
+  _ConstantRandom(this.value);
+
+  final int value;
+
+  @override
+  int nextInt(int max) => value;
+
+  @override
+  bool nextBool() => throw UnimplementedError();
+
+  @override
+  double nextDouble() => throw UnimplementedError();
 }
 
 /// 복원을 부르면 [release]가 열릴 때까지 돌아오지 않는 스토어.

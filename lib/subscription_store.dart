@@ -3,8 +3,11 @@
 /// 가짜를 끼워 구매·복원 흐름을 시험한다.
 library;
 
+import 'dart:math';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import 'pro_access.dart';
@@ -34,6 +37,11 @@ abstract interface class PurchaseStore {
   /// 이 Apple ID의 살아 있는 구독을 [purchaseStream]으로 다시 보낸다. 없으면
   /// 빈 목록이 한 번 온다(StoreKit 2).
   Future<void> restorePurchases();
+
+  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품 ID.
+  /// [productIds]는 같은 구독 묶음의 상품들이다. 예약이 없거나(다음에도 지금
+  /// 상품) 구독이 없거나 자동 갱신을 껐으면 null.
+  Future<String?> renewalProductId(Set<String> productIds);
 }
 
 /// [InAppPurchase]를 그대로 쓰는 [PurchaseStore]. iOS에서만 만든다. 다른
@@ -72,6 +80,16 @@ class InAppPurchaseStore implements PurchaseStore {
 
   @override
   Future<void> restorePurchases() => _iap.restorePurchases();
+
+  /// 결제 플러그인은 갱신 정보를 내주지 않아, 앱의 iOS 코드
+  /// (`ios/Runner/AppDelegate.swift`)가 StoreKit 2의 구독 상태에서 읽어 준다.
+  static const MethodChannel _channel = MethodChannel(
+    'cal_cal_app/subscription',
+  );
+
+  @override
+  Future<String?> renewalProductId(Set<String> productIds) =>
+      _channel.invokeMethod<String>('renewalProductId', productIds.toList());
 }
 
 /// 서버가 거래를 확인한 결과.
@@ -143,7 +161,8 @@ PurchaseVerification verificationFromErrorCode(String code) => switch (code) {
 /// 서버 함수를 배포하기 전, Xcode StoreKit 설정 파일(.storekit)로 시뮬레이터에서
 /// 구매·복원 흐름을 끝까지 시험하려고 둔다. 늘 구독이 살아 있다고 답하고, 구독
 /// 전용 화면이 열리도록 [debugProOverride]를 켠다. 릴리즈 빌드에서는 쓰지 않는다
-/// (`SubscriptionService`가 kDebugMode일 때만 고른다).
+/// (`SubscriptionService.serverSideFor`가 디버그 빌드일 때만 고른다). 계정 토큰도
+/// 서버에서 받지 않도록 [debugFakeAppAccountToken]과 늘 함께 쓴다.
 class DebugFakePurchaseVerifier implements PurchaseVerifier {
   const DebugFakePurchaseVerifier();
 
@@ -153,4 +172,33 @@ class DebugFakePurchaseVerifier implements PurchaseVerifier {
     debugProOverride.value = true;
     return PurchaseVerification.active;
   }
+}
+
+/// [DebugFakePurchaseVerifier]와 함께 쓰는 가짜 계정 토큰. 기기에서 만든 UUID다.
+///
+/// 진짜 토큰은 서버 함수(`getOrCreateAppAccountToken`)가 발급한다. 그 함수를
+/// 배포하기 전에는 처음 사는 계정이 결제 창도 못 보고 준비 실패로 끝나므로,
+/// 가짜 확인을 켰을 때는 서버에 묻지 않는다. 가짜 확인은 토큰을 보지 않아 부를
+/// 때마다 새로 만들어도 된다.
+Future<String> debugFakeAppAccountToken() async {
+  final token = randomUuidV4(Random.secure());
+  debugPrint('(디버그) 가짜 계정 토큰: $token');
+  return token;
+}
+
+/// 무작위 UUID(RFC 4122 4판)를 소문자 `8-4-4-4-12` 꼴로 만든다. StoreKit은 UUID
+/// 꼴이 아닌 appAccountToken을 오류 없이 버리고 거래에 싣지 않는다.
+@visibleForTesting
+String randomUuidV4(Random random) {
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // 판 번호 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // 변형 10xx
+  final hex = [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')];
+  return [
+    hex.sublist(0, 4),
+    hex.sublist(4, 6),
+    hex.sublist(6, 8),
+    hex.sublist(8, 10),
+    hex.sublist(10),
+  ].map((part) => part.join()).join('-');
 }

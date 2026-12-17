@@ -31,6 +31,18 @@ bool isSubscriptionActive({
   required DateTime now,
 }) => isPro && expiresAt != null && expiresAt.isAfter(now);
 
+/// 지금 쓰는 구독 상품 ID. 구독이 없거나 상품을 모르면(손으로 켠 문서 등) null.
+///
+/// 디버그 빌드의 가짜 결제 확인은 구독 문서를 남기지 않으므로, 그때는
+/// [debugProProductId]를 먼저 본다.
+String? currentProProductId() =>
+    (kDebugMode ? debugProProductId.value : null) ??
+    FirestoreService.loadProProductId();
+
+/// 디버그 빌드 전용. 가짜 결제 확인이 살아 있다고 답한 거래의 상품 ID다
+/// (`SubscriptionService`가 적는다). 릴리즈 빌드에서는 보지 않는다.
+final ValueNotifier<String?> debugProProductId = ValueNotifier<String?>(null);
+
 /// 디버그 빌드 전용 구독 덮어쓰기. 기록 탭 빌더가 이것을 함께 들어, 바꾸면
 /// 바로 다시 그려진다. 릴리즈 빌드에서는 켜도 [isProUser]가 보지 않는다.
 final ValueNotifier<bool> debugProOverride = ValueNotifier<bool>(false);
