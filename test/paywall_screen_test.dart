@@ -178,6 +178,15 @@ Future<_Host> _open(
 Finder _label(String text) =>
     find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == text);
 
+/// 상품 카드를 누른다. 아래 고정 바에 가려 있으면 보이게 올린 뒤 누른다.
+Future<void> _tapPlan(WidgetTester tester, String name) async {
+  final card = find.bySemanticsLabel(RegExp('^$name, '));
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  await tester.tap(card);
+  await tester.pumpAndSettle();
+}
+
 FilledButton _cta(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byType(FilledButton));
 
@@ -861,11 +870,27 @@ void main() {
       expect(find.byType(AppToastBar), findsNothing);
     });
 
-    for (final (productId, name, other) in [
-      (kProSixMonthsProductId, '6개월', '1개월'),
-      (kProMonthlyProductId, '1개월', '6개월'),
+    for (final (productId, name, other, otherPlan, label, summary, toast) in [
+      (
+        kProSixMonthsProductId,
+        '6개월',
+        '1개월',
+        SubscriptionPlan.monthly,
+        '1개월 구독으로 바꾸기',
+        '다음 결제일부터 매달 2,400원이 결제돼요',
+        '다음 결제일부터 1개월 구독으로 바뀌어요',
+      ),
+      (
+        kProMonthlyProductId,
+        '1개월',
+        '6개월',
+        SubscriptionPlan.sixMonths,
+        '6개월 구독으로 바꾸기',
+        '다음 결제일부터 6개월마다 9,900원이 결제돼요',
+        '다음 결제일부터 6개월 구독으로 바뀌어요',
+      ),
     ]) {
-      testWidgets('쓰는 상품($name)에 "이용 중"이 붙고, 다른 상품을 눌러도 바뀌지 않는다', (
+      testWidgets('쓰는 상품($name)이 골라져 있고 "이용 중"이 붙으며 버튼은 눌리지 않는다', (
         tester,
       ) async {
         FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
@@ -873,28 +898,103 @@ void main() {
         await _open(tester, purchases, isSubscribed: () => true);
 
         expect(find.text(kPaywallCurrentPlanTag), findsOneWidget);
-        final current = find.bySemanticsLabel(RegExp('^$name, .*이용 중'));
-        final idle = find.bySemanticsLabel(RegExp('^$other, '));
         expect(
-          tester.getSemantics(current),
+          tester.getSemantics(
+            find.bySemanticsLabel(RegExp('^$name, .*이용 중')),
+          ),
+          isSemantics(
+            isChecked: true,
+            hasCheckedState: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(RegExp('^$other, '))),
+          isSemantics(
+            isChecked: false,
+            hasCheckedState: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+        expect(_label(kPaywallManageNotice), findsOneWidget);
+        expect(_cta(tester).onPressed, isNull);
+      });
+
+      testWidgets('다른 상품($other)을 고르면 버튼이 "$label"가 되고, 누르면 그 상품을 결제한다', (
+        tester,
+      ) async {
+        FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
+        final purchases = _FakePurchases()
+          ..nextResult = PurchaseFlowState(
+            PurchaseFlowStatus.changeScheduled,
+            action: PurchaseFlowAction.purchase,
+            plan: otherPlan,
+          );
+        final host = await _open(tester, purchases, isSubscribed: () => true);
+
+        await _tapPlan(tester, other);
+
+        // 고른 모양은 옮겨 가지만 '이용 중'은 쓰는 상품에 남는다.
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(RegExp('^$other, '))),
           isSemantics(isChecked: true, hasCheckedState: true),
         );
         expect(
-          tester.getSemantics(idle),
+          tester.getSemantics(
+            find.bySemanticsLabel(RegExp('^$name, .*이용 중')),
+          ),
           isSemantics(isChecked: false, hasCheckedState: true),
         );
+        expect(find.text(label), findsOneWidget);
+        expect(find.text(kPaywallSubscribedLabel), findsNothing);
+        expect(_label(summary), findsOneWidget);
+        expect(_label(kPaywallManageNotice), findsNothing);
+        expect(find.text('구매 복원'), findsNothing);
 
-        // 고른 모양은 쓰는 상품이 정하므로, 눌리지 않는다는 것은 누르기 동작이 없는
-        // 것으로 확인한다.
-        expect(tester.getSemantics(current), isSemantics(hasTapAction: false));
-        expect(tester.getSemantics(idle), isSemantics(hasTapAction: false));
-        await tester.tap(idle, warnIfMissed: false);
+        await tester.tap(find.text(label));
+        await tester.pump();
+        await tester.pump();
+
+        expect(purchases.buys, [otherPlan]);
+        expect(host.result, isTrue, reason: '변경을 예약하면 닫는다');
+        expect(_toast(toast), findsOneWidget);
         await tester.pumpAndSettle();
-        expect(tester.getSemantics(current), isSemantics(isChecked: true));
-        expect(tester.getSemantics(idle), isSemantics(isChecked: false));
+      });
+
+      testWidgets('$other을 골랐다가 쓰는 상품($name)을 다시 고르면 "구독 중이에요"로 돌아온다', (
+        tester,
+      ) async {
+        FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
+        final purchases = _FakePurchases();
+        await _open(tester, purchases, isSubscribed: () => true);
+
+        await _tapPlan(tester, other);
+        await _tapPlan(tester, name);
+
+        expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+        expect(_label(kPaywallManageNotice), findsOneWidget);
+        expect(_cta(tester).onPressed, isNull);
         expect(purchases.buys, isEmpty);
       });
     }
+
+    testWidgets('바꾸기가 취소되면 화면에 남고 토스트가 없다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      final purchases = _FakePurchases();
+      final host = await _open(tester, purchases, isSubscribed: () => true);
+
+      await _tapPlan(tester, '6개월');
+      await tester.tap(find.text('6개월 구독으로 바꾸기'));
+      await tester.pumpAndSettle();
+
+      expect(purchases.buys, [SubscriptionPlan.sixMonths]);
+      expect(host.closed, isFalse);
+      expect(find.byType(AppToastBar), findsNothing);
+      expect(find.text('6개월 구독으로 바꾸기'), findsOneWidget);
+    });
 
     testWidgets('게스트여도 구독 중이면 로그인으로 보내지 않고 "구독 중이에요"다', (tester) async {
       var logins = 0;
@@ -957,7 +1057,7 @@ void main() {
       expect(_cta(tester).onPressed, isNull);
     });
 
-    testWidgets('받은 상품이 하나뿐이고 쓰는 상품이 아니면 고른 카드가 없다', (tester) async {
+    testWidgets('받은 상품이 하나뿐이고 쓰는 상품이 아니면 고른 카드 없이 열린다', (tester) async {
       FirestoreService.debugReset(
         subscriptionDoc: {'productId': kProSixMonthsProductId},
       );
@@ -967,16 +1067,19 @@ void main() {
         isSubscribed: () => true,
       );
 
+      // 쓰는 상품(6개월)을 못 받았다. 받은 상품을 고른 채로 열지 않는다(열자마자
+      // 바꾸기 버튼이 켜지지 않게).
       expect(find.text('6개월'), findsNothing);
       expect(find.text(kPaywallCurrentPlanTag), findsNothing);
       expect(
         tester.getSemantics(find.bySemanticsLabel(RegExp('^1개월, '))),
-        isSemantics(
-          isChecked: false,
-          hasCheckedState: true,
-          hasTapAction: false,
-        ),
+        isSemantics(isChecked: false, hasCheckedState: true),
       );
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(_cta(tester).onPressed, isNull);
+
+      await _tapPlan(tester, '1개월');
+      expect(find.text('1개월 구독으로 바꾸기'), findsOneWidget);
     });
 
     for (final scale in [1.0, 1.3, 2.0]) {
