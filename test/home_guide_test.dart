@@ -4,6 +4,7 @@ import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/nutrition_scan_quota.dart';
+import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -127,6 +128,7 @@ Future<_Calls> _pumpShell(
   bool show = true,
   bool hasGoalButton = true,
   bool reduceMotion = false,
+  Future<void> Function(BuildContext context)? reopenPaywall,
 }) async {
   _useNarrowView(tester);
   final calls = _Calls();
@@ -143,6 +145,7 @@ Future<_Calls> _pumpShell(
         fetchScanQuota: () async => throw StateError('조회 안 함'),
         shouldShowHomeGuide: () => show,
         markHomeGuideSeen: () => calls.seen++,
+        reopenPaywall: reopenPaywall,
         tabBuilder: (context, tab, scope) {
           calls.scope = scope;
           return switch (tab) {
@@ -201,7 +204,87 @@ Rect _holeOf(WidgetTester tester) {
   return (paint.painter! as ScrimHolePainter).hole.outerRect;
 }
 
+/// 구독 화면 대신 올리는 가짜 화면. '닫기'를 누르면 닫힌다.
+Future<void> _fakePaywall(BuildContext context) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (context) => Scaffold(
+      body: Center(
+        child: TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('가짜 구독 화면 닫기'),
+        ),
+      ),
+    ),
+  ),
+);
+
 void main() {
+  group('구독 화면에서 로그인해 계정이 바뀐 뒤의 첫 홈', () {
+    tearDown(PaywallReopen.take);
+
+    testWidgets('구독 화면을 먼저 다시 열고, 닫은 뒤에 안내를 시작한다', (tester) async {
+      PaywallReopen.begin()(true);
+      final calls = await _pumpShell(tester, reopenPaywall: _fakePaywall);
+
+      expect(find.text('가짜 구독 화면 닫기'), findsOneWidget);
+      expect(find.byType(HomeGuideOverlay), findsNothing);
+      expect(calls.seen, 0);
+
+      await tester.tap(find.text('가짜 구독 화면 닫기'));
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 구독 화면 닫기'), findsNothing);
+      expect(find.byType(HomeGuideOverlay), findsOneWidget);
+      expect(calls.seen, 1);
+    });
+
+    testWidgets('안내를 이미 본 계정이면 구독 화면만 다시 연다', (tester) async {
+      PaywallReopen.begin()(true);
+      await _pumpShell(tester, show: false, reopenPaywall: _fakePaywall);
+      expect(find.text('가짜 구독 화면 닫기'), findsOneWidget);
+
+      await tester.tap(find.text('가짜 구독 화면 닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeGuideOverlay), findsNothing);
+    });
+
+    testWidgets('홈이 로그인보다 먼저 떠도, 로그인이 끝날 때까지 기다렸다가 연다', (tester) async {
+      final done = PaywallReopen.begin();
+      await _pumpShell(tester, reopenPaywall: _fakePaywall);
+      expect(find.text('가짜 구독 화면 닫기'), findsNothing);
+      expect(find.byType(HomeGuideOverlay), findsNothing);
+
+      done(true);
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 구독 화면 닫기'), findsOneWidget);
+      expect(find.byType(HomeGuideOverlay), findsNothing);
+    });
+
+    testWidgets('기다리던 로그인이 계정을 바꾸지 못하고 끝나면 구독 화면 없이 안내만 띄운다', (tester) async {
+      final done = PaywallReopen.begin();
+      final calls = await _pumpShell(tester, reopenPaywall: _fakePaywall);
+      // 셸이 이미 꺼내 갔다.
+      expect(PaywallReopen.take(), isNull);
+
+      done(false);
+      await tester.pumpAndSettle();
+      expect(find.text('가짜 구독 화면 닫기'), findsNothing);
+      expect(find.byType(HomeGuideOverlay), findsOneWidget);
+      expect(calls.seen, 1);
+    });
+
+    testWidgets('부탁은 한 번만 쓴다: 다음에 뜬 홈은 다시 열지 않는다', (tester) async {
+      PaywallReopen.begin()(true);
+      await _pumpShell(tester, show: false, reopenPaywall: _fakePaywall);
+      await tester.tap(find.text('가짜 구독 화면 닫기'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpShell(tester, show: false, reopenPaywall: _fakePaywall);
+      expect(find.text('가짜 구독 화면 닫기'), findsNothing);
+    });
+  });
+
   testWidgets('목표도 기록도 없는 첫 홈: 주간 줄 → 목표 버튼 → 기록 버튼 순으로 짚는다', (tester) async {
     final calls = await _pumpShell(tester);
 

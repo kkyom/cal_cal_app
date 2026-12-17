@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cal_cal_app/guest_upgrade.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
@@ -131,7 +132,7 @@ Future<_Host> _open(
   _FakePurchases purchases, {
   bool guest = false,
   bool Function()? isGuest,
-  Future<bool> Function(BuildContext context)? login,
+  Future<GuestUpgradeResult> Function(BuildContext context)? login,
   bool settle = true,
 }) async {
   _usePhoneView(tester);
@@ -522,7 +523,7 @@ void main() {
         guest: true,
         login: (_) async {
           logins++;
-          return false;
+          return GuestUpgradeResult.canceled;
         },
       );
 
@@ -547,7 +548,7 @@ void main() {
         guest: true,
         login: (_) async {
           logins++;
-          return false;
+          return GuestUpgradeResult.canceled;
         },
       );
       expect(_cta(tester).onPressed, isNotNull);
@@ -691,7 +692,7 @@ void main() {
         isGuest: () => guest,
         login: (_) async {
           guest = false;
-          return true;
+          return GuestUpgradeResult.linked;
         },
       );
 
@@ -706,6 +707,72 @@ void main() {
       await tester.pumpAndSettle();
       expect(purchases.buys, [SubscriptionPlan.sixMonths]);
     });
+
+    testWidgets('게스트가 이미 가입한 계정으로 넘어가면 새 홈이 구독 화면을 다시 열게 부탁을 남긴다', (
+      tester,
+    ) async {
+      addTearDown(PaywallReopen.take);
+      await _open(
+        tester,
+        _FakePurchases(),
+        guest: true,
+        login: (_) async => GuestUpgradeResult.switched,
+      );
+
+      await tester.tap(find.text('로그인하고 구독하기'));
+      await tester.pumpAndSettle();
+      final asked = PaywallReopen.take();
+      expect(asked, isNotNull);
+      expect(await asked, isTrue);
+      // 꺼내면 지워진다. 다음 셸이 또 열지 않는다.
+      expect(PaywallReopen.take(), isNull);
+    });
+
+    testWidgets('부탁은 로그인 전에 걸리고, 로그인이 끝나야 답이 채워진다', (tester) async {
+      addTearDown(PaywallReopen.take);
+      final login = Completer<GuestUpgradeResult>();
+      await _open(
+        tester,
+        _FakePurchases(),
+        guest: true,
+        login: (_) => login.future,
+      );
+
+      await tester.tap(find.text('로그인하고 구독하기'));
+      await tester.pump();
+      // 새 셸이 로그인이 끝나기 전에 먼저 떠서 꺼내 간 경우.
+      final asked = PaywallReopen.take();
+      expect(asked, isNotNull);
+      bool? answer;
+      unawaited(asked!.then((value) => answer = value));
+      await tester.pump();
+      expect(answer, isNull);
+
+      login.complete(GuestUpgradeResult.switched);
+      await tester.pumpAndSettle();
+      expect(answer, isTrue);
+    });
+
+    for (final result in [
+      GuestUpgradeResult.linked,
+      GuestUpgradeResult.canceled,
+      GuestUpgradeResult.failed,
+    ]) {
+      testWidgets('계정이 바뀌지 않으면(${result.name}) 부탁을 거둔다', (tester) async {
+        addTearDown(PaywallReopen.take);
+        await _open(
+          tester,
+          _FakePurchases(),
+          guest: true,
+          login: (_) async => result,
+        );
+
+        await tester.tap(find.text('로그인하고 구독하기'));
+        await tester.pumpAndSettle();
+        expect(PaywallReopen.take(), isNull);
+        expect(find.byType(PaywallScreen), findsOneWidget);
+      });
+    }
 
     testWidgets('6개월만 받으면 아껴요 꼬리표 없이 6개월을 고른다', (tester) async {
       final purchases = _FakePurchases(
