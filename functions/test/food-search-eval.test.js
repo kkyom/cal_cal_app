@@ -1,0 +1,221 @@
+// 음식 검색 평가 세트. 표는 food-search-cases.js, 판정은 food-search-judge.js.
+// 실제 데이터 파일(data/foods.bin.gz)로 검색을 돌린다. Node 내장 node:test로
+// 돈다(npm test).
+const { describe, it, before } = require("node:test");
+const assert = require("node:assert/strict");
+
+const dataset = require("../food-dataset");
+const { MAX_RESULT_ITEMS, searchFoodForClient } = require("../food-search");
+const { FOOD_SEARCH_CASES } = require("./food-search-cases");
+const {
+  rowsOfCase,
+  judgeCase,
+  describeTop,
+  caseShapeProblems,
+} = require("./food-search-judge");
+
+const casesOf = (status) =>
+  FOOD_SEARCH_CASES.filter((testCase) => testCase.status === status);
+const testName = (testCase) => `[${testCase.issue}] ${testCase.title}`;
+
+before(() => {
+  // 적재 시간 로그는 테스트 출력에서 뺀다.
+  const log = console.log;
+  console.log = () => {};
+  try {
+    dataset.loadDataset();
+  } finally {
+    console.log = log;
+  }
+});
+
+describe("음식 검색 평가 세트: 판정 코드", () => {
+  const items = [
+    { FOOD_CD: "A-1", FOOD_NM_KR: "가", BRAND_DISPLAY: "" },
+    { FOOD_CD: "B-2", FOOD_NM_KR: "나", BRAND_DISPLAY: "브랜드" },
+    { FOOD_CD: "C-3", FOOD_NM_KR: "다" },
+  ];
+  const problems = (...expect) => judgeCase(items, { expect });
+  const row = (code) => ({ code, name: "이름" });
+
+  it("순위 범위 안이면 통과, 밖이거나 없으면 실패", () => {
+    assert.deepEqual(problems({ ...row("B-2"), within: 2 }), []);
+    assert.equal(problems({ ...row("B-2"), within: 1 }).length, 1);
+    assert.equal(problems({ ...row("Z-9"), within: 20 }).length, 1);
+  });
+
+  it("anyOf는 하나만 범위 안이면 통과", () => {
+    assert.deepEqual(
+      problems({ anyOf: [row("Z-9"), row("C-3")], within: 3 }),
+      []
+    );
+    assert.equal(
+      problems({ anyOf: [row("Z-9"), row("C-3")], within: 2 }).length,
+      1
+    );
+  });
+
+  it("codePattern은 식품코드 정규식으로 찾는다", () => {
+    assert.deepEqual(problems({ codePattern: "^B-", within: 2 }), []);
+    assert.equal(problems({ codePattern: "^B-", within: 1 }).length, 1);
+  });
+
+  it("absent는 결과에 있으면 실패", () => {
+    assert.deepEqual(problems({ absent: [row("Z-9")] }), []);
+    assert.equal(problems({ absent: [row("Z-9"), row("A-1")] }).length, 1);
+  });
+
+  it("fields는 값이 같아야 하고, notEmpty는 비어 있지 않아야 한다", () => {
+    const brand = (want) => ({ BRAND_DISPLAY: want });
+    assert.deepEqual(
+      problems({ ...row("B-2"), within: 3, fields: brand("브랜드") }),
+      []
+    );
+    assert.equal(
+      problems({ ...row("B-2"), within: 3, fields: brand("다른") }).length,
+      1
+    );
+    const notEmpty = brand({ notEmpty: true });
+    assert.deepEqual(
+      problems({ ...row("B-2"), within: 3, fields: notEmpty }),
+      []
+    );
+    // 빈 문자열과 필드 없음 둘 다 비어 있는 것으로 본다.
+    assert.equal(
+      problems({ ...row("A-1"), within: 3, fields: notEmpty }).length,
+      1
+    );
+    assert.equal(
+      problems({ ...row("C-3"), within: 3, fields: notEmpty }).length,
+      1
+    );
+  });
+
+  it("기대가 여럿이면 어긋난 것만 모은다", () => {
+    assert.equal(
+      problems(
+        { ...row("A-1"), within: 1 },
+        { ...row("B-2"), within: 1 },
+        { absent: [row("C-3")] }
+      ).length,
+      2
+    );
+  });
+});
+
+describe("음식 검색 평가 세트: 표 점검", () => {
+  it("표의 모양이 맞다", () => {
+    assert.deepEqual(FOOD_SEARCH_CASES.flatMap(caseShapeProblems), []);
+  });
+
+  // 빈 anyOf는 늘 실패해 "나" 줄이 고쳐져도 알리지 못하고, 빈 absent는 늘
+  // 통과해 아무것도 지키지 않는다.
+  it("늘 실패하거나 늘 통과하는 기대는 표 점검에서 막는다", () => {
+    const base = { query: "검색어", title: "제목", status: "fail" };
+    const shape = (expectation) =>
+      caseShapeProblems({ ...base, expect: [expectation] }).length;
+    const row = { code: "A-1", name: "이름" };
+    assert.equal(shape({ anyOf: [row], within: 3 }), 0);
+    assert.equal(shape({ absent: [row] }), 0);
+    assert.equal(shape({ anyOf: [], within: 3 }), 1);
+    assert.equal(shape({ absent: [] }), 1);
+    assert.equal(shape({ absent: [row], within: 3 }), 1);
+    assert.equal(shape({ ...row }), 1);
+  });
+
+  it("같은 검색어·제목이 두 번 없다", () => {
+    const keys = FOOD_SEARCH_CASES.map((c) => `${c.query} / ${c.title}`);
+    const repeated = keys.filter((key, i) => keys.indexOf(key) !== i);
+    assert.deepEqual(repeated, []);
+  });
+
+  // 오타나 데이터 갱신으로 식품코드가 바뀌면, "없어야 한다"는 기대는 늘
+  // 통과하고 "나"는 늘 실패해서 아무도 모른 채 뜻을 잃는다.
+  it("표의 식품코드와 이름이 데이터 파일과 같다", () => {
+    const wanted = new Map();
+    for (const row of FOOD_SEARCH_CASES.flatMap(rowsOfCase)) {
+      wanted.set(row.code, row.name);
+    }
+    const { rowCount } = dataset.loadDataset();
+    const found = new Map();
+    for (let i = 0; i < rowCount; i++) {
+      const code = dataset.foodCodeAt(i);
+      if (wanted.has(code)) found.set(code, dataset.foodNameAt(i));
+    }
+    const problems = [];
+    for (const [code, name] of wanted) {
+      if (!found.has(code)) {
+        problems.push(`${code}(${name})가 데이터에 없습니다`);
+      } else if (found.get(code) !== name) {
+        problems.push(
+          `${code}는 표에 "${name}", 데이터에는 "${found.get(code)}"입니다`
+        );
+      }
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  it("codePattern에 맞는 행이 데이터에 있다", () => {
+    const patterns = FOOD_SEARCH_CASES.flatMap((c) => c.expect ?? [])
+      .filter((expectation) => expectation.codePattern)
+      .map((expectation) => expectation.codePattern);
+    const unseen = new Map(patterns.map((p) => [p, new RegExp(p)]));
+    const { rowCount } = dataset.loadDataset();
+    for (let i = 0; i < rowCount && unseen.size > 0; i++) {
+      const code = dataset.foodCodeAt(i);
+      for (const [source, pattern] of unseen) {
+        if (pattern.test(code)) unseen.delete(source);
+      }
+    }
+    assert.deepEqual([...unseen.keys()], []);
+  });
+
+  it("within이 결과 수 상한을 넘지 않는다", () => {
+    const tooDeep = FOOD_SEARCH_CASES.flatMap((c) => c.expect ?? [])
+      .filter((expectation) => expectation.within > MAX_RESULT_ITEMS)
+      .map((expectation) => expectation.within);
+    assert.deepEqual(tooDeep, []);
+  });
+});
+
+describe("음식 검색 평가 세트 가: 지켜야 하는 동작", () => {
+  for (const testCase of casesOf("pass")) {
+    it(testName(testCase), () => {
+      const items = searchFoodForClient(testCase.query);
+      const problems = judgeCase(items, testCase);
+      assert.equal(
+        problems.length,
+        0,
+        `"${testCase.query}" 검색 결과가 기대와 다릅니다.\n` +
+          problems.map((p) => `  - ${p}`).join("\n") +
+          `\n지금 결과:\n${describeTop(items)}`
+      );
+    });
+  }
+});
+
+// 실패하는 동안은 통과로 치고, 기대가 모두 맞게 되면 실패시켜 표를 고치게
+// 한다. node:test의 todo는 통과해도 알려 주지 않아 쓰지 않는다.
+describe("음식 검색 평가 세트 나: 아직 못 고친 것(실패 예상)", () => {
+  for (const testCase of casesOf("fail")) {
+    it(testName(testCase), (t) => {
+      const items = searchFoodForClient(testCase.query);
+      const problems = judgeCase(items, testCase);
+      assert.notEqual(
+        problems.length,
+        0,
+        `"${testCase.query}"가 이제 기대대로 나옵니다(${testCase.title}).\n` +
+          "functions/test/food-search-cases.js에서 이 줄의 status를 " +
+          '"pass"로 바꾸고, docs/food-search-known-issues.md의 ' +
+          `${testCase.issue}절 항목을 「고친 것」으로 옮기세요.`
+      );
+      t.diagnostic(`예상한 실패: ${problems.join(" / ")}`);
+    });
+  }
+});
+
+describe("음식 검색 평가 세트: 결정 대기", () => {
+  for (const testCase of casesOf("pending")) {
+    it(testName(testCase), { skip: `결정 대기: ${testCase.decide}` }, () => {});
+  }
+});
