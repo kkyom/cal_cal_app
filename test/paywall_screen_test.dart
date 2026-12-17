@@ -1286,7 +1286,7 @@ void main() {
         guest: true,
         login: (_) async {
           logins++;
-          return false;
+          return GuestUpgradeResult.failed;
         },
         isSubscribed: () => true,
       );
