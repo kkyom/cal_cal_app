@@ -1019,6 +1019,36 @@ void main() {
       expect(_label('다음 결제일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
       expect(_cta(tester).onPressed, isNull);
       expect(purchases.buys, isEmpty);
+
+      // 쓰는 상품으로 돌아가도 결제를 걸지 않는다(예약은 iPhone 설정에서 되돌린다).
+      await _tapPlan(tester, '1개월');
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(find.text(kPaywallScheduledLabel), findsNothing);
+      expect(_cta(tester).onPressed, isNull);
+      expect(purchases.buys, isEmpty);
+    });
+
+    testWidgets('연 뒤에 구독이 켜지면 그때 예약한 상품을 읽어 꼬리표를 붙인다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      var subscribed = false;
+      final purchases = _FakePurchases()
+        ..renewalPlan = SubscriptionPlan.sixMonths;
+      await _open(tester, purchases, isSubscribed: () => subscribed);
+      expect(purchases.renewalLoads, 0);
+      expect(find.text(kPaywallScheduledPlanTag), findsNothing);
+
+      subscribed = true;
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle();
+
+      expect(purchases.renewalLoads, 1);
+      expect(
+        find.bySemanticsLabel(RegExp('^6개월, .*$kPaywallScheduledPlanTag')),
+        findsOneWidget,
+      );
+      expect(purchases.buys, isEmpty);
     });
 
     testWidgets('예약이 없으면(다음에도 지금 상품) 꼬리표를 붙이지 않는다', (tester) async {

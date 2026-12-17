@@ -36,8 +36,9 @@ abstract interface class PurchaseStore {
   /// 빈 목록이 한 번 온다(StoreKit 2).
   Future<void> restorePurchases();
 
-  /// 지금 구독이 다음 결제일에 이어질 상품 ID. [productIds]는 같은 구독 묶음의
-  /// 상품들이다. 구독이 없거나 자동 갱신을 껐으면 null.
+  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품 ID.
+  /// [productIds]는 같은 구독 묶음의 상품들이다. 예약이 없거나(다음에도 지금
+  /// 상품) 구독이 없거나 자동 갱신을 껐으면 null.
   Future<String?> renewalProductId(Set<String> productIds);
 }
 

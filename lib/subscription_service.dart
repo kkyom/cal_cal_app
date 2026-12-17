@@ -221,8 +221,8 @@ abstract interface class SubscriptionPurchases {
   /// (다른 계정이면 [PurchaseFlowStatus.otherAccount]).
   Future<PurchaseFlowState> restore();
 
-  /// 지금 구독이 다음 결제일에 이어질 상품. 다른 기간으로 바꾸기를 예약했으면
-  /// 그 상품이고, 아니면 지금 상품이다. 구독이 없거나 자동 갱신을 껐거나 읽지
+  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품.
+  /// 예약이 없거나(다음에도 지금 상품) 구독이 없거나 자동 갱신을 껐거나 읽지
   /// 못하면 null. 기기의 Apple 계정 기준이다.
   Future<SubscriptionPlan?> loadRenewalPlan();
 }
