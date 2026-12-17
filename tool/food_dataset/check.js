@@ -144,6 +144,99 @@ for (const [code, name] of unitWeightNames) {
   }
 }
 
+// 맨 위 고정 표(raw-food-overrides.js)는 DB 이름으로 행을 찾는다. 데이터를 새로
+// 받아 이름이나 코드가 바뀌면 오류 없이 고정만 사라지므로, 표가 가리키는 행이
+// 데이터에 있는지 확인한다.
+const {
+  FOOD_OVERRIDES,
+  RAW_VARIETY_ORDER,
+  RAW_DEFAULT_STATE,
+  RAW_VARIANT_SYNONYMS,
+} = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "raw-food-overrides.js"
+));
+const { searchFoodItems } = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "food-search.js"
+));
+const segmentsOf = (name) => name.split(/[_,]/).map((part) => part.trim());
+const nameByCode = new Map();
+// 원재료 이름에서 상태(마지막 조각)를 뗀 앞부분: "오이|다다기", "소고기|한우|등심"
+const rawStems = new Set();
+for (let i = 0; i < loaded.rowCount; i++) {
+  const code = dataset.foodCodeAt(i);
+  nameByCode.set(code, dataset.foodNameAt(i));
+  if (!code.startsWith("R")) continue;
+  const segments = segmentsOf(dataset.foodNameAt(i));
+  if (segments.length >= 2) rawStems.add(segments.slice(0, -1).join("|"));
+}
+const tablePath = "functions/raw-food-overrides.js";
+for (const { queries, code, name } of FOOD_OVERRIDES) {
+  if (!Array.isArray(queries) || queries.length === 0) {
+    problems.push(`FOOD_OVERRIDES의 ${code}(${name})에 검색어가 없습니다`);
+  }
+  if (nameByCode.get(code) !== name) {
+    problems.push(
+      `FOOD_OVERRIDES의 ${code}는 "${name}"인데 데이터에서는 ` +
+        `"${nameByCode.get(code) ?? "없음"}"입니다. ${tablePath}를 고치세요`
+    );
+    continue;
+  }
+  for (const query of queries ?? []) {
+    if (searchFoodItems(query)[0]?.FOOD_CD !== code) {
+      problems.push(`"${query}" 검색의 1위가 FOOD_OVERRIDES의 ${code}(${name})가 아닙니다`);
+    }
+  }
+}
+for (const [food, varieties] of Object.entries(RAW_VARIETY_ORDER)) {
+  if (!Array.isArray(varieties) || varieties.length === 0) {
+    problems.push(`RAW_VARIETY_ORDER의 "${food}"에 품종이 없습니다`);
+    continue;
+  }
+  for (const variety of varieties) {
+    const stem = [...segmentsOf(food), ...segmentsOf(variety)].join("|");
+    if (!rawStems.has(stem)) {
+      problems.push(
+        `RAW_VARIETY_ORDER의 "${food}" 품종 "${variety}"에 맞는 원재료 행이 ` +
+          `데이터에 없습니다("${food}, ${variety}, {상태}"). ${tablePath}를 고치세요`
+      );
+    }
+  }
+}
+for (const [word, target] of Object.entries(RAW_VARIANT_SYNONYMS)) {
+  const segments = segmentsOf(target);
+  // 식품 이름만 바꾸는 줄(계란 → 달걀)은 품종이 여럿일 수 있어 보지 않는다.
+  // 품종까지 적은 줄은 그 품종의 행이 있어야 한다.
+  if (segments.length >= 2 && !rawStems.has(segments.join("|"))) {
+    problems.push(
+      `RAW_VARIANT_SYNONYMS의 "${word}" → "${target}"에 맞는 원재료 행이 ` +
+        `데이터에 없습니다. ${tablePath}를 고치세요`
+    );
+  }
+}
+for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
+  // 상태 이름이 검색 로직이 모르는 말이면 조용히 생것으로 찾는다. 실제로
+  // 검색해서 1위가 그 상태의 행인지 본다.
+  const top = searchFoodItems(food)[0];
+  const topSegments = segmentsOf(nameByCode.get(top?.FOOD_CD) ?? "");
+  if (
+    topSegments[0] !== food ||
+    !topSegments[topSegments.length - 1].startsWith(state)
+  ) {
+    problems.push(
+      `RAW_DEFAULT_STATE의 "${food}": "${state}"인데 "${food}" 검색의 1위가 ` +
+        `"${nameByCode.get(top?.FOOD_CD) ?? "없음"}"입니다. ${tablePath}를 고치세요`
+    );
+  }
+}
+
 if (problems.length > 0) {
   for (const p of problems) console.error(`✖ ${p}`);
   process.exit(1);
