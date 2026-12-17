@@ -890,6 +890,46 @@ void main() {
       });
     }
 
+    testWidgets('떠 있는 동안 화면 높이가 바뀌면 다시 맞춘다', (tester) async {
+      final base = await baseline(tester);
+      // 같은 화면(같은 key)을 넉넉한 높이로 띄웠다가, 카드가 20 걸리는 높이로 줄인다.
+      final roomy = base.natural + base.bar + 40;
+      Future<void> pump() => tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PaywallScreen(
+            purchases: _FakePurchases(),
+            isGuest: () => false,
+          ),
+        ),
+      );
+      tester.view.physicalSize = Size(402 * 3, roomy * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(top: 62 * 3, bottom: 34 * 3);
+      addTearDown(tester.view.reset);
+      await pump();
+      await tester.pumpAndSettle();
+      final card = find.bySemanticsLabel(RegExp('^1개월, 2,400원'));
+      final before = tester.getRect(card).bottom;
+
+      final tight = base.natural + AppSpacing.sm + base.bar - 20;
+      tester.view.physicalSize = Size(402 * 3, tight * 3);
+      await tester.pumpAndSettle();
+
+      final barTop = tester
+          .getRect(
+            find
+                .ancestor(
+                  of: find.byType(FilledButton),
+                  matching: find.byType(SafeArea),
+                )
+                .first,
+          )
+          .top;
+      expect(tester.getRect(card).bottom, closeTo(before - 20, 0.5));
+      expect(tester.getRect(card).bottom, closeTo(barTop - AppSpacing.sm, 0.5));
+    });
+
     testWidgets('다 좁혀도 안 들어가는 화면은 시안 간격 그대로 둔다', (tester) async {
       final base = await baseline(tester);
       final height = base.natural + AppSpacing.sm + base.bar - 60;

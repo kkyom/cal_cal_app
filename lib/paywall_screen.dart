@@ -399,6 +399,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 화면을 돌리거나 글자 크기를 바꾸면 다시 그려, 상품 카드 자리를 다시 잰다
+    // ([_fitPlans]). 읽어 두지 않으면 아래 builder 가 다시 돌지 않는다.
+    MediaQuery.sizeOf(context);
+    MediaQuery.textScalerOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
