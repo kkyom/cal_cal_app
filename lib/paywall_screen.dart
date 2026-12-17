@@ -79,6 +79,55 @@ void Function(BuildContext sheetContext)? paywallFromSheet(
   };
 }
 
+/// 계정이 바뀌는 로그인 뒤에 구독 화면을 다시 열어 달라는 부탁.
+///
+/// 게스트가 구독 화면에서 이미 가입한 계정(또는 카카오)으로 로그인하면 uid 가 바뀌어
+/// 쌓인 화면이 모두 걷히고 [MainTabShell]이 새로 만들어진다. 옛 구독 화면은 남길 수
+/// 없어, 여기에 부탁을 걸어 두면 새 셸이 첫 화면을 그린 뒤 꺼내 구독 화면을 다시
+/// 올린다(불꽃이 안내보다 먼저).
+///
+/// 새 셸이 뜨는 때와 로그인이 끝나는 때는 어느 쪽이 먼저일지 모른다. 그래서 로그인
+/// 전에 걸고([begin]) 끝난 뒤에 답을 채운다. 셸이 먼저 꺼내 가도 답을 기다리므로,
+/// 로그인 흐름이 화면을 다 걷은 뒤에야 구독 화면이 올라간다.
+class PaywallReopen {
+  PaywallReopen._();
+
+  static Completer<bool>? _pending;
+
+  /// 부탁을 건 계정(게스트)의 uid. 이 계정의 셸은 부탁을 꺼내지 못한다.
+  static String? _fromUid;
+
+  /// 로그인을 시작하기 전에 건다. [fromUid]는 지금(로그인 전) 계정의 uid 다.
+  /// 로그인이 끝나면 돌려받은 함수에 계정이 바뀌었는지(다시 열어야 하는지)
+  /// 알린다. 바뀌지 않았으면 부탁을 거둔다.
+  static void Function(bool switched) begin({String? fromUid}) {
+    final completer = Completer<bool>();
+    _pending = completer;
+    _fromUid = fromUid;
+    return (switched) {
+      if (!switched && identical(_pending, completer)) {
+        _pending = null;
+        _fromUid = null;
+      }
+      if (!completer.isCompleted) completer.complete(switched);
+    };
+  }
+
+  /// 걸린 부탁을 꺼내며 지운다. 없으면 null. 값이 true 면 구독 화면을 다시 연다.
+  ///
+  /// [uid]는 꺼내는 셸의 계정이다. 부탁을 건 계정과 같으면 꺼내지 않고 남겨 둔다:
+  /// 로그인하는 사이 연결이 끊겼다 돌아오면 게스트의 셸이 새로 만들어지는데
+  /// ([ConnectivityGate]), 그 셸이 가져가면 새 계정의 셸이 받을 것이 없다.
+  static Future<bool>? take({String? uid}) {
+    final fromUid = _fromUid;
+    if (fromUid != null && fromUid == uid) return null;
+    final pending = _pending;
+    _pending = null;
+    _fromUid = null;
+    return pending?.future;
+  }
+}
+
 const String _chipCopy = '먹든말든 구독';
 const String _headlineLead = '사진은 ';
 const String _headlineAccent1 = '무제한';
@@ -239,7 +288,9 @@ enum _Load { loading, ready, failed }
 ///
 /// 결제는 [SubscriptionPurchases]만 거친다(앱은 [SubscriptionService.instance]).
 /// 게스트는 결제하지 않고 "로그인하고 구독하기"로 로그인부터 한다(구독은 로그인한
-/// 계정에 묶여, 게스트는 앱을 지우면 복원할 수 없다).
+/// 계정에 묶여, 게스트는 앱을 지우면 복원할 수 없다). 처음 쓰는 계정이면 이 화면이
+/// 그대로 남고, 이미 가입한 계정이면 화면이 걷혔다가 새 계정의 홈 위에 다시
+/// 열린다([PaywallReopen]).
 ///
 /// 이미 구독 중인 사용자에게는 혜택을 다시 보는 화면이다(설정 "구독하기" 줄).
 /// 상품 카드는 고를 수 없고 쓰는 상품에 '이용 중'이 붙으며, 버튼은 눌리지 않는
@@ -260,8 +311,8 @@ class PaywallScreen extends StatefulWidget {
   /// 지금 게스트인지. null 이면 [AuthService.isGuest]. 테스트용.
   final bool Function()? isGuest;
 
-  /// 게스트 로그인. 로그인했으면 true. null 이면 [runGuestUpgrade]. 테스트용.
-  final Future<bool> Function(BuildContext context)? login;
+  /// 게스트 로그인. null 이면 [runGuestUpgrade]. 테스트용.
+  final Future<GuestUpgradeResult> Function(BuildContext context)? login;
 
   /// 이미 구독 중인지. null 이면 [isProUser]. 테스트용.
   final bool Function()? isSubscribed;
@@ -408,19 +459,24 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (toast != null) _toaster().show(toast.message, kind: toast.kind);
   }
 
-  /// 게스트: 로그인부터 한다. 로그인하면 이 화면에 남아 버튼이 "구독하기"로 바뀐다.
+  /// 게스트: 로그인부터 한다. 처음 쓰는 계정이면 이 화면에 남아 버튼이 "구독하기"로
+  /// 바뀐다. 이미 가입한 계정으로 넘어가면 이 화면은 걷히고, 새 계정의 홈이 구독
+  /// 화면을 다시 연다([PaywallReopen]).
   Future<void> _loginFirst() async {
     setState(() => _working = true);
+    final reopen = PaywallReopen.begin(fromUid: FirestoreService.currentUid);
+    var switched = false;
     try {
       final login = widget.login ?? _runGuestUpgrade;
-      await login(context);
+      switched = await login(context) == GuestUpgradeResult.switched;
     } finally {
+      reopen(switched);
       if (mounted) setState(() => _working = false);
     }
   }
 
-  static Future<bool> _runGuestUpgrade(BuildContext context) async {
-    final result = await runGuestUpgrade(
+  static Future<GuestUpgradeResult> _runGuestUpgrade(BuildContext context) {
+    return runGuestUpgrade(
       context,
       source: 'paywall',
       title: '로그인하고 구독하기',
@@ -428,7 +484,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
           '구독은 로그인한 계정에 연결돼요. 앱을 지우거나 기기를 바꿔도 '
           '이어서 쓸 수 있어요.',
     );
-    return result == GuestUpgradeResult.linked;
   }
 
   @override
