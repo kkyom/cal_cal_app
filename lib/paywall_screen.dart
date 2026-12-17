@@ -82,6 +82,12 @@ String paywallChangeSummary(SubscriptionProduct p) {
   return '다음 결제일부터 $cycle이 결제돼요';
 }
 
+/// 위 고정 바의 구매 복원 버튼 글자. '구매 복원'보다 누가 눌러야 하는지가 바로
+/// 읽힌다(2026-12-17 사용자 결정). 읽기 도구에는 [kPaywallRestoreSemantics]로
+/// 알려, 고지의 '구매 복원은 …' 문장과 이어지게 한다.
+const String kPaywallRestoreLabel = '이미 구독했어요';
+const String kPaywallRestoreSemantics = '이미 구독했어요, 구매 복원';
+
 /// 페이월을 연다. 구독·구매 복원이나 상품 바꾸기를 마치고 닫히면 true.
 ///
 /// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
@@ -871,11 +877,12 @@ class _TopBar extends StatelessWidget {
                   onPressed: busy ? null : onRestore,
                   style: const ButtonStyle(
                     foregroundColor: WidgetStatePropertyAll(
-                      AppColors.textOnDarkMuted,
+                      AppColors.textOnDark,
                     ),
                   ),
                   child: Text(
-                    '구매 복원',
+                    kPaywallRestoreLabel,
+                    semanticsLabel: kPaywallRestoreSemantics,
                     style: AppTextStyles.small.copyWith(
                       fontWeight: AppFontWeight.semibold,
                     ),
