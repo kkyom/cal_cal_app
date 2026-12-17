@@ -100,7 +100,6 @@ const RAW_PART_SEGMENTS = new Set([
 const RAW_VARIANT_SYNONYMS = {
   계란: "달걀",
   쇠고기: "소고기",
-  대두: "콩",
   돈육: "돼지고기",
   닭가슴살: "닭고기, 가슴",
   방울토마토: "토마토, 방울토마토",
