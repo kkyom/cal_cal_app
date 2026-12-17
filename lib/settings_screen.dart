@@ -181,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {});
   }
 
-  /// 목표 설정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
+  /// 목표 수정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
   Future<void> _openGoalEdit() async {
     final result = await Navigator.of(context).push<GoalData>(
       MaterialPageRoute(
@@ -327,7 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   SettingsRow(
                     icon: LucideIcons.target,
-                    title: '목표 설정',
+                    title: '목표 수정',
                     onTap: _openGoalEdit,
                   ),
                   if (onReplayGuide != null)
