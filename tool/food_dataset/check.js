@@ -206,7 +206,8 @@ for (const [food, varieties] of Object.entries(RAW_VARIETY_ORDER)) {
     problems.push(`RAW_VARIETY_ORDER의 "${food}"에 품종이 없습니다`);
     continue;
   }
-  for (const variety of varieties) {
+  const varietyNames = varieties.map((entry) => entry?.variety ?? entry);
+  for (const variety of varietyNames) {
     const stem = [...segmentsOf(food), ...segmentsOf(variety)].join("|");
     if (!rawStems.has(stem)) {
       problems.push(
@@ -220,7 +221,7 @@ for (const [food, varieties] of Object.entries(RAW_VARIETY_ORDER)) {
   // 상태가 없을 때의 상태(보통 생것)로 등록된 품종이 하나도 없으면 고정할
   // 행이 없으니 보지 않는다(당면).
   const state = RAW_DEFAULT_STATE[food] ?? "생것";
-  const expected = varieties
+  const expected = varietyNames
     .map((variety) =>
       [...segmentsOf(food), ...segmentsOf(variety), state].join("|")
     )
@@ -257,8 +258,13 @@ for (const [word, target] of Object.entries(RAW_VARIANT_SYNONYMS)) {
         `원재료 행이 데이터에 없습니다. ${tablePath}를 고치세요`
     );
   }
-  // 품종까지 적은 줄은 그 품종의 행이 있어야 한다.
-  if (segments.length >= 2 && !rawStems.has(segments.join("|"))) {
+  // 품종까지 적은 줄은 그 조각들로 시작하는 행이 있어야 한다. 품종 조각이
+  // 더 이어질 수 있다("상추, 결구(양상추)" → "상추, 결구(양상추), 녹색, 생것").
+  const stem = segments.join("|");
+  if (
+    segments.length >= 2 &&
+    ![...rawStems].some((raw) => raw === stem || raw.startsWith(`${stem}|`))
+  ) {
     problems.push(
       `RAW_VARIANT_SYNONYMS의 "${word}" → "${target}"에 맞는 원재료 행이 ` +
         `데이터에 없습니다. ${tablePath}를 고치세요`

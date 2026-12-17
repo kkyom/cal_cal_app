@@ -329,7 +329,7 @@ const FOOD_SEARCH_CASES = [
   },
   {
     query: "오이",
-    title: "오이 → 다다기·취청 순",
+    title: "오이 → 다다기가 1위, 이름은 '오이', 1개 200g",
     status: "pass",
     issue: "#107 (1-3)",
     expect: [
@@ -337,9 +337,117 @@ const FOOD_SEARCH_CASES = [
         code: "R106-148010001-0000",
         name: "오이, 다다기, 생것",
         within: 1,
-        fields: { FOOD_NM_KR: "오이 다다기" },
+        fields: { FOOD_NM_KR: "오이", Z10500: "200g", UNIT_NAME: "개" },
       },
-      { code: "R106-148050001-0000", name: "오이, 취청, 생것", within: 2 },
+    ],
+  },
+  {
+    query: "포도",
+    title: "포도 → 거봉·캠벨얼리 순",
+    status: "pass",
+    issue: "#107 (1-6)",
+    expect: [
+      {
+        code: "R108-098010001-0000",
+        name: "포도, 거봉, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "포도 거봉" },
+      },
+      { code: "R108-098070001-0000", name: "포도, 캠벨얼리, 생것", within: 2 },
+    ],
+  },
+  {
+    query: "고추",
+    title: "고추 → 풋고추·청양고추·빨간 고추 순, 표에 적은 이름으로 보임",
+    status: "pass",
+    issue: "#107 (1-6)",
+    expect: [
+      { code: "R106-018003101-0000", name: "고추, 풋고추, 생것", within: 1 },
+      { code: "R106-018080001-0000", name: "고추, 청양고추, 생것", within: 2 },
+      {
+        code: "R106-018008101-0000",
+        name: "고추, 빨간색, 생것",
+        within: 3,
+        fields: { FOOD_NM_KR: "빨간 고추(홍고추)" },
+      },
+    ],
+  },
+  {
+    query: "장어",
+    title: "장어 → 뱀장어가 1위, 이름은 '뱀장어(민물)'",
+    status: "pass",
+    issue: "#107 (1-6)",
+    expect: [
+      {
+        code: "R211-217073901-0000",
+        name: "장어, 뱀장어, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "뱀장어(민물)" },
+      },
+    ],
+  },
+  {
+    query: "보리",
+    title: "보리 → 쌀보리가 1위, 이름은 '보리'('도정'이 보이지 않음)",
+    status: "pass",
+    issue: "#107 (1-6)",
+    expect: [
+      {
+        code: "R101-025050101-0000",
+        name: "보리, 쌀보리, 도정, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "보리" },
+      },
+    ],
+  },
+  {
+    // 이름이 식품 이름 그대로인 원재료 행이 품종 행보다 먼저다(main과 같음).
+    query: "방어",
+    title: "방어 → 이름이 '방어'인 원재료 행이 1위",
+    status: "pass",
+    issue: "#107 (1-6)",
+    expect: [{ code: "R211-127013900-0000", name: "방어", within: 1 }],
+  },
+  {
+    query: "대파",
+    title: "대파 → 생 대파가 1위, 이름은 '대파'(품종 이름 검색)",
+    status: "pass",
+    issue: "#107 (1-5)",
+    expect: [
+      {
+        code: "R106-191040001-0000",
+        name: "파, 대파, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "대파" },
+      },
+    ],
+  },
+  {
+    query: "광어",
+    title: "광어 → 넙치(광어) 생것이 1위(DB 이름이 다른 식품)",
+    status: "pass",
+    issue: "#107 (1-5)",
+    expect: [
+      {
+        code: "R211-043013901-0001",
+        name: "넙치(광어), 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "광어" },
+      },
+    ],
+  },
+  {
+    query: "오트밀",
+    title: "오트밀 → 원재료 오트밀이 1위",
+    status: "pass",
+    issue: "#107 (1-5)",
+    expect: [
+      {
+        code: "R101-001000000-0000",
+        name: "귀리, 오트밀",
+        within: 1,
+        fields: { FOOD_NM_KR: "오트밀" },
+      },
     ],
   },
   {
@@ -463,19 +571,13 @@ const FOOD_SEARCH_CASES = [
     // "호박, 잎, 생것"(부위)이 품종보다 앞 코드라, 부위를 거르지 않으면 1위가 된다.
     // 어느 품종이 1위인지는 정하지 않았으므로 품종 행이면 받는다.
     query: "호박",
-    title: "호박 → 1위는 호박 품종(잎 같은 부위 행이 아님)",
+    title: "호박 → 애호박·단호박·늙은호박 순",
     status: "pass",
-    issue: "#107 (1-3)",
+    issue: "#107 (1-6)",
     expect: [
-      {
-        anyOf: [
-          { code: "R106-198020001-0000", name: "호박, 국수호박, 생것" },
-          { code: "R106-198030001-0000", name: "호박, 늙은호박, 생것" },
-          { code: "R106-198040001-0000", name: "호박, 단호박, 생것" },
-          { code: "R106-198050001-0000", name: "호박, 애호박, 생것" },
-        ],
-        within: 1,
-      },
+      { code: "R106-198050001-0000", name: "호박, 애호박, 생것", within: 1 },
+      { code: "R106-198040001-0000", name: "호박, 단호박, 생것", within: 2 },
+      { code: "R106-198030001-0000", name: "호박, 늙은호박, 생것", within: 3 },
     ],
   },
   {
@@ -728,11 +830,16 @@ const FOOD_SEARCH_CASES = [
   },
   {
     query: "애호박",
-    title: "애호박 → 생 애호박이 3위 안",
-    status: "fail",
-    issue: "1-5",
+    title: "애호박 → 생 애호박이 1위, 1개 300g",
+    status: "pass",
+    issue: "#107 (1-5)",
     expect: [
-      { code: "R106-198050001-0000", name: "호박, 애호박, 생것", within: 3 },
+      {
+        code: "R106-198050001-0000",
+        name: "호박, 애호박, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "애호박", Z10500: "300g", UNIT_NAME: "개" },
+      },
     ],
   },
 
@@ -756,44 +863,33 @@ const FOOD_SEARCH_CASES = [
   // 3. 1개 무게 표 넓히기(무게 값은 정해지지 않아 "개" 표시만 본다)
   {
     query: "양파",
-    title: "양파 → 양파 생것에 1개 무게가 붙음",
-    status: "fail",
-    issue: "3",
-    expect: [{ ...ONION_RAW, within: 1, fields: { UNIT_NAME: "개" } }],
+    title: "양파 → 양파 생것이 1위, 1개 200g",
+    status: "pass",
+    issue: "#107 (3)",
+    expect: [
+      {
+        ...ONION_RAW,
+        within: 1,
+        fields: { Z10500: "200g", UNIT_NAME: "개" },
+      },
+    ],
   },
   {
     query: "한라봉",
-    title: "한라봉 → 생 한라봉에 1개 무게가 붙음",
-    status: "fail",
-    issue: "3",
-    expect: [{ ...HALLABONG, within: 20, fields: { UNIT_NAME: "개" } }],
+    title: "한라봉 → 생 한라봉이 1위, 1개 200g",
+    status: "pass",
+    issue: "#107 (3)",
+    expect: [
+      {
+        ...HALLABONG,
+        within: 1,
+        fields: { FOOD_NM_KR: "한라봉", Z10500: "200g", UNIT_NAME: "개" },
+      },
+    ],
   },
 
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
 
-  {
-    query: "포도",
-    title: "포도 → 대표 품종",
-    status: "pending",
-    issue: "1-6",
-    decide: "대표 품종과 순서(지금은 DB 등록순으로 거봉·델라웨어·마스캇함브르그)",
-    candidates: [
-      { code: "R108-098070001-0000", name: "포도, 캠벨얼리, 생것" },
-      { code: "R108-098010001-0000", name: "포도, 거봉, 생것" },
-    ],
-  },
-  {
-    query: "호박",
-    title: "호박 → 대표 품종",
-    status: "pending",
-    issue: "1-6",
-    decide: "대표 품종과 순서(지금은 DB 등록순으로 국수호박·늙은호박·단호박)",
-    candidates: [
-      { code: "R106-198050001-0000", name: "호박, 애호박, 생것" },
-      { code: "R106-198040001-0000", name: "호박, 단호박, 생것" },
-      { code: "R106-198030001-0000", name: "호박, 늙은호박, 생것" },
-    ],
-  },
   {
     query: "계란빵",
     title: "계란빵 → 값이 조금 다른 같은 이름 행(D402·D702)",

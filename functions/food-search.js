@@ -566,20 +566,30 @@ function findRawVariantCandidates(rawVariant, originalQuery) {
 
   const food = head.join(", ");
   if (Object.hasOwn(RAW_VARIETY_ORDER, food)) {
-    const order = RAW_VARIETY_ORDER[food].map((variety) =>
-      nameSegments(variety).join(", ")
-    );
-    return order
-      .map((variety) => varieties.find((row) => row.variety === variety))
-      .filter(Boolean)
-      .map(({ index, variety, state }) =>
-        applyDisplayName(
-          foodAt(index),
-          order.length === 1
-            ? displayQuery
-            : varietyDisplayName(head, variety, state)
-        )
-      );
+    // 표의 줄은 품종 이름이거나 { variety, name }(보여 줄 이름을 따로 적음).
+    const order = RAW_VARIETY_ORDER[food].map((entry) => ({
+      variety: nameSegments(entry.variety ?? entry).join(", "),
+      name: entry.name ?? null,
+    }));
+    const listed = order
+      .map(({ variety, name }) => {
+        const row = varieties.find(
+          (candidate) => candidate.variety === variety
+        );
+        if (!row) return null;
+        if (order.length === 1) {
+          return applyDisplayName(foodAt(row.index), displayQuery);
+        }
+        const displayName = name
+          ? [name, row.state].filter(Boolean).join(" ")
+          : varietyDisplayName(head, variety, row.state);
+        return applyDisplayName(foodAt(row.index), displayName);
+      })
+      .filter(Boolean);
+    // 상태를 함께 친 검색어인데 표의 품종에 그 상태의 행이 하나도 없으면
+    // 아래 기본 규칙으로 찾는다("찐 새우" → 꽃새우 찐것). 상태가 없는
+    // 검색어는 표에 적은 품종만 보인다("당면"에 분모자를 올리지 않는다).
+    if (listed.length > 0 || !hasStatedState) return listed;
   }
   // 한 글자만 친 검색어("맛", "피", "조")는 다른 말을 치다가 지나가는 글자인
   // 경우가 많다. 표에 없으면 품종 조각이 하나이고 그 이름이 식품 이름으로
