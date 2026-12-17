@@ -179,7 +179,10 @@ FilledButton _cta(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byType(FilledButton));
 
 TextButton _restoreButton(WidgetTester tester) => tester.widget<TextButton>(
-  find.ancestor(of: find.text('구매 복원'), matching: find.byType(TextButton)),
+  find.ancestor(
+    of: find.text(kPaywallRestoreLabel),
+    matching: find.byType(TextButton),
+  ),
 );
 
 Finder _toast(String message) =>
@@ -466,12 +469,33 @@ void main() {
       expect(find.byType(PaywallScreen), findsNothing);
     });
 
+    testWidgets('구매 복원 버튼은 흰 글씨로 "이미 구매했어요"라고 쓰고 읽기 도구에는 구매 복원도 알린다', (
+      tester,
+    ) async {
+      await _open(tester, _FakePurchases());
+
+      final button = _restoreButton(tester);
+      expect(button.onPressed, isNotNull);
+      expect(
+        button.style?.foregroundColor?.resolve(<WidgetState>{}),
+        AppColors.textOnDark,
+      );
+      // 처리 중(누름이 막힌 상태)에도 글자색이 옅어지지 않는다.
+      expect(
+        button.style?.foregroundColor?.resolve({WidgetState.disabled}),
+        AppColors.textOnDark,
+      );
+      expect(find.text('구매 복원'), findsNothing);
+      expect(_label(kPaywallRestoreSemantics), findsOneWidget);
+      expect(kPaywallRestoreSemantics, contains('구매 복원'));
+    });
+
     testWidgets('구매 복원에 성공하면 다시 연결했다고 알리고 닫는다', (tester) async {
       final purchases = _FakePurchases()
         ..nextResult = _restore(PurchaseFlowStatus.success);
       final host = await _open(tester, purchases);
 
-      await tester.tap(find.text('구매 복원'));
+      await tester.tap(find.text(kPaywallRestoreLabel));
       await tester.pump();
       await tester.pump();
       expect(purchases.restores, 1);
@@ -504,7 +528,7 @@ void main() {
         ..nextResult = _restore(PurchaseFlowStatus.nothingToRestore);
       await _open(tester, purchases);
 
-      await tester.tap(find.text('구매 복원'));
+      await tester.tap(find.text(kPaywallRestoreLabel));
       await tester.pump();
       await tester.pump();
       expect(_toast('이 계정으로 결제한 구독이 없어요'), findsOneWidget);
@@ -532,7 +556,7 @@ void main() {
 
       await tester.tap(find.text('로그인하고 구독하기'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('구매 복원'));
+      await tester.tap(find.text(kPaywallRestoreLabel));
       await tester.pumpAndSettle();
       expect(logins, 2);
       expect(purchases.buys, isEmpty);
@@ -746,7 +770,7 @@ void main() {
         final host = await _open(tester, purchases);
 
         final restore = result.action == PurchaseFlowAction.restore;
-        await tester.tap(find.text(restore ? '구매 복원' : '구독하기'));
+        await tester.tap(find.text(restore ? kPaywallRestoreLabel : '구독하기'));
         await tester.pump();
         await tester.pump();
         expect(_toast(message), findsOneWidget);
