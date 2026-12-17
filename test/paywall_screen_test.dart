@@ -151,7 +151,6 @@ Future<_Host> _open(
   bool Function()? isGuest,
   Future<GuestUpgradeResult> Function(BuildContext context)? login,
   bool Function()? isSubscribed,
-  bool winterDecor = false,
   bool settle = true,
   TransitionBuilder? builder,
 }) async {
@@ -173,7 +172,7 @@ Future<_Host> _open(
                     isGuest: isGuest ?? () => guest,
                     login: login,
                     isSubscribed: isSubscribed,
-                    winterDecor: () async => winterDecor,
+                    winterDecor: () async => false,
                   ),
                 );
                 host.closed = true;
@@ -1821,8 +1820,54 @@ void main() {
         findsOneWidget,
       );
       expect(find.bySemanticsLabel('내 기록을 내 취향대로 꾸며요'), findsOneWidget);
+      // 두 제목은 읽기 도구에 제목으로 알린다.
+      for (final title in ['한 달 식단, 불꽃이가 읽어줘요', '내 기록을 내 취향대로 꾸며요']) {
+        final node = tester.getSemantics(find.bySemanticsLabel(title));
+        expect(node.flagsCollection.isHeader, isTrue, reason: title);
+      }
       expect(_label(kPaywallReportSubtitle), findsOneWidget);
       expect(_label(kPaywallShareSubtitle), findsOneWidget);
+    });
+
+    testWidgets('상품을 골라도 두 블록을 다시 만들지 않는다', (tester) async {
+      await pumpAt(tester);
+      final report = tester.widget(find.byType(PaywallReportFeature));
+      final share = tester.widget(find.byType(PaywallShareFeature));
+
+      await _tapPlan(tester, '1개월');
+      await _tapPlan(tester, '6개월');
+
+      // 같은 위젯을 넘겨야 예시 그림(공유 이미지 셋 등)을 다시 빌드하지 않는다.
+      expect(tester.widget(find.byType(PaywallReportFeature)), same(report));
+      expect(tester.widget(find.byType(PaywallShareFeature)), same(share));
+    });
+
+    testWidgets('겨울 꾸밈이 켜지면 공유 블록을 새로 만들어 넘긴다', (tester) async {
+      await pumpAt(tester, winterDecor: true);
+
+      final share = tester.widget<PaywallShareFeature>(
+        find.byType(PaywallShareFeature),
+      );
+      expect(share.winter, isTrue);
+    });
+
+    testWidgets('예시 그림은 따로 칠하는 층이다', (tester) async {
+      await pumpAt(tester);
+
+      for (final label in [
+        kPaywallReportExampleLabel,
+        kPaywallShareSamplesLabel,
+        kPaywallPickerExampleLabel,
+      ]) {
+        expect(
+          find.descendant(
+            of: find.bySemanticsLabel(label),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsWidgets,
+          reason: label,
+        );
+      }
     });
 
     testWidgets("공유 꾸미기 제목은 '내 취향'만 주황이고 나머지는 흰색이다", (tester) async {

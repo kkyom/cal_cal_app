@@ -429,10 +429,26 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// (Remote Config) 예시에도 그려, 받을 수 없는 꾸밈을 보여 주지 않는다.
   bool _winterDecor = false;
 
+  /// 기능 설명 구역의 두 블록. 상품을 고르거나 결제 흐름이 바뀔 때마다 본문이
+  /// 다시 빌드되므로, 같은 위젯을 그대로 넘겨 예시 그림(달력이 든 공유 이미지 셋
+  /// 등)을 다시 만들지 않게 한다. 공유 블록은 겨울 꾸밈이 바뀔 때만 새로 만든다.
+  static final Widget _reportFeature = PaywallReportFeature(
+    tag: paywallBenefitCopy(PaywallBenefit.flameReport).title,
+  );
+  late Widget _shareFeature = _buildShareFeature();
+
+  Widget _buildShareFeature() => PaywallShareFeature(
+    tag: paywallBenefitCopy(PaywallBenefit.shareDecor).title,
+    winter: _winterDecor,
+  );
+
   Future<void> _loadWinterDecor() async {
     final on = await (widget.winterDecor ?? readShareWinterDecor)();
     if (!mounted || on == _winterDecor) return;
-    setState(() => _winterDecor = on);
+    setState(() {
+      _winterDecor = on;
+      _shareFeature = _buildShareFeature();
+    });
   }
 
   /// 마지막으로 본 결제 흐름이 처리 중이었는지. 화면을 열 때 바로 잰다(`late`
@@ -727,14 +743,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 // 여기부터는 내려야 보인다. 첫 화면의 상품 카드 자리([_fitPlans])는
                 // 아래에 무엇이 붙든 달라지지 않는다.
                 const SizedBox(height: _featureGap),
-                PaywallReportFeature(
-                  tag: paywallBenefitCopy(PaywallBenefit.flameReport).title,
-                ),
+                _reportFeature,
                 const SizedBox(height: _featureGap),
-                PaywallShareFeature(
-                  tag: paywallBenefitCopy(PaywallBenefit.shareDecor).title,
-                  winter: _winterDecor,
-                ),
+                _shareFeature,
                 const Padding(
                   padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,

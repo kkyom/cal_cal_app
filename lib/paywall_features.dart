@@ -34,14 +34,15 @@ const String kPaywallShareSubtitle = '모은 불꽃이와 배경색을 골라 �
 const String kPaywallPickerFlameLabel = '모은 불꽃이';
 const String kPaywallPickerPaletteLabel = '배경색';
 
-/// 예시 그림을 읽기 도구에 알리는 말.
+/// 예시 그림을 읽기 도구에 알리는 말. 읽기 도구가 '이미지'를 덧붙여 읽으므로
+/// '그림'이라는 말은 넣지 않는다. 색 이름은 화면의 왼쪽부터 적는다.
 const String kPaywallReportExampleLabel =
-    '불꽃이 리포트 예시 그림. 불꽃이 한마디, 하루 평균 칼로리, 탄단지 비율, 자주 먹는 음식';
-const String kPaywallShareSamplesLabel = '꾸민 공유 이미지 예시 그림. 분홍, 민트, 겨울 버건디 바탕';
-const String kPaywallPickerExampleLabel = '고르기 칸 예시 그림. 모은 불꽃이 여섯 칸, 배경색 여섯 칸';
+    '불꽃이 리포트 예시. 불꽃이 한마디, 하루 평균 칼로리, 탄단지 비율, 자주 먹는 음식';
+const String kPaywallShareSamplesLabel = '꾸민 공유 이미지 예시. 민트, 분홍, 겨울 버건디 바탕';
+const String kPaywallPickerExampleLabel = '고르기 칸 예시. 모은 불꽃이 여섯 칸, 배경색 여섯 칸';
 
 /// 색이 바뀌는 두 글자 조각 사이에서 줄이 바뀌지 않게 붙이는 글자(U+2060).
-const String _wordJoiner = '⁠';
+const String _wordJoiner = '\u2060';
 
 /// 블록 머리: 주황 꼬리표 → 두 줄 제목 → 부제. 글자는 기기 글자 크기를 따른다.
 class _FeatureHeader extends StatelessWidget {
@@ -110,6 +111,7 @@ class _FeatureHeader extends StatelessWidget {
 /// - 폭이 [AppSizes.paywallExampleWidth]보다 넓으면 그 폭으로 그리고, 좁으면
 ///   기준 폭으로 그린 뒤 통째로 줄인다.
 /// - 읽기 도구에는 [label] 하나만 읽힌다.
+/// - 따로 칠하는 층([RepaintBoundary])이라 화면을 내려도 다시 칠하지 않는다.
 class PaywallExample extends StatelessWidget {
   const PaywallExample({super.key, required this.label, required this.child});
 
@@ -134,7 +136,10 @@ class PaywallExample extends StatelessWidget {
               return FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.topCenter,
-                child: SizedBox(width: width, child: child),
+                // 화면을 내릴 때마다 불꽃이와 그래프를 다시 칠하지 않게 한다.
+                child: RepaintBoundary(
+                  child: SizedBox(width: width, child: child),
+                ),
               );
             },
           ),
@@ -920,6 +925,10 @@ const RecordSharePalette _pickedPalette = RecordSharePalette.pink;
 ///
 /// 상자는 [AppSizes.paywallShareSamplesWidth] × `paywallShareSamplesHeight`
 /// 고정이고, 폭이 모자라면 통째로 줄인다.
+///
+/// 양옆 이미지는 상자 밖으로 나간다(`Clip.none`). 시안에서 왼쪽 민트는 가운데에
+/// 더 붙고 오른쪽 버건디는 더 떨어져 있어, 폭이 360 안팎인 화면에서는 버건디의
+/// 오른쪽 끝이 화면 끝에 걸쳐 잘린다. 자리를 좌우 같게 맞추지 않는다.
 class PaywallShareSamples extends StatelessWidget {
   const PaywallShareSamples({super.key, this.winter = false});
 
