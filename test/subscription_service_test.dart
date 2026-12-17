@@ -547,6 +547,33 @@ void main() {
         expect(result.failure, SubscriptionFailure.storeError);
       });
 
+      test('서버가 거절한 구독이면 여느 실패(storeError) 그대로다', () async {
+        store.buyError = alreadySubscribed;
+        store.restoreResponse = [restored('39')];
+        verifier.results['39'] = PurchaseVerification.rejected;
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.storeError);
+      });
+
+      test('되살리는 사이 로그아웃해도 구매가 끝나고 처리 안 된 오류가 남지 않는다', () async {
+        final blocking = _BlockingRestoreStore()..buyError = network;
+        store = blocking;
+        replaceService(create());
+
+        final pending = service.buy(SubscriptionPlan.sixMonths);
+        await pumpEventQueue();
+        expect(blocking.restoreCalls, 1);
+        expect(service.flow.value.isBusy, isTrue);
+        service.stop();
+        blocking.release.complete();
+
+        final result = await pending;
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.action, PurchaseFlowAction.purchase);
+        expect(service.flow.value.isBusy, isFalse);
+      });
+
       test('앱이 이미 구독 중으로 알면(상품 바꾸기 실패) 되살리지 않는다', () async {
         replaceService(create(isProActive: () => true));
         store.buyError = alreadySubscribed;

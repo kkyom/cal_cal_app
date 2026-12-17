@@ -582,9 +582,9 @@ class SubscriptionService implements SubscriptionPurchases {
   ///
   /// - 되살렸으면 복원 성공.
   /// - 다른 앱 계정의 구독이면 [PurchaseFlowStatus.otherAccount].
-  /// - 구독을 찾았지만 잇지 못했거나 복원이 실패하면
+  /// - 구독을 찾았지만 서버 확인을 못 받았거나 복원이 실패하면
   ///   [SubscriptionFailure.maybeSubscribed].
-  /// - 구독이 없으면 여느 실패([SubscriptionFailure.storeError])다. 다만 오류가
+  /// - 구독이 없거나 서버가 거절했으면 여느 실패([SubscriptionFailure.storeError])다. 다만 오류가
   ///   '이미 구독 중'일 때의 그 모양이면 [SubscriptionFailure.maybeSubscribed].
   Future<PurchaseFlowState> _reconnectAfterStoreError(
     SubscriptionPlan plan,
@@ -618,6 +618,11 @@ class SubscriptionService implements SubscriptionPurchases {
         _isUnexplainedStoreError(error)
             ? SubscriptionFailure.maybeSubscribed
             : SubscriptionFailure.storeError,
+      ),
+      // 서버가 거절한 구독은 구매 복원을 눌러도 똑같이 거절된다.
+      _ when restored.failure == SubscriptionFailure.rejected => purchaseState(
+        PurchaseFlowStatus.failed,
+        SubscriptionFailure.storeError,
       ),
       _ => purchaseState(
         PurchaseFlowStatus.failed,
