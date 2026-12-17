@@ -1,5 +1,5 @@
 /**
- * 음식 검색 로직: 고정(원재료 표제어) → 순위(rankFoodsByName) → 같은 식품 합치기(dedupeItems).
+ * 음식 검색 로직: 고정(대표 행) → 순위(rankFoodsByName) → 같은 식품 합치기(dedupeItems).
  *
  * firebase 모듈을 불러오지 않는다. 그래서 node_modules 없이도 테스트
  * (test/food-search-eval.test.js)와 전후 비교 도구
@@ -13,7 +13,10 @@
  * (경과: docs/food-search-latency-log.md).
  */
 const {
-  RAW_FOOD_OVERRIDES,
+  FOOD_OVERRIDES,
+  RAW_VARIETY_ORDER,
+  RAW_DEFAULT_STATE,
+  RAW_PART_SEGMENTS,
   RAW_VARIANT_SYNONYMS,
 } = require("./raw-food-overrides");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
@@ -23,7 +26,6 @@ const {
   stripHanjaAnnotations,
   removeRedundantHanja,
   forEachFoodNameMatch,
-  findFoodsByName,
   foodAt,
   foodNameAt,
   foodCodeAt,
@@ -354,10 +356,10 @@ function rankFoodsByName(query, limit) {
 }
 
 // 검색어에 "삶은/구운/찐/볶은/튀김" 같은 상태 표현이 있으면, DB는 그
-// 상태의 원재료 표제어("달걀_삶은것" 등)를 따로 갖고 있는 경우가 많다.
+// 상태의 원재료 표제어("달걀, 삶은것" 등)를 따로 갖고 있는 경우가 많다.
 // 접미사가 여러 형태로 갈리는 경우(예: 구운것/구운것(팬)/구운것(오븐))엔
-// 공통 부분만으로 조회해 한 번에 다 받아오고(이름 부분 문자열 조회),
-// acceptSuffixes 중 하나라도 정확히 일치하면 채택한다.
+// 공통 부분(querySuffix)이 든 이름을 한 번에 훑고, 마지막 조각이
+// acceptSuffixes 중 하나와 같은 행만 채택한다(특수문자를 떼고 비교한다).
 const STATE_RULES = [
   { pattern: /삶은(것)?/, querySuffix: "삶은것", acceptSuffixes: ["삶은것"] },
   { pattern: /찐(것)?/, querySuffix: "찐것", acceptSuffixes: ["찐것"] },
@@ -375,14 +377,34 @@ const STATE_RULES = [
 ];
 const DEFAULT_STATE_RULE = { querySuffix: "생것", acceptSuffixes: ["생것"] };
 
-function findRawFoodOverride(query) {
+/**
+ * DB 이름을 조각으로 나눈다("소고기, 한우, 등심, 생것" → 네 조각).
+ * 구분자는 "_"와 ","가 섞여 있다(지금 원재료 표제어는 쉼표를 쓴다).
+ */
+function nameSegments(name) {
+  return String(name ?? "")
+    .split(/[_,]/)
+    .map((segment) => segment.trim());
+}
+
+function findFoodOverride(query) {
   const qNorm = stripForMatch(query);
   if (!qNorm) return null;
   return (
-    RAW_FOOD_OVERRIDES.find((row) =>
+    FOOD_OVERRIDES.find((row) =>
       row.queries.some((q) => stripForMatch(q) === qNorm)
     ) ?? null
   );
+}
+
+/**
+ * 검색어 앞뒤에 붙은 문장부호를 뗀다("감자." → "감자"). iOS는 띄어쓰기를 두
+ * 번 치면 "."을 넣는다. 떼지 않으면 표(동의어·대표 품종)와 이름 조각 비교가
+ * 어긋나 고정이 사라지고, 고정된 행이 "배."라는 이름으로 기록된다. 닫는
+ * 괄호는 이름의 일부라 남긴다("염교(락교)").
+ */
+function trimEdgePunctuation(text) {
+  return text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})\]]+$/gu, "");
 }
 
 function applyDisplayName(item, displayName) {
@@ -392,115 +414,203 @@ function applyDisplayName(item, displayName) {
 }
 
 /**
- * override.apiName으로 조회한 뒤 그 이름과 정확히 맞는 행만 채택한다.
+ * override가 식품코드로 가리키는 행. 식품코드로 바로 찾는 색인은 없어서
+ * 이름이 든 행을 훑어 코드가 같은 행을 고른다.
  */
-function findRawFoodOverrideItem(override, originalQuery) {
+function findFoodOverrideItem(override) {
   if (!override) return null;
-  const { apiName, displayName } = override;
-  const want = stripForMatch(apiName);
-  const match = findFoodsByName(apiName).find(
-    (it) => isRawIngredient(it) && stripForMatch(foodNameOf(it)) === want
-  );
-  if (!match) return null;
-  const name =
-    (displayName && String(displayName).trim()) ||
-    originalQuery.trim().replace(/\s+/g, " ");
-  return applyDisplayName(match, name);
+  const { code, name, displayName } = override;
+  let found = -1;
+  forEachFoodNameMatch([name], (index) => {
+    if (found < 0 && foodCodeAt(index) === code) found = index;
+  });
+  if (found < 0) return null;
+  return applyDisplayName(foodAt(found), displayName);
 }
 
 /**
- * 짧은 순수 식재료명 검색일 때만 원재료 상태 변형(예: "사과_생것",
- * "달걀_삶은것")을 추가로 조회해 최상단에 고정한다. 식약처 DB는 원재료
- * 항목을 상태 접미사로 등록해 두는데, 일반 랭킹만으로는 같은 단어로
- * 시작하는 수많은 가공식품에 묻힌다. 가공식품/조리식품 형태를 가리키는
- * 검색어(가루/즙/주스/잼/통조림/냉동/건조)는 제외한다.
+ * 짧은 순수 식재료명 검색일 때만 원재료 표제어(예: "사과, 생것",
+ * "달걀, 삶은것")를 따로 찾아 최상단에 고정한다. 식약처 DB는 원재료
+ * 항목을 "식품, 품종…, 상태" 조각으로 등록해 두는데, 일반 랭킹만으로는
+ * 같은 단어로 시작하는 수많은 가공식품에 묻힌다. 가공식품/조리식품 형태를
+ * 가리키는 검색어(가루/즙/주스/잼/통조림/냉동/건조)는 제외한다.
+ *
+ * 돌려주는 값: head는 찾을 이름의 앞 조각들(식품, 동의어 표가 품종까지
+ * 정하면 품종 포함), stateRule은 마지막 조각(상태)을 고르는 규칙. 검색어에
+ * 상태 표현이 없으면 생것이다(RAW_DEFAULT_STATE에 적어 둔 식품은 그 상태).
  */
 function buildRawVariantQuery(query) {
-  const trimmed = query.trim().replace(/\s+/g, "");
+  const trimmed = trimEdgePunctuation(query.trim().replace(/\s+/g, ""));
   if (!trimmed) return null;
-  // 상태 접미사는 한글 식재료명 관례이므로 한글이 없는 검색어(영문
-  // 브랜드명 등)는 애초에 매치될 리 없어 API 호출을 아낀다.
+  // 상태 조각은 한글 식재료명 관례이므로 한글이 없는 검색어(영문 브랜드명
+  // 등)는 애초에 걸릴 리 없어 훑지 않는다.
   if (!/\p{Script=Hangul}/u.test(trimmed)) return null;
   if (/가루|분말|즙|주스|잼|통조림|냉동|건조/.test(trimmed)) return null;
 
-  const stateRule =
-    STATE_RULES.find((rule) => rule.pattern.test(trimmed)) ??
-    DEFAULT_STATE_RULE;
-  const foodPart =
-    stateRule === DEFAULT_STATE_RULE
-      ? trimmed
-      : trimmed.replace(stateRule.pattern, "");
+  const statedRule = STATE_RULES.find((rule) => rule.pattern.test(trimmed));
+  const foodPart = statedRule
+    ? trimmed.replace(statedRule.pattern, "")
+    : trimmed;
 
-  // 이 트릭은 정확 일치(또는 엄격한 3세그먼트 품종 매치)로만 채택되므로
-  // 오탐 위험이 없어, 다단어 토큰화용 MIN_TOKEN_LEN(2)과 달리 1글자
-  // 식재료명("밤", "배" 등)도 허용한다.
+  // 앞 조각이 식품 이름과 정확히 같은 원재료 행만 채택하므로 오탐 위험이
+  // 없어, 다단어 토큰화용 MIN_TOKEN_LEN(2)과 달리 1글자 식재료명("밤",
+  // "배" 등)도 허용한다.
   const normalized = stripForMatch(foodPart);
   if (normalized.length < 1 || normalized.length > 8) return null;
 
-  const canonical = RAW_VARIANT_SYNONYMS[foodPart] || foodPart;
+  const canonical = Object.hasOwn(RAW_VARIANT_SYNONYMS, foodPart)
+    ? RAW_VARIANT_SYNONYMS[foodPart]
+    : foodPart;
+  const head = nameSegments(canonical);
   return {
-    apiQuery: `${canonical}_${stateRule.querySuffix}`,
-    canonical,
-    acceptSuffixes: stateRule.acceptSuffixes,
+    head,
+    stateRule: statedRule ?? defaultStateRuleOf(head),
+    hasStatedState: Boolean(statedRule),
   };
 }
 
-// 대표 표제어가 없고 품종별로만 나뉜 식재료(예: 옥수수_단옥수수_생것/
-// 메옥수수_생것/찰옥수수_생것)를 자동으로 나열할 때 보여줄 최대 개수.
-// RAW_FOOD_OVERRIDES에 수동으로 대표 품종을 지정해 둔 식재료는 이 자동
-// 나열을 안 타고 그 지정된 항목 하나만 나온다.
+/** 검색어에 상태가 없을 때의 상태 규칙. 보통 생것이고, 표에 있으면 그 상태. */
+function defaultStateRuleOf(head) {
+  const food = head.join(", ");
+  if (!Object.hasOwn(RAW_DEFAULT_STATE, food)) return DEFAULT_STATE_RULE;
+  const state = stripForMatch(RAW_DEFAULT_STATE[food]);
+  return (
+    STATE_RULES.find((rule) =>
+      rule.acceptSuffixes.some((suffix) => stripForMatch(suffix) === state)
+    ) ?? DEFAULT_STATE_RULE
+  );
+}
+
+// 대표 표제어가 없고 품종별로만 나뉜 식재료(예: "옥수수, 단옥수수, 생것"/
+// 메옥수수/찰옥수수)를 DB 등록순으로 나열할 때 보여줄 최대 개수.
+// RAW_VARIETY_ORDER에 대표 품종을 적어 둔 식품은 적어 둔 품종만 나온다.
 const MAX_VARIETY_CANDIDATES = 3;
 
 /**
- * 상태 변형(예: "_생것") 조회 결과를 두 단계로 채택한다.
- * 1) acceptSuffixes(대표 표제어 + 접미사)와 정확히 일치하는 단일 항목이
- *    있으면 그것만 채택하고, 사용자에게는 검색한 단어 그대로 보여준다.
- * 2) 정확 일치가 없으면, "{대표명}_{품종}_{접미사}"처럼 정확히 3세그먼트
- *    이고 첫 세그먼트가 대표명과 정확히 같은 항목(품종 분화)을 최대
- *    MAX_VARIETY_CANDIDATES개까지 채택한다 — 임의로 하나를 골라 검색어로
- *    뭉개지 않고, 품종명만 보여준다(오탐 방지: 대표 표제어와 무관한
- *    복합어는 첫 세그먼트 완전 일치 조건에서 걸러진다). 이 매칭 방식은
- *    부분 문자열 검색 특성상 품종명이 대표명을 포함하는 경우에만 걸리므로
- *    (예: "단옥수수"는 "옥수수"를 포함), 품종명만 보여줘도 대표명과
- *    동떨어지지 않는다.
- * 둘 다 없으면 빈 배열.
+ * 품종 행을 보여 줄 이름. 품종 이름에 식품 이름이 들어 있으면 품종만
+ * ("단옥수수", "늙은오이"), 아니면 식품 이름을 앞에 붙인다("돼지고기 삼겹살",
+ * "소고기 한우 등심"). 품종만 보여 주면 "앞다리"처럼 무엇인지 알 수 없다.
+ * 생것이 아닌 상태는 끝에 붙인다("돼지고기 삼겹살 삶은것"). 붙이지 않으면
+ * 영양값이 다른 생것 행과 이름이 같아 기록·마이 식단에서 구분되지 않고,
+ * "국수, 말린것, 삶은것"이 "국수 말린것"으로 보여 삶은 것인지 알 수 없다.
+ */
+function varietyDisplayName(head, variety, state) {
+  const label = nameSegments(variety).join(" ");
+  const name = label.includes(head[0]) ? label : `${head.join(" ")} ${label}`;
+  return state ? `${name} ${state}` : name;
+}
+
+/**
+ * 원재료 표제어를 이름 조각 단위로 찾아 두 단계로 채택한다.
+ * 1) "{식품}, {상태}"처럼 앞 조각 바로 뒤가 상태인 행이 있으면 그것만
+ *    채택하고, 사용자에게는 검색한 단어 그대로 보여 준다.
+ * 2) 없으면 "{식품}, {품종…}, {상태}"처럼 사이에 품종 조각이 낀 행(품종
+ *    분화)을 채택한다. 품종 조각 수는 가리지 않는다("소고기, 한우, 등심,
+ *    생것"은 둘).
+ *    - RAW_VARIETY_ORDER에 식품이 있으면 적어 둔 품종만 그 순서로. 품종을
+ *      하나만 적어 둔 식품은 검색한 단어 그대로 보여 준다.
+ *    - 없으면 가장 일반적인 이름만 DB 등록순으로 MAX_VARIETY_CANDIDATES개
+ *      까지. 부위 조각(RAW_PART_SEGMENTS)이 든 행은 품종이 아니라서 빼고
+ *      ("호박, 잎, 생것"), 남은 것 중 품종 조각이 가장 적은 행들만 받는다
+ *      ("굴, 참굴, 생것"은 받고 "굴, 참굴, 양식, 생것"은 받지 않는다).
+ * 앞 조각이 식품 이름과 완전히 같아야 하므로 이름이 그 글자로 시작할 뿐인
+ * 복합어("오이고추" 등)는 걸리지 않는다. 둘 다 없으면 빈 배열.
+ *
+ * 상태 조각이 든 이름만 훑고(생것은 1,400행쯤) 그중 식품 이름으로 시작하는
+ * 원재료 행을 고른다. 원재료 표제어만 고정 대상이다. 특수문자를 떼고
+ * 비교하다 보니 이름이 우연히 같은 가공식품("야채튀김" 제품 등)도 걸리는데,
+ * 그런 행을 최상단에 올리고 이름까지 바꿔 보여 주면 안 된다.
  */
 function findRawVariantCandidates(rawVariant, originalQuery) {
   if (!rawVariant) return [];
-  const { apiQuery, canonical, acceptSuffixes } = rawVariant;
-  // 원재료 표제어만 고정 대상이다. 특수문자를 떼고 비교하다 보니 이름이
-  // 우연히 같은 가공식품("야채튀김" 제품 등)도 걸리는데, 그런 행을 최상단에
-  // 올리고 이름까지 바꿔 보여주면 안 된다.
-  const items = findFoodsByName(apiQuery).filter(isRawIngredient);
-  const displayPrefix = originalQuery.trim().replace(/\s+/g, " ");
+  const { head, stateRule, hasStatedState } = rawVariant;
+  const headNorm = stripForMatch(head.join(""));
+  const stateNorms = stateRule.acceptSuffixes.map(stripForMatch);
+  const exactNorms = stateNorms.map((state) => headNorm + state);
 
-  const acceptableNorms = acceptSuffixes.map((suffix) =>
-    stripForMatch(`${canonical}${suffix}`)
-  );
-  const exactMatch = items.find((it) =>
-    acceptableNorms.includes(stripForMatch(foodNameOf(it)))
-  );
-  if (exactMatch) {
-    // 상태 접미사(및 동의어 치환)는 내부 처리일 뿐이라 사용자에게는
-    // 검색한 단어 그대로 보여준다.
-    return [applyDisplayName(exactMatch, displayPrefix)];
-  }
-
-  const acceptSuffixNorms = acceptSuffixes.map((s) => stripForMatch(s));
+  let exactIndex = -1;
   const varieties = [];
-  for (const it of items) {
-    // 구분자는 "_"와 ","가 섞여 있다(현재 원재료 표제어는 "옥수수,
-    // 단옥수수, 생것"처럼 쉼표를 쓴다).
-    const segments = foodNameOf(it)
-      .split(/[_,]/)
-      .map((s) => s.trim());
-    if (segments.length !== 3) continue;
-    if (segments[0] !== canonical) continue;
-    if (!acceptSuffixNorms.includes(stripForMatch(segments[2]))) continue;
-    varieties.push(applyDisplayName(it, segments[1]));
-    if (varieties.length >= MAX_VARIETY_CANDIDATES) break;
+  forEachFoodNameMatch([stateRule.querySuffix], (index, nNorm) => {
+    if (exactIndex >= 0 || !nNorm.startsWith(headNorm)) return;
+    if (!foodCodeAt(index).startsWith("R")) return;
+    if (exactNorms.includes(nNorm)) {
+      exactIndex = index;
+      return;
+    }
+    const segments = nameSegments(foodNameAt(index));
+    const middle = segments.slice(head.length, -1);
+    if (middle.length === 0) return;
+    if (!head.every((part, k) => segments[k] === part)) return;
+    if (!stateNorms.includes(stripForMatch(segments[segments.length - 1]))) {
+      return;
+    }
+    varieties.push({
+      index,
+      variety: middle.join(", "),
+      // 생것은 이름에 붙이지 않는다.
+      state:
+        stateRule === DEFAULT_STATE_RULE ? "" : segments[segments.length - 1],
+      depth: middle.length,
+      isPart: middle.some((segment) => RAW_PART_SEGMENTS.has(segment)),
+    });
+  });
+
+  // 상태 조각과 동의어 치환은 내부 처리일 뿐이라, 행이 하나로 정해지면
+  // 사용자에게는 검색한 단어 그대로 보여 준다.
+  const displayQuery = trimEdgePunctuation(
+    originalQuery.trim().replace(/\s+/g, " ")
+  );
+  if (exactIndex >= 0) {
+    return [applyDisplayName(foodAt(exactIndex), displayQuery)];
   }
-  return varieties;
+
+  const food = head.join(", ");
+  if (Object.hasOwn(RAW_VARIETY_ORDER, food)) {
+    // 표의 줄은 품종 이름이거나 { variety, name }(보여 줄 이름을 따로 적음).
+    const order = RAW_VARIETY_ORDER[food].map((entry) => ({
+      variety: nameSegments(entry.variety ?? entry).join(", "),
+      name: entry.name ?? null,
+    }));
+    const listed = order
+      .map(({ variety, name }) => {
+        const row = varieties.find(
+          (candidate) => candidate.variety === variety
+        );
+        if (!row) return null;
+        if (order.length === 1) {
+          return applyDisplayName(foodAt(row.index), displayQuery);
+        }
+        const displayName = name
+          ? [name, row.state].filter(Boolean).join(" ")
+          : varietyDisplayName(head, variety, row.state);
+        return applyDisplayName(foodAt(row.index), displayName);
+      })
+      .filter(Boolean);
+    // 상태를 함께 친 검색어인데 표의 품종에 그 상태의 행이 하나도 없으면
+    // 아래 기본 규칙으로 찾는다("찐 새우" → 꽃새우 찐것). 상태가 없는
+    // 검색어는 표에 적은 품종만 보인다("당면"에 분모자를 올리지 않는다).
+    if (listed.length > 0 || !hasStatedState) return listed;
+  }
+  // 한 글자만 친 검색어("맛", "피", "조")는 다른 말을 치다가 지나가는 글자인
+  // 경우가 많다. 표에 없으면 품종 조각이 하나이고 그 이름이 식품 이름으로
+  // 끝나는 행만 받는다("굴" → 석굴·참굴, "감" → 단감, "게" → 꽃게).
+  // "맛, 붉은맛(큰죽합)"이나 "피, IEC525(NO.5), 도정", "조, 메조, 도정" 같은
+  // 행이 한 글자 검색의 맨 위에 오지 않는다. 상태를 함께 친 검색어("삶은
+  // 팥")는 식품을 찾는 것이 분명하므로 가리지 않는다.
+  const isBareOneChar = headNorm.length === 1 && !hasStatedState;
+  const general = varieties.filter(
+    (row) =>
+      !row.isPart &&
+      (!isBareOneChar ||
+        (row.depth === 1 && stripForMatch(row.variety).endsWith(headNorm)))
+  );
+  const fewest = Math.min(...general.map((row) => row.depth));
+  return general
+    .filter((row) => row.depth === fewest)
+    .slice(0, MAX_VARIETY_CANDIDATES)
+    .map(({ index, variety, state }) =>
+      applyDisplayName(foodAt(index), varietyDisplayName(head, variety, state))
+    );
 }
 
 /**
@@ -551,13 +661,13 @@ function dedupeItems(items, pinnedCount = 0) {
 }
 
 function searchFoodItems(query) {
-  const override = findRawFoodOverride(query);
-  // 예외 표제어가 있으면 "{검색어}_생것" 추정 조회는 생략한다.
+  const override = findFoodOverride(query);
+  // 식품코드로 지정한 행이 있으면 원재료 표제어 찾기는 생략한다.
   const rawVariant = override ? null : buildRawVariantQuery(query);
 
-  // 예외 표제어 → 상태 변형 정확 매치/품종 후보 순으로 최상단에 고정한다.
+  // 지정한 행 → 원재료 표제어(상태 정확 일치/품종 후보) 순으로 최상단에 고정한다.
   const pinned = [
-    findRawFoodOverrideItem(override, query),
+    findFoodOverrideItem(override),
     ...findRawVariantCandidates(rawVariant, query),
   ].filter(Boolean);
   // 같은 식품을 합치면 수가 줄어드니, 합친 뒤에도 결과 수를 채우도록
