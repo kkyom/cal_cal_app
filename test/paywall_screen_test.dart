@@ -878,7 +878,7 @@ void main() {
         SubscriptionPlan.monthly,
         '1개월 구독으로 바꾸기',
         '다음 결제일부터 매달 2,400원이 결제돼요',
-        '다음 결제일부터 1개월 구독으로 바뀌어요',
+        '1개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
       ),
       (
         kProMonthlyProductId,
@@ -887,7 +887,7 @@ void main() {
         SubscriptionPlan.sixMonths,
         '6개월 구독으로 바꾸기',
         '다음 결제일부터 6개월마다 9,900원이 결제돼요',
-        '다음 결제일부터 6개월 구독으로 바뀌어요',
+        '6개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
       ),
     ]) {
       testWidgets('쓰는 상품($name)이 골라져 있고 "이용 중"이 붙으며 버튼은 눌리지 않는다', (
@@ -978,6 +978,74 @@ void main() {
         expect(purchases.buys, isEmpty);
       });
     }
+
+    testWidgets('게스트는 바꾸기도 결제하지 않고 로그인부터 한다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      var logins = 0;
+      final purchases = _FakePurchases();
+      await _open(
+        tester,
+        purchases,
+        guest: true,
+        login: (_) async {
+          logins++;
+          return false;
+        },
+        isSubscribed: () => true,
+      );
+
+      await _tapPlan(tester, '6개월');
+      await tester.tap(find.text('6개월 구독으로 바꾸기'));
+      await tester.pumpAndSettle();
+
+      expect(logins, 1);
+      expect(purchases.buys, isEmpty);
+    });
+
+    testWidgets('구독을 모르던 사용자의 결제가 변경 예약으로 끝나도 닫고 그 토스트를 띄운다', (tester) async {
+      // 앱은 무료로 알았지만 Apple 계정에는 1개월 구독이 살아 있던 경우.
+      final purchases = _FakePurchases()
+        ..nextResult = const PurchaseFlowState(
+          PurchaseFlowStatus.changeScheduled,
+          action: PurchaseFlowAction.purchase,
+          plan: SubscriptionPlan.sixMonths,
+        );
+      final host = await _open(tester, purchases);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(host.result, isTrue);
+      expect(_toast('6개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요'), findsOneWidget);
+      expect(_toast('구독을 시작했어요'), findsNothing);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('연 뒤에 구독이 켜지면, 첫 누름에 쓰는 상품이 골라진다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      var subscribed = false;
+      final purchases = _FakePurchases();
+      await _open(tester, purchases, isSubscribed: () => subscribed);
+      // 무료일 때는 6개월이 골라져 있다.
+      subscribed = true;
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle();
+
+      expect(purchases.buys, isEmpty);
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(RegExp('^1개월, .*이용 중')),
+        ),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+      expect(_cta(tester).onPressed, isNull);
+    });
 
     testWidgets('바꾸기가 취소되면 화면에 남고 토스트가 없다', (tester) async {
       FirestoreService.debugReset(

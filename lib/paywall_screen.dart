@@ -57,8 +57,8 @@ enum PaywallOutcome {
 String paywallOutcomeMessage(PaywallOutcome outcome) => switch (outcome) {
   PaywallOutcome.subscribed => '구독을 시작했어요',
   PaywallOutcome.restored => '구독을 다시 연결했어요',
-  PaywallOutcome.changeToSixMonths => '다음 결제일부터 6개월 구독으로 바뀌어요',
-  PaywallOutcome.changeToMonthly => '다음 결제일부터 1개월 구독으로 바뀌어요',
+  PaywallOutcome.changeToSixMonths => '6개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
+  PaywallOutcome.changeToMonthly => '1개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
 };
 
 /// 구독 중인 사용자가 다른 상품을 골랐을 때의 아래 버튼 글자.
@@ -75,7 +75,7 @@ String paywallChangeSummary(SubscriptionProduct p) {
   return '다음 결제일부터 $cycle이 결제돼요';
 }
 
-/// 페이월을 연다. 구독(또는 구매 복원)을 마치고 닫히면 true.
+/// 페이월을 연다. 구독·구매 복원이나 상품 바꾸기를 마치고 닫히면 true.
 ///
 /// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
 /// 위). [toastInset]은 그 화면의 아래 버튼처럼 토스트가 가리면 안 되는 높이다.
@@ -304,7 +304,8 @@ class PaywallScreen extends StatefulWidget {
   /// 이미 구독 중인지. null 이면 [isProUser]. 테스트용.
   final bool Function()? isSubscribed;
 
-  /// 구독을 연결하고 닫히면 [PaywallOutcome], 그냥 닫히면 null 을 돌려주는 길.
+  /// 구독을 연결하거나 상품 바꾸기를 예약하고 닫히면 [PaywallOutcome], 그냥
+  /// 닫히면 null 을 돌려주는 길.
   static Route<PaywallOutcome> route([
     PaywallScreen screen = const PaywallScreen(),
   ]) => MaterialPageRoute<PaywallOutcome>(
@@ -423,7 +424,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
       }
       // 구독 중: 쓰는 상품과 다른 상품을 골랐을 때만 바꾸기를 건다. 같은 구독
       // 묶음이라 StoreKit이 다음 결제일부터 바뀌도록 예약한다.
-      if (_isChange) await _request(() => _purchases.buy(_selected));
+      if (!_isChange) return;
+      // 게스트는 여기서도 결제하지 않는다(손으로 켠 문서, 디버그 스위치).
+      if (_isGuest) return _loginFirst();
+      await _request(() => _purchases.buy(_selected));
       return;
     }
     if (_isGuest) return _loginFirst();

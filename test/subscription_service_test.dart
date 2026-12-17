@@ -297,6 +297,40 @@ void main() {
         expect((await result).status, PurchaseFlowStatus.cancelled);
       });
 
+      test('결제 창을 닫으면 취소로 끝난다', () async {
+        final result = await changeToSixMonths([
+          _purchase(SubscriptionPlan.sixMonths, PurchaseStatus.canceled),
+        ]);
+        expect(result.status, PurchaseFlowStatus.cancelled);
+        expect(verifier.calls, isEmpty);
+      });
+
+      test('승인 대기면 승인 대기로 끝난다', () async {
+        final result = await changeToSixMonths([
+          _purchase(SubscriptionPlan.sixMonths, PurchaseStatus.pending),
+        ]);
+        expect(result.status, PurchaseFlowStatus.awaitingApproval);
+      });
+
+      test('시간을 넘긴 뒤 늦게 온 거래는 확인만 하고 결과를 바꾸지 않는다', () async {
+        replaceService(
+          create(purchaseTimeout: const Duration(milliseconds: 50)),
+        );
+        final result = await changeToSixMonths(const []);
+        expect(result.failure, SubscriptionFailure.notConfirmed);
+
+        store.emit([
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '16',
+          ),
+        ]);
+        await pumpEventQueue();
+        expect(verifier.calls, ['16']);
+        expect(service.flow.value, result);
+      });
+
       test('이 앱 상품이 아닌 거래는 변경 결과로 보지 않는다', () async {
         final other = PurchaseDetails(
           purchaseID: '15',
