@@ -469,7 +469,7 @@ void main() {
       expect(find.byType(PaywallScreen), findsNothing);
     });
 
-    testWidgets('구매 복원 버튼은 흰 글씨로 "이미 구매했어요"라고 쓰고 읽기 도구에는 구매 복원도 알린다', (
+    testWidgets('구매 복원 버튼은 흰 글씨로 "이미 구독했어요"라고 쓰고 읽기 도구에는 구매 복원도 알린다', (
       tester,
     ) async {
       await _open(tester, _FakePurchases());

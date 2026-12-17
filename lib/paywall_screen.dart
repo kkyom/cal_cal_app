@@ -41,8 +41,8 @@ String paywallOutcomeMessage(PaywallOutcome outcome) => switch (outcome) {
 /// 위 고정 바의 구매 복원 버튼 글자. '구매 복원'보다 누가 눌러야 하는지가 바로
 /// 읽힌다(2026-12-17 사용자 결정). 읽기 도구에는 [kPaywallRestoreSemantics]로
 /// 알려, 고지의 '구매 복원은 …' 문장과 이어지게 한다.
-const String kPaywallRestoreLabel = '이미 구매했어요';
-const String kPaywallRestoreSemantics = '이미 구매했어요, 구매 복원';
+const String kPaywallRestoreLabel = '이미 구독했어요';
+const String kPaywallRestoreSemantics = '이미 구독했어요, 구매 복원';
 
 /// 페이월을 연다. 구독(또는 구매 복원)을 마치고 닫히면 true.
 ///
