@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import 'pro_access.dart';
@@ -36,6 +37,11 @@ abstract interface class PurchaseStore {
   /// 이 Apple ID의 살아 있는 구독을 [purchaseStream]으로 다시 보낸다. 없으면
   /// 빈 목록이 한 번 온다(StoreKit 2).
   Future<void> restorePurchases();
+
+  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품 ID.
+  /// [productIds]는 같은 구독 묶음의 상품들이다. 예약이 없거나(다음에도 지금
+  /// 상품) 구독이 없거나 자동 갱신을 껐으면 null.
+  Future<String?> renewalProductId(Set<String> productIds);
 }
 
 /// [InAppPurchase]를 그대로 쓰는 [PurchaseStore]. iOS에서만 만든다. 다른
@@ -74,6 +80,16 @@ class InAppPurchaseStore implements PurchaseStore {
 
   @override
   Future<void> restorePurchases() => _iap.restorePurchases();
+
+  /// 결제 플러그인은 갱신 정보를 내주지 않아, 앱의 iOS 코드
+  /// (`ios/Runner/AppDelegate.swift`)가 StoreKit 2의 구독 상태에서 읽어 준다.
+  static const MethodChannel _channel = MethodChannel(
+    'cal_cal_app/subscription',
+  );
+
+  @override
+  Future<String?> renewalProductId(Set<String> productIds) =>
+      _channel.invokeMethod<String>('renewalProductId', productIds.toList());
 }
 
 /// 서버가 거래를 확인한 결과.

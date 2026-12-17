@@ -119,6 +119,11 @@ enum PurchaseFlowStatus {
   /// 복원할 구독 없음: 이 Apple ID에 살아 있는 구독이 없다.
   nothingToRestore,
 
+  /// 변경 예약: 구독 중에 다른 기간 상품을 결제했다. 두 상품이 같은 구독 묶음의
+  /// 같은 등급이라 StoreKit이 새 거래를 만들지 않고, 다음 결제일부터 그 상품으로
+  /// 바뀌도록 예약만 한다. 지금 구독은 그대로 이어진다.
+  changeScheduled,
+
   /// 다른 계정의 구독: 이 Apple ID의 구독이 다른 앱 계정에 묶여 있다. 구매·복원
   /// 모두 이렇게 끝날 수 있다. 결제한 계정으로 로그인해야 쓸 수 있다.
   otherAccount,
@@ -215,6 +220,11 @@ abstract interface class SubscriptionPurchases {
   /// 이 Apple ID의 구독을 되살린다. 결제한 앱 계정으로 로그인해 있어야 한다
   /// (다른 계정이면 [PurchaseFlowStatus.otherAccount]).
   Future<PurchaseFlowState> restore();
+
+  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품.
+  /// 예약이 없거나(다음에도 지금 상품) 구독이 없거나 자동 갱신을 껐거나 읽지
+  /// 못하면 null. 기기의 Apple 계정 기준이다.
+  Future<SubscriptionPlan?> loadRenewalPlan();
 }
 
 /// [SubscriptionPurchases]의 실제 구현. StoreKit 2 거래를 받아 서버 확인을 거친다.
@@ -352,6 +362,21 @@ class SubscriptionService implements SubscriptionPurchases {
   }
 
   @override
+  Future<SubscriptionPlan?> loadRenewalPlan() async {
+    if (!isSupported) return null;
+    try {
+      final productId = await _store.renewalProductId({
+        for (final plan in SubscriptionPlan.values) plan.productId,
+      });
+      if (productId == null) return null;
+      return SubscriptionPlan.fromProductId(productId);
+    } catch (e) {
+      debugPrint('구독: 다음 갱신 상품을 읽지 못함: $e');
+      return null;
+    }
+  }
+
+  @override
   Future<Map<SubscriptionPlan, SubscriptionProduct>> loadProducts() async {
     if (!isSupported) return const {};
     try {
@@ -466,6 +491,8 @@ class SubscriptionService implements SubscriptionPurchases {
           SubscriptionFailure.storeError,
         );
       }
+      // 결제 창이 닫혔다. 이 뒤에 오는 거래가 이 결제의 결과다([_onPurchases]).
+      pending.sheetClosed = true;
     } catch (e) {
       debugPrint('구독: 결제 창을 띄우지 못함: $e');
       // 앞선 결제가 끝나지 않은 채 남아 있으면 StoreKit이 결제 창을 거절한다. 그
@@ -622,20 +649,32 @@ class SubscriptionService implements SubscriptionPurchases {
       if (!restore.isCompleted) restore.complete(batch);
       return;
     }
-    _queue = _queue.then((_) => _handleBatch(batch));
+    // 결제 창이 닫힌 뒤에 도착한 거래만 '상품 변경'의 결과로 본다. 창이 떠 있는
+    // 동안 따로 도착한 갱신 거래를 변경 결과로 잘못 읽지 않게, 처리 차례가 아니라
+    // 도착한 때를 기준으로 삼는다.
+    final pending = _pendingPurchase;
+    final changeFor = pending != null && pending.sheetClosed ? pending : null;
+    _queue = _queue.then((_) => _handleBatch(batch, changeFor: changeFor));
   }
 
-  Future<void> _handleBatch(List<PurchaseDetails> batch) async {
+  Future<void> _handleBatch(
+    List<PurchaseDetails> batch, {
+    _PendingPurchase? changeFor,
+  }) async {
     for (final purchase in batch) {
       try {
-        await _handlePurchase(purchase);
+        await _handlePurchase(purchase, changeFor: changeFor);
       } catch (e) {
         debugPrint('구독: 거래 처리 실패(${purchase.productID}): $e');
       }
     }
   }
 
-  Future<void> _handlePurchase(PurchaseDetails purchase) async {
+  /// [changeFor]는 결제 창이 닫힌 뒤에 이 거래가 도착했을 때의 그 구매다.
+  Future<void> _handlePurchase(
+    PurchaseDetails purchase, {
+    _PendingPurchase? changeFor,
+  }) async {
     final pending = _pendingPurchase;
     final isPendingPlan =
         pending != null && pending.plan.productId == purchase.productID;
@@ -672,6 +711,23 @@ class SubscriptionService implements SubscriptionPurchases {
           // 처음 잡은 그 구매만 끝낸다. 확인이 길어져 시간을 넘긴 사이 시작된 다음
           // 구매를 이 결과로 끝내지 않는다.
           _resolvePurchase(pending, status, failure);
+        } else if (changeFor != null &&
+            purchase.status == PurchaseStatus.purchased &&
+            purchase.productID != changeFor.plan.productId &&
+            SubscriptionPlan.fromProductId(purchase.productID) != null) {
+          // 구독 중에 다른 기간 상품을 결제하면 StoreKit은 새 거래 대신 지금 구독의
+          // 거래를 돌려준다. 그 구독이 살아 있으면 변경이 예약된 것이다.
+          debugPrint(
+            '구독: 상품 변경 결과(${purchase.productID} → '
+            '${changeFor.plan.productId}): $verification',
+          );
+          if (verification == PurchaseVerification.active) {
+            await _awaitProActive();
+            _resolvePurchase(changeFor, PurchaseFlowStatus.changeScheduled);
+          } else {
+            final (status, failure) = _purchaseResultOf(verification);
+            _resolvePurchase(changeFor, status, failure);
+          }
         }
     }
   }
@@ -719,7 +775,16 @@ class SubscriptionService implements SubscriptionPurchases {
       debugPrint('구독: 거래 번호가 없어 확인을 미룸(${purchase.productID})');
       return Future.value(PurchaseVerification.retryLater);
     }
-    return _verifier.verify(transactionId);
+    return _verifier.verify(transactionId).then((verification) {
+      // 가짜 확인은 구독 문서를 남기지 않는다. 구독 화면이 쓰는 상품을 알 수 있게
+      // 여기서 적어 둔다(디버그 빌드 전용).
+      if (kDebugMode &&
+          _verifier is DebugFakePurchaseVerifier &&
+          verification == PurchaseVerification.active) {
+        debugProProductId.value = purchase.productID;
+      }
+      return verification;
+    });
   }
 
   /// 서버가 본 거래는 끝내고, 확인을 못 받은 결제는 다시 확인하려고 남겨 둔다.
@@ -790,4 +855,7 @@ class _PendingPurchase {
 
   final SubscriptionPlan plan;
   final Completer<PurchaseFlowState> completer = Completer<PurchaseFlowState>();
+
+  /// 결제 창이 닫혔는지(스토어의 결제 호출이 돌아왔는지).
+  bool sheetClosed = false;
 }
