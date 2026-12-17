@@ -1,0 +1,603 @@
+/**
+ * 음식 검색 평가 세트의 표. 판정은 food-search-judge.js, 실행은
+ * food-search-eval.test.js가 한다(`npm test`). 검색을 고칠 때는 이 표에 줄만
+ * 더하거나 status를 바꾼다.
+ *
+ * 한 줄 = 검색어 하나와 그 결과에 거는 기대.
+ *
+ *   query   검색어(앱이 보내는 그대로)
+ *   title   무엇을 지키는지 한 줄. 테스트 이름이 된다
+ *   status  "pass"    가. 지금 통과한다. 깨지면 CI가 실패한다
+ *           "fail"    나. 지금 실패한다(아직 못 고친 문제). 실패하는 동안은 CI가
+ *                     통과하고, 고쳐져서 기대가 모두 맞으면 CI가 실패하며
+ *                     "pass"로 바꾸라고 알려 준다
+ *           "pending" 결정 대기. 정답이 정해지지 않아 판정하지 않는다(건너뜀).
+ *                     decide에 정할 것을, candidates에 후보 행을 적는다
+ *   issue   docs/food-search-known-issues.md의 절 번호나 고친 PR 번호
+ *   expect  기대 목록. 모두 맞아야 통과다
+ *
+ * 기대의 모양(순위는 1부터, 결과는 최대 20개):
+ *   { code, name, within }           그 행이 within위 안에 있다
+ *   { anyOf: [{ code, name }], within }  그중 하나라도 within위 안에 있다
+ *   { codePattern, note, within }    식품코드가 정규식에 맞는 행이 within위 안에 있다
+ *   { absent: [{ code, name }] }     그 행들은 결과(20개)에 없다(다른 행에 합쳐졌다)
+ *   fields: { 필드: 값 }             code·anyOf·codePattern으로 찾은 행의 응답 필드.
+ *                                    값 대신 { notEmpty: true }면 비어 있지 않은지만 본다
+ *
+ * name은 데이터 파일의 원래 이름(FOOD_NM_KR)이다. 테스트가 식품코드와 이름이
+ * 데이터와 맞는지 대조하므로, 오타나 데이터 갱신으로 코드가 바뀐 것을 잡는다.
+ * 화면에 보이는 이름은 다를 수 있다(고정 항목은 검색어로 바꿔 보여 준다).
+ *
+ * 전체 목록 완전 일치로 적지 않는다. 작은 변경에도 모두 깨진다. 결과 전체가
+ * 어떻게 달라졌는지는 tool/food_dataset/search_snapshot.js로 본다.
+ */
+
+// 여러 줄에서 쓰는 행.
+const RICE_D301 = { code: "D301-022000000-0001", name: "쌀밥" }; // 100g
+const RICE_D501 = { code: "D501-022000000-0001", name: "쌀밥" }; // 250mL
+const RICE_D601 = { code: "D601-022000000-0001", name: "쌀밥" }; // 450mL
+const ANY_RICE = [RICE_D301, RICE_D501, RICE_D601];
+
+const EGG_RAW = { code: "R110-003000001-0000", name: "달걀, 생것" };
+const GIMBAP = { code: "D101-007000000-0001", name: "김밥" };
+const SHIN_RAMYUN = { code: "P108-003000400-0970", name: "신라면" };
+const SHIN_CUP = { code: "P108-003000400-0975", name: "신라면컵" };
+const SHIN_CUP_MERGED = [
+  { code: "P108-003000400-0144", name: "신라면컵" },
+  { code: "P108-003000400-0864", name: "신라면컵" },
+  { code: "P108-003000400-0865", name: "신라면컵" },
+  { code: "P108-003000400-0923", name: "신(辛)라면컵" },
+];
+const SINDANGDONG = {
+  code: "P101-106000100-7624",
+  name: "辛당동 우리할매떡볶이",
+};
+const COKE_ZERO = [
+  { code: "P109-401040100-0478", name: "코카·콜라 제로" },
+  { code: "P109-401040100-0482", name: "코카·콜라 제로" },
+  { code: "P109-401040100-2380", name: "코카·콜라 제로" },
+];
+const HALLABONG = {
+  code: "R108-010010001-0000",
+  name: "귤, 만감류, 한라봉, 생것",
+};
+const ONION_RAW = { code: "R106-132000001-0000", name: "양파, 생것" };
+
+const FOOD_SEARCH_CASES = [
+  // ───────── 가. 지금 통과하는 것: 이미 고친 동작과 기존 규칙 ─────────
+
+  // 원재료 고정(RAW_FOOD_OVERRIDES, RAW_VARIANT_SYNONYMS, "{식품}_생것")
+  {
+    query: "감자",
+    title: "감자 → 수미 감자가 1위, 이름은 '감자'",
+    status: "pass",
+    issue: "기존 규칙(RAW_FOOD_OVERRIDES)",
+    expect: [
+      {
+        code: "R102-001140001-0000",
+        name: "감자, 수미, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "감자" },
+      },
+    ],
+  },
+  {
+    query: "계란",
+    title: "계란 → 달걀 생것이 1위, 1개 55g",
+    status: "pass",
+    issue: "기존 규칙(동의어) · #29",
+    expect: [
+      {
+        ...EGG_RAW,
+        within: 1,
+        fields: { FOOD_NM_KR: "계란", Z10500: "55g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "달걀",
+    title: "달걀 → 달걀 생것이 1위, 1개 55g",
+    status: "pass",
+    issue: "기존 규칙 · #29",
+    expect: [
+      {
+        ...EGG_RAW,
+        within: 1,
+        fields: { FOOD_NM_KR: "달걀", Z10500: "55g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "삶은 계란",
+    title: "삶은 계란 → 달걀 삶은것이 1위(상태 규칙 + 동의어)",
+    status: "pass",
+    issue: "기존 규칙(STATE_RULES) · #29",
+    expect: [
+      {
+        code: "R110-003000046-0000",
+        name: "달걀, 삶은것",
+        within: 1,
+        fields: { FOOD_NM_KR: "삶은 계란", Z10500: "55g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "사과",
+    title: "사과 → 사과 생것이 1위, 1개 250g",
+    status: "pass",
+    issue: "기존 규칙 · #29",
+    expect: [
+      {
+        code: "R108-050000001-0000",
+        name: "사과, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "사과", Z10500: "250g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "바나나",
+    title: "바나나 → 바나나 생것이 1위, 1개 100g",
+    status: "pass",
+    issue: "기존 규칙 · #29",
+    expect: [
+      {
+        code: "R108-037000001-0000",
+        name: "바나나, 생것",
+        within: 1,
+        fields: { Z10500: "100g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "배",
+    title: "배 → 한 글자 검색어도 배 생것이 1위",
+    status: "pass",
+    issue: "기존 규칙(1글자 식재료)",
+    expect: [
+      { code: "R108-038000001-0000", name: "배, 생것", within: 1 },
+    ],
+  },
+  {
+    query: "양파",
+    title: "양파 → 양파 생것이 1위",
+    status: "pass",
+    issue: "기존 규칙",
+    expect: [{ ...ONION_RAW, within: 1 }],
+  },
+  {
+    query: "고구마",
+    title: "고구마 → 고구마 생것이 1위",
+    status: "pass",
+    issue: "기존 규칙",
+    expect: [
+      { code: "R102-006000001-0000", name: "고구마, 생것", within: 1 },
+    ],
+  },
+  {
+    query: "찐고구마",
+    title: "찐고구마 → 고구마 찐것이 1위, 1개 150g",
+    status: "pass",
+    issue: "기존 규칙(STATE_RULES) · #29",
+    expect: [
+      {
+        code: "R102-006000049-0000",
+        name: "고구마, 찐것",
+        within: 1,
+        fields: { Z10500: "150g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "구운 고구마",
+    title: "구운 고구마 → 고구마 구운것이 1위",
+    status: "pass",
+    issue: "기존 규칙(STATE_RULES)",
+    expect: [
+      { code: "R102-006000050-0000", name: "고구마, 구운것", within: 1 },
+    ],
+  },
+  {
+    query: "옥수수",
+    title: "옥수수 → 품종 셋(단·메·찰)이 3위 안",
+    status: "pass",
+    issue: "기존 규칙(품종 후보)",
+    expect: [
+      { code: "R101-030020001-0000", name: "옥수수, 단옥수수, 생것", within: 3 },
+      { code: "R101-030030001-0000", name: "옥수수, 메옥수수, 생것", within: 3 },
+      { code: "R101-030070001-0000", name: "옥수수, 찰옥수수, 생것", within: 3 },
+    ],
+  },
+
+  // 순위(대표 음식·원재료 가점, 단어 경계)
+  {
+    query: "김밥",
+    title: "김밥 → 대표 음식 김밥이 1위",
+    status: "pass",
+    issue: "기존 규칙(GENERIC_FOOD_BONUS)",
+    expect: [{ ...GIMBAP, within: 1 }],
+  },
+  {
+    query: "밥",
+    title: "밥 → 대표 음식 김밥이 5위 안(상품 이름에 밀리지 않음)",
+    status: "pass",
+    issue: "기존 규칙(GENERIC_FOOD_BONUS)",
+    expect: [{ ...GIMBAP, within: 5 }],
+  },
+  {
+    query: "우유",
+    title: "우유 → 원재료 우유가 1위",
+    status: "pass",
+    issue: "기존 규칙(GENERIC_FOOD_BONUS)",
+    expect: [{ code: "R113-009000000-0000", name: "우유", within: 1 }],
+  },
+  {
+    query: "소주",
+    title: "소주 → 소주가 3위 안('채소 주스' 같은 우연한 일치가 위에 없음)",
+    status: "pass",
+    issue: "기존 규칙(단어 경계)",
+    expect: [
+      {
+        code: "R121-035060400-0000",
+        name: "증류주, 소주, 희석식, 알코올 25%",
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "코카콜라 제로",
+    title: "코카콜라 제로 → 코카·콜라 제로가 3위 안(특수문자 무시)",
+    status: "pass",
+    issue: "기존 규칙(stripForMatch)",
+    expect: [{ anyOf: COKE_ZERO, within: 3 }],
+  },
+  {
+    query: "코카콜라제로",
+    title: "코카콜라제로 → 붙여 써도 어순이 같으면 3위 안",
+    status: "pass",
+    issue: "기존 규칙(stripForMatch)",
+    expect: [{ anyOf: COKE_ZERO, within: 3 }],
+  },
+
+  // 같은 식품 합치기(#25·#28)
+  {
+    query: "더단백",
+    title: "더단백 → 더단백드링크 커피는 빙그레 행 하나만",
+    status: "pass",
+    issue: "#25 · #28",
+    expect: [
+      {
+        code: "P109-201020000-2118",
+        name: "더단백드링크 커피",
+        within: 3,
+        fields: { BRAND_DISPLAY: "빙그레" },
+      },
+      {
+        absent: [
+          // 제조사만 다른 행(#25)
+          { code: "P109-201020000-1167", name: "더단백드링크 커피" },
+          { code: "P109-201020000-2560", name: "더단백드링크 커피" },
+          // 1회 섭취참고량만 다른 행(#28)
+          { code: "P119-204020400-0942", name: "더단백드링크 커피" },
+        ],
+      },
+    ],
+  },
+  {
+    query: "신라면",
+    title: "신라면 → 신라면·신라면컵이 한 줄씩, 한자 이름 행도 합쳐짐",
+    status: "pass",
+    issue: "#28 · #33",
+    expect: [
+      { ...SHIN_RAMYUN, within: 1, fields: { BRAND_DISPLAY: "농심" } },
+      { ...SHIN_CUP, within: 3 },
+      {
+        absent: [
+          // 식이섬유가 한쪽에만 있는 행(#28)
+          { code: "P108-003000400-0138", name: "신라면" },
+          // 반올림 차이(#28), 괄호 안 한자를 지우면 같은 이름(#33)
+          ...SHIN_CUP_MERGED,
+        ],
+      },
+    ],
+  },
+  {
+    query: "신라면컵",
+    title: "신라면컵 → 한 줄만 1위",
+    status: "pass",
+    issue: "#28 · #33",
+    expect: [{ ...SHIN_CUP, within: 1 }, { absent: SHIN_CUP_MERGED }],
+  },
+  {
+    query: "계란빵",
+    title: "계란빵 → 값이 같은 음식 행(D402·D502)은 한 줄",
+    status: "pass",
+    issue: "#25",
+    expect: [
+      { code: "D402-077000000-0001", name: "계란빵", within: 2 },
+      { absent: [{ code: "D502-077000000-0001", name: "계란빵" }] },
+    ],
+  },
+
+  // 한자 이름 검색(#33)
+  {
+    query: "신당동",
+    title: "신당동 → 한자 이름 '辛당동 우리할매떡볶이'가 결과에 있음",
+    status: "pass",
+    issue: "#33",
+    expect: [{ ...SINDANGDONG, within: 20 }],
+  },
+
+  // ───────── 나. 지금 실패하는 것: 아직 못 고친 문제 ─────────
+
+  // 1-1. 고기 생재료
+  {
+    query: "돼지고기",
+    title: "돼지고기 → 생 돼지고기 부위 행이 5위 안",
+    status: "fail",
+    issue: "1-1",
+    expect: [
+      {
+        // 가운데 묶음의 끝 두 자리 01 = 생것(예: R109-014006601 삼겹살, 생것)
+        codePattern: "^R109-014\\d{4}01-",
+        note: "돼지고기, {부위}, 생것",
+        within: 5,
+      },
+    ],
+  },
+  {
+    query: "소고기",
+    title: "소고기 → 생 소고기 부위 행이 5위 안",
+    status: "fail",
+    issue: "1-1",
+    expect: [
+      {
+        codePattern: "^R109-027\\d{4}01-",
+        note: "소고기, {산지}, {부위}, 생것",
+        within: 5,
+      },
+    ],
+  },
+  {
+    query: "닭가슴살",
+    title: "닭가슴살 → 닭고기 가슴 생것이 3위 안",
+    status: "fail",
+    issue: "1-1",
+    expect: [
+      { code: "R109-008000401-0000", name: "닭고기, 가슴, 생것", within: 3 },
+    ],
+  },
+
+  // 1-2. 밥
+  {
+    query: "밥",
+    title: "밥 → 쌀밥이 3위 안",
+    status: "fail",
+    issue: "1-2",
+    expect: [{ anyOf: ANY_RICE, within: 3 }],
+  },
+  {
+    query: "공기밥",
+    title: "공기밥 → 쌀밥이 3위 안",
+    status: "fail",
+    issue: "1-2",
+    expect: [{ anyOf: ANY_RICE, within: 3 }],
+  },
+  {
+    query: "흰밥",
+    title: "흰밥 → 쌀밥이 3위 안",
+    status: "fail",
+    issue: "1-2",
+    expect: [{ anyOf: ANY_RICE, within: 3 }],
+  },
+
+  // 1-3. 품종 후보
+  {
+    query: "오이",
+    title: "오이 → 다다기·취청 오이가 3위 안",
+    status: "fail",
+    issue: "1-3",
+    expect: [
+      {
+        anyOf: [
+          { code: "R106-148010001-0000", name: "오이, 다다기, 생것" },
+          { code: "R106-148050001-0000", name: "오이, 취청, 생것" },
+        ],
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "귤",
+    title: "귤 → 온주밀감이 1위",
+    status: "fail",
+    issue: "1-3",
+    expect: [
+      { code: "R108-010020001-0000", name: "귤, 온주밀감, 생것", within: 1 },
+    ],
+  },
+  {
+    query: "복숭아",
+    title: "복숭아 → 백도·황도가 3위 안",
+    status: "fail",
+    issue: "1-3",
+    expect: [
+      { code: "R108-043020001-0000", name: "복숭아, 백도, 생것", within: 3 },
+      { code: "R108-043080001-0000", name: "복숭아, 황도, 생것", within: 3 },
+    ],
+  },
+  {
+    query: "방울토마토",
+    title: "방울토마토 → 생 방울토마토가 1위",
+    status: "fail",
+    issue: "1-3",
+    expect: [
+      {
+        code: "R106-186010001-0001",
+        name: "토마토, 방울토마토, 생것",
+        within: 1,
+      },
+    ],
+  },
+  {
+    query: "김",
+    title: "김 → 구운김·조미김이 3위 안",
+    status: "fail",
+    issue: "1-3",
+    expect: [
+      {
+        anyOf: [
+          { code: "R212-813133950-0000", name: "김, 참김, 구운것" },
+          { code: "R212-813133996-0000", name: "김, 조미김, 구운것" },
+          { code: "R212-813010102-0000", name: "조미김" },
+        ],
+        within: 3,
+      },
+    ],
+  },
+
+  // 2-2. 브랜드가 비어 보이는 행
+  {
+    query: "오양",
+    title: "오양 → 오양 찐만두에 브랜드가 보임",
+    status: "fail",
+    issue: "2-2",
+    expect: [
+      {
+        code: "P123-302030100-2105",
+        name: "오양 찐만두",
+        within: 20,
+        fields: { BRAND_DISPLAY: { notEmpty: true } },
+      },
+    ],
+  },
+  {
+    query: "더단백드링크 바나나",
+    title: "더단백드링크 바나나 → 브랜드가 보임",
+    status: "fail",
+    issue: "2-2",
+    expect: [
+      {
+        code: "P119-204020400-0527",
+        name: "더단백드링크 바나나",
+        within: 1,
+        fields: { BRAND_DISPLAY: { notEmpty: true } },
+      },
+    ],
+  },
+  {
+    query: "신당동",
+    title: "신당동 → 辛당동 우리할매떡볶이에 브랜드(해태)가 보임",
+    status: "fail",
+    issue: "2-2",
+    expect: [
+      {
+        ...SINDANGDONG,
+        within: 20,
+        fields: { BRAND_DISPLAY: { notEmpty: true } },
+      },
+    ],
+  },
+
+  // 1-4. 붙여 쓴 검색어의 어순
+  {
+    query: "제로콜라",
+    title: "제로콜라 → 코카·콜라 제로가 결과에 있음",
+    status: "fail",
+    issue: "1-4",
+    expect: [{ anyOf: COKE_ZERO, within: 20 }],
+  },
+  {
+    query: "제로사이다",
+    title: "제로사이다 → 칠성사이다제로가 결과에 있음",
+    status: "fail",
+    issue: "1-4",
+    expect: [
+      {
+        anyOf: [
+          { code: "P109-401040100-1039", name: "칠성사이다제로" },
+          { code: "P109-401040100-1040", name: "칠성사이다제로" },
+          { code: "P109-401040100-2367", name: "칠성사이다제로" },
+          { code: "P109-401040100-2815", name: "칠성사이다제로" },
+        ],
+        within: 20,
+      },
+    ],
+  },
+
+  // 3. 1개 무게 표 넓히기(무게 값은 정해지지 않아 "개" 표시만 본다)
+  {
+    query: "양파",
+    title: "양파 → 양파 생것에 1개 무게가 붙음",
+    status: "fail",
+    issue: "3",
+    expect: [{ ...ONION_RAW, within: 1, fields: { UNIT_NAME: "개" } }],
+  },
+  {
+    query: "한라봉",
+    title: "한라봉 → 생 한라봉에 1개 무게가 붙음",
+    status: "fail",
+    issue: "3",
+    expect: [{ ...HALLABONG, within: 20, fields: { UNIT_NAME: "개" } }],
+  },
+
+  // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
+
+  {
+    query: "밥",
+    title: "밥·공기밥·흰밥 → 맨 위에 고정할 쌀밥 대표 행",
+    status: "pending",
+    issue: "1-2",
+    decide: "쌀밥 행 셋(100g, 250mL, 450mL) 중 어느 것을 대표로 고정할지",
+    candidates: ANY_RICE,
+  },
+  {
+    query: "돼지고기",
+    title: "돼지고기 → 대표 부위",
+    status: "pending",
+    issue: "1-1",
+    decide: "대표 부위(삼겹살 / 앞다리 등)",
+    candidates: [
+      { code: "R109-014006601-0000", name: "돼지고기, 삼겹살, 생것" },
+      { code: "R109-014008801-0000", name: "돼지고기, 앞다리, 생것" },
+    ],
+  },
+  {
+    query: "소고기",
+    title: "소고기 → 대표 부위와 산지",
+    status: "pending",
+    issue: "1-1",
+    decide: "대표 부위(한우 등심 등)와 국산·수입산 중 무엇을 보일지",
+    candidates: [
+      { code: "R109-027038301-0000", name: "소고기, 한우, 등심, 생것" },
+      {
+        code: "R109-027018401-0000",
+        name: "소고기, 수입산, 목심(목심살), 생것",
+      },
+    ],
+  },
+  {
+    query: "계란빵",
+    title: "계란빵 → 값이 조금 다른 같은 이름 행(D402·D702)",
+    status: "pending",
+    issue: "2-1",
+    decide: "이름·용량이 같고 영양값만 다른 행을 하나만 보일지, 어느 값을 쓸지",
+    candidates: [
+      { code: "D402-077000000-0001", name: "계란빵" },
+      { code: "D702-077000000-0001", name: "계란빵" },
+    ],
+  },
+  {
+    query: "신라면",
+    title: "신라면 → 값이 다른 신라면건면 두 줄",
+    status: "pending",
+    issue: "2-1",
+    decide: "이름·브랜드·용량이 같고 영양값만 다른 행을 하나만 보일지, 어느 값을 쓸지",
+    candidates: [
+      { code: "P108-003000300-0159", name: "신라면건면" },
+      { code: "P108-003000300-0160", name: "신라면건면" },
+    ],
+  },
+];
+
+module.exports = { FOOD_SEARCH_CASES };
