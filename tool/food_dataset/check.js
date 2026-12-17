@@ -170,12 +170,18 @@ const segmentsOf = (name) => name.split(/[_,]/).map((part) => part.trim());
 const nameByCode = new Map();
 // 원재료 이름에서 상태(마지막 조각)를 뗀 앞부분: "오이|다다기", "소고기|한우|등심"
 const rawStems = new Set();
+// 원재료 이름의 첫 조각(식품 이름)과, 조각을 모두 이은 이름
+const rawHeads = new Set();
+const rawNames = new Set();
 for (let i = 0; i < loaded.rowCount; i++) {
   const code = dataset.foodCodeAt(i);
   nameByCode.set(code, dataset.foodNameAt(i));
   if (!code.startsWith("R")) continue;
   const segments = segmentsOf(dataset.foodNameAt(i));
-  if (segments.length >= 2) rawStems.add(segments.slice(0, -1).join("|"));
+  rawNames.add(segments.join("|"));
+  if (segments.length < 2) continue;
+  rawStems.add(segments.slice(0, -1).join("|"));
+  rawHeads.add(segments[0]);
 }
 const tablePath = "functions/raw-food-overrides.js";
 for (const { queries, code, name } of FOOD_OVERRIDES) {
@@ -209,10 +215,48 @@ for (const [food, varieties] of Object.entries(RAW_VARIETY_ORDER)) {
       );
     }
   }
+  // 행이 있어도 표의 줄이 쓰이지 않을 수 있다("{식품}, 생것" 행이 있으면 그
+  // 행이 이긴다). 실제로 검색해서 1위가 표에 적은 품종인지 본다. 검색어에
+  // 상태가 없을 때의 상태(보통 생것)로 등록된 품종이 하나도 없으면 고정할
+  // 행이 없으니 보지 않는다(당면).
+  const state = RAW_DEFAULT_STATE[food] ?? "생것";
+  const expected = varieties
+    .map((variety) =>
+      [...segmentsOf(food), ...segmentsOf(variety), state].join("|")
+    )
+    .find((name) => rawNames.has(name));
+  // 키가 품종까지 포함하면("상추, 결구(양상추)") 동의어로만 닿으므로 건너뛴다.
+  if (expected && !food.includes(",")) {
+    const top = searchFoodItems(food)[0];
+    const topName = segmentsOf(nameByCode.get(top?.FOOD_CD) ?? "").join("|");
+    if (topName !== expected) {
+      problems.push(
+        `RAW_VARIETY_ORDER의 "${food}": "${food}" 검색의 1위가 ` +
+          `"${expected.replaceAll("|", ", ")}"가 아니라 ` +
+          `"${nameByCode.get(top?.FOOD_CD) ?? "없음"}"입니다. 표의 줄이 쓰이지 ` +
+          `않습니다. ${tablePath}를 고치세요`
+      );
+    }
+  }
 }
 for (const [word, target] of Object.entries(RAW_VARIANT_SYNONYMS)) {
   const segments = segmentsOf(target);
-  // 식품 이름만 바꾸는 줄(계란 → 달걀)은 품종이 여럿일 수 있어 보지 않는다.
+  // 검색어는 띄어쓰기를 떼고 표에서 찾으므로, 띄어쓰기나 특수문자가 든
+  // 키는 영영 쓰이지 않는다.
+  if (dataset.stripForMatch(word) !== word) {
+    problems.push(
+      `RAW_VARIANT_SYNONYMS의 키 "${word}"에 띄어쓰기나 특수문자가 있어 ` +
+        `검색어와 맞지 않습니다. ${tablePath}를 고치세요`
+    );
+  }
+  // 식품 이름만 바꾸는 줄(계란 → 달걀)은 그 이름으로 시작하는 원재료 행이
+  // 있어야 한다. 없는 이름으로 바꾸면 고정이 조용히 사라진다.
+  if (segments.length === 1 && !rawHeads.has(segments[0])) {
+    problems.push(
+      `RAW_VARIANT_SYNONYMS의 "${word}" → "${target}": "${target}"로 시작하는 ` +
+        `원재료 행이 데이터에 없습니다. ${tablePath}를 고치세요`
+    );
+  }
   // 품종까지 적은 줄은 그 품종의 행이 있어야 한다.
   if (segments.length >= 2 && !rawStems.has(segments.join("|"))) {
     problems.push(
