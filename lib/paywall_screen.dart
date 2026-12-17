@@ -88,6 +88,12 @@ String paywallChangeSummary(SubscriptionProduct p) {
 const String kPaywallRestoreLabel = '이미 구독했어요';
 const String kPaywallRestoreSemantics = '이미 구독했어요, 구매 복원';
 
+/// 결제가 스토어 오류로 끝났고 자동 복원으로도 구독을 잇지 못했을 때의 토스트
+/// ([SubscriptionFailure.maybeSubscribed]). Apple 계정이 이미 구독 중일 수 있어,
+/// 다시 결제해 보라는 말 대신 구매 복원 버튼을 짚는다.
+const String kPaywallMaybeSubscribedMessage =
+    "결제를 마치지 못했어요. 이미 구독했다면 '$kPaywallRestoreLabel'를 눌러주세요";
+
 /// 페이월을 연다. 구독·구매 복원이나 상품 바꾸기를 마치고 닫히면 true.
 ///
 /// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
@@ -314,6 +320,11 @@ String paywallPlanSummary(SubscriptionProduct p) {
           return (
             message: '결제 확인이 늦어지고 있어요. 앱을 다시 열면 자동으로 반영돼요',
             kind: AppToastKind.info,
+          );
+        case SubscriptionFailure.maybeSubscribed:
+          return (
+            message: kPaywallMaybeSubscribedMessage,
+            kind: AppToastKind.error,
           );
         default:
           return (

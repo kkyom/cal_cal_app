@@ -153,6 +153,11 @@ enum SubscriptionFailure {
   /// 스토어가 오류를 냈다.
   storeError,
 
+  /// 스토어가 결제를 받아 주지 않았는데, 이 Apple 계정이 이미 구독 중일 수 있다.
+  /// 구독을 자동으로 다시 이어 보았지만([SubscriptionPurchases.buy]) 잇지 못했다.
+  /// 화면은 구매 복원을 눌러 보라고 안내한다.
+  maybeSubscribed,
+
   /// 결제·복원은 됐지만 서버 확인을 받지 못했다. 다음에 앱을 켜면 다시 확인한다.
   notConfirmed,
 
@@ -215,6 +220,11 @@ abstract interface class SubscriptionPurchases {
   Future<Map<SubscriptionPlan, SubscriptionProduct>> loadProducts();
 
   /// [plan]을 산다. 결제 창을 닫고 서버 확인까지 끝나면 결과를 돌려준다.
+  ///
+  /// 스토어가 결제를 받아 주지 않으면 이 Apple 계정의 구독을 한 번 자동으로
+  /// 되살려 본다(앱은 모르지만 Apple 계정은 이미 구독 중인 경우: 재설치, 다른
+  /// 기기). 되살렸으면 결과는 복원 성공([PurchaseFlowAction.restore]의
+  /// [PurchaseFlowStatus.success])이다.
   Future<PurchaseFlowState> buy(SubscriptionPlan plan);
 
   /// 이 Apple ID의 구독을 되살린다. 결제한 앱 계정으로 로그인해 있어야 한다
@@ -241,12 +251,16 @@ class SubscriptionService implements SubscriptionPurchases {
     required PurchaseVerifier verifier,
     required Future<String> Function() appAccountToken,
     required Future<void> Function() awaitProActive,
+    bool Function()? isProActive,
     this.purchaseResultTimeout = const Duration(minutes: 2),
     this.restoreResultTimeout = const Duration(seconds: 10),
   }) : _createStore = createStore,
        _verifier = verifier,
        _appAccountToken = appAccountToken,
-       _awaitProActive = awaitProActive;
+       _awaitProActive = awaitProActive,
+       _isProActive = isProActive ?? _neverPro;
+
+  static bool _neverPro() => false;
 
   static SubscriptionService? _instance;
 
@@ -265,6 +279,7 @@ class SubscriptionService implements SubscriptionPurchases {
       verifier: server.verifier,
       appAccountToken: server.appAccountToken,
       awaitProActive: _awaitProFromFirestore,
+      isProActive: isProUser,
     );
   }
 
@@ -308,6 +323,10 @@ class SubscriptionService implements SubscriptionPurchases {
   final PurchaseVerifier _verifier;
   final Future<String> Function() _appAccountToken;
   final Future<void> Function() _awaitProActive;
+
+  /// 앱이 지금 구독 중으로 알고 있는지. 구독 중인 사용자의 상품 바꾸기가 실패했을
+  /// 때는 구독을 되살려 보지 않는다(되살릴 것이 없고, 실패가 성공으로 읽힌다).
+  final bool Function() _isProActive;
 
   late final PurchaseStore _store = _createStore();
 
@@ -495,14 +514,16 @@ class SubscriptionService implements SubscriptionPurchases {
       pending.sheetClosed = true;
     } catch (e) {
       debugPrint('구독: 결제 창을 띄우지 못함: $e');
+      if (!_isUnfinishedTransactionError(e)) {
+        if (identical(_pendingPurchase, pending)) _pendingPurchase = null;
+        return _settle(await _reconnectAfterStoreError(plan, e));
+      }
       // 앞선 결제가 끝나지 않은 채 남아 있으면 StoreKit이 결제 창을 거절한다. 그
       // 결제는 다음 실행 때 다시 확인되므로 '확인 못 함'으로 알린다.
       _resolvePurchase(
         pending,
         PurchaseFlowStatus.failed,
-        _isUnfinishedTransactionError(e)
-            ? SubscriptionFailure.notConfirmed
-            : SubscriptionFailure.storeError,
+        SubscriptionFailure.notConfirmed,
       );
     }
 
@@ -548,6 +569,75 @@ class SubscriptionService implements SubscriptionPurchases {
       return _settle(restoreState(PurchaseFlowStatus.success));
     }
 
+    return _settle(await _restoreFromStore());
+  }
+
+  /// 스토어가 결제를 받아 주지 않았을 때([error]) 이 Apple 계정의 구독을 한 번
+  /// 되살려 본다.
+  ///
+  /// Apple 계정은 이미 구독 중인데 앱이 모르면(재설치, 다른 기기, 다른 앱 계정으로
+  /// 로그인) StoreKit은 '이미 구독 중' 창을 띄운 뒤 결제를 오류로 끝낸다. 그 오류는
+  /// `StoreKitError.unknown`이라 다른 실패와 확실히 가를 수 없어, 묻지 않고
+  /// 되살려 본다. 복원은 기기에 있는 구독 목록만 읽어 창을 띄우지 않는다.
+  ///
+  /// - 되살렸으면 복원 성공.
+  /// - 다른 앱 계정의 구독이면 [PurchaseFlowStatus.otherAccount].
+  /// - 구독을 찾았지만 잇지 못했거나 복원이 실패하면
+  ///   [SubscriptionFailure.maybeSubscribed].
+  /// - 구독이 없으면 여느 실패([SubscriptionFailure.storeError])다. 다만 오류가
+  ///   '이미 구독 중'일 때의 그 모양이면 [SubscriptionFailure.maybeSubscribed].
+  Future<PurchaseFlowState> _reconnectAfterStoreError(
+    SubscriptionPlan plan,
+    Object error,
+  ) async {
+    PurchaseFlowState purchaseState(
+      PurchaseFlowStatus status, [
+      SubscriptionFailure? failure,
+    ]) => PurchaseFlowState(
+      status,
+      action: PurchaseFlowAction.purchase,
+      plan: plan,
+      failure: failure,
+    );
+
+    if (_isProActive()) {
+      return purchaseState(
+        PurchaseFlowStatus.failed,
+        SubscriptionFailure.storeError,
+      );
+    }
+    final restored = await _restoreFromStore();
+    debugPrint('구독: 결제 실패 뒤 자동 복원: $restored');
+    return switch (restored.status) {
+      PurchaseFlowStatus.success => restored,
+      PurchaseFlowStatus.otherAccount => purchaseState(
+        PurchaseFlowStatus.otherAccount,
+      ),
+      PurchaseFlowStatus.nothingToRestore => purchaseState(
+        PurchaseFlowStatus.failed,
+        _isUnexplainedStoreError(error)
+            ? SubscriptionFailure.maybeSubscribed
+            : SubscriptionFailure.storeError,
+      ),
+      _ => purchaseState(
+        PurchaseFlowStatus.failed,
+        SubscriptionFailure.maybeSubscribed,
+      ),
+    };
+  }
+
+  /// 스토어에 이 Apple 계정의 구독을 다시 보내 달라고 해 서버 확인을 받는다.
+  /// 결과만 돌려주고 [flow]는 바꾸지 않는다.
+  Future<PurchaseFlowState> _restoreFromStore() async {
+    PurchaseFlowState restoreState(
+      PurchaseFlowStatus status, [
+      SubscriptionFailure? failure,
+    ]) => PurchaseFlowState(
+      status,
+      action: PurchaseFlowAction.restore,
+      failure: failure,
+    );
+
     final collector = Completer<List<PurchaseDetails>>();
     // 스토어를 기다리는 사이 로그아웃(stop)으로 오류가 나도 처리되지 않은 오류로
     // 남지 않게 한다. 오류는 아래 await에서 그대로 받는다.
@@ -562,8 +652,9 @@ class SubscriptionService implements SubscriptionPurchases {
       );
     } catch (e) {
       debugPrint('구독: 복원 실패: $e');
-      return _settle(
-        restoreState(PurchaseFlowStatus.failed, SubscriptionFailure.storeError),
+      return restoreState(
+        PurchaseFlowStatus.failed,
+        SubscriptionFailure.storeError,
       );
     } finally {
       if (identical(_pendingRestore, collector)) _pendingRestore = null;
@@ -578,7 +669,7 @@ class SubscriptionService implements SubscriptionPurchases {
             (a, b) => _transactionMillis(b).compareTo(_transactionMillis(a)),
           );
     if (ours.isEmpty) {
-      return _settle(restoreState(PurchaseFlowStatus.nothingToRestore));
+      return restoreState(PurchaseFlowStatus.nothingToRestore);
     }
 
     var sawOtherAccount = false;
@@ -590,7 +681,7 @@ class SubscriptionService implements SubscriptionPurchases {
       switch (verification) {
         case PurchaseVerification.active:
           await _awaitProActive();
-          return _settle(restoreState(PurchaseFlowStatus.success));
+          return restoreState(PurchaseFlowStatus.success);
         case PurchaseVerification.otherAccount:
           sawOtherAccount = true;
         case PurchaseVerification.retryLater:
@@ -602,22 +693,21 @@ class SubscriptionService implements SubscriptionPurchases {
       }
     }
     if (sawOtherAccount) {
-      return _settle(restoreState(PurchaseFlowStatus.otherAccount));
+      return restoreState(PurchaseFlowStatus.otherAccount);
     }
     if (sawRetryLater) {
-      return _settle(
-        restoreState(
-          PurchaseFlowStatus.failed,
-          SubscriptionFailure.notConfirmed,
-        ),
+      return restoreState(
+        PurchaseFlowStatus.failed,
+        SubscriptionFailure.notConfirmed,
       );
     }
     if (sawRejected) {
-      return _settle(
-        restoreState(PurchaseFlowStatus.failed, SubscriptionFailure.rejected),
+      return restoreState(
+        PurchaseFlowStatus.failed,
+        SubscriptionFailure.rejected,
       );
     }
-    return _settle(restoreState(PurchaseFlowStatus.nothingToRestore));
+    return restoreState(PurchaseFlowStatus.nothingToRestore);
   }
 
   PurchaseFlowState _settle(PurchaseFlowState state) {
@@ -814,6 +904,15 @@ class SubscriptionService implements SubscriptionPurchases {
     }
     return results;
   }
+
+  /// 결제 플러그인은 StoreKit이 던진 오류를 `code` = 오류 이름, `message` = 오류
+  /// 종류로 옮긴다. `StoreKitError.unknown`은 '이미 구독 중' 창을 닫았을 때 오는
+  /// 모양이다(2026-12-17 Xcode 가짜 결제에서 확인. 네트워크 오류는
+  /// `networkError(...)`처럼 이름이 다르다). 다른 까닭으로도 올 수 있다.
+  static bool _isUnexplainedStoreError(Object error) =>
+      error is PlatformException &&
+      error.code == 'unknown' &&
+      error.message == 'StoreKitError';
 
   static bool _isUnfinishedTransactionError(Object error) =>
       error is PlatformException &&

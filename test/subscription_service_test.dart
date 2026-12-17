@@ -146,6 +146,7 @@ void main() {
   SubscriptionService create({
     bool isSupported = true,
     Future<String> Function()? token,
+    bool Function()? isProActive,
     Duration purchaseTimeout = const Duration(minutes: 2),
     Duration restoreTimeout = const Duration(seconds: 10),
   }) => SubscriptionService(
@@ -154,6 +155,7 @@ void main() {
     verifier: verifier,
     appAccountToken: token ?? () async => 'token-1',
     awaitProActive: () async => proWaits++,
+    isProActive: isProActive,
     purchaseResultTimeout: purchaseTimeout,
     restoreResultTimeout: restoreTimeout,
   );
@@ -421,11 +423,167 @@ void main() {
       expect(result.failure, SubscriptionFailure.storeError);
     });
 
-    test('결제 창을 띄우지 못하면 실패(storeError)', () async {
-      store.buyError = PlatformException(code: 'storekit2_purchase_failed');
-      final result = await service.buy(SubscriptionPlan.sixMonths);
-      expect(result.failure, SubscriptionFailure.storeError);
-      expect(service.flow.value.isBusy, isFalse);
+    group('결제 창이 스토어 오류로 끝나면 구독을 한 번 되살려 본다', () {
+      // 플러그인이 StoreKitError.unknown을 옮긴 모양. Apple 계정이 이미 구독
+      // 중이라 '이미 구독 중' 창이 뜬 뒤 온다.
+      final alreadySubscribed = PlatformException(
+        code: 'unknown',
+        message: 'StoreKitError',
+        details: 'Stacktrace: ...',
+      );
+      final network = PlatformException(
+        code: 'networkError(Error Domain=NSURLErrorDomain Code=-1009)',
+        message: 'StoreKitError',
+      );
+
+      PurchaseDetails restored(String id, {SubscriptionPlan? plan}) =>
+          _purchase(
+            plan ?? SubscriptionPlan.sixMonths,
+            PurchaseStatus.restored,
+            id: id,
+          );
+
+      test('살아 있는 구독이 있으면 복원 성공으로 끝난다', () async {
+        store.buyError = alreadySubscribed;
+        store.restoreResponse = [restored('31')];
+        final states = <PurchaseFlowState>[];
+        service.flow.addListener(() => states.add(service.flow.value));
+
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+
+        expect(result.status, PurchaseFlowStatus.success);
+        expect(result.action, PurchaseFlowAction.restore);
+        expect(store.restoreCalls, 1);
+        expect(verifier.calls, ['31']);
+        expect(proWaits, 1);
+        expect(service.flow.value, result);
+        expect(states.map((s) => s.status), [
+          PurchaseFlowStatus.processing,
+          PurchaseFlowStatus.success,
+        ], reason: '되살리는 동안 실패를 잠깐 보이지 않는다');
+      });
+
+      test('고른 상품과 다른 기간의 구독이어도 되살린다', () async {
+        store.buyError = alreadySubscribed;
+        store.restoreResponse = [
+          restored('32', plan: SubscriptionPlan.monthly),
+        ];
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.success);
+        expect(result.action, PurchaseFlowAction.restore);
+      });
+
+      test('오류 모양이 달라도(네트워크 등) 구독이 있으면 되살린다', () async {
+        store.buyError = network;
+        store.restoreResponse = [restored('33')];
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.success);
+        expect(result.action, PurchaseFlowAction.restore);
+      });
+
+      test('다른 앱 계정의 구독이면 otherAccount', () async {
+        store.buyError = alreadySubscribed;
+        store.restoreResponse = [restored('34')];
+        verifier.results['34'] = PurchaseVerification.otherAccount;
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.otherAccount);
+        expect(result.action, PurchaseFlowAction.purchase);
+        expect(result.plan, SubscriptionPlan.sixMonths);
+      });
+
+      test('구독을 찾았지만 서버 확인을 못 받으면 구매 복원을 안내하는 실패', () async {
+        store.buyError = network;
+        store.restoreResponse = [restored('35')];
+        verifier.results['35'] = PurchaseVerification.retryLater;
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.maybeSubscribed);
+        expect(result.action, PurchaseFlowAction.purchase);
+        expect(service.flow.value.isBusy, isFalse);
+      });
+
+      test('스토어 복원까지 오류를 내면 구매 복원을 안내하는 실패', () async {
+        store = _ThrowingRestoreStore()..buyError = network;
+        replaceService(create());
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.failure, SubscriptionFailure.maybeSubscribed);
+      });
+
+      test("구독이 없어도 오류가 '이미 구독 중'일 때의 모양이면 구매 복원을 안내하는 실패", () async {
+        store.buyError = alreadySubscribed;
+        store.restoreResponse = [];
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.maybeSubscribed);
+        expect(verifier.calls, isEmpty);
+      });
+
+      test('구독이 없고 다른 오류면 여느 실패(storeError) 그대로다', () async {
+        for (final error in [
+          network,
+          PlatformException(code: 'storekit2_purchase_failed'),
+          PlatformException(code: 'unknown', message: 'PurchaseError'),
+          StateError('채널 오류'),
+        ]) {
+          store.buyError = error;
+          store.restoreResponse = [];
+          final result = await service.buy(SubscriptionPlan.sixMonths);
+          expect(result.status, PurchaseFlowStatus.failed, reason: '$error');
+          expect(
+            result.failure,
+            SubscriptionFailure.storeError,
+            reason: '$error',
+          );
+          expect(result.action, PurchaseFlowAction.purchase);
+          expect(service.flow.value.isBusy, isFalse);
+        }
+      });
+
+      test('만료된 구독만 있으면 여느 실패(storeError) 그대로다', () async {
+        store.buyError = network;
+        store.restoreResponse = [restored('36')];
+        verifier.results['36'] = PurchaseVerification.inactive;
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.failure, SubscriptionFailure.storeError);
+      });
+
+      test('앱이 이미 구독 중으로 알면(상품 바꾸기 실패) 되살리지 않는다', () async {
+        replaceService(create(isProActive: () => true));
+        store.buyError = alreadySubscribed;
+        store.restoreResponse = [restored('37')];
+        final result = await service.buy(SubscriptionPlan.monthly);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.storeError);
+        expect(store.restoreCalls, 0);
+        expect(verifier.calls, isEmpty);
+      });
+
+      test('끝나지 않은 앞선 결제로 거절된 것은 되살리지 않는다', () async {
+        store.buyError = PlatformException(
+          code: 'storekit_duplicate_product_object',
+        );
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.failure, SubscriptionFailure.notConfirmed);
+        expect(store.restoreCalls, 0);
+      });
+
+      test('되살린 뒤 다시 살 수 있다(기다리던 구매가 남지 않는다)', () async {
+        store.buyError = network;
+        store.restoreResponse = [];
+        await service.buy(SubscriptionPlan.sixMonths);
+
+        store.buyError = null;
+        store.onBuy = (_) => [
+          _purchase(
+            SubscriptionPlan.sixMonths,
+            PurchaseStatus.purchased,
+            id: '38',
+          ),
+        ];
+        final result = await service.buy(SubscriptionPlan.sixMonths);
+        expect(result.status, PurchaseFlowStatus.success);
+        expect(result.action, PurchaseFlowAction.purchase);
+      });
     });
 
     test('계정 토큰을 받지 못하면 결제 창을 띄우지 않는다', () async {

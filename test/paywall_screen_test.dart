@@ -320,6 +320,13 @@ void main() {
           message: '결제를 마치지 못했어요. 잠시 후 다시 시도해주세요',
           kind: AppToastKind.error,
         ),
+        _purchase(
+          PurchaseFlowStatus.failed,
+          failure: SubscriptionFailure.maybeSubscribed,
+        ): (
+          message: kPaywallMaybeSubscribedMessage,
+          kind: AppToastKind.error,
+        ),
         _restore(
           PurchaseFlowStatus.failed,
           failure: SubscriptionFailure.storeUnavailable,
@@ -331,6 +338,11 @@ void main() {
       cases.forEach((state, expected) {
         expect(paywallResultToast(state), expected, reason: '$state');
       });
+    });
+
+    test('이미 구독 중일 수 있는 실패는 구매 복원 버튼의 글자를 그대로 짚는다', () {
+      expect(kPaywallMaybeSubscribedMessage, contains(kPaywallRestoreLabel));
+      expect(kPaywallMaybeSubscribedMessage, isNot(contains('다시 시도')));
     });
 
     test('결제는 됐을 수 있는 실패(notConfirmed)는 다시 결제하라고 하지 않는다', () {
@@ -542,6 +554,46 @@ void main() {
       expect(_toast('결제를 마치지 못했어요. 잠시 후 다시 시도해주세요'), findsOneWidget);
       expect(find.byType(PaywallScreen), findsOneWidget);
       expect(host.closed, isFalse);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('구독하기가 자동 복원으로 끝나면 다시 연결했다고 알리고 닫는다', (tester) async {
+      // 서비스는 결제가 스토어 오류로 끝나면 구독을 되살려 보고, 되살렸으면 복원
+      // 성공을 돌려준다.
+      final purchases = _FakePurchases()
+        ..nextResult = _restore(PurchaseFlowStatus.success);
+      final host = await _open(tester, purchases);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pump();
+      await tester.pump();
+      expect(purchases.buys, hasLength(1));
+      expect(purchases.restores, 0);
+      expect(host.result, isTrue);
+      expect(_toast('구독을 다시 연결했어요'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
+    });
+
+    testWidgets('이미 구독 중일 수 있는 실패면 화면에 남아 구매 복원을 안내하고, 그 버튼이 그대로 있다', (
+      tester,
+    ) async {
+      final purchases = _FakePurchases()
+        ..nextResult = _purchase(
+          PurchaseFlowStatus.failed,
+          failure: SubscriptionFailure.maybeSubscribed,
+        );
+      final host = await _open(tester, purchases);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pump();
+      await tester.pump();
+      expect(_toast(kPaywallMaybeSubscribedMessage), findsOneWidget);
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(host.closed, isFalse);
+      expect(find.text(kPaywallRestoreLabel), findsOneWidget);
+      expect(_restoreButton(tester).onPressed, isNotNull);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     });
