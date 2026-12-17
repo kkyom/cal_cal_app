@@ -50,7 +50,7 @@ void main() {
   testWidgets('구독을 열 수 없는 기기(Android)에는 구독 줄이 없다', (tester) async {
     debugPaywallAvailableOverride = false;
     await _pumpSettings(tester);
-    expect(_text('먹든말든 구독'), findsNothing);
+    expect(_text('구독하기'), findsNothing);
     expect(_text('알림'), findsOneWidget);
   });
 
@@ -58,46 +58,51 @@ void main() {
     debugPaywallAvailableOverride = true;
     await _pumpSettings(tester);
 
-    expect(_text('먹든말든 구독'), findsOneWidget);
+    expect(_text('구독하기'), findsOneWidget);
     expect(_text('사진 무제한 · 리포트 · 꾸미기'), findsOneWidget);
+    expect(_text('구독 중'), findsNothing);
     // 알림 카드 바로 아래 단독 카드다.
     final notification = tester.getRect(
       find.ancestor(of: _text('알림'), matching: find.byType(SettingsGroup)),
     );
     final subscription = tester.getRect(
-      find.ancestor(of: _text('먹든말든 구독'), matching: find.byType(SettingsGroup)),
+      find.ancestor(of: _text('구독하기'), matching: find.byType(SettingsGroup)),
     );
     expect(
       subscription.top,
       moreOrLessEquals(notification.bottom + AppSpacing.sm),
     );
 
-    await tester.tap(_text('먹든말든 구독'));
+    await tester.tap(_text('구독하기'));
     await tester.pumpAndSettle();
     expect(find.byType(PaywallScreen), findsOneWidget);
+    expect(find.text('로그인하고 구독하기'), findsOneWidget);
   });
 
-  testWidgets('구독 중: 상품 기간을 보이고 날짜는 적지 않는다', (tester) async {
+  testWidgets('구독 중: 이름과 혜택 요약은 그대로고 오른쪽에 "구독 중"만 더한다', (tester) async {
     debugPaywallAvailableOverride = true;
     debugProOverride.value = true;
-    final cases = {
-      kProSixMonthsProductId: '6개월 구독 중',
-      kProMonthlyProductId: '1개월 구독 중',
-    };
-    for (final MapEntry(key: productId, value: label) in cases.entries) {
-      FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
+    // 상품을 알든 모르든(손으로 켠 문서 등) 같은 글자다. 기간·날짜는 적지 않는다.
+    for (final productId in [kProSixMonthsProductId, kProMonthlyProductId, null]) {
+      if (productId == null) {
+        FirestoreService.debugReset();
+      } else {
+        FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
+      }
       await _pumpSettings(tester);
-      expect(_text('먹든말든 구독'), findsOneWidget, reason: productId);
-      expect(_text(label), findsOneWidget, reason: productId);
-      expect(_text('사진 무제한 · 리포트 · 꾸미기'), findsNothing);
+      expect(_text('구독하기'), findsOneWidget, reason: '$productId');
+      expect(_text('사진 무제한 · 리포트 · 꾸미기'), findsOneWidget);
+      expect(find.text('구독 중'), findsOneWidget, reason: '$productId');
+      expect(find.textContaining('개월 구독 중'), findsNothing);
+      // 값은 줄 오른쪽에 붙는다.
+      expect(
+        tester.getRect(find.text('구독 중')).left,
+        greaterThan(tester.getRect(_text('구독하기')).right),
+      );
     }
-    // 상품을 모르는 구독(손으로 켠 문서 등)은 기간 없이 적는다.
-    FirestoreService.debugReset();
-    await _pumpSettings(tester);
-    expect(_text('구독 중'), findsOneWidget);
   });
 
-  testWidgets('구독 중: 누르면 구독 화면 대신 App Store 구독 관리를 열고, 못 열면 경로를 알린다', (
+  testWidgets('구독 중: 누르면 App Store 로 보내지 않고 구독 화면에서 혜택을 다시 보인다', (
     tester,
   ) async {
     debugPaywallAvailableOverride = true;
@@ -107,43 +112,35 @@ void main() {
     );
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     final opened = <String>[];
-    var result = true;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method != 'launch') return null;
-      opened.add((call.arguments as Map)['url'] as String);
-      return result;
+      if (call.method == 'launch') {
+        opened.add((call.arguments as Map)['url'] as String);
+      }
+      return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await _pumpSettings(tester);
 
-    await tester.tap(_text('6개월 구독 중'));
+    await tester.tap(_text('구독하기'));
     await tester.pumpAndSettle();
-    expect(opened, [kManageSubscriptionsUrl]);
-    expect(find.byType(PaywallScreen), findsNothing);
-    expect(find.byType(AppToastBar), findsNothing);
-
-    result = false;
-    await tester.tap(_text('6개월 구독 중'));
-    await tester.pump();
-    await tester.pump();
+    expect(opened, isEmpty);
+    expect(find.byType(PaywallScreen), findsOneWidget);
+    expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byType(AppToastBar),
-        matching: find.text('iPhone 설정 > 내 이름 > 구독에서 관리할 수 있어요'),
-      ),
-      findsOneWidget,
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
     );
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
   });
 
   testWidgets('구독 상태 디버그 스위치를 켜고 끄면 줄이 바로 바뀐다', (tester) async {
     debugPaywallAvailableOverride = true;
     await _pumpSettings(tester);
     expect(_text('사진 무제한 · 리포트 · 꾸미기'), findsOneWidget);
+    expect(find.text('구독 중'), findsNothing);
     debugProOverride.value = true;
     await tester.pump();
-    expect(_text('구독 중'), findsOneWidget);
+    expect(find.text('구독 중'), findsOneWidget);
+    expect(_text('사진 무제한 · 리포트 · 꾸미기'), findsOneWidget);
   });
 }

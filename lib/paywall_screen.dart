@@ -6,12 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'auth_service.dart';
+import 'firestore_service.dart';
 import 'flame_report_copy.dart';
 import 'flame_status.dart';
 import 'guest_upgrade.dart';
 import 'legal_document.dart';
 import 'legal_document_screen.dart';
 import 'nutrition_scan_quota.dart';
+import 'pro_access.dart';
 import 'subscription_service.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -25,9 +27,16 @@ bool paywallAvailable() =>
 @visibleForTesting
 bool? debugPaywallAvailableOverride;
 
-/// App Store 구독 관리 화면(해지·기간 바꾸기). 설정의 구독 줄이 구독 중일 때 연다.
-const String kManageSubscriptionsUrl =
-    'https://apps.apple.com/account/subscriptions';
+/// 구독 중인 사용자에게 아래 고정 바에서 알리는 구독 관리 경로. 앱에서 App Store
+/// 구독 관리로 바로 보내지 않고 글로만 알린다(2026-12-17 사용자 결정).
+const String kPaywallManageNotice =
+    '구독 바꾸기·해지는 iPhone 설정 > 내 이름 > 구독에서 할 수 있어요';
+
+/// 구독 중인 사용자가 보는 아래 고정 바 버튼 글자. 누를 수 없다.
+const String kPaywallSubscribedLabel = '구독 중이에요';
+
+/// 구독 중인 사용자의 상품 카드에 붙는 꼬리표.
+const String kPaywallCurrentPlanTag = '이용 중';
 
 /// 페이월이 구독을 연결하고 닫힌 까닭.
 enum PaywallOutcome { subscribed, restored }
@@ -231,8 +240,19 @@ enum _Load { loading, ready, failed }
 /// 결제는 [SubscriptionPurchases]만 거친다(앱은 [SubscriptionService.instance]).
 /// 게스트는 결제하지 않고 "로그인하고 구독하기"로 로그인부터 한다(구독은 로그인한
 /// 계정에 묶여, 게스트는 앱을 지우면 복원할 수 없다).
+///
+/// 이미 구독 중인 사용자에게는 혜택을 다시 보는 화면이다(설정 "구독하기" 줄).
+/// 상품 카드는 고를 수 없고 쓰는 상품에 '이용 중'이 붙으며, 버튼은 눌리지 않는
+/// "구독 중이에요", 구매 복원은 없다. 구독 중에 다른 기간 상품을 결제하면 새
+/// 거래가 생기지 않고 다음 갱신 때 바뀌도록 예약만 되므로 결제를 막는다.
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key, this.purchases, this.isGuest, this.login});
+  const PaywallScreen({
+    super.key,
+    this.purchases,
+    this.isGuest,
+    this.login,
+    this.isSubscribed,
+  });
 
   /// 결제 서비스. null 이면 [SubscriptionService.instance].
   final SubscriptionPurchases? purchases;
@@ -242,6 +262,9 @@ class PaywallScreen extends StatefulWidget {
 
   /// 게스트 로그인. 로그인했으면 true. null 이면 [runGuestUpgrade]. 테스트용.
   final Future<bool> Function(BuildContext context)? login;
+
+  /// 이미 구독 중인지. null 이면 [isProUser]. 테스트용.
+  final bool Function()? isSubscribed;
 
   /// 구독을 연결하고 닫히면 [PaywallOutcome], 그냥 닫히면 null 을 돌려주는 길.
   static Route<PaywallOutcome> route([
@@ -275,6 +298,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
   bool _lastBusy = false;
 
   bool get _isGuest => (widget.isGuest ?? () => AuthService.isGuest)();
+
+  bool get _isSubscribed => (widget.isSubscribed ?? isProUser)();
+
+  /// 구독 중인 상품. 상품을 모르는 구독(손으로 켠 문서 등)이면 null.
+  SubscriptionPlan? get _currentPlan {
+    final productId = FirestoreService.loadProProductId();
+    return productId == null ? null : SubscriptionPlan.fromProductId(productId);
+  }
 
   @override
   void initState() {
@@ -323,6 +354,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _subscribe() async {
+    if (_isSubscribed) return;
     if (_isGuest) return _loginFirst();
     await _request(() => _purchases.buy(_selected));
   }
@@ -404,7 +436,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 children: [
                   _TopBar(
                     onClose: () => Navigator.of(context).maybePop(),
-                    onRestore: _restore,
+                    // 구독 중이면 복원할 것이 없다.
+                    onRestore: _isSubscribed ? null : _restore,
                     busy: busy,
                   ),
                   Expanded(child: _scrollBody(busy)),
@@ -487,19 +520,26 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ? paywallSavingsPercent(six, monthly)
             : null;
         final shown = SubscriptionPlan.values.where(_products.containsKey);
+        // 구독 중이면 고르지 못하고, 쓰는 상품만 고른 모양으로 보인다.
+        final subscribed = _isSubscribed;
+        final current = subscribed ? _currentPlan : null;
         return [
           for (final plan in shown) ...[
             if (plan != shown.first) const SizedBox(height: AppSpacing.xs),
             _PlanCard(
               plan: plan,
               product: _products[plan],
-              selected: plan == _selected,
-              tag: switch (plan) {
-                SubscriptionPlan.sixMonths =>
-                  savings == null ? null : '$savings% 아껴요',
-                SubscriptionPlan.monthly => '출시 기념가',
-              },
-              onTap: busy ? null : () => setState(() => _selected = plan),
+              selected: subscribed ? plan == current : plan == _selected,
+              tag: plan == current
+                  ? kPaywallCurrentPlanTag
+                  : switch (plan) {
+                      SubscriptionPlan.sixMonths =>
+                        savings == null ? null : '$savings% 아껴요',
+                      SubscriptionPlan.monthly => '출시 기념가',
+                    },
+              onTap: busy || subscribed
+                  ? null
+                  : () => setState(() => _selected = plan),
             ),
           ],
         ];
@@ -510,11 +550,16 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final guest = _isGuest;
     final product = _products[_selected];
     final ready = _load == _Load.ready && product != null;
-    final String? summary = guest
+    final subscribed = _isSubscribed;
+    final String? summary = subscribed
+        ? kPaywallManageNotice
+        : guest
         ? '구독은 로그인한 계정에 연결돼요'
         : (ready ? paywallPlanSummary(product) : null);
-    final label = guest ? '로그인하고 구독하기' : '구독하기';
-    final canPress = guest || ready;
+    final label = subscribed
+        ? kPaywallSubscribedLabel
+        : (guest ? '로그인하고 구독하기' : '구독하기');
+    final canPress = !subscribed && (guest || ready);
     return DecoratedBox(
       key: _bottomBarKey,
       decoration: const BoxDecoration(
@@ -569,7 +614,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final VoidCallback onClose;
-  final VoidCallback onRestore;
+
+  /// null 이면 구매 복원을 두지 않는다(구독 중).
+  final VoidCallback? onRestore;
   final bool busy;
 
   @override
@@ -594,20 +641,21 @@ class _TopBar extends StatelessWidget {
               ),
               const Spacer(),
               // 처리 중에도 글자를 옅게 바꾸지 않는다(누름만 막는다).
-              TextButton(
-                onPressed: busy ? null : onRestore,
-                style: const ButtonStyle(
-                  foregroundColor: WidgetStatePropertyAll(
-                    AppColors.textOnDarkMuted,
+              if (onRestore != null)
+                TextButton(
+                  onPressed: busy ? null : onRestore,
+                  style: const ButtonStyle(
+                    foregroundColor: WidgetStatePropertyAll(
+                      AppColors.textOnDarkMuted,
+                    ),
+                  ),
+                  child: Text(
+                    '구매 복원',
+                    style: AppTextStyles.small.copyWith(
+                      fontWeight: AppFontWeight.semibold,
+                    ),
                   ),
                 ),
-                child: Text(
-                  '구매 복원',
-                  style: AppTextStyles.small.copyWith(
-                    fontWeight: AppFontWeight.semibold,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
