@@ -21,12 +21,15 @@
  * 검색어는 목록 파일과 평가 세트 표(functions/test/food-search-cases.js)의
  * 검색어를 합쳐서 쓴다.
  *
- * diff는 달라진 검색어가 있으면 종료 코드 1, 없으면 0으로 끝난다.
+ * diff는 두 파일에 모두 있는 검색어 중 결과가 달라진 것이 있으면 종료 코드 1,
+ * 없으면 0으로 끝난다. 한쪽에만 있는 검색어는 알려 주기만 한다.
  *
- * 흐름 예:
- *   git switch main && node tool/food_dataset/search_snapshot.js save /tmp/before.json
- *   git switch <브랜치> && node tool/food_dataset/search_snapshot.js save /tmp/after.json
+ * 흐름: 검색을 고치기 시작하기 전에 before를 저장하고, 고친 뒤 after를 저장한다.
+ *   node tool/food_dataset/search_snapshot.js save /tmp/before.json
+ *   (검색 로직이나 데이터 수정)
+ *   node tool/food_dataset/search_snapshot.js save /tmp/after.json
  *   node tool/food_dataset/search_snapshot.js diff /tmp/before.json /tmp/after.json
+ * 이미 고친 뒤라면 before는 --module로 main 체크아웃에서 뽑는다.
  */
 const crypto = require("crypto");
 const fs = require("fs");
@@ -269,7 +272,8 @@ function diff(args) {
     `\n비교한 검색어 ${shared.length}개: 같음 ${shared.length - differing}개, ` +
       `목록이 달라짐 ${changed.length}개, 값만 달라짐 ${valueOnly.length}개`
   );
-  process.exit(differing > 0 || onlyBefore.length + onlyAfter.length > 0 ? 1 : 0);
+  // process.exit을 부르면 파이프로 넘긴 출력(| less 등)이 다 나가기 전에 잘린다.
+  process.exitCode = differing > 0 ? 1 : 0;
 }
 
 const [command, ...rest] = process.argv.slice(2);

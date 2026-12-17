@@ -34,8 +34,9 @@ cd functions && npm test
 **전후 비교** — 기대를 적지 않은 검색어까지 상위 20개가 어떻게 달라졌는지 본다.
 
 ```bash
-# 고치기 전(main)과 고친 뒤(브랜치)에 각각 저장한 다음 비교한다.
+# 검색을 고치기 시작하기 전에 저장한다.
 node tool/food_dataset/search_snapshot.js save /tmp/before.json
+# 고친 뒤에 다시 저장하고 비교한다.
 node tool/food_dataset/search_snapshot.js save /tmp/after.json
 node tool/food_dataset/search_snapshot.js diff /tmp/before.json /tmp/after.json
 ```
@@ -44,8 +45,11 @@ node tool/food_dataset/search_snapshot.js diff /tmp/before.json /tmp/after.json
   자동으로 더해진다.
 - `diff`는 달라진 검색어만 순위 이동·새로 들어온 행·빠진 행으로 보여 준다. 식품코드와
   이름은 같고 브랜드·무게·영양값만 달라진 검색어는 따로 알려 준다.
-- `save --module <다른 체크아웃>/functions/food-search.js`를 쓰면 브랜치를 바꾸지 않고
-  그쪽 코드와 데이터로 뽑는다.
+- 이미 고친 뒤라면 `save --module <main 체크아웃>/functions/food-search.js`로 main의
+  코드와 데이터에서 before를 뽑는다. 워크트리에서는 `git switch main`이 되지 않는다
+  (main은 메인 체크아웃에 있다). 그 체크아웃에 `food-search.js`가 있어야 한다.
+- 검색어는 도구를 돌린 체크아웃의 목록과 표에서 가져온다. 한쪽 파일에만 있는
+  검색어는 비교하지 않고 이름만 알려 준다.
 
 ## 1. 기본 식재료·음식이 결과 위쪽에 안 나온다
 
