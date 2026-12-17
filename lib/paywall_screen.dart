@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'auth_service.dart';
+import 'firestore_service.dart';
 import 'flame_report_copy.dart';
 import 'flame_status.dart';
 import 'guest_upgrade.dart';
@@ -85,21 +86,36 @@ class PaywallReopen {
 
   static Completer<bool>? _pending;
 
-  /// 로그인을 시작하기 전에 건다. 로그인이 끝나면 돌려받은 함수에 계정이
-  /// 바뀌었는지(다시 열어야 하는지) 알린다. 바뀌지 않았으면 부탁을 거둔다.
-  static void Function(bool switched) begin() {
+  /// 부탁을 건 계정(게스트)의 uid. 이 계정의 셸은 부탁을 꺼내지 못한다.
+  static String? _fromUid;
+
+  /// 로그인을 시작하기 전에 건다. [fromUid]는 지금(로그인 전) 계정의 uid 다.
+  /// 로그인이 끝나면 돌려받은 함수에 계정이 바뀌었는지(다시 열어야 하는지)
+  /// 알린다. 바뀌지 않았으면 부탁을 거둔다.
+  static void Function(bool switched) begin({String? fromUid}) {
     final completer = Completer<bool>();
     _pending = completer;
+    _fromUid = fromUid;
     return (switched) {
-      if (!switched && identical(_pending, completer)) _pending = null;
+      if (!switched && identical(_pending, completer)) {
+        _pending = null;
+        _fromUid = null;
+      }
       if (!completer.isCompleted) completer.complete(switched);
     };
   }
 
   /// 걸린 부탁을 꺼내며 지운다. 없으면 null. 값이 true 면 구독 화면을 다시 연다.
-  static Future<bool>? take() {
+  ///
+  /// [uid]는 꺼내는 셸의 계정이다. 부탁을 건 계정과 같으면 꺼내지 않고 남겨 둔다:
+  /// 로그인하는 사이 연결이 끊겼다 돌아오면 게스트의 셸이 새로 만들어지는데
+  /// ([ConnectivityGate]), 그 셸이 가져가면 새 계정의 셸이 받을 것이 없다.
+  static Future<bool>? take({String? uid}) {
+    final fromUid = _fromUid;
+    if (fromUid != null && fromUid == uid) return null;
     final pending = _pending;
     _pending = null;
+    _fromUid = null;
     return pending?.future;
   }
 }
@@ -406,7 +422,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// 화면을 다시 연다([PaywallReopen]).
   Future<void> _loginFirst() async {
     setState(() => _working = true);
-    final reopen = PaywallReopen.begin();
+    final reopen = PaywallReopen.begin(fromUid: FirestoreService.currentUid);
     var switched = false;
     try {
       final login = widget.login ?? _runGuestUpgrade;

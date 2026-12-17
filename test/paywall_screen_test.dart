@@ -711,16 +711,21 @@ void main() {
     testWidgets('게스트가 이미 가입한 계정으로 넘어가면 새 홈이 구독 화면을 다시 열게 부탁을 남긴다', (
       tester,
     ) async {
-      addTearDown(PaywallReopen.take);
+      addTearDown(() => PaywallReopen.take());
       await _open(
         tester,
         _FakePurchases(),
         guest: true,
-        login: (_) async => GuestUpgradeResult.switched,
+        // 실제 흐름처럼 쌓인 화면(구독 화면 포함)을 모두 걷고 끝난다.
+        login: (context) async {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          return GuestUpgradeResult.switched;
+        },
       );
 
       await tester.tap(find.text('로그인하고 구독하기'));
       await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
       final asked = PaywallReopen.take();
       expect(asked, isNotNull);
       expect(await asked, isTrue);
@@ -728,8 +733,24 @@ void main() {
       expect(PaywallReopen.take(), isNull);
     });
 
+    test('부탁을 건 계정의 셸은 꺼내지 못하고, 다른 계정의 셸이 꺼낸다', () async {
+      addTearDown(() => PaywallReopen.take());
+      PaywallReopen.begin(fromUid: 'guest')(true);
+      expect(PaywallReopen.take(uid: 'guest'), isNull);
+      final asked = PaywallReopen.take(uid: 'member');
+      expect(await asked, isTrue);
+      expect(PaywallReopen.take(uid: 'member'), isNull);
+    });
+
+    test('거둔 부탁은 다음 부탁의 계정 기억을 남기지 않는다', () async {
+      addTearDown(() => PaywallReopen.take());
+      PaywallReopen.begin(fromUid: 'guest')(false);
+      PaywallReopen.begin()(true);
+      expect(await PaywallReopen.take(uid: 'guest'), isTrue);
+    });
+
     testWidgets('부탁은 로그인 전에 걸리고, 로그인이 끝나야 답이 채워진다', (tester) async {
-      addTearDown(PaywallReopen.take);
+      addTearDown(() => PaywallReopen.take());
       final login = Completer<GuestUpgradeResult>();
       await _open(
         tester,
@@ -759,7 +780,7 @@ void main() {
       GuestUpgradeResult.failed,
     ]) {
       testWidgets('계정이 바뀌지 않으면(${result.name}) 부탁을 거둔다', (tester) async {
-        addTearDown(PaywallReopen.take);
+        addTearDown(() => PaywallReopen.take());
         await _open(
           tester,
           _FakePurchases(),

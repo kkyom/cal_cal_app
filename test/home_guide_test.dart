@@ -5,6 +5,7 @@ import 'package:cal_cal_app/main_tab_shell.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/nutrition_scan_quota.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
+import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -221,7 +222,11 @@ Future<void> _fakePaywall(BuildContext context) => Navigator.of(context).push(
 
 void main() {
   group('구독 화면에서 로그인해 계정이 바뀐 뒤의 첫 홈', () {
-    tearDown(PaywallReopen.take);
+    tearDown(() {
+      PaywallReopen.take();
+      debugPaywallAvailableOverride = null;
+      debugProOverride.value = false;
+    });
 
     testWidgets('구독 화면을 먼저 다시 열고, 닫은 뒤에 안내를 시작한다', (tester) async {
       PaywallReopen.begin()(true);
@@ -271,6 +276,34 @@ void main() {
       expect(find.text('가짜 구독 화면 닫기'), findsNothing);
       expect(find.byType(HomeGuideOverlay), findsOneWidget);
       expect(calls.seen, 1);
+    });
+
+    testWidgets('기다리는 사이 홈이 사라지면 구독 화면을 열지 않는다', (tester) async {
+      final done = PaywallReopen.begin();
+      var opened = 0;
+      await _pumpShell(tester, reopenPaywall: (_) async => opened++);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      done(true);
+      await tester.pumpAndSettle();
+      expect(opened, 0);
+    });
+
+    testWidgets('넘어간 계정이 이미 구독 중이면 다시 열지 않고 안내로 간다', (tester) async {
+      debugPaywallAvailableOverride = true;
+      debugProOverride.value = true;
+      PaywallReopen.begin()(true);
+      await _pumpShell(tester);
+      expect(find.byType(PaywallScreen), findsNothing);
+      expect(find.byType(HomeGuideOverlay), findsOneWidget);
+    });
+
+    testWidgets('구독을 열 수 없는 기기면 다시 열지 않는다', (tester) async {
+      debugPaywallAvailableOverride = false;
+      PaywallReopen.begin()(true);
+      await _pumpShell(tester);
+      expect(find.byType(PaywallScreen), findsNothing);
+      expect(find.byType(HomeGuideOverlay), findsOneWidget);
     });
 
     testWidgets('부탁은 한 번만 쓴다: 다음에 뜬 홈은 다시 열지 않는다', (tester) async {

@@ -245,7 +245,7 @@ class MainTabShellState extends State<MainTabShell> {
       if (!mounted) return;
       // 구독 화면에서 로그인해 계정이 바뀌었으면 구독 화면부터 다시 연다. 안내는
       // 그 화면을 닫은 뒤에 시작한다.
-      final reopen = PaywallReopen.take();
+      final reopen = PaywallReopen.take(uid: FirestoreService.currentUid);
       if (reopen != null) {
         await _reopenPaywall(reopen);
         if (!mounted) return;
@@ -435,7 +435,6 @@ class MainTabShellState extends State<MainTabShell> {
   /// 목표 버튼 구멍이 버튼보다 큰 만큼. 카드 안쪽 여백(24)을 넘지 않게 좁게 둔다.
   static const double _goalHolePadding = 6;
 
-  /// [from]부터 짚을 것이 화면에 있는 첫 단계. 없으면 null.
   /// [asked]가 true 로 끝나면(로그인 흐름이 화면을 다 걷은 뒤다) 구독 화면을 열고
   /// 닫힐 때까지 기다린다.
   Future<void> _reopenPaywall(Future<bool> asked) async {
@@ -458,6 +457,7 @@ class MainTabShellState extends State<MainTabShell> {
     );
   }
 
+  /// [from]부터 짚을 것이 화면에 있는 첫 단계. 없으면 null.
   int? _guideIndexFrom(int from) {
     for (var i = from; i < _guideSteps.length; i++) {
       if (_guideSteps[i].target.currentContext != null) return i;
