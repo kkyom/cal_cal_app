@@ -131,7 +131,19 @@ function caseShapeProblems(testCase) {
       );
       continue;
     }
-    if (kinds[0] === "absent") continue;
+    for (const list of ["anyOf", "absent"]) {
+      const rows = expectation[list];
+      if (rows !== undefined && (!Array.isArray(rows) || rows.length === 0)) {
+        problems.push(`${label}: ${list}가 비었습니다`);
+      }
+    }
+    if (kinds[0] === "absent") {
+      // absent에 붙인 within·fields는 판정에 쓰이지 않는다.
+      if (expectation.within !== undefined || expectation.fields !== undefined) {
+        problems.push(`${label}: absent에는 within·fields를 적지 않습니다`);
+      }
+      continue;
+    }
     const { within } = expectation;
     if (!Number.isInteger(within) || within < 1) {
       problems.push(`${label}: within은 1 이상의 정수여야 합니다`);

@@ -108,6 +108,21 @@ describe("음식 검색 평가 세트: 표 점검", () => {
     assert.deepEqual(FOOD_SEARCH_CASES.flatMap(caseShapeProblems), []);
   });
 
+  // 빈 anyOf는 늘 실패해 "나" 줄이 고쳐져도 알리지 못하고, 빈 absent는 늘
+  // 통과해 아무것도 지키지 않는다.
+  it("늘 실패하거나 늘 통과하는 기대는 표 점검에서 막는다", () => {
+    const base = { query: "검색어", title: "제목", status: "fail" };
+    const shape = (expectation) =>
+      caseShapeProblems({ ...base, expect: [expectation] }).length;
+    const row = { code: "A-1", name: "이름" };
+    assert.equal(shape({ anyOf: [row], within: 3 }), 0);
+    assert.equal(shape({ absent: [row] }), 0);
+    assert.equal(shape({ anyOf: [], within: 3 }), 1);
+    assert.equal(shape({ absent: [] }), 1);
+    assert.equal(shape({ absent: [row], within: 3 }), 1);
+    assert.equal(shape({ ...row }), 1);
+  });
+
   it("같은 검색어·제목이 두 번 없다", () => {
     const keys = FOOD_SEARCH_CASES.map((c) => `${c.query} / ${c.title}`);
     const repeated = keys.filter((key, i) => keys.indexOf(key) !== i);

@@ -314,7 +314,14 @@ const FOOD_SEARCH_CASES = [
     status: "pass",
     issue: "#25",
     expect: [
-      { code: "D402-077000000-0001", name: "계란빵", within: 2 },
+      // D402와 D702 중 무엇을 남길지는 결정 대기(2-1)라 어느 쪽이든 받는다.
+      {
+        anyOf: [
+          { code: "D402-077000000-0001", name: "계란빵" },
+          { code: "D702-077000000-0001", name: "계란빵" },
+        ],
+        within: 2,
+      },
       { absent: [{ code: "D502-077000000-0001", name: "계란빵" }] },
     ],
   },
@@ -478,8 +485,12 @@ const FOOD_SEARCH_CASES = [
     issue: "2-2",
     expect: [
       {
-        code: "P119-204020400-0527",
-        name: "더단백드링크 바나나",
+        // 값이 같은 두 행이 한 줄로 합쳐진다. 브랜드가 보이게 되면 대표 행이
+        // 바뀔 수 있어 어느 쪽이든 받는다.
+        anyOf: [
+          { code: "P119-204020400-0527", name: "더단백드링크 바나나" },
+          { code: "P119-204020400-0978", name: "더단백드링크 바나나" },
+        ],
         within: 1,
         fields: { BRAND_DISPLAY: { notEmpty: true } },
       },
