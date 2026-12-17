@@ -252,21 +252,46 @@ class SubscriptionService implements SubscriptionPurchases {
 
   /// 앱 전체가 함께 쓰는 하나. 처음 부를 때 만든다. iOS가 아니면 스토어를 만들지
   /// 않는다.
-  static SubscriptionService get instance => _instance ??= SubscriptionService(
-    isSupported: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
-    createStore: InAppPurchaseStore.new,
-    verifier: kDebugMode && _fakeVerifyRequested
-        ? const DebugFakePurchaseVerifier()
-        : const CloudPurchaseVerifier(),
-    appAccountToken: FirestoreService.ensureAppAccountToken,
-    awaitProActive: _awaitProFromFirestore,
-  );
+  static SubscriptionService get instance => _instance ??= _createInstance();
+
+  static SubscriptionService _createInstance() {
+    final server = serverSideFor(
+      debugBuild: kDebugMode,
+      fakeRequested: _fakeVerifyRequested,
+    );
+    return SubscriptionService(
+      isSupported: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+      createStore: InAppPurchaseStore.new,
+      verifier: server.verifier,
+      appAccountToken: server.appAccountToken,
+      awaitProActive: _awaitProFromFirestore,
+    );
+  }
 
   /// `--dart-define=FAKE_PURCHASE_VERIFY=true`. 디버그 빌드에서만 본다
-  /// ([DebugFakePurchaseVerifier]).
+  /// ([serverSideFor]).
   static const bool _fakeVerifyRequested = bool.fromEnvironment(
     'FAKE_PURCHASE_VERIFY',
   );
+
+  /// 서버에 기대는 두 자리(거래 확인, 계정 토큰)를 한 쌍으로 고른다. 디버그
+  /// 빌드에서 가짜 확인을 켰을 때만 둘 다 가짜고, 그 밖에는 둘 다 서버다. 하나만
+  /// 가짜면 서버 함수를 배포하기 전에는 결제 창을 띄우기 전에 막힌다.
+  @visibleForTesting
+  static ({
+    PurchaseVerifier verifier,
+    Future<String> Function() appAccountToken,
+  })
+  serverSideFor({required bool debugBuild, required bool fakeRequested}) =>
+      debugBuild && fakeRequested
+      ? (
+          verifier: const DebugFakePurchaseVerifier(),
+          appAccountToken: debugFakeAppAccountToken,
+        )
+      : (
+          verifier: const CloudPurchaseVerifier(),
+          appAccountToken: FirestoreService.ensureAppAccountToken,
+        );
 
   @override
   final bool isSupported;

@@ -113,6 +113,55 @@ void Function(BuildContext sheetContext)? paywallFromSheet(
   };
 }
 
+/// 계정이 바뀌는 로그인 뒤에 구독 화면을 다시 열어 달라는 부탁.
+///
+/// 게스트가 구독 화면에서 이미 가입한 계정(또는 카카오)으로 로그인하면 uid 가 바뀌어
+/// 쌓인 화면이 모두 걷히고 [MainTabShell]이 새로 만들어진다. 옛 구독 화면은 남길 수
+/// 없어, 여기에 부탁을 걸어 두면 새 셸이 첫 화면을 그린 뒤 꺼내 구독 화면을 다시
+/// 올린다(불꽃이 안내보다 먼저).
+///
+/// 새 셸이 뜨는 때와 로그인이 끝나는 때는 어느 쪽이 먼저일지 모른다. 그래서 로그인
+/// 전에 걸고([begin]) 끝난 뒤에 답을 채운다. 셸이 먼저 꺼내 가도 답을 기다리므로,
+/// 로그인 흐름이 화면을 다 걷은 뒤에야 구독 화면이 올라간다.
+class PaywallReopen {
+  PaywallReopen._();
+
+  static Completer<bool>? _pending;
+
+  /// 부탁을 건 계정(게스트)의 uid. 이 계정의 셸은 부탁을 꺼내지 못한다.
+  static String? _fromUid;
+
+  /// 로그인을 시작하기 전에 건다. [fromUid]는 지금(로그인 전) 계정의 uid 다.
+  /// 로그인이 끝나면 돌려받은 함수에 계정이 바뀌었는지(다시 열어야 하는지)
+  /// 알린다. 바뀌지 않았으면 부탁을 거둔다.
+  static void Function(bool switched) begin({String? fromUid}) {
+    final completer = Completer<bool>();
+    _pending = completer;
+    _fromUid = fromUid;
+    return (switched) {
+      if (!switched && identical(_pending, completer)) {
+        _pending = null;
+        _fromUid = null;
+      }
+      if (!completer.isCompleted) completer.complete(switched);
+    };
+  }
+
+  /// 걸린 부탁을 꺼내며 지운다. 없으면 null. 값이 true 면 구독 화면을 다시 연다.
+  ///
+  /// [uid]는 꺼내는 셸의 계정이다. 부탁을 건 계정과 같으면 꺼내지 않고 남겨 둔다:
+  /// 로그인하는 사이 연결이 끊겼다 돌아오면 게스트의 셸이 새로 만들어지는데
+  /// ([ConnectivityGate]), 그 셸이 가져가면 새 계정의 셸이 받을 것이 없다.
+  static Future<bool>? take({String? uid}) {
+    final fromUid = _fromUid;
+    if (fromUid != null && fromUid == uid) return null;
+    final pending = _pending;
+    _pending = null;
+    _fromUid = null;
+    return pending?.future;
+  }
+}
+
 const String _chipCopy = '먹든말든 구독';
 const String _headlineLead = '사진은 ';
 const String _headlineAccent1 = '무제한';
@@ -280,7 +329,9 @@ enum _Load { loading, ready, failed }
 ///
 /// 결제는 [SubscriptionPurchases]만 거친다(앱은 [SubscriptionService.instance]).
 /// 게스트는 결제하지 않고 "로그인하고 구독하기"로 로그인부터 한다(구독은 로그인한
-/// 계정에 묶여, 게스트는 앱을 지우면 복원할 수 없다).
+/// 계정에 묶여, 게스트는 앱을 지우면 복원할 수 없다). 처음 쓰는 계정이면 이 화면이
+/// 그대로 남고, 이미 가입한 계정이면 화면이 걷혔다가 새 계정의 홈 위에 다시
+/// 열린다([PaywallReopen]).
 ///
 /// 이미 구독 중인 사용자에게는 혜택을 다시 보고 상품을 바꾸는 화면이다(설정
 /// "구독하기" 줄). 쓰는 상품이 골라져 있고 '이용 중'이 붙으며, 버튼은 눌리지 않는
@@ -304,8 +355,8 @@ class PaywallScreen extends StatefulWidget {
   /// 지금 게스트인지. null 이면 [AuthService.isGuest]. 테스트용.
   final bool Function()? isGuest;
 
-  /// 게스트 로그인. 로그인했으면 true. null 이면 [runGuestUpgrade]. 테스트용.
-  final Future<bool> Function(BuildContext context)? login;
+  /// 게스트 로그인. null 이면 [runGuestUpgrade]. 테스트용.
+  final Future<GuestUpgradeResult> Function(BuildContext context)? login;
 
   /// 이미 구독 중인지. null 이면 [isProUser]. 테스트용.
   final bool Function()? isSubscribed;
@@ -327,6 +378,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
   late final SubscriptionPurchases _purchases =
       widget.purchases ?? SubscriptionService.instance;
   final GlobalKey _bottomBarKey = GlobalKey();
+
+  /// 스크롤 창, 그 안의 본문, 상품 카드 묶음. [_fitPlans]가 상품 카드 끝이 창
+  /// 어디에 오는지 잰다.
+  final GlobalKey _viewportKey = GlobalKey();
+  final GlobalKey _contentKey = GlobalKey();
+  final GlobalKey _plansKey = GlobalKey();
+
+  /// 위쪽 간격을 얼마나 좁혔는지. 0이면 시안 간격 그대로, 1이면 가장 좁다.
+  double _tighten = 0;
 
   _Load _load = _Load.loading;
   Map<SubscriptionPlan, SubscriptionProduct> _products = const {};
@@ -502,19 +562,24 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (toast != null) _toaster().show(toast.message, kind: toast.kind);
   }
 
-  /// 게스트: 로그인부터 한다. 로그인하면 이 화면에 남아 버튼이 "구독하기"로 바뀐다.
+  /// 게스트: 로그인부터 한다. 처음 쓰는 계정이면 이 화면에 남아 버튼이 "구독하기"로
+  /// 바뀐다. 이미 가입한 계정으로 넘어가면 이 화면은 걷히고, 새 계정의 홈이 구독
+  /// 화면을 다시 연다([PaywallReopen]).
   Future<void> _loginFirst() async {
     setState(() => _working = true);
+    final reopen = PaywallReopen.begin(fromUid: FirestoreService.currentUid);
+    var switched = false;
     try {
       final login = widget.login ?? _runGuestUpgrade;
-      await login(context);
+      switched = await login(context) == GuestUpgradeResult.switched;
     } finally {
+      reopen(switched);
       if (mounted) setState(() => _working = false);
     }
   }
 
-  static Future<bool> _runGuestUpgrade(BuildContext context) async {
-    final result = await runGuestUpgrade(
+  static Future<GuestUpgradeResult> _runGuestUpgrade(BuildContext context) {
+    return runGuestUpgrade(
       context,
       source: 'paywall',
       title: '로그인하고 구독하기',
@@ -522,11 +587,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
           '구독은 로그인한 계정에 연결돼요. 앱을 지우거나 기기를 바꿔도 '
           '이어서 쓸 수 있어요.',
     );
-    return result == GuestUpgradeResult.linked;
   }
 
   @override
   Widget build(BuildContext context) {
+    // 화면을 돌리거나 글자 크기를 바꾸면 다시 그려, 상품 카드 자리를 다시 잰다
+    // ([_fitPlans]). 읽어 두지 않으면 아래 builder 가 다시 돌지 않는다.
+    MediaQuery.sizeOf(context);
+    MediaQuery.textScalerOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -556,7 +624,35 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
+  /// 상품 카드가 아래 고정 바에 걸려 조금 잘리면, 머리 블록·혜택 카드의 간격을
+  /// 딱 그만큼 좁혀 카드 끝과 바 사이에 `sm`이 남게 한다. 다 좁혀도
+  /// ([paywallMaxTighten]) 안 들어가는 화면(작은 기기, 큰 글자)은 시안 간격 그대로
+  /// 두고 스크롤로 본다.
+  void _fitPlans() {
+    if (!mounted) return;
+    final viewport =
+        _viewportKey.currentContext?.findRenderObject() as RenderBox?;
+    final content =
+        _contentKey.currentContext?.findRenderObject() as RenderBox?;
+    final plans = _plansKey.currentContext?.findRenderObject() as RenderBox?;
+    if (viewport == null || content == null || plans == null) return;
+    if (!viewport.hasSize || !content.hasSize || !plans.hasSize) return;
+    final bottom = plans
+        .localToGlobal(Offset(0, plans.size.height), ancestor: content)
+        .dy;
+    // 좁히기 전 높이로 따져야 좁힌 뒤에도 같은 답이 나온다.
+    final natural = bottom + _tighten * paywallMaxTighten;
+    final over = natural + AppSpacing.sm - viewport.size.height;
+    final want = over <= 0 || over > paywallMaxTighten
+        ? 0.0
+        : over / paywallMaxTighten;
+    if ((want - _tighten).abs() < 0.01) return;
+    setState(() => _tighten = want);
+  }
+
   Widget _scrollBody(bool busy) {
+    // 가격이 오거나 아래 바 높이가 바뀌면 다시 잰다.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitPlans());
     return Stack(
       children: [
         // 위로 당겨 늘어날 때 드러나는 자리도 머리 블록과 같은 밤색이다.
@@ -568,24 +664,30 @@ class _PaywallScreenState extends State<PaywallScreen> {
           child: ColoredBox(color: AppColors.flameNight),
         ),
         SingleChildScrollView(
+          key: _viewportKey,
           child: ColoredBox(
             color: AppColors.bgApp,
             child: Column(
+              key: _contentKey,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _Hero(),
-                const _BenefitsCard(),
+                _Hero(tighten: _tighten),
+                _BenefitsCard(tighten: _tighten),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,
-                    AppSpacing.md,
+                    _tightened(AppSpacing.md, AppSpacing.sm, _tighten),
                     AppSpacing.screenHorizontal,
                     AppSpacing.lg,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ..._plans(busy),
+                      Column(
+                        key: _plansKey,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _plans(busy),
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       const _RenewalNotice(),
                       const SizedBox(height: AppSpacing.xs),
@@ -786,10 +888,29 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// 제목과 말풍선 사이. 시안 간격과, 상품 카드를 한 화면에 담으려 가장 좁힌 간격.
+const double _heroGapLoose = AppSpacing.xxl + AppSpacing.xs;
+const double _heroGapTight = AppSpacing.xl + AppSpacing.xxs;
+
+/// 좁힌 정도 [t](0~1)에 맞춘 간격. 0이면 [loose], 1이면 [tight].
+double _tightened(double loose, double tight, double t) =>
+    loose + (tight - loose) * t;
+
+/// 간격을 다 좁혔을 때 상품 카드가 올라가는 높이: 제목-말풍선 사이, 혜택 카드
+/// 위아래 여백과 줄 사이, 혜택 카드와 상품 카드 사이.
+@visibleForTesting
+double get paywallMaxTighten =>
+    (_heroGapLoose - _heroGapTight) +
+    (AppSpacing.md - AppSpacing.sm) * (2 + PaywallBenefit.values.length - 1) +
+    (AppSpacing.md - AppSpacing.sm);
+
 /// 밤색 머리 블록. 아래끝이 혜택 카드 윗선이고, 카메라 든 불꽃이의 몸통 바닥이
 /// 거기 앉는다. 말풍선은 불꽃이 몸통 높이에 둔다.
 class _Hero extends StatelessWidget {
-  const _Hero();
+  const _Hero({required this.tighten});
+
+  /// 0~1. 제목과 말풍선 사이를 좁힌다([_PaywallScreenState._fitPlans]).
+  final double tighten;
 
   static const FlameState _state = FlameState.growing;
 
@@ -858,7 +979,9 @@ class _Hero extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xxl + AppSpacing.xs),
+                SizedBox(
+                  height: _tightened(_heroGapLoose, _heroGapTight, tighten),
+                ),
                 // 말풍선 끝은 불꽃이 몸통 앞에서 멈춘다.
                 const Padding(
                   padding: EdgeInsetsDirectional.only(
@@ -919,7 +1042,10 @@ class _Tag extends StatelessWidget {
 
 /// 혜택 셋. 머리 블록 밤색 위로 [AppSizes.paywallHeroOverlap]만큼 겹쳐 올라온다.
 class _BenefitsCard extends StatelessWidget {
-  const _BenefitsCard();
+  const _BenefitsCard({required this.tighten});
+
+  /// 0~1. 카드 위아래 여백과 줄 사이를 좁힌다([_PaywallScreenState._fitPlans]).
+  final double tighten;
 
   @override
   Widget build(BuildContext context) {
@@ -937,9 +1063,9 @@ class _BenefitsCard extends StatelessWidget {
             horizontal: AppSpacing.screenHorizontal,
           ),
           child: Container(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
+              vertical: _tightened(AppSpacing.md, AppSpacing.sm, tighten),
             ),
             decoration: BoxDecoration(
               color: AppColors.bgSurface,
@@ -949,7 +1075,9 @@ class _BenefitsCard extends StatelessWidget {
               children: [
                 for (final b in PaywallBenefit.values) ...[
                   if (b != PaywallBenefit.values.first)
-                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(
+                      height: _tightened(AppSpacing.md, AppSpacing.sm, tighten),
+                    ),
                   _BenefitRow(b),
                 ],
               ],

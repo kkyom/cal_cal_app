@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:cal_cal_app/firestore_service.dart';
+import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/subscription_store.dart';
 import 'package:flutter/services.dart';
@@ -805,6 +808,90 @@ void main() {
     });
   });
 
+  group('가짜 확인(FAKE_PURCHASE_VERIFY)', () {
+    // StoreKit(`UUID(uuidString:)`)이 받는 꼴. 판 번호 4, 변형 8·9·a·b.
+    final uuidV4 = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+
+    tearDown(() => debugProOverride.value = false);
+
+    test('디버그 빌드에서 켰을 때만 확인과 계정 토큰이 함께 가짜다', () {
+      final fake = SubscriptionService.serverSideFor(
+        debugBuild: true,
+        fakeRequested: true,
+      );
+      expect(fake.verifier, isA<DebugFakePurchaseVerifier>());
+      expect(fake.appAccountToken, debugFakeAppAccountToken);
+
+      for (final (debugBuild, fakeRequested) in [
+        (true, false),
+        (false, true),
+        (false, false),
+      ]) {
+        final real = SubscriptionService.serverSideFor(
+          debugBuild: debugBuild,
+          fakeRequested: fakeRequested,
+        );
+        final reason = 'debugBuild: $debugBuild, fakeRequested: $fakeRequested';
+        expect(real.verifier, isA<CloudPurchaseVerifier>(), reason: reason);
+        expect(
+          real.appAccountToken,
+          FirestoreService.ensureAppAccountToken,
+          reason: reason,
+        );
+      }
+    });
+
+    test('가짜 계정 토큰은 StoreKit이 받는 UUID 꼴이다', () async {
+      final tokens = {
+        for (var i = 0; i < 50; i++) await debugFakeAppAccountToken(),
+      };
+      expect(tokens, hasLength(50), reason: '부를 때마다 새로 만든다');
+      expect(tokens, everyElement(matches(uuidV4)));
+
+      // 난수가 한쪽 끝으로 쏠려도 판 번호·변형 자리는 그대로다.
+      expect(
+        randomUuidV4(_ConstantRandom(0)),
+        '00000000-0000-4000-8000-000000000000',
+      );
+      expect(
+        randomUuidV4(_ConstantRandom(255)),
+        'ffffffff-ffff-4fff-bfff-ffffffffffff',
+      );
+    });
+
+    test('서버 없이 결제 창을 띄우고 성공까지 간다', () async {
+      final server = SubscriptionService.serverSideFor(
+        debugBuild: true,
+        fakeRequested: true,
+      );
+      replaceService(
+        SubscriptionService(
+          isSupported: true,
+          createStore: () => store,
+          verifier: server.verifier,
+          appAccountToken: server.appAccountToken,
+          awaitProActive: () async => proWaits++,
+        ),
+      );
+      store.onBuy = (_) => [
+        _purchase(
+          SubscriptionPlan.sixMonths,
+          PurchaseStatus.purchased,
+          id: '7',
+        ),
+      ];
+
+      final result = await service.buy(SubscriptionPlan.sixMonths);
+
+      expect(result.status, PurchaseFlowStatus.success);
+      expect(store.boughtTokens.single, matches(uuidV4));
+      expect(store.completed.single.purchaseID, '7');
+      expect(debugProOverride.value, isTrue);
+    });
+  });
+
   test('verifyPurchase 오류 코드: 서버가 본 거절만 끝난 것으로 본다', () {
     expect(
       verificationFromErrorCode('permission-denied'),
@@ -860,6 +947,22 @@ void main() {
         plan.productId: 'P${plan.months}M',
     });
   });
+}
+
+/// 늘 같은 값만 내는 난수. UUID의 고정 자리(판 번호·변형)를 시험한다.
+class _ConstantRandom implements Random {
+  _ConstantRandom(this.value);
+
+  final int value;
+
+  @override
+  int nextInt(int max) => value;
+
+  @override
+  bool nextBool() => throw UnimplementedError();
+
+  @override
+  double nextDouble() => throw UnimplementedError();
 }
 
 /// 복원을 부르면 [release]가 열릴 때까지 돌아오지 않는 스토어.

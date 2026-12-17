@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cal_cal_app/firestore_service.dart';
+import 'package:cal_cal_app/guest_upgrade.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
@@ -142,7 +143,7 @@ Future<_Host> _open(
   _FakePurchases purchases, {
   bool guest = false,
   bool Function()? isGuest,
-  Future<bool> Function(BuildContext context)? login,
+  Future<GuestUpgradeResult> Function(BuildContext context)? login,
   bool Function()? isSubscribed,
   bool settle = true,
 }) async {
@@ -544,7 +545,7 @@ void main() {
         guest: true,
         login: (_) async {
           logins++;
-          return false;
+          return GuestUpgradeResult.canceled;
         },
       );
 
@@ -569,7 +570,7 @@ void main() {
         guest: true,
         login: (_) async {
           logins++;
-          return false;
+          return GuestUpgradeResult.canceled;
         },
       );
       expect(_cta(tester).onPressed, isNotNull);
@@ -713,7 +714,7 @@ void main() {
         isGuest: () => guest,
         login: (_) async {
           guest = false;
-          return true;
+          return GuestUpgradeResult.linked;
         },
       );
 
@@ -728,6 +729,93 @@ void main() {
       await tester.pumpAndSettle();
       expect(purchases.buys, [SubscriptionPlan.sixMonths]);
     });
+
+    testWidgets('게스트가 이미 가입한 계정으로 넘어가면 새 홈이 구독 화면을 다시 열게 부탁을 남긴다', (
+      tester,
+    ) async {
+      addTearDown(() => PaywallReopen.take());
+      await _open(
+        tester,
+        _FakePurchases(),
+        guest: true,
+        // 실제 흐름처럼 쌓인 화면(구독 화면 포함)을 모두 걷고 끝난다.
+        login: (context) async {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          return GuestUpgradeResult.switched;
+        },
+      );
+
+      await tester.tap(find.text('로그인하고 구독하기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
+      final asked = PaywallReopen.take();
+      expect(asked, isNotNull);
+      expect(await asked, isTrue);
+      // 꺼내면 지워진다. 다음 셸이 또 열지 않는다.
+      expect(PaywallReopen.take(), isNull);
+    });
+
+    test('부탁을 건 계정의 셸은 꺼내지 못하고, 다른 계정의 셸이 꺼낸다', () async {
+      addTearDown(() => PaywallReopen.take());
+      PaywallReopen.begin(fromUid: 'guest')(true);
+      expect(PaywallReopen.take(uid: 'guest'), isNull);
+      final asked = PaywallReopen.take(uid: 'member');
+      expect(await asked, isTrue);
+      expect(PaywallReopen.take(uid: 'member'), isNull);
+    });
+
+    test('거둔 부탁은 다음 부탁의 계정 기억을 남기지 않는다', () async {
+      addTearDown(() => PaywallReopen.take());
+      PaywallReopen.begin(fromUid: 'guest')(false);
+      PaywallReopen.begin()(true);
+      expect(await PaywallReopen.take(uid: 'guest'), isTrue);
+    });
+
+    testWidgets('부탁은 로그인 전에 걸리고, 로그인이 끝나야 답이 채워진다', (tester) async {
+      addTearDown(() => PaywallReopen.take());
+      final login = Completer<GuestUpgradeResult>();
+      await _open(
+        tester,
+        _FakePurchases(),
+        guest: true,
+        login: (_) => login.future,
+      );
+
+      await tester.tap(find.text('로그인하고 구독하기'));
+      await tester.pump();
+      // 새 셸이 로그인이 끝나기 전에 먼저 떠서 꺼내 간 경우.
+      final asked = PaywallReopen.take();
+      expect(asked, isNotNull);
+      bool? answer;
+      unawaited(asked!.then((value) => answer = value));
+      await tester.pump();
+      expect(answer, isNull);
+
+      login.complete(GuestUpgradeResult.switched);
+      await tester.pumpAndSettle();
+      expect(answer, isTrue);
+    });
+
+    for (final result in [
+      GuestUpgradeResult.linked,
+      GuestUpgradeResult.canceled,
+      GuestUpgradeResult.failed,
+    ]) {
+      testWidgets('계정이 바뀌지 않으면(${result.name}) 부탁을 거둔다', (tester) async {
+        addTearDown(() => PaywallReopen.take());
+        await _open(
+          tester,
+          _FakePurchases(),
+          guest: true,
+          login: (_) async => result,
+        );
+
+        await tester.tap(find.text('로그인하고 구독하기'));
+        await tester.pumpAndSettle();
+        expect(PaywallReopen.take(), isNull);
+        expect(find.byType(PaywallScreen), findsOneWidget);
+      });
+    }
 
     testWidgets('6개월만 받으면 아껴요 꼬리표 없이 6개월을 고른다', (tester) async {
       final purchases = _FakePurchases(
@@ -845,6 +933,119 @@ void main() {
       final bigPrice = tester.getRect(find.text('9,900원'));
       expect(bigPrice.top, greaterThanOrEqualTo(bigName.bottom));
       expect(bigName.height, lessThan(bigName.width));
+    });
+  });
+
+  group('상품 카드를 한 화면에 담기', () {
+    /// 높이 [height]인 화면에 띄우고, 1개월 카드 끝과 아래 고정 바 위쪽을 잰다.
+    Future<({double cardBottom, double barTop})> measure(
+      WidgetTester tester,
+      double height,
+    ) async {
+      tester.view.physicalSize = Size(402 * 3, height * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(top: 62 * 3, bottom: 34 * 3);
+      tester.view.viewPadding = const FakeViewPadding(
+        top: 62 * 3,
+        bottom: 34 * 3,
+      );
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PaywallScreen(
+            key: ValueKey(height),
+            purchases: _FakePurchases(),
+            isGuest: () => false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = tester.getRect(
+        find.bySemanticsLabel(RegExp('^1개월, 2,400원')),
+      );
+      final bar = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(FilledButton),
+              matching: find.byType(SafeArea),
+            )
+            .first,
+      );
+      return (cardBottom: card.bottom, barTop: bar.top);
+    }
+
+    /// 넉넉한 화면에서 잰, 좁히지 않은 카드 끝과 아래 바 높이.
+    Future<({double natural, double bar})> baseline(WidgetTester tester) async {
+      const tall = 2000.0;
+      final m = await measure(tester, tall);
+      return (natural: m.cardBottom, bar: tall - m.barTop);
+    }
+
+    testWidgets('넉넉한 화면에서는 간격을 좁히지 않는다', (tester) async {
+      final base = await baseline(tester);
+      final m = await measure(tester, base.natural + base.bar + 40);
+      expect(m.cardBottom, closeTo(base.natural, 0.5));
+    });
+
+    for (final over in [1.0, 20.0, 32.0]) {
+      testWidgets('카드가 $over만큼 걸리면 그만큼 좁혀 바 위에 sm을 남긴다', (tester) async {
+        expect(paywallMaxTighten, 32);
+        final base = await baseline(tester);
+        // 좁히지 않으면 카드 끝 + sm 이 바 위쪽을 over 만큼 넘는 높이.
+        final height = base.natural + AppSpacing.sm + base.bar - over;
+        final m = await measure(tester, height);
+        expect(m.cardBottom, closeTo(m.barTop - AppSpacing.sm, 0.5));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('떠 있는 동안 화면 높이가 바뀌면 다시 맞춘다', (tester) async {
+      final base = await baseline(tester);
+      // 같은 화면(같은 key)을 넉넉한 높이로 띄웠다가, 카드가 20 걸리는 높이로 줄인다.
+      final roomy = base.natural + base.bar + 40;
+      Future<void> pump() => tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PaywallScreen(
+            purchases: _FakePurchases(),
+            isGuest: () => false,
+          ),
+        ),
+      );
+      tester.view.physicalSize = Size(402 * 3, roomy * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(top: 62 * 3, bottom: 34 * 3);
+      addTearDown(tester.view.reset);
+      await pump();
+      await tester.pumpAndSettle();
+      final card = find.bySemanticsLabel(RegExp('^1개월, 2,400원'));
+      final before = tester.getRect(card).bottom;
+
+      final tight = base.natural + AppSpacing.sm + base.bar - 20;
+      tester.view.physicalSize = Size(402 * 3, tight * 3);
+      await tester.pumpAndSettle();
+
+      final barTop = tester
+          .getRect(
+            find
+                .ancestor(
+                  of: find.byType(FilledButton),
+                  matching: find.byType(SafeArea),
+                )
+                .first,
+          )
+          .top;
+      expect(tester.getRect(card).bottom, closeTo(before - 20, 0.5));
+      expect(tester.getRect(card).bottom, closeTo(barTop - AppSpacing.sm, 0.5));
+    });
+
+    testWidgets('다 좁혀도 안 들어가는 화면은 시안 간격 그대로 둔다', (tester) async {
+      final base = await baseline(tester);
+      final height = base.natural + AppSpacing.sm + base.bar - 60;
+      final m = await measure(tester, height);
+      expect(m.cardBottom, closeTo(base.natural, 0.5));
+      expect(m.cardBottom, greaterThan(m.barTop));
     });
   });
 
@@ -1166,7 +1367,7 @@ void main() {
         guest: true,
         login: (_) async {
           logins++;
-          return true;
+          return GuestUpgradeResult.linked;
         },
         isSubscribed: () => true,
       );
