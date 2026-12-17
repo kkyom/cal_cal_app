@@ -207,7 +207,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - `OutlinedButton`/`ElevatedButton`: 최소 높이 48, 글자 `AppTextStyles.button`. `ElevatedButton`·`Card`: `elevation` 0. `TextButton`: 글자 스타일
 - 입력창 `errorMaxLines: 3`, 기본 대화창 본문 글자, 바텀시트 배경 `bgSurface`와 윗모서리 `AppRadius.xl`
 
-상태바 글자(시계·배터리)는 `MaterialApp.builder`(`MyApp.appBuilder`)가 앱 기본값(`MyApp.defaultSystemUiStyle`, 밝은 화면용 어두운 글자)을 한 번 건다. `AppBar`가 없는 화면(탭 화면들)은 스스로 걸지 않아, 기본값이 없으면 밝은 글자를 건 화면을 닫은 뒤에도 흰 글자가 남는다. 어두운 면이 상태바까지 올라오는 화면만 `AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light)`로 따로 건다(지금은 구독 화면뿐). `SystemChrome.setSystemUIOverlayStyle`은 부르지 않는다(닫을 때 되돌려 주지 않는다).
+상태바 글자(시계·배터리)는 `MaterialApp.builder`(`MyApp.appBuilder`)가 앱 기본값(`MyApp.defaultSystemUiStyle`, 밝은 화면용 어두운 글자)을 한 번 건다. `AppBar`가 없는 화면(탭 화면들)은 스스로 걸지 않아, 기본값이 없으면 밝은 글자를 건 화면을 닫은 뒤에도 흰 글자가 남는다. 어두운 면이 상태바까지 올라오는 화면만 `AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light)`로 따로 건다(구독 화면이 이렇게 건다. 검은 바탕의 사진 크게 보기 `ScanPhotoPreview`는 아직 걸지 않아 어두운 글자가 남는다). `SystemChrome.setSystemUIOverlayStyle`은 부르지 않는다(닫을 때 되돌려 주지 않는다).
 
 테마가 처리하지 않는 것: 하단 주요 버튼의 높이 52·모서리(→ `primaryCta`), 삭제 글자·아이콘 색(→ `textDanger`), 화면 안 글자 색. 확인 창·토스트·입력창 모양은 테마가 아니라 7절 컴포넌트가 정한다.
 
