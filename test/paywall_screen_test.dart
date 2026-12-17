@@ -4,11 +4,13 @@ import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/guest_upgrade.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
+import 'package:cal_cal_app/main.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 구독 화면(페이월). 결제는 가짜 [SubscriptionPurchases]로 바꿔 본다.
@@ -146,12 +148,14 @@ Future<_Host> _open(
   Future<GuestUpgradeResult> Function(BuildContext context)? login,
   bool Function()? isSubscribed,
   bool settle = true,
+  TransitionBuilder? builder,
 }) async {
   _usePhoneView(tester);
   final host = _Host();
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
+      builder: builder,
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(
@@ -704,6 +708,38 @@ void main() {
         expect(find.byType(PaywallScreen), findsOneWidget);
       });
     }
+
+    // 연 화면은 진입점들(설정·기록 탭 등)처럼 AppBar 가 없다. 앱이 실제로 쓰는
+    // builder(MyApp.appBuilder)로 본다.
+    testWidgets('떠 있는 동안 상태바 글자는 밝고, 닫으면 앱 기본값(어두운 글자)으로 돌아온다', (
+      tester,
+    ) async {
+      await _open(tester, _FakePurchases(), builder: MyApp.appBuilder);
+      expect(SystemChrome.latestStyle, SystemUiOverlayStyle.light);
+
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
+      expect(SystemChrome.latestStyle, MyApp.defaultSystemUiStyle);
+      expect(
+        SystemChrome.latestStyle?.statusBarBrightness,
+        Brightness.light,
+        reason: 'iOS: 밝은 바탕이라 어두운 글자',
+      );
+    });
+
+    testWidgets('구독하고 닫혀도 상태바 글자가 앱 기본값으로 돌아온다', (tester) async {
+      final purchases = _FakePurchases()
+        ..nextResult = _purchase(PurchaseFlowStatus.success);
+      await _open(tester, purchases, builder: MyApp.appBuilder);
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(PaywallScreen), findsNothing);
+      expect(SystemChrome.latestStyle, MyApp.defaultSystemUiStyle);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('닫기를 누르면 false 로 닫는다', (tester) async {
       final host = await _open(tester, _FakePurchases());

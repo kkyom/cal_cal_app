@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 // import 'package:google_mobile_ads/google_mobile_ads.dart'; // 광고 비활성화
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' hide User;
@@ -63,11 +64,29 @@ void main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  /// 상태바 글자(시계·배터리)의 앱 기본값: 밝은 화면에 맞는 어두운 글자.
+  ///
+  /// Flutter는 상태바 자리에 걸린 스타일이 하나도 없으면 상태바를 건드리지 않아,
+  /// 마지막에 걸린 값이 남는다. 탭 화면들은 `AppBar`가 없어 스스로 걸지 않으므로,
+  /// 밝은 글자를 거는 화면(구독 화면)을 닫은 뒤에도 흰 글자가 남았다. 앱 전체에
+  /// 기본값을 걸어 두면 닫는 순간 이 값으로 돌아온다. 스스로 거는 화면(`AppBar`,
+  /// 구독 화면)은 안쪽 값이 먼저다.
+  ///
+  /// 상태바 값만 둔다. 아래 시스템 바(Android) 색은 정하지 않는다.
+  static const SystemUiOverlayStyle defaultSystemUiStyle = SystemUiOverlayStyle(
+    statusBarBrightness: Brightness.light, // iOS: 밝은 바탕 → 어두운 글자
+    statusBarIconBrightness: Brightness.dark, // Android
+  );
+
   /// 모든 화면(대화창·시트·토스트 포함)을 감싸는 [MaterialApp.builder].
   /// 글자 배율은 1.25배까지만 따르고([TextScaleCap]), 입력칸 밖을 누르면
-  /// 키보드를 내린다([KeyboardDismissWrapper]).
+  /// 키보드를 내린다([KeyboardDismissWrapper]). 상태바 글자는 따로 건 화면이
+  /// 없으면 [defaultSystemUiStyle]이다.
   static Widget appBuilder(BuildContext context, Widget? child) =>
-      TextScaleCap(child: KeyboardDismissWrapper(child: child));
+      AnnotatedRegion<SystemUiOverlayStyle>(
+        value: defaultSystemUiStyle,
+        child: TextScaleCap(child: KeyboardDismissWrapper(child: child)),
+      );
 
   @override
   Widget build(BuildContext context) {
