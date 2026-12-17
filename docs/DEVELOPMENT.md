@@ -25,6 +25,8 @@ lib/                  # Flutter 앱 소스
   *_service.dart      # Auth, Firestore, 알림, 구독 등 서비스 계층
 functions/            # Cloud Functions
   index.js            # 함수 정의 (아래 표 참고)
+  food-search.js      # 음식 검색 로직(firebase 없이 불러올 수 있음)
+  test/               # node:test 단위 테스트, 음식 검색 평가 세트
   certs/              # Apple 루트 인증서(공개 인증서)
 docs/                 # 개인정보처리방침, 이용약관, 운영 로그
 firestore.rules       # Firestore 보안 규칙

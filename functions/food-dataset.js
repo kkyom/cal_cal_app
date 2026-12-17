@@ -48,7 +48,7 @@ const HAS_HAN = /\p{Script=Han}/u;
 
 /**
  * 괄호 안에 한자만 덧붙인 부분을 지운다. "신(辛)라면" → "신라면".
- * 화면에 보여 줄 이름(index.js cleanDisplayText)에도 쓴다.
+ * 화면에 보여 줄 이름(food-search.js cleanDisplayText)에도 쓴다.
  */
 function stripHanjaAnnotations(s) {
   return String(s ?? "")
