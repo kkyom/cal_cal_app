@@ -826,6 +826,79 @@ void main() {
     });
   });
 
+  group('상품 카드를 한 화면에 담기', () {
+    /// 높이 [height]인 화면에 띄우고, 1개월 카드 끝과 아래 고정 바 위쪽을 잰다.
+    Future<({double cardBottom, double barTop})> measure(
+      WidgetTester tester,
+      double height,
+    ) async {
+      tester.view.physicalSize = Size(402 * 3, height * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(top: 62 * 3, bottom: 34 * 3);
+      tester.view.viewPadding = const FakeViewPadding(
+        top: 62 * 3,
+        bottom: 34 * 3,
+      );
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PaywallScreen(
+            key: ValueKey(height),
+            purchases: _FakePurchases(),
+            isGuest: () => false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = tester.getRect(
+        find.bySemanticsLabel(RegExp('^1개월, 2,400원')),
+      );
+      final bar = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(FilledButton),
+              matching: find.byType(SafeArea),
+            )
+            .first,
+      );
+      return (cardBottom: card.bottom, barTop: bar.top);
+    }
+
+    /// 넉넉한 화면에서 잰, 좁히지 않은 카드 끝과 아래 바 높이.
+    Future<({double natural, double bar})> baseline(WidgetTester tester) async {
+      const tall = 2000.0;
+      final m = await measure(tester, tall);
+      return (natural: m.cardBottom, bar: tall - m.barTop);
+    }
+
+    testWidgets('넉넉한 화면에서는 간격을 좁히지 않는다', (tester) async {
+      final base = await baseline(tester);
+      final m = await measure(tester, base.natural + base.bar + 40);
+      expect(m.cardBottom, closeTo(base.natural, 0.5));
+    });
+
+    for (final over in [1.0, 20.0, 32.0]) {
+      testWidgets('카드가 $over만큼 걸리면 그만큼 좁혀 바 위에 sm을 남긴다', (tester) async {
+        expect(paywallMaxTighten, 32);
+        final base = await baseline(tester);
+        // 좁히지 않으면 카드 끝 + sm 이 바 위쪽을 over 만큼 넘는 높이.
+        final height = base.natural + AppSpacing.sm + base.bar - over;
+        final m = await measure(tester, height);
+        expect(m.cardBottom, closeTo(m.barTop - AppSpacing.sm, 0.5));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('다 좁혀도 안 들어가는 화면은 시안 간격 그대로 둔다', (tester) async {
+      final base = await baseline(tester);
+      final height = base.natural + AppSpacing.sm + base.bar - 60;
+      final m = await measure(tester, height);
+      expect(m.cardBottom, closeTo(base.natural, 0.5));
+      expect(m.cardBottom, greaterThan(m.barTop));
+    });
+  });
+
   group('진입 도우미', () {
     testWidgets('구독을 열 수 없는 기기면 시트에 구독하기를 넘기지 않는다', (tester) async {
       late BuildContext ctx;

@@ -260,6 +260,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
       widget.purchases ?? SubscriptionService.instance;
   final GlobalKey _bottomBarKey = GlobalKey();
 
+  /// 스크롤 창, 그 안의 본문, 상품 카드 묶음. [_fitPlans]가 상품 카드 끝이 창
+  /// 어디에 오는지 잰다.
+  final GlobalKey _viewportKey = GlobalKey();
+  final GlobalKey _contentKey = GlobalKey();
+  final GlobalKey _plansKey = GlobalKey();
+
+  /// 위쪽 간격을 얼마나 좁혔는지. 0이면 시안 간격 그대로, 1이면 가장 좁다.
+  double _tighten = 0;
+
   _Load _load = _Load.loading;
   Map<SubscriptionPlan, SubscriptionProduct> _products = const {};
   SubscriptionPlan _selected = SubscriptionPlan.sixMonths;
@@ -418,7 +427,35 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
+  /// 상품 카드가 아래 고정 바에 걸려 조금 잘리면, 머리 블록·혜택 카드의 간격을
+  /// 딱 그만큼 좁혀 카드 끝과 바 사이에 `sm`이 남게 한다. 다 좁혀도
+  /// ([paywallMaxTighten]) 안 들어가는 화면(작은 기기, 큰 글자)은 시안 간격 그대로
+  /// 두고 스크롤로 본다.
+  void _fitPlans() {
+    if (!mounted) return;
+    final viewport =
+        _viewportKey.currentContext?.findRenderObject() as RenderBox?;
+    final content =
+        _contentKey.currentContext?.findRenderObject() as RenderBox?;
+    final plans = _plansKey.currentContext?.findRenderObject() as RenderBox?;
+    if (viewport == null || content == null || plans == null) return;
+    if (!viewport.hasSize || !content.hasSize || !plans.hasSize) return;
+    final bottom = plans
+        .localToGlobal(Offset(0, plans.size.height), ancestor: content)
+        .dy;
+    // 좁히기 전 높이로 따져야 좁힌 뒤에도 같은 답이 나온다.
+    final natural = bottom + _tighten * paywallMaxTighten;
+    final over = natural + AppSpacing.sm - viewport.size.height;
+    final want = over <= 0 || over > paywallMaxTighten
+        ? 0.0
+        : over / paywallMaxTighten;
+    if ((want - _tighten).abs() < 0.01) return;
+    setState(() => _tighten = want);
+  }
+
   Widget _scrollBody(bool busy) {
+    // 가격이 오거나 아래 바 높이가 바뀌면 다시 잰다.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitPlans());
     return Stack(
       children: [
         // 위로 당겨 늘어날 때 드러나는 자리도 머리 블록과 같은 밤색이다.
@@ -430,24 +467,30 @@ class _PaywallScreenState extends State<PaywallScreen> {
           child: ColoredBox(color: AppColors.flameNight),
         ),
         SingleChildScrollView(
+          key: _viewportKey,
           child: ColoredBox(
             color: AppColors.bgApp,
             child: Column(
+              key: _contentKey,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _Hero(),
-                const _BenefitsCard(),
+                _Hero(tighten: _tighten),
+                _BenefitsCard(tighten: _tighten),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,
-                    AppSpacing.md,
+                    _tightened(AppSpacing.md, AppSpacing.sm, _tighten),
                     AppSpacing.screenHorizontal,
                     AppSpacing.lg,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ..._plans(busy),
+                      Column(
+                        key: _plansKey,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _plans(busy),
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       const _RenewalNotice(),
                       const SizedBox(height: AppSpacing.xs),
@@ -616,10 +659,29 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// 제목과 말풍선 사이. 시안 간격과, 상품 카드를 한 화면에 담으려 가장 좁힌 간격.
+const double _heroGapLoose = AppSpacing.xxl + AppSpacing.xs;
+const double _heroGapTight = AppSpacing.xl + AppSpacing.xxs;
+
+/// 좁힌 정도 [t](0~1)에 맞춘 간격. 0이면 [loose], 1이면 [tight].
+double _tightened(double loose, double tight, double t) =>
+    loose + (tight - loose) * t;
+
+/// 간격을 다 좁혔을 때 상품 카드가 올라가는 높이: 제목-말풍선 사이, 혜택 카드
+/// 위아래 여백과 줄 사이, 혜택 카드와 상품 카드 사이.
+@visibleForTesting
+double get paywallMaxTighten =>
+    (_heroGapLoose - _heroGapTight) +
+    (AppSpacing.md - AppSpacing.sm) * (2 + PaywallBenefit.values.length - 1) +
+    (AppSpacing.md - AppSpacing.sm);
+
 /// 밤색 머리 블록. 아래끝이 혜택 카드 윗선이고, 카메라 든 불꽃이의 몸통 바닥이
 /// 거기 앉는다. 말풍선은 불꽃이 몸통 높이에 둔다.
 class _Hero extends StatelessWidget {
-  const _Hero();
+  const _Hero({required this.tighten});
+
+  /// 0~1. 제목과 말풍선 사이를 좁힌다([_PaywallScreenState._fitPlans]).
+  final double tighten;
 
   static const FlameState _state = FlameState.growing;
 
@@ -688,7 +750,9 @@ class _Hero extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xxl + AppSpacing.xs),
+                SizedBox(
+                  height: _tightened(_heroGapLoose, _heroGapTight, tighten),
+                ),
                 // 말풍선 끝은 불꽃이 몸통 앞에서 멈춘다.
                 const Padding(
                   padding: EdgeInsetsDirectional.only(
@@ -749,7 +813,10 @@ class _Tag extends StatelessWidget {
 
 /// 혜택 셋. 머리 블록 밤색 위로 [AppSizes.paywallHeroOverlap]만큼 겹쳐 올라온다.
 class _BenefitsCard extends StatelessWidget {
-  const _BenefitsCard();
+  const _BenefitsCard({required this.tighten});
+
+  /// 0~1. 카드 위아래 여백과 줄 사이를 좁힌다([_PaywallScreenState._fitPlans]).
+  final double tighten;
 
   @override
   Widget build(BuildContext context) {
@@ -767,9 +834,9 @@ class _BenefitsCard extends StatelessWidget {
             horizontal: AppSpacing.screenHorizontal,
           ),
           child: Container(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
+              vertical: _tightened(AppSpacing.md, AppSpacing.sm, tighten),
             ),
             decoration: BoxDecoration(
               color: AppColors.bgSurface,
@@ -779,7 +846,9 @@ class _BenefitsCard extends StatelessWidget {
               children: [
                 for (final b in PaywallBenefit.values) ...[
                   if (b != PaywallBenefit.values.first)
-                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(
+                      height: _tightened(AppSpacing.md, AppSpacing.sm, tighten),
+                    ),
                   _BenefitRow(b),
                 ],
               ],
