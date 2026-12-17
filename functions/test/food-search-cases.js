@@ -33,10 +33,8 @@
  */
 
 // 여러 줄에서 쓰는 행.
-const RICE_D301 = { code: "D301-022000000-0001", name: "쌀밥" }; // 100g
-const RICE_D501 = { code: "D501-022000000-0001", name: "쌀밥" }; // 250mL
-const RICE_D601 = { code: "D601-022000000-0001", name: "쌀밥" }; // 450mL
-const ANY_RICE = [RICE_D301, RICE_D501, RICE_D601];
+// 쌀밥 행은 셋이다(D301 100g, D501 250mL, D601 450mL). 대표는 100g 기준 행.
+const RICE_D301 = { code: "D301-022000000-0001", name: "쌀밥" };
 
 const EGG_RAW = { code: "R110-003000001-0000", name: "달걀, 생것" };
 const GIMBAP = { code: "D101-007000000-0001", name: "김밥" };
@@ -66,12 +64,12 @@ const ONION_RAW = { code: "R106-132000001-0000", name: "양파, 생것" };
 const FOOD_SEARCH_CASES = [
   // ───────── 가. 지금 통과하는 것: 이미 고친 동작과 기존 규칙 ─────────
 
-  // 원재료 고정(RAW_FOOD_OVERRIDES, RAW_VARIANT_SYNONYMS, "{식품}_생것")
+  // 원재료 고정(RAW_VARIETY_ORDER, RAW_VARIANT_SYNONYMS, "{식품}, {상태}")
   {
     query: "감자",
     title: "감자 → 수미 감자가 1위, 이름은 '감자'",
     status: "pass",
-    issue: "기존 규칙(RAW_FOOD_OVERRIDES)",
+    issue: "기존 규칙(RAW_VARIETY_ORDER)",
     expect: [
       {
         code: "R102-001140001-0000",
@@ -209,6 +207,290 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  // 대표 행 고정(#107): 표로 정한 대표(FOOD_OVERRIDES, RAW_VARIETY_ORDER),
+  // 동의어, 이름 조각 단위 품종 찾기. 순서는 within을 1, 2, 3으로 적어 지킨다.
+  {
+    query: "밥",
+    title: "밥 → 쌀밥(100g 기준)이 1위",
+    status: "pass",
+    issue: "#107 (1-2)",
+    expect: [{ ...RICE_D301, within: 1, fields: { FOOD_NM_KR: "쌀밥" } }],
+  },
+  {
+    query: "공기밥",
+    title: "공기밥 → 쌀밥(100g 기준)이 1위",
+    status: "pass",
+    issue: "#107 (1-2)",
+    expect: [{ ...RICE_D301, within: 1, fields: { FOOD_NM_KR: "쌀밥" } }],
+  },
+  {
+    query: "흰밥",
+    title: "흰밥 → 쌀밥(100g 기준)이 1위",
+    status: "pass",
+    issue: "#107 (1-2)",
+    expect: [{ ...RICE_D301, within: 1, fields: { FOOD_NM_KR: "쌀밥" } }],
+  },
+  {
+    query: "돼지고기",
+    title: "돼지고기 → 삼겹살·목심·앞다리 생것 순",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      {
+        code: "R109-014006601-0000",
+        name: "돼지고기, 삼겹살, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "돼지고기 삼겹살" },
+      },
+      { code: "R109-014008401-0000", name: "돼지고기, 목심, 생것", within: 2 },
+      { code: "R109-014008801-0000", name: "돼지고기, 앞다리, 생것", within: 3 },
+    ],
+  },
+  {
+    query: "소고기",
+    title: "소고기 → 한우 등심·양지·갈비 생것 순",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      {
+        code: "R109-027038301-0000",
+        name: "소고기, 한우, 등심, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "소고기 한우 등심" },
+      },
+      { code: "R109-027031801-0000", name: "소고기, 한우, 양지, 생것", within: 2 },
+      { code: "R109-027038101-0000", name: "소고기, 한우, 갈비, 생것", within: 3 },
+    ],
+  },
+  {
+    query: "쇠고기",
+    title: "쇠고기 → 소고기와 같은 대표 행(동의어)",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      { code: "R109-027038301-0000", name: "소고기, 한우, 등심, 생것", within: 1 },
+    ],
+  },
+  {
+    query: "닭가슴살",
+    title: "닭가슴살 → 닭고기 가슴 생것이 1위, 이름은 '닭가슴살'",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      {
+        code: "R109-008000401-0000",
+        name: "닭고기, 가슴, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "닭가슴살" },
+      },
+    ],
+  },
+  {
+    query: "삶은 닭가슴살",
+    title: "삶은 닭가슴살 → 닭고기 가슴 삶은것이 1위(동의어 + 상태 규칙)",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      {
+        code: "R109-008000446-0000",
+        name: "닭고기, 가슴, 삶은것",
+        within: 1,
+        fields: { FOOD_NM_KR: "삶은 닭가슴살" },
+      },
+    ],
+  },
+  {
+    query: "닭고기",
+    title: "닭고기 → 생 닭고기 부위 행이 1위(표 없이 조각 단위로 찾음)",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      {
+        // 가운데 묶음의 끝 두 자리 01 = 생것(예: R109-008000401 가슴, 생것)
+        codePattern: "^R109-008\\d{4}01-",
+        note: "닭고기, {부위}, 생것",
+        within: 1,
+      },
+    ],
+  },
+  {
+    query: "귤",
+    title: "귤 → 온주밀감이 1위, 이름은 '귤', 1개 80g",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R108-010020001-0000",
+        name: "귤, 온주밀감, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "귤", Z10500: "80g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "오이",
+    title: "오이 → 다다기·취청 순",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R106-148010001-0000",
+        name: "오이, 다다기, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "오이 다다기" },
+      },
+      { code: "R106-148050001-0000", name: "오이, 취청, 생것", within: 2 },
+    ],
+  },
+  {
+    query: "복숭아",
+    title: "복숭아 → 백도·황도가 3위 안, 1개 200g",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R108-043020001-0000",
+        name: "복숭아, 백도, 생것",
+        within: 3,
+        fields: { FOOD_NM_KR: "복숭아 백도", Z10500: "200g", UNIT_NAME: "개" },
+      },
+      { code: "R108-043080001-0000", name: "복숭아, 황도, 생것", within: 3 },
+    ],
+  },
+  {
+    query: "방울토마토",
+    title: "방울토마토 → 생 방울토마토가 1위, 1개 15g",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R106-186010001-0001",
+        name: "토마토, 방울토마토, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "방울토마토", Z10500: "15g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "당근",
+    title: "당근 → 당근 뿌리 생것이 1위, 이름은 '당근'",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R106-041007601-0000",
+        name: "당근, 뿌리, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "당근" },
+      },
+    ],
+  },
+  {
+    query: "상추",
+    title: "상추 → 품종 이름 없는 잎상추가 1위, 이름은 '상추'",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R106-101173701-0000",
+        name: "상추, 잎상추, 적색, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "상추" },
+      },
+    ],
+  },
+  {
+    query: "삶은 감자",
+    title: "삶은 감자 → 수미 감자 삶은것이 1위(대표 품종은 상태가 달라도 같음)",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R102-001140046-0000",
+        name: "감자, 수미, 삶은것",
+        within: 1,
+        fields: { FOOD_NM_KR: "삶은 감자", Z10500: "140g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "삶은 돼지고기",
+    title: "삶은 돼지고기 → 삼겹살·목심 삶은것 순, 이름에 상태가 보임",
+    status: "pass",
+    issue: "#107 (1-1)",
+    expect: [
+      {
+        code: "R109-014006646-0000",
+        name: "돼지고기, 삼겹살, 삶은것",
+        within: 1,
+        fields: { FOOD_NM_KR: "돼지고기 삼겹살 삶은것" },
+      },
+      { code: "R109-014008446-0000", name: "돼지고기, 목심, 삶은것", within: 2 },
+    ],
+  },
+  {
+    query: "삶은 옥수수",
+    title: "삶은 옥수수 → 품종 이름에 상태가 보임(생것 행과 구분)",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R101-030020046-0000",
+        name: "옥수수, 단옥수수, 삶은것",
+        within: 3,
+        fields: { FOOD_NM_KR: "단옥수수 삶은것" },
+      },
+    ],
+  },
+  {
+    // 김은 구운것이 기본 상태다(RAW_DEFAULT_STATE). 생 참김(물김)이 1위면 안 된다.
+    // 둘의 순서는 정하지 않았으므로 둘 다 2위 안이면 받는다.
+    query: "김",
+    title: "김 → 구운 참김·조미김이 2위 안, 이름에 상태가 보임",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        code: "R212-813133950-0000",
+        name: "김, 참김, 구운것",
+        within: 2,
+        fields: { FOOD_NM_KR: "참김 구운것" },
+      },
+      { code: "R212-813133996-0000", name: "김, 조미김, 구운것", within: 2 },
+    ],
+  },
+  {
+    // "호박, 잎, 생것"(부위)이 품종보다 앞 코드라, 부위를 거르지 않으면 1위가 된다.
+    // 어느 품종이 1위인지는 정하지 않았으므로 품종 행이면 받는다.
+    query: "호박",
+    title: "호박 → 1위는 호박 품종(잎 같은 부위 행이 아님)",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      {
+        anyOf: [
+          { code: "R106-198020001-0000", name: "호박, 국수호박, 생것" },
+          { code: "R106-198030001-0000", name: "호박, 늙은호박, 생것" },
+          { code: "R106-198040001-0000", name: "호박, 단호박, 생것" },
+          { code: "R106-198050001-0000", name: "호박, 애호박, 생것" },
+        ],
+        within: 1,
+      },
+    ],
+  },
+  {
+    // "굴, 참굴, 양식, 생것"처럼 조각이 더 많은 행이 품종 자리를 차지하지 않는다.
+    query: "굴",
+    title: "굴 → 석굴·참굴·토굴이 3위 안(조각이 가장 적은 품종만)",
+    status: "pass",
+    issue: "#107 (1-3)",
+    expect: [
+      { code: "R211-473053901-0000", name: "굴, 석굴, 생것", within: 3 },
+      { code: "R211-473073901-0000", name: "굴, 참굴, 생것", within: 3 },
+      { code: "R211-473093901-0000", name: "굴, 토굴, 생것", within: 3 },
+    ],
+  },
+
   // 순위(대표 음식·원재료 가점, 단어 경계)
   {
     query: "김밥",
@@ -337,132 +619,6 @@ const FOOD_SEARCH_CASES = [
 
   // ───────── 나. 지금 실패하는 것: 아직 못 고친 문제 ─────────
 
-  // 1-1. 고기 생재료
-  {
-    query: "돼지고기",
-    title: "돼지고기 → 생 돼지고기 부위 행이 5위 안",
-    status: "fail",
-    issue: "1-1",
-    expect: [
-      {
-        // 가운데 묶음의 끝 두 자리 01 = 생것(예: R109-014006601 삼겹살, 생것)
-        codePattern: "^R109-014\\d{4}01-",
-        note: "돼지고기, {부위}, 생것",
-        within: 5,
-      },
-    ],
-  },
-  {
-    query: "소고기",
-    title: "소고기 → 생 소고기 부위 행이 5위 안",
-    status: "fail",
-    issue: "1-1",
-    expect: [
-      {
-        codePattern: "^R109-027\\d{4}01-",
-        note: "소고기, {산지}, {부위}, 생것",
-        within: 5,
-      },
-    ],
-  },
-  {
-    query: "닭가슴살",
-    title: "닭가슴살 → 닭고기 가슴 생것이 3위 안",
-    status: "fail",
-    issue: "1-1",
-    expect: [
-      { code: "R109-008000401-0000", name: "닭고기, 가슴, 생것", within: 3 },
-    ],
-  },
-
-  // 1-2. 밥
-  {
-    query: "밥",
-    title: "밥 → 쌀밥이 3위 안",
-    status: "fail",
-    issue: "1-2",
-    expect: [{ anyOf: ANY_RICE, within: 3 }],
-  },
-  {
-    query: "공기밥",
-    title: "공기밥 → 쌀밥이 3위 안",
-    status: "fail",
-    issue: "1-2",
-    expect: [{ anyOf: ANY_RICE, within: 3 }],
-  },
-  {
-    query: "흰밥",
-    title: "흰밥 → 쌀밥이 3위 안",
-    status: "fail",
-    issue: "1-2",
-    expect: [{ anyOf: ANY_RICE, within: 3 }],
-  },
-
-  // 1-3. 품종 후보
-  {
-    query: "오이",
-    title: "오이 → 다다기·취청 오이가 3위 안",
-    status: "fail",
-    issue: "1-3",
-    expect: [
-      {
-        anyOf: [
-          { code: "R106-148010001-0000", name: "오이, 다다기, 생것" },
-          { code: "R106-148050001-0000", name: "오이, 취청, 생것" },
-        ],
-        within: 3,
-      },
-    ],
-  },
-  {
-    query: "귤",
-    title: "귤 → 온주밀감이 1위",
-    status: "fail",
-    issue: "1-3",
-    expect: [
-      { code: "R108-010020001-0000", name: "귤, 온주밀감, 생것", within: 1 },
-    ],
-  },
-  {
-    query: "복숭아",
-    title: "복숭아 → 백도·황도가 3위 안",
-    status: "fail",
-    issue: "1-3",
-    expect: [
-      { code: "R108-043020001-0000", name: "복숭아, 백도, 생것", within: 3 },
-      { code: "R108-043080001-0000", name: "복숭아, 황도, 생것", within: 3 },
-    ],
-  },
-  {
-    query: "방울토마토",
-    title: "방울토마토 → 생 방울토마토가 1위",
-    status: "fail",
-    issue: "1-3",
-    expect: [
-      {
-        code: "R106-186010001-0001",
-        name: "토마토, 방울토마토, 생것",
-        within: 1,
-      },
-    ],
-  },
-  {
-    query: "김",
-    title: "김 → 구운김·조미김이 3위 안",
-    status: "fail",
-    issue: "1-3",
-    expect: [
-      {
-        anyOf: [
-          { code: "R212-813133950-0000", name: "김, 참김, 구운것" },
-          { code: "R212-813133996-0000", name: "김, 조미김, 구운것" },
-          { code: "R212-813010102-0000", name: "조미김" },
-        ],
-        within: 3,
-      },
-    ],
-  },
-
   // 2-2. 브랜드가 비어 보이는 행
   {
     query: "오양",
@@ -536,6 +692,43 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  // 1-5. 부위·품종 이름으로 찾기
+  {
+    query: "삼겹살",
+    title: "삼겹살 → 돼지고기 삼겹살 생것이 3위 안",
+    status: "fail",
+    issue: "1-5",
+    expect: [
+      { code: "R109-014006601-0000", name: "돼지고기, 삼겹살, 생것", within: 3 },
+    ],
+  },
+  {
+    query: "애호박",
+    title: "애호박 → 생 애호박이 3위 안",
+    status: "fail",
+    issue: "1-5",
+    expect: [
+      { code: "R106-198050001-0000", name: "호박, 애호박, 생것", within: 3 },
+    ],
+  },
+
+  // 1-7. 생것이 기본이 아닌 식품(말린것과 볶은것 중 대표는 정해지지 않았다)
+  {
+    query: "아몬드",
+    title: "아몬드 → 원재료 아몬드(말린것·볶은것)가 3위 안",
+    status: "fail",
+    issue: "1-7",
+    expect: [
+      {
+        anyOf: [
+          { code: "R105-020000002-0000", name: "아몬드, 말린것" },
+          { code: "R105-020000058-0000", name: "아몬드, 볶은것" },
+        ],
+        within: 3,
+      },
+    ],
+  },
+
   // 3. 1개 무게 표 넓히기(무게 값은 정해지지 않아 "개" 표시만 본다)
   {
     query: "양파",
@@ -555,36 +748,26 @@ const FOOD_SEARCH_CASES = [
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
 
   {
-    query: "밥",
-    title: "밥·공기밥·흰밥 → 맨 위에 고정할 쌀밥 대표 행",
+    query: "포도",
+    title: "포도 → 대표 품종",
     status: "pending",
-    issue: "1-2",
-    decide: "쌀밥 행 셋(100g, 250mL, 450mL) 중 어느 것을 대표로 고정할지",
-    candidates: ANY_RICE,
-  },
-  {
-    query: "돼지고기",
-    title: "돼지고기 → 대표 부위",
-    status: "pending",
-    issue: "1-1",
-    decide: "대표 부위(삼겹살 / 앞다리 등)",
+    issue: "1-6",
+    decide: "대표 품종과 순서(지금은 DB 등록순으로 거봉·델라웨어·마스캇함브르그)",
     candidates: [
-      { code: "R109-014006601-0000", name: "돼지고기, 삼겹살, 생것" },
-      { code: "R109-014008801-0000", name: "돼지고기, 앞다리, 생것" },
+      { code: "R108-098070001-0000", name: "포도, 캠벨얼리, 생것" },
+      { code: "R108-098010001-0000", name: "포도, 거봉, 생것" },
     ],
   },
   {
-    query: "소고기",
-    title: "소고기 → 대표 부위와 산지",
+    query: "호박",
+    title: "호박 → 대표 품종",
     status: "pending",
-    issue: "1-1",
-    decide: "대표 부위(한우 등심 등)와 국산·수입산 중 무엇을 보일지",
+    issue: "1-6",
+    decide: "대표 품종과 순서(지금은 DB 등록순으로 국수호박·늙은호박·단호박)",
     candidates: [
-      { code: "R109-027038301-0000", name: "소고기, 한우, 등심, 생것" },
-      {
-        code: "R109-027018401-0000",
-        name: "소고기, 수입산, 목심(목심살), 생것",
-      },
+      { code: "R106-198050001-0000", name: "호박, 애호박, 생것" },
+      { code: "R106-198040001-0000", name: "호박, 단호박, 생것" },
+      { code: "R106-198030001-0000", name: "호박, 늙은호박, 생것" },
     ],
   },
   {
