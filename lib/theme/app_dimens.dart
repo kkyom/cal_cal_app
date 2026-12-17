@@ -277,6 +277,39 @@ abstract final class AppSizes {
   static const double paywallRadioBorder = 2;
   static const double paywallPriceSkeletonWidth = 76;
 
+  /// 구독 화면의 기능 설명 구역(상품 카드 아래, Figma 32절 바 471:317). 예시 그림은
+  /// 이 폭을 기준으로 그리고, 화면이 더 좁으면 통째로 줄인다. Figma 변수 없음.
+  static const double paywallExampleWidth = 320;
+
+  /// 리포트 예시(Figma 471:397): 한마디 카드의 불꽃이 높이, 하루 평균 막대 그래프
+  /// 높이와 막대 윗모서리, 탄단지 원 그래프의 지름·선 두께, 범례 점.
+  static const double paywallCoachMascotHeight = 96;
+  static const double paywallChartHeight = 64;
+  static const double paywallChartBarRadius = 3;
+  static const double paywallDonut = 60;
+  static const double paywallDonutStroke = 13;
+  static const double paywallLegendDot = 6;
+
+  /// 리포트 예시 시상대: 1·2·3등 단 높이와 단 위 불꽃이 높이(순위가 낮을수록
+  /// 작다). 단 윗모서리는 `AppRadius.md`.
+  static const double paywallPodiumFirst = 84;
+  static const double paywallPodiumSecond = 60;
+  static const double paywallPodiumThird = 44;
+  static const double paywallPodiumMascotFirst = 60;
+  static const double paywallPodiumMascotSecond = 45;
+  static const double paywallPodiumMascotThird = 35;
+
+  /// 공유 꾸미기 예시(Figma 471:504): 공유 이미지 셋을 겹쳐 놓는 상자, 가운데·양옆
+  /// 이미지를 줄이는 배율, 양옆을 기울이는 각도(도), 가운데 이미지 둘레의 띠 색
+  /// 테두리. 고르기 칸 두 줄은 공유 시트의 칸을 [paywallPickerScale]로 줄여 놓는다.
+  static const double paywallShareSamplesWidth = 320;
+  static const double paywallShareSamplesHeight = 296;
+  static const double paywallShareSampleScale = 0.44;
+  static const double paywallShareSampleSideScale = 0.36;
+  static const double paywallShareSampleTiltDegrees = 7;
+  static const double paywallShareSampleBorder = 4;
+  static const double paywallPickerScale = 0.84;
+
   /// 불꽃이 리포트 화면(구독 전용): 한마디 카드의 말풍선 옆 불꽃이 높이와, 막대를
   /// 조각으로 나눌 때 조각 사이 틈. Figma 18절. Figma 변수 없음.
   static const double reportMascotHeight = 56;

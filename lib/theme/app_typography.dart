@@ -24,6 +24,10 @@ abstract final class AppFontSize {
 
   /// 32 — 대표 수치(오늘 섭취 kcal 등).
   static const double hero = 32;
+
+  /// 26 — 구독 화면 기능 설명 구역의 두 줄 제목 전용(Figma 32절 바 471:317).
+  /// 7단계 스케일 밖의 값이라 다른 화면에 쓰지 않는다.
+  static const double paywallFeatureTitle = 26;
 }
 
 /// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다.
@@ -94,5 +98,12 @@ abstract final class AppTextStyles {
   static const TextStyle hero = TextStyle(
     fontSize: AppFontSize.hero,
     fontWeight: AppFontWeight.heavy,
+  );
+
+  /// 구독 화면 기능 설명 구역의 두 줄 제목(26 heavy, 줄 높이 34).
+  static const TextStyle paywallFeatureTitle = TextStyle(
+    fontSize: AppFontSize.paywallFeatureTitle,
+    fontWeight: AppFontWeight.heavy,
+    height: 34 / AppFontSize.paywallFeatureTitle,
   );
 }

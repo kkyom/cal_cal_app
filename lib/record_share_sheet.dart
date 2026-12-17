@@ -569,11 +569,13 @@ class _ShapeOption extends StatelessWidget {
   }
 }
 
-/// 못 모은 불꽃이를 옅게 그리는 불투명도(Figma 291:1128 레이어 25%).
-const double _lockedFlameOpacity = 0.25;
+/// 못 모은 불꽃이를 옅게 그리는 불투명도(Figma 291:1128 레이어 25%). 구독 화면의
+/// 고르기 칸 예시도 같은 값을 쓴다.
+const double recordShareLockedFlameOpacity = 0.25;
 
-/// 고른 칸 둘레의 테. 누르는 칸 안쪽에 그린다.
-const BoxDecoration _pickedRing = BoxDecoration(
+/// 고른 칸 둘레의 테. 누르는 칸 안쪽에 그린다. 구독 화면의 고르기 칸 예시도 같은
+/// 테를 쓴다.
+const BoxDecoration recordSharePickedRing = BoxDecoration(
   shape: BoxShape.circle,
   border: Border.fromBorderSide(
     BorderSide(color: AppColors.brandPrimary, width: AppSizes.sharePickerRing),
@@ -666,7 +668,7 @@ class _FlameOption extends StatelessWidget {
           child: Center(
             child: collected
                 ? flame
-                : Opacity(opacity: _lockedFlameOpacity, child: flame),
+                : Opacity(opacity: recordShareLockedFlameOpacity, child: flame),
           ),
         ),
       ),
@@ -750,7 +752,7 @@ class _PickerCell extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      foregroundDecoration: selected ? _pickedRing : null,
+      foregroundDecoration: selected ? recordSharePickedRing : null,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(

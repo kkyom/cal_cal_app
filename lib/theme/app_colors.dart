@@ -195,6 +195,23 @@ abstract final class AppColors {
   /// 고른 상품 카드의 테두리와 채운 라디오. 머리 블록과 같은 밤색이다.
   static const Color paywallSelected = flameNight;
 
+  /// 기능 설명 구역의 리포트 예시(Figma 32절 바 471:397) 하루 평균 막대 그래프:
+  /// `navy/100` 목표 근처 띠, `navy/500` 막대, `navy/200` 적게 먹은 날 막대. 넘은
+  /// 날 막대는 [statusOver]. 글자를 얹지 않는다.
+  static const Color paywallChartBand = Color(0xFFE7EBF6);
+  static const Color paywallChartBar = Color(0xFF65709C);
+  static const Color paywallChartBarLow = Color(0xFFDCE1EF);
+
+  /// 리포트 예시 시상대의 단. 1등은 밤색 면에 주황 숫자(대비 약 6.4:1), 2등은
+  /// 남색 면에 [textOnDark] 숫자, 3등은 `navy/300` 면에 [textStrong] 숫자(약 8:1).
+  static const Color paywallPodiumFirst = flameNight;
+  static const Color onPaywallPodiumFirst = flameBody;
+  static const Color paywallPodiumSecond = brandPrimary;
+  static const Color paywallPodiumThird = Color(0xFFB5BDD8);
+
+  /// 흰 카드 위 예시 그림의 흐린 불티(`navy/300`). 주황 불티는 [paywallAccent].
+  static const Color paywallSparkOnLight = Color(0xFFB5BDD8);
+
   /// 혜택 아이콘(`PaywallBenefitIcon`)의 잉크 면과 주황 점. 식사 아이콘·불꽃이
   /// 카메라와 같은 문법이다(Figma 32절 427:198). 면 위 선은 [textOnDark], 꾸미기
   /// 팔레트 점은 공유 바탕색([sharePink]·[shareMint]·[shareSky])을 같이 쓴다.
