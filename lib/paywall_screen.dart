@@ -299,10 +299,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   bool get _isGuest => (widget.isGuest ?? () => AuthService.isGuest)();
 
-  bool get _isSubscribed => (widget.isSubscribed ?? isProUser)();
+  bool get _isSubscribedNow => (widget.isSubscribed ?? isProUser)();
+
+  /// 화면이 그리는 구독 여부. 열 때 한 번 읽어 둔다. 그릴 때마다 읽으면 결제·복원에
+  /// 성공해 닫히는 동안 버튼·상품 카드가 '구독 중' 모양으로 바뀌어 보인다.
+  late bool _subscribed;
 
   /// 구독 중인 상품. 상품을 모르는 구독(손으로 켠 문서 등)이면 null.
   SubscriptionPlan? get _currentPlan {
+    if (!_subscribed) return null;
     final productId = FirestoreService.loadProProductId();
     return productId == null ? null : SubscriptionPlan.fromProductId(productId);
   }
@@ -310,6 +315,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void initState() {
     super.initState();
+    _subscribed = _isSubscribedNow;
     _lastBusy = _purchases.flow.value.isBusy;
     _purchases.flow.addListener(_onFlowChanged);
     unawaited(_loadProducts());
@@ -354,7 +360,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _subscribe() async {
-    if (_isSubscribed) return;
+    // 화면을 연 뒤에 구독이 켜진 경우(승인 대기가 풀림 등). 결제를 다시 걸지 않고
+    // 화면을 '구독 중' 모양으로 바꿔, 눌렀는데 아무 일도 없는 것처럼 보이지 않게 한다.
+    if (_isSubscribedNow) {
+      if (!_subscribed) setState(() => _subscribed = true);
+      return;
+    }
     if (_isGuest) return _loginFirst();
     await _request(() => _purchases.buy(_selected));
   }
@@ -437,7 +448,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   _TopBar(
                     onClose: () => Navigator.of(context).maybePop(),
                     // 구독 중이면 복원할 것이 없다.
-                    onRestore: _isSubscribed ? null : _restore,
+                    onRestore: _subscribed ? null : _restore,
                     busy: busy,
                   ),
                   Expanded(child: _scrollBody(busy)),
@@ -497,6 +508,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   List<Widget> _plans(bool busy) {
+    // 구독 중이면 고르지 못하고, 쓰는 상품만 고른 모양으로 보인다.
+    final subscribed = _subscribed;
+    final current = _currentPlan;
     switch (_load) {
       case _Load.failed:
         return [_LoadFailedCard(onRetry: busy ? null : _loadProducts)];
@@ -508,7 +522,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             _PlanCard(
               plan: plan,
               product: null,
-              selected: plan == _selected,
+              selected: subscribed ? plan == current : plan == _selected,
               onTap: null,
             ),
           ],
@@ -520,9 +534,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ? paywallSavingsPercent(six, monthly)
             : null;
         final shown = SubscriptionPlan.values.where(_products.containsKey);
-        // 구독 중이면 고르지 못하고, 쓰는 상품만 고른 모양으로 보인다.
-        final subscribed = _isSubscribed;
-        final current = subscribed ? _currentPlan : null;
         return [
           for (final plan in shown) ...[
             if (plan != shown.first) const SizedBox(height: AppSpacing.xs),
@@ -550,7 +561,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final guest = _isGuest;
     final product = _products[_selected];
     final ready = _load == _Load.ready && product != null;
-    final subscribed = _isSubscribed;
+    final subscribed = _subscribed;
     final String? summary = subscribed
         ? kPaywallManageNotice
         : guest
@@ -581,7 +592,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             children: [
               if (summary != null) ...[
                 Text(
-                  keepAll(summary),
+                  // 구독 관리 경로의 '>'가 줄 첫머리에 오지 않게 묶는다.
+                  keepAll(_bindNoticePhrases(summary)),
                   semanticsLabel: summary,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.caption.copyWith(

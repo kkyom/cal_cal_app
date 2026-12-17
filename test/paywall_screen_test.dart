@@ -884,6 +884,10 @@ void main() {
           isSemantics(isChecked: false, hasCheckedState: true),
         );
 
+        // 고른 모양은 쓰는 상품이 정하므로, 눌리지 않는다는 것은 누르기 동작이 없는
+        // 것으로 확인한다.
+        expect(tester.getSemantics(current), isSemantics(hasTapAction: false));
+        expect(tester.getSemantics(idle), isSemantics(hasTapAction: false));
         await tester.tap(idle, warnIfMissed: false);
         await tester.pumpAndSettle();
         expect(tester.getSemantics(current), isSemantics(isChecked: true));
@@ -891,6 +895,89 @@ void main() {
         expect(purchases.buys, isEmpty);
       });
     }
+
+    testWidgets('게스트여도 구독 중이면 로그인으로 보내지 않고 "구독 중이에요"다', (tester) async {
+      var logins = 0;
+      await _open(
+        tester,
+        _FakePurchases(),
+        guest: true,
+        login: (_) async {
+          logins++;
+          return true;
+        },
+        isSubscribed: () => true,
+      );
+
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(find.text('로그인하고 구독하기'), findsNothing);
+      expect(find.text('구매 복원'), findsNothing);
+      expect(_label(kPaywallManageNotice), findsOneWidget);
+      expect(_cta(tester).onPressed, isNull);
+      expect(logins, 0);
+    });
+
+    testWidgets('가격을 불러오는 동안에도 쓰는 상품을 고른 모양으로 둔다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      final gate = Completer<Map<SubscriptionPlan, SubscriptionProduct>>();
+      final purchases = _FakePurchases()..productsGate = gate;
+      await _open(tester, purchases, settle: false, isSubscribed: () => true);
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^1개월'))),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^6개월'))),
+        isSemantics(isChecked: false, hasCheckedState: true),
+      );
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(_cta(tester).onPressed, isNull);
+
+      gate.complete(_both);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^1개월, .*이용 중'))),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+    });
+
+    testWidgets('가격을 못 불러와도 아래 바는 "구독 중이에요"와 구독 관리 안내다', (tester) async {
+      await _open(
+        tester,
+        _FakePurchases(products: const {}),
+        isSubscribed: () => true,
+      );
+
+      expect(find.text('가격을 불러오지 못했어요'), findsOneWidget);
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(_label(kPaywallManageNotice), findsOneWidget);
+      expect(_cta(tester).onPressed, isNull);
+    });
+
+    testWidgets('받은 상품이 하나뿐이고 쓰는 상품이 아니면 고른 카드가 없다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProSixMonthsProductId},
+      );
+      await _open(
+        tester,
+        _FakePurchases(products: const {SubscriptionPlan.monthly: _monthly}),
+        isSubscribed: () => true,
+      );
+
+      expect(find.text('6개월'), findsNothing);
+      expect(find.text(kPaywallCurrentPlanTag), findsNothing);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^1개월, '))),
+        isSemantics(
+          isChecked: false,
+          hasCheckedState: true,
+          hasTapAction: false,
+        ),
+      );
+    });
 
     for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('320폭·글자 $scale배에서도 넘치지 않는다', (tester) async {
@@ -922,6 +1009,56 @@ void main() {
         expect(find.text(kPaywallCurrentPlanTag), findsOneWidget);
       });
     }
+
+    testWidgets('연 뒤에 구독이 켜지면, 구독하기를 눌러도 결제하지 않고 "구독 중이에요"로 바뀐다', (
+      tester,
+    ) async {
+      var subscribed = false;
+      final purchases = _FakePurchases();
+      await _open(tester, purchases, isSubscribed: () => subscribed);
+      expect(find.text('구독하기'), findsOneWidget);
+
+      // 승인 대기가 풀리는 등, 화면이 떠 있는 동안 구독이 켜졌다.
+      subscribed = true;
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle();
+
+      expect(purchases.buys, isEmpty);
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      expect(find.text('구매 복원'), findsNothing);
+      expect(_label(kPaywallManageNotice), findsOneWidget);
+      expect(_cta(tester).onPressed, isNull);
+    });
+
+    testWidgets('결제에 성공해 닫히는 동안에는 "구독 중이에요"로 바뀌지 않는다', (tester) async {
+      var subscribed = false;
+      final gate = Completer<PurchaseFlowState>();
+      final purchases = _FakePurchases()..resultGate = gate;
+      final host = await _open(
+        tester,
+        purchases,
+        isSubscribed: () => subscribed,
+      );
+
+      await tester.tap(find.text('구독하기'));
+      await tester.pump();
+      // 구독 문서가 먼저 도착하고, 그 뒤에 결과가 온다.
+      subscribed = true;
+      gate.complete(_purchase(PurchaseFlowStatus.success));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // 닫히는 중: 화면은 아직 보이지만 모양은 열 때 그대로다.
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(find.text(kPaywallSubscribedLabel), findsNothing);
+      expect(find.text('구독하기'), findsOneWidget);
+      expect(find.text('구매 복원'), findsOneWidget);
+      expect(find.text(kPaywallCurrentPlanTag), findsNothing);
+
+      await tester.pumpAndSettle();
+      expect(host.result, isTrue);
+    });
 
     testWidgets('상품을 모르는 구독이면 어느 카드도 고른 모양이 아니다', (tester) async {
       await _open(tester, _FakePurchases(), isSubscribed: () => true);

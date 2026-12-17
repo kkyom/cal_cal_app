@@ -1431,8 +1431,8 @@ class FirestoreService {
 
   static bool loadIsPro() => _subscriptionDoc['isPro'] as bool? ?? false;
 
-  /// 구독 문서의 상품 ID(`com.kyom.calCalApp.pro_6months` 등). 설정의 구독 줄이
-  /// "6개월 구독 중"처럼 기간을 보이는 데 쓴다. 없으면 null.
+  /// 구독 문서의 상품 ID(`com.kyom.calCalApp.pro_6months` 등). 구독 화면이 쓰고 있는
+  /// 상품 카드에 '이용 중'을 붙이는 데 쓴다. 없으면 null.
   static String? loadProProductId() => _subscriptionDoc['productId'] as String?;
 
   static DateTime? loadProExpiresAt() {
