@@ -46,6 +46,45 @@ enum SubscriptionPlan {
   }
 }
 
+/// 이 기기 Apple 계정 구독의 갱신 정보(StoreKit). 구독 화면이 다음 결제일과
+/// 예약해 둔 상품을 보이는 데 쓴다. 화면에 보이기만 하는 값이고, 구독 여부는
+/// 서버 문서(`subscriptions/{uid}`)로 따진다.
+@immutable
+class SubscriptionRenewal {
+  const SubscriptionRenewal({
+    required this.willAutoRenew,
+    this.periodEnd,
+    this.nextPlan,
+  });
+
+  /// 스토어 창구가 준 맵([PurchaseStore.renewalInfo])을 읽는다. 모르는 값은
+  /// 없는 것으로 본다.
+  factory SubscriptionRenewal.fromStore(Map<String, Object?> info) {
+    final willAutoRenew = info['willAutoRenew'] == true;
+    final millis = info['expiresAtMillis'];
+    final next = info['nextProductId'];
+    return SubscriptionRenewal(
+      willAutoRenew: willAutoRenew,
+      periodEnd: millis is int
+          ? DateTime.fromMillisecondsSinceEpoch(millis)
+          : null,
+      nextPlan: willAutoRenew && next is String
+          ? SubscriptionPlan.fromProductId(next)
+          : null,
+    );
+  }
+
+  /// 자동 갱신이 켜져 있는지. 꺼져 있으면 [periodEnd]에 구독이 끝난다.
+  final bool willAutoRenew;
+
+  /// 이번 기간이 끝나는 때. 자동 갱신이 켜져 있으면 다음 결제일이다.
+  final DateTime? periodEnd;
+
+  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품.
+  /// 예약이 없거나(다음에도 지금 상품) 자동 갱신을 껐으면 null.
+  final SubscriptionPlan? nextPlan;
+}
+
 /// 스토어에서 불러온 상품 하나. 가격은 스토어가 현지화한 값이다.
 @immutable
 class SubscriptionProduct {
@@ -231,10 +270,9 @@ abstract interface class SubscriptionPurchases {
   /// (다른 계정이면 [PurchaseFlowStatus.otherAccount]).
   Future<PurchaseFlowState> restore();
 
-  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품.
-  /// 예약이 없거나(다음에도 지금 상품) 구독이 없거나 자동 갱신을 껐거나 읽지
-  /// 못하면 null. 기기의 Apple 계정 기준이다.
-  Future<SubscriptionPlan?> loadRenewalPlan();
+  /// 구독의 갱신 정보(다음 결제일, 자동 갱신 여부, 예약해 둔 상품). 구독이
+  /// 없거나 읽지 못하면 null. 기기의 Apple 계정 기준이다.
+  Future<SubscriptionRenewal?> loadRenewal();
 }
 
 /// [SubscriptionPurchases]의 실제 구현. StoreKit 2 거래를 받아 서버 확인을 거친다.
@@ -381,16 +419,15 @@ class SubscriptionService implements SubscriptionPurchases {
   }
 
   @override
-  Future<SubscriptionPlan?> loadRenewalPlan() async {
+  Future<SubscriptionRenewal?> loadRenewal() async {
     if (!isSupported) return null;
     try {
-      final productId = await _store.renewalProductId({
+      final info = await _store.renewalInfo({
         for (final plan in SubscriptionPlan.values) plan.productId,
       });
-      if (productId == null) return null;
-      return SubscriptionPlan.fromProductId(productId);
+      return info == null ? null : SubscriptionRenewal.fromStore(info);
     } catch (e) {
-      debugPrint('구독: 다음 갱신 상품을 읽지 못함: $e');
+      debugPrint('구독: 갱신 정보를 읽지 못함: $e');
       return null;
     }
   }

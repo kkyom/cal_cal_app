@@ -29,10 +29,49 @@ bool paywallAvailable() =>
 @visibleForTesting
 bool? debugPaywallAvailableOverride;
 
-/// 구독 중인 사용자에게 아래 고정 바에서 알리는 구독 관리 경로. 앱에서 App Store
-/// 구독 관리로 바로 보내지 않고 글로만 알린다(2026-12-17 사용자 결정).
-const String kPaywallManageNotice =
-    '구독 해지는 iPhone 설정 > 내 이름 > 구독에서 할 수 있어요';
+/// 구독 중인 사용자에게 아래 고정 바 버튼 위 한 줄로 알리는 다음 결제일. 자동
+/// 갱신이 켜져 있으면 "1월 31일에 갱신 예정", 껐으면 "1월 31일까지 이용할
+/// 수 있어요"다. 해지 경로는 이 줄에 두지 않는다. 화면 아래 자동 갱신 고지가
+/// 이미 알린다(2026-12-18 사용자 결정. 앱에서 App Store 구독 관리로 바로 보내지
+/// 않고 글로만 알리는 것은 2026-12-17 결정 그대로).
+///
+/// 날짜는 [paywallPeriodEnd]다. 이 기기의 갱신 정보([renewal])가 없으면(다른
+/// Apple 계정으로 산 구독, 손으로 켠 문서) 갱신 여부를 몰라 '까지'만 알린다.
+/// 어느 쪽이든 틀리지 않는 말이다. 날짜를 모르면 null.
+String? paywallNextBillingNotice({
+  required SubscriptionRenewal? renewal,
+  required DateTime? serverExpiresAt,
+  required DateTime now,
+}) {
+  final end = paywallPeriodEnd(
+    renewal: renewal,
+    serverExpiresAt: serverExpiresAt,
+    now: now,
+  );
+  if (end == null) return null;
+  final day = paywallMonthDay(end);
+  return renewal?.willAutoRenew == true ? '$day에 갱신 예정' : '$day까지 이용할 수 있어요';
+}
+
+/// 지금 구독 기간이 끝나는 날(이 기기 시간대). 자동 갱신이 켜져 있으면 다음
+/// 결제일이고, 다른 상품으로 바꾸면 그 상품이 시작하는 날이다. 이 기기 Apple
+/// 계정의 갱신 정보([renewal])를 먼저 보고, 없으면 서버 만료일([serverExpiresAt])을
+/// 쓴다. 모르거나 이미 지났으면(결제 재시도 중 등) null.
+DateTime? paywallPeriodEnd({
+  required SubscriptionRenewal? renewal,
+  required DateTime? serverExpiresAt,
+  required DateTime now,
+}) {
+  final end = (renewal?.periodEnd ?? serverExpiresAt)?.toLocal();
+  return end == null || !end.isAfter(now) ? null : end;
+}
+
+/// "1월 31일" 꼴. 구독 기간은 길어야 6개월이라 해는 적지 않는다.
+String paywallMonthDay(DateTime date) => '${date.month}월 ${date.day}일';
+
+/// 결제일 줄 자리를 잡아 두는 보이지 않는 글자. [paywallNextBillingNotice]가 낼 수
+/// 있는 가장 긴 꼴이라, 큰 글자에서 줄이 바뀌어도 자리가 모자라지 않는다.
+const String _billingLinePlaceholder = '12월 31일까지 이용할 수 있어요';
 
 /// 구독 중인 사용자가 보는 아래 고정 바 버튼 글자. 누를 수 없다.
 const String kPaywallSubscribedLabel = '구독 중이에요';
@@ -77,11 +116,13 @@ String paywallChangeLabel(SubscriptionPlan plan) => switch (plan) {
 };
 
 /// 구독 중인 사용자가 다른 상품을 골랐을 때의 버튼 위 한 줄. 언제부터 얼마가
-/// 결제되는지 알린다.
-String paywallChangeSummary(SubscriptionProduct p) {
+/// 결제되는지 알린다. 바뀌는 날([from], [paywallPeriodEnd])을 알면 "1월 31일부터",
+/// 모르면 "다음 결제일부터"로 쓴다.
+String paywallChangeSummary(SubscriptionProduct p, {DateTime? from}) {
   final price = paywallPriceText(p);
   final cycle = p.months == 1 ? '매달 $price' : '${p.months}개월마다 $price';
-  return '다음 결제일부터 $cycle이 결제돼요';
+  final start = from == null ? '다음 결제일' : paywallMonthDay(from);
+  return '$start부터 $cycle이 결제돼요';
 }
 
 /// 위 고정 바의 구매 복원 버튼 글자. '구매 복원'보다 누가 눌러야 하는지가 바로
@@ -470,20 +511,28 @@ class _PaywallScreenState extends State<PaywallScreen> {
     return productId == null ? null : SubscriptionPlan.fromProductId(productId);
   }
 
-  /// 지금 구독이 다음 결제일에 이어질 상품([SubscriptionPurchases.loadRenewalPlan]).
-  SubscriptionPlan? _renewalPlan;
+  /// 지금 구독의 갱신 정보([SubscriptionPurchases.loadRenewal]). 다음 결제일과
+  /// 예약해 둔 상품을 여기서 읽는다.
+  SubscriptionRenewal? _renewal;
+
+  /// 갱신 정보를 다 읽었는지. 읽기 전에는 결제일 줄을 그리지 않는다. 서버
+  /// 만료일로 '까지 이용'을 먼저 그렸다가 '갱신 예정'으로 바뀌어 보이지 않게 한다.
+  bool _renewalLoaded = false;
 
   /// 바꾸기를 예약해 둔 상품. 예약이 없으면(또는 쓰는 상품을 모르면) null.
   SubscriptionPlan? get _scheduledPlan {
     final current = _currentPlan;
-    final renewal = _renewalPlan;
-    return current == null || renewal == current ? null : renewal;
+    final next = _renewal?.nextPlan;
+    return current == null || next == current ? null : next;
   }
 
-  Future<void> _loadRenewalPlan() async {
-    final plan = await _purchases.loadRenewalPlan();
-    if (!mounted || plan == _renewalPlan) return;
-    setState(() => _renewalPlan = plan);
+  Future<void> _loadRenewal() async {
+    final renewal = await _purchases.loadRenewal();
+    if (!mounted) return;
+    setState(() {
+      _renewal = renewal;
+      _renewalLoaded = true;
+    });
   }
 
   /// 구독 중인 사용자가 쓰는 상품과 다른 상품을 골랐는지. 쓰는 상품을 모르면
@@ -502,7 +551,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _purchases.flow.addListener(_onFlowChanged);
     unawaited(_loadProducts());
     unawaited(_loadWinterDecor());
-    if (_subscribed) unawaited(_loadRenewalPlan());
+    if (_subscribed) unawaited(_loadRenewal());
   }
 
   @override
@@ -557,7 +606,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _subscribed = true;
           _selected = _currentPlan ?? _selected;
         });
-        unawaited(_loadRenewalPlan());
+        unawaited(_loadRenewal());
         return;
       }
       // 구독 중: 쓰는 상품과 다른 상품을 골랐을 때만 바꾸기를 건다. 같은 구독
@@ -835,13 +884,40 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final other = subscribed && _isChange && ready;
     final scheduled = other && _selected == _scheduledPlan;
     final change = other && !scheduled;
+    // 구독 중이면 쓰는 상품을 보고 있을 때 다음 결제일을, 다른 상품을 고르면
+    // 그날부터의 바꾸기 요약을 알린다. 날짜는 갱신 정보를 다 읽은 뒤에만 쓴다
+    // (서버 날짜를 먼저 썼다가 기기 날짜로 바뀌어 보이지 않게).
+    final serverExpiresAt = FirestoreService.loadProExpiresAt();
+    final now = DateTime.now();
     final String? summary = other
-        ? paywallChangeSummary(product)
+        ? paywallChangeSummary(
+            product,
+            from: _renewalLoaded
+                ? paywallPeriodEnd(
+                    renewal: _renewal,
+                    serverExpiresAt: serverExpiresAt,
+                    now: now,
+                  )
+                : null,
+          )
         : subscribed
-        ? kPaywallManageNotice
+        ? (_renewalLoaded
+              ? paywallNextBillingNotice(
+                  renewal: _renewal,
+                  serverExpiresAt: serverExpiresAt,
+                  now: now,
+                )
+              : null)
         : guest
         ? '구독은 로그인한 계정에 연결돼요'
         : (ready ? paywallPlanSummary(product) : null);
+    // 구독 중이고 쓰는 상품을 보고 있으면 결제일 줄 자리를 늘 잡아 둔다. 갱신
+    // 정보를 읽는 동안이나 날짜를 모를 때도 바 높이가 같아, 열자마자 바가 갑자기
+    // 높아지지 않는다.
+    final reserveLine = subscribed && !other;
+    final summaryStyle = AppTextStyles.caption.copyWith(
+      color: AppColors.textSecondary,
+    );
     final label = scheduled
         ? kPaywallScheduledLabel
         : change
@@ -869,15 +945,30 @@ class _PaywallScreenState extends State<PaywallScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (summary != null) ...[
-                Text(
-                  // 구독 관리 경로의 '>'가 줄 첫머리에 오지 않게 묶는다.
-                  keepAll(_bindNoticePhrases(summary)),
-                  semanticsLabel: summary,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              if (summary != null || reserveLine) ...[
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (reserveLine)
+                      Visibility(
+                        visible: false,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: Text(
+                          keepAll(_billingLinePlaceholder),
+                          textAlign: TextAlign.center,
+                          style: summaryStyle,
+                        ),
+                      ),
+                    if (summary != null)
+                      Text(
+                        keepAll(summary),
+                        semanticsLabel: summary,
+                        textAlign: TextAlign.center,
+                        style: summaryStyle,
+                      ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],
@@ -1232,7 +1323,7 @@ class _PlanCard extends StatelessWidget {
       color: AppColors.textSecondary,
     );
     final priceStyle = six
-        ? AppTextStyles.display.copyWith(
+        ? AppTextStyles.headline.copyWith(
             color: AppColors.textStrong,
             fontWeight: AppFontWeight.heavy,
           )

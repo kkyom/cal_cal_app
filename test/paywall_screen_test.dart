@@ -13,6 +13,7 @@ import 'package:cal_cal_app/record_share_style.dart';
 import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,14 +72,17 @@ class _FakePurchases implements SubscriptionPurchases {
   /// 다음 구매·복원 결과.
   PurchaseFlowState nextResult = _purchase(PurchaseFlowStatus.cancelled);
 
-  /// 다음 결제일에 이어질 상품([loadRenewalPlan]).
-  SubscriptionPlan? renewalPlan;
+  /// 구독 갱신 정보([loadRenewal]).
+  SubscriptionRenewal? renewal;
   int renewalLoads = 0;
 
+  /// 주면 갱신 정보 읽기가 이것을 기다린다.
+  Completer<SubscriptionRenewal?>? renewalGate;
+
   @override
-  Future<SubscriptionPlan?> loadRenewalPlan() async {
+  Future<SubscriptionRenewal?> loadRenewal() {
     renewalLoads++;
-    return renewalPlan;
+    return renewalGate?.future ?? Future.value(renewal);
   }
 
   int loads = 0;
@@ -195,6 +199,10 @@ Future<_Host> _open(
 }
 
 /// keepAll 로 줄바꿈 자리를 바꾼 글자는 읽기 라벨로 찾는다.
+/// 자동 갱신이 켜져 있고 다음 결제일부터 [plan]이 이어지는 갱신 정보(결제일 모름).
+SubscriptionRenewal _renewsTo(SubscriptionPlan plan) =>
+    SubscriptionRenewal(willAutoRenew: true, nextPlan: plan);
+
 Finder _label(String text) =>
     find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == text);
 
@@ -1180,9 +1188,9 @@ void main() {
       expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
       expect(find.text('구독하기'), findsNothing);
       expect(_cta(tester).onPressed, isNull);
-      // 고른 상품 요약 대신 구독 관리 경로를 글로 알린다.
-      expect(_label(kPaywallManageNotice), findsOneWidget);
+      // 고른 상품 요약을 보이지 않는다. 해지 경로는 아래 자동 갱신 고지가 알린다.
       expect(_label('6개월마다 9,900원 · 언제든 해지할 수 있어요'), findsNothing);
+      expect(_label(paywallRenewalNoticeItems[2]), findsOneWidget);
       expect(purchases.buys, isEmpty);
     });
 
@@ -1245,7 +1253,6 @@ void main() {
           ),
         );
         expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
-        expect(_label(kPaywallManageNotice), findsOneWidget);
         expect(_cta(tester).onPressed, isNull);
       });
 
@@ -1277,7 +1284,6 @@ void main() {
         expect(find.text(label), findsOneWidget);
         expect(find.text(kPaywallSubscribedLabel), findsNothing);
         expect(_label(summary), findsOneWidget);
-        expect(_label(kPaywallManageNotice), findsNothing);
         expect(find.text(kPaywallRestoreLabel), findsNothing);
 
         await tester.tap(find.text(label));
@@ -1301,7 +1307,6 @@ void main() {
         await _tapPlan(tester, name);
 
         expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
-        expect(_label(kPaywallManageNotice), findsOneWidget);
         expect(_cta(tester).onPressed, isNull);
         expect(purchases.buys, isEmpty);
       });
@@ -1314,7 +1319,7 @@ void main() {
         subscriptionDoc: {'productId': kProMonthlyProductId},
       );
       final purchases = _FakePurchases()
-        ..renewalPlan = SubscriptionPlan.sixMonths;
+        ..renewal = _renewsTo(SubscriptionPlan.sixMonths);
       await _open(tester, purchases, isSubscribed: () => true);
 
       // 쓰는 상품은 그대로 1개월이고 골라져 있다.
@@ -1352,7 +1357,7 @@ void main() {
       );
       var subscribed = false;
       final purchases = _FakePurchases()
-        ..renewalPlan = SubscriptionPlan.sixMonths;
+        ..renewal = _renewsTo(SubscriptionPlan.sixMonths);
       await _open(tester, purchases, isSubscribed: () => subscribed);
       expect(purchases.renewalLoads, 0);
       expect(find.text(kPaywallScheduledPlanTag), findsNothing);
@@ -1374,7 +1379,7 @@ void main() {
         subscriptionDoc: {'productId': kProMonthlyProductId},
       );
       final purchases = _FakePurchases()
-        ..renewalPlan = SubscriptionPlan.monthly;
+        ..renewal = _renewsTo(SubscriptionPlan.monthly);
       await _open(tester, purchases, isSubscribed: () => true);
 
       expect(purchases.renewalLoads, 1);
@@ -1384,11 +1389,144 @@ void main() {
 
     testWidgets('구독 중이 아니면 다음 갱신 상품을 묻지 않는다', (tester) async {
       final purchases = _FakePurchases()
-        ..renewalPlan = SubscriptionPlan.sixMonths;
+        ..renewal = _renewsTo(SubscriptionPlan.sixMonths);
       await _open(tester, purchases);
 
       expect(purchases.renewalLoads, 0);
       expect(find.text(kPaywallScheduledPlanTag), findsNothing);
+    });
+
+    group('다음 결제일 줄', () {
+      final end = DateTime(2099, 1, 31, 3, 1, 55);
+
+      testWidgets('자동 갱신이 켜져 있으면 버튼 위에 "1월 31일에 갱신 예정"을 보인다', (
+        tester,
+      ) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProMonthlyProductId},
+        );
+        final purchases = _FakePurchases()
+          ..renewal = SubscriptionRenewal(willAutoRenew: true, periodEnd: end);
+        await _open(tester, purchases, isSubscribed: () => true);
+
+        // 버튼 위 줄은 이 한 줄뿐이다(해지 경로는 아래 자동 갱신 고지에 있다).
+        final notice = _label('1월 31일에 갱신 예정');
+        expect(notice, findsOneWidget);
+        expect(
+          tester.getBottomLeft(notice).dy,
+          lessThan(tester.getTopLeft(find.text(kPaywallSubscribedLabel)).dy),
+        );
+        expect(_label('구독 해지는 iPhone 설정 > 내 이름 > 구독에서 할 수 있어요'), findsNothing);
+      });
+
+      testWidgets('자동 갱신을 껐으면 "1월 31일까지 이용할 수 있어요"', (tester) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProMonthlyProductId},
+        );
+        final purchases = _FakePurchases()
+          ..renewal = SubscriptionRenewal(willAutoRenew: false, periodEnd: end);
+        await _open(tester, purchases, isSubscribed: () => true);
+
+        expect(_label('1월 31일까지 이용할 수 있어요'), findsOneWidget);
+        expect(_label('1월 31일에 갱신 예정'), findsNothing);
+      });
+
+      testWidgets('이 기기에 갱신 정보가 없으면 서버 만료일로 "까지"만 알린다', (tester) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {
+            'isPro': true,
+            'expiresAt': Timestamp.fromDate(end),
+          },
+        );
+        await _open(tester, _FakePurchases(), isSubscribed: () => true);
+
+        expect(_label('1월 31일까지 이용할 수 있어요'), findsOneWidget);
+      });
+
+      testWidgets('갱신 정보를 다 읽기 전에는 날짜를 그리지 않고 자리만 잡아 둔다', (
+        tester,
+      ) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {
+            'productId': kProMonthlyProductId,
+            'expiresAt': Timestamp.fromDate(end),
+          },
+        );
+        final gate = Completer<SubscriptionRenewal?>();
+        final purchases = _FakePurchases()..renewalGate = gate;
+        await _open(tester, purchases, isSubscribed: () => true);
+        expect(find.bySemanticsLabel(RegExp('1월 31일')), findsNothing);
+        // 줄 자리는 미리 잡혀 있어, 날짜가 들어와도 바 높이가 그대로다.
+        final cta = find.text(kPaywallSubscribedLabel);
+        final before = tester.getTopLeft(cta).dy;
+
+        gate.complete(SubscriptionRenewal(willAutoRenew: true, periodEnd: end));
+        await tester.pumpAndSettle();
+        expect(_label('1월 31일에 갱신 예정'), findsOneWidget);
+        expect(tester.getTopLeft(cta).dy, before);
+        expect(_label('1월 31일까지 이용할 수 있어요'), findsNothing);
+      });
+
+      testWidgets('다른 상품을 고르면 날짜 줄 대신 그날부터의 바꾸기 요약을 보인다', (
+        tester,
+      ) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProMonthlyProductId},
+        );
+        final purchases = _FakePurchases()
+          ..renewal = SubscriptionRenewal(willAutoRenew: true, periodEnd: end);
+        await _open(tester, purchases, isSubscribed: () => true);
+
+        await _tapPlan(tester, '6개월');
+        expect(_label('1월 31일에 갱신 예정'), findsNothing);
+        // 바뀌는 날을 알아 '다음 결제일' 대신 그 날짜를 쓴다.
+        expect(_label('1월 31일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
+
+        await _tapPlan(tester, '1개월');
+        expect(_label('1월 31일에 갱신 예정'), findsOneWidget);
+      });
+
+      test('이미 지난 날짜면 줄이 없다(결제 재시도 중 등)', () {
+        expect(
+          paywallNextBillingNotice(
+            renewal: SubscriptionRenewal(willAutoRenew: true, periodEnd: end),
+            serverExpiresAt: null,
+            now: end.add(const Duration(minutes: 1)),
+          ),
+          isNull,
+        );
+      });
+
+      test('기기 갱신 정보의 날짜가 서버 만료일보다 앞선다', () {
+        expect(
+          paywallNextBillingNotice(
+            renewal: SubscriptionRenewal(willAutoRenew: true, periodEnd: end),
+            serverExpiresAt: DateTime(2027, 7, 31),
+            now: DateTime(2026, 12, 18),
+          ),
+          '1월 31일에 갱신 예정',
+        );
+      });
+
+      test('바꾸기 요약은 날짜를 알면 그날부터, 모르면 다음 결제일부터', () {
+        expect(
+          paywallChangeSummary(_six, from: end),
+          '1월 31일부터 6개월마다 9,900원이 결제돼요',
+        );
+        expect(paywallChangeSummary(_six), '다음 결제일부터 6개월마다 9,900원이 결제돼요');
+      });
+
+      testWidgets('날짜를 모르면 줄이 없다', (tester) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProMonthlyProductId},
+        );
+        final purchases = _FakePurchases()
+          ..renewal = const SubscriptionRenewal(willAutoRenew: true);
+        await _open(tester, purchases, isSubscribed: () => true);
+
+        expect(find.bySemanticsLabel(RegExp('갱신 예정|까지 이용')), findsNothing);
+        expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
+      });
     });
 
     testWidgets('게스트는 바꾸기도 결제하지 않고 로그인부터 한다', (tester) async {
@@ -1492,7 +1630,6 @@ void main() {
       expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
       expect(find.text('로그인하고 구독하기'), findsNothing);
       expect(find.text(kPaywallRestoreLabel), findsNothing);
-      expect(_label(kPaywallManageNotice), findsOneWidget);
       expect(_cta(tester).onPressed, isNull);
       expect(logins, 0);
     });
@@ -1524,7 +1661,7 @@ void main() {
       );
     });
 
-    testWidgets('가격을 못 불러와도 아래 바는 "구독 중이에요"와 구독 관리 안내다', (tester) async {
+    testWidgets('가격을 못 불러와도 아래 바는 "구독 중이에요"다', (tester) async {
       await _open(
         tester,
         _FakePurchases(products: const {}),
@@ -1533,7 +1670,6 @@ void main() {
 
       expect(find.text('가격을 불러오지 못했어요'), findsOneWidget);
       expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
-      expect(_label(kPaywallManageNotice), findsOneWidget);
       expect(_cta(tester).onPressed, isNull);
     });
 
@@ -1580,7 +1716,12 @@ void main() {
               child: child!,
             ),
             home: PaywallScreen(
-              purchases: _FakePurchases(),
+              // 결제일 줄까지 그려 아래 고정 바가 가장 높을 때를 본다.
+              purchases: _FakePurchases()
+                ..renewal = SubscriptionRenewal(
+                  willAutoRenew: true,
+                  periodEnd: DateTime(2099, 12, 31),
+                ),
               isGuest: () => false,
               isSubscribed: () => true,
             ),
@@ -1590,6 +1731,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
         expect(find.text(kPaywallCurrentPlanTag), findsOneWidget);
+        expect(_label('12월 31일에 갱신 예정'), findsOneWidget);
       });
     }
 
@@ -1610,7 +1752,6 @@ void main() {
       expect(find.byType(PaywallScreen), findsOneWidget);
       expect(find.text(kPaywallSubscribedLabel), findsOneWidget);
       expect(find.text(kPaywallRestoreLabel), findsNothing);
-      expect(_label(kPaywallManageNotice), findsOneWidget);
       expect(_cta(tester).onPressed, isNull);
     });
 

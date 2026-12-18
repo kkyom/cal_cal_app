@@ -108,17 +108,17 @@ class _FakeStore implements PurchaseStore {
     if (response != null) emit(response);
   }
 
-  /// 다음 결제일에 이어질 상품 ID. 읽다 실패하는 경우는 [renewalError].
-  String? renewalId;
+  /// 구독 갱신 정보. 읽다 실패하는 경우는 [renewalError].
+  Map<String, Object?>? renewal;
   Object? renewalError;
   final renewalQueries = <Set<String>>[];
 
   @override
-  Future<String?> renewalProductId(Set<String> productIds) async {
+  Future<Map<String, Object?>?> renewalInfo(Set<String> productIds) async {
     renewalQueries.add(productIds);
     final error = renewalError;
     if (error != null) throw error;
-    return renewalId;
+    return renewal;
   }
 }
 
@@ -802,34 +802,71 @@ void main() {
     });
   });
 
-  group('다음 결제일에 이어질 상품', () {
-    test('스토어가 알려 준 상품을 돌려준다', () async {
-      store.renewalId = kProSixMonthsProductId;
-      expect(await service.loadRenewalPlan(), SubscriptionPlan.sixMonths);
+  group('갱신 정보', () {
+    final end = DateTime(2027, 1, 31, 3, 1, 55);
+
+    test('자동 갱신 여부와 다음 결제일, 예약한 상품을 읽는다', () async {
+      store.renewal = {
+        'willAutoRenew': true,
+        'expiresAtMillis': end.millisecondsSinceEpoch,
+        'nextProductId': kProSixMonthsProductId,
+      };
+      final renewal = await service.loadRenewal();
+      expect(renewal!.willAutoRenew, isTrue);
+      expect(renewal.periodEnd, end);
+      expect(renewal.nextPlan, SubscriptionPlan.sixMonths);
       expect(store.renewalQueries.single, {
         kProSixMonthsProductId,
         kProMonthlyProductId,
       });
     });
 
-    test('구독이 없거나 자동 갱신을 껐으면 null', () async {
-      expect(await service.loadRenewalPlan(), isNull);
+    test('예약이 없으면 다음 상품은 null', () async {
+      store.renewal = {
+        'willAutoRenew': true,
+        'expiresAtMillis': end.millisecondsSinceEpoch,
+      };
+      final renewal = await service.loadRenewal();
+      expect(renewal!.willAutoRenew, isTrue);
+      expect(renewal.nextPlan, isNull);
     });
 
-    test('이 앱 상품이 아니면 null', () async {
-      store.renewalId = 'com.example.other';
-      expect(await service.loadRenewalPlan(), isNull);
+    test('자동 갱신을 껐으면 예약한 상품이 있어도 보지 않는다', () async {
+      store.renewal = {
+        'willAutoRenew': false,
+        'expiresAtMillis': end.millisecondsSinceEpoch,
+        'nextProductId': kProSixMonthsProductId,
+      };
+      final renewal = await service.loadRenewal();
+      expect(renewal!.willAutoRenew, isFalse);
+      expect(renewal.periodEnd, end);
+      expect(renewal.nextPlan, isNull);
+    });
+
+    test('이 앱 상품이 아니거나 모르는 값이면 없는 것으로 본다', () async {
+      store.renewal = {
+        'willAutoRenew': true,
+        'expiresAtMillis': '2027-01-31',
+        'nextProductId': 'com.example.other',
+      };
+      final renewal = await service.loadRenewal();
+      expect(renewal!.periodEnd, isNull);
+      expect(renewal.nextPlan, isNull);
+    });
+
+    test('구독이 없으면 null', () async {
+      expect(await service.loadRenewal(), isNull);
     });
 
     test('읽다 실패해도 null (오래된 기기 코드, 채널 없음)', () async {
       store.renewalError = MissingPluginException();
-      expect(await service.loadRenewalPlan(), isNull);
+      expect(await service.loadRenewal(), isNull);
     });
 
     test('iOS가 아니면 스토어에 묻지 않는다', () async {
       replaceService(create(isSupported: false));
-      store.renewalId = kProSixMonthsProductId;
-      expect(await service.loadRenewalPlan(), isNull);
+      store.renewal = {'willAutoRenew': true};
+      expect(await service.loadRenewal(), isNull);
       expect(store.renewalQueries, isEmpty);
     });
   });
