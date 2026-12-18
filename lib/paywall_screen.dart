@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'app_remote_config.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'flame_report_copy.dart';
@@ -13,6 +14,7 @@ import 'guest_upgrade.dart';
 import 'legal_document.dart';
 import 'legal_document_screen.dart';
 import 'nutrition_scan_quota.dart';
+import 'paywall_features.dart';
 import 'pro_access.dart';
 import 'subscription_service.dart';
 import 'theme/theme.dart';
@@ -342,8 +344,11 @@ enum _Load { loading, ready, failed }
 /// 구독 화면(페이월, Figma 32절 2차 안 428:219, 2026-12-16 사용자 확정).
 ///
 /// 밤색 머리 블록(꼬리표 · 두 줄 제목 · 말풍선 · 카메라 든 불꽃이) → 그 위로 겹쳐
-/// 올라온 혜택 카드 → 상품 둘(6개월 기본 선택, 월) → 자동 갱신 고지 · 약관 링크,
-/// 아래 고정 바에 고른 상품 요약과 주황 "구독하기". 닫기·구매 복원은 위 고정 바다.
+/// 올라온 혜택 카드 → 상품 둘(6개월 기본 선택, 월)까지가 첫 화면이다. 아래로
+/// 내리면 기능 설명 구역(불꽃이 리포트 → 공유 이미지 꾸미기, Figma 32절 바
+/// 471:317, `paywall_features.dart`)이 이어지고 맨 끝에 자동 갱신 고지 · 약관
+/// 링크가 온다. 아래 고정 바에 고른 상품 요약과 주황 "구독하기", 위 고정 바에
+/// 닫기·구매 복원이 있다.
 ///
 /// 결제는 [SubscriptionPurchases]만 거친다(앱은 [SubscriptionService.instance]).
 /// 게스트는 결제하지 않고 "로그인하고 구독하기"로 로그인부터 한다(구독은 로그인한
@@ -365,6 +370,7 @@ class PaywallScreen extends StatefulWidget {
     this.isGuest,
     this.login,
     this.isSubscribed,
+    this.winterDecor,
   });
 
   /// 결제 서비스. null 이면 [SubscriptionService.instance].
@@ -378,6 +384,9 @@ class PaywallScreen extends StatefulWidget {
 
   /// 이미 구독 중인지. null 이면 [isProUser]. 테스트용.
   final bool Function()? isSubscribed;
+
+  /// 공유 이미지 겨울 꾸밈을 켰는지. null 이면 [readShareWinterDecor]. 테스트용.
+  final Future<bool> Function()? winterDecor;
 
   /// 구독을 연결하거나 상품 바꾸기를 예약하고 닫히면 [PaywallOutcome], 그냥
   /// 닫히면 null 을 돌려주는 길.
@@ -415,6 +424,32 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   /// 이 화면이 부른 구매·복원을 기다리는 중. 결과는 그 호출이 받아 처리한다.
   bool _ownRequest = false;
+
+  /// 공유 꾸미기 예시에 겨울 꾸밈을 그릴지. 실제 공유 이미지가 그리는 때만
+  /// (Remote Config) 예시에도 그려, 받을 수 없는 꾸밈을 보여 주지 않는다.
+  bool _winterDecor = false;
+
+  /// 기능 설명 구역의 두 블록. 상품을 고르거나 결제 흐름이 바뀔 때마다 본문이
+  /// 다시 빌드되므로, 같은 위젯을 그대로 넘겨 예시 그림(달력이 든 공유 이미지 셋
+  /// 등)을 다시 만들지 않게 한다. 공유 블록은 겨울 꾸밈이 바뀔 때만 새로 만든다.
+  static final Widget _reportFeature = PaywallReportFeature(
+    tag: paywallBenefitCopy(PaywallBenefit.flameReport).title,
+  );
+  late Widget _shareFeature = _buildShareFeature();
+
+  Widget _buildShareFeature() => PaywallShareFeature(
+    tag: paywallBenefitCopy(PaywallBenefit.shareDecor).title,
+    winter: _winterDecor,
+  );
+
+  Future<void> _loadWinterDecor() async {
+    final on = await (widget.winterDecor ?? readShareWinterDecor)();
+    if (!mounted || on == _winterDecor) return;
+    setState(() {
+      _winterDecor = on;
+      _shareFeature = _buildShareFeature();
+    });
+  }
 
   /// 마지막으로 본 결제 흐름이 처리 중이었는지. 화면을 열 때 바로 잰다(`late`
   /// 초기값으로 두면 흐름이 바뀐 뒤에 처음 읽혀 '처리 중이었다'를 놓친다).
@@ -466,6 +501,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _lastBusy = _purchases.flow.value.isBusy;
     _purchases.flow.addListener(_onFlowChanged);
     unawaited(_loadProducts());
+    unawaited(_loadWinterDecor());
     if (_subscribed) unawaited(_loadRenewalPlan());
   }
 
@@ -696,20 +732,33 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     AppSpacing.screenHorizontal,
                     _tightened(AppSpacing.md, AppSpacing.sm, _tighten),
                     AppSpacing.screenHorizontal,
-                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Column(
+                    key: _plansKey,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _plans(busy),
+                  ),
+                ),
+                // 여기부터는 내려야 보인다. 첫 화면의 상품 카드 자리([_fitPlans])는
+                // 아래에 무엇이 붙든 달라지지 않는다.
+                const SizedBox(height: _featureGap),
+                _reportFeature,
+                const SizedBox(height: _featureGap),
+                _shareFeature,
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.xl,
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.xl,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Column(
-                        key: _plansKey,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _plans(busy),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const _RenewalNotice(),
-                      const SizedBox(height: AppSpacing.xs),
-                      const _LegalLinks(),
+                      _RenewalNotice(),
+                      SizedBox(height: AppSpacing.xs),
+                      _LegalLinks(),
                     ],
                   ),
                 ),
@@ -907,6 +956,9 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// 상품 카드와 기능 설명 구역 사이, 리포트 블록과 공유 꾸미기 띠 사이.
+const double _featureGap = AppSpacing.xxl + AppSpacing.xs;
+
 /// 제목과 말풍선 사이. 시안 간격과, 상품 카드를 한 화면에 담으려 가장 좁힌 간격.
 const double _heroGapLoose = AppSpacing.xxl + AppSpacing.xs;
 const double _heroGapTight = AppSpacing.xl + AppSpacing.xxs;
@@ -967,7 +1019,7 @@ class _Hero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _Tag(
+                const PaywallTag(
                   _chipCopy,
                   face: AppColors.paywallAccent,
                   ink: AppColors.onPaywallAccent,
@@ -1024,36 +1076,6 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 꼬리표(알약). 머리 블록 '먹든말든 구독', 상품 카드 '31% 아껴요'·'출시 기념가'.
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, {required this.face, required this.ink});
-
-  final String text;
-  final Color face;
-  final Color ink;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xxs / 2,
-      ),
-      decoration: BoxDecoration(
-        color: face,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        text,
-        style: AppTextStyles.caption.copyWith(
-          color: ink,
-          fontWeight: AppFontWeight.heavy,
-        ),
       ),
     );
   }
@@ -1237,12 +1259,12 @@ class _PlanCard extends StatelessWidget {
             Text(name, style: nameStyle),
             if (tag != null)
               six
-                  ? _Tag(
+                  ? PaywallTag(
                       tag,
                       face: AppColors.paywallAccent,
                       ink: AppColors.onPaywallAccent,
                     )
-                  : _Tag(
+                  : PaywallTag(
                       tag,
                       face: AppColors.brandPrimaryTint,
                       ink: AppColors.brandPrimary,

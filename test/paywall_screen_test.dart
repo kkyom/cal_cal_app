@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:cal_cal_app/firestore_service.dart';
+import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/guest_upgrade.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/main.dart';
+import 'package:cal_cal_app/paywall_features.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
+import 'package:cal_cal_app/record_share_image.dart';
+import 'package:cal_cal_app/record_share_style.dart';
 import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -168,6 +172,7 @@ Future<_Host> _open(
                     isGuest: isGuest ?? () => guest,
                     login: login,
                     isSubscribed: isSubscribed,
+                    winterDecor: () async => false,
                   ),
                 );
                 host.closed = true;
@@ -1649,6 +1654,596 @@ void main() {
         );
       }
     });
+  });
+
+  group('기능 설명 구역', () {
+    /// 폭 [width]·글자 [scale]배 화면에 구독 화면만 띄운다.
+    Future<void> pumpAt(
+      WidgetTester tester, {
+      double width = 360,
+      double height = 780,
+      double scale = 1,
+      bool winterDecor = false,
+    }) async {
+      tester.view.physicalSize = Size(width * 3, height * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: PaywallScreen(
+            purchases: _FakePurchases(),
+            isGuest: () => false,
+            winterDecor: () async => winterDecor,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder samples() => find.descendant(
+      of: find.byType(PaywallShareSamples),
+      matching: find.byType(RecordShareImage),
+    );
+
+    testWidgets('상품 카드 아래로 리포트 → 공유 꾸미기 → 고지 → 약관 링크 순서다', (tester) async {
+      await pumpAt(tester);
+
+      final plan = tester.getRect(
+        find.bySemanticsLabel(RegExp('^1개월, 2,400원')),
+      );
+      final report = tester.getRect(find.byType(PaywallReportFeature));
+      final share = tester.getRect(find.byType(PaywallShareFeature));
+      final notice = tester.getRect(_label(paywallRenewalNoticeItems.first));
+      final lastNotice = tester.getRect(
+        _label(paywallRenewalNoticeItems.last),
+      );
+      final terms = tester.getRect(
+        find.ancestor(
+          of: find.text('이용약관'),
+          matching: find.byType(TextButton),
+        ),
+      );
+
+      // 상품 카드 아래 40, 리포트 블록과 밤색 띠 사이 40.
+      expect(report.top, closeTo(plan.bottom + 40, 0.5));
+      expect(share.top, closeTo(report.bottom + 40, 0.5));
+      expect(notice.top, closeTo(share.bottom + AppSpacing.xl, 0.5));
+      expect(terms.top, closeTo(lastNotice.bottom + AppSpacing.xs, 0.5));
+      // 고지·링크 뒤에는 끝 여백뿐이다.
+      final content = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SingleChildScrollView),
+              matching: find.byType(Column),
+            )
+            .first,
+      );
+      expect(content.bottom, closeTo(terms.bottom + AppSpacing.xl, 0.5));
+    });
+
+    testWidgets('리포트 블록은 화면 좌우 여백 안에, 공유 꾸미기 띠는 화면 폭을 다 채운다', (tester) async {
+      await pumpAt(tester);
+
+      final share = tester.getRect(find.byType(PaywallShareFeature));
+      expect(share.left, 0);
+      expect(share.right, 360);
+      final strip = tester.widget<ColoredBox>(
+        find
+            .descendant(
+              of: find.byType(PaywallShareFeature),
+              matching: find.byType(ColoredBox),
+            )
+            .first,
+      );
+      expect(strip.color, AppColors.flameNight);
+
+      final example = tester.getRect(
+        find.bySemanticsLabel(kPaywallReportExampleLabel),
+      );
+      expect(example.left, AppSpacing.screenHorizontal);
+      expect(example.right, 360 - AppSpacing.screenHorizontal);
+    });
+
+    testWidgets('첫 화면에서는 상품 카드가 버튼 위에 다 보이고 기능 설명은 내려야 보인다', (tester) async {
+      Rect planRect() =>
+          tester.getRect(find.bySemanticsLabel(RegExp('^1개월, 2,400원')));
+      Rect barRect() => tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(FilledButton),
+              matching: find.byType(SafeArea),
+            )
+            .first,
+      );
+      // 테스트 글꼴은 실제보다 넓어, 넉넉한 화면에서 카드 끝과 바 높이를 잰 뒤
+      // 카드가 20 걸리는 높이로 다시 띄운다.
+      const tall = 2000.0;
+      await pumpAt(tester, height: tall);
+      final natural = planRect().bottom;
+      final barHeight = tall - barRect().top;
+      await pumpAt(
+        tester,
+        height: natural + AppSpacing.sm + barHeight - 20,
+      );
+
+      final plan = planRect();
+      final bar = barRect();
+      // 아래에 구역이 붙어도 걸린 만큼 좁혀 카드 끝과 바 사이에 sm 을 남긴다.
+      expect(plan.bottom, closeTo(bar.top - AppSpacing.sm, 0.5));
+      // 예시 그림과 고지는 아래 고정 바보다 아래(화면 밖)에서 시작한다.
+      expect(
+        tester.getRect(find.bySemanticsLabel(kPaywallReportExampleLabel)).top,
+        greaterThan(bar.top),
+      );
+      expect(
+        tester.getRect(_label(paywallRenewalNoticeItems.first)).top,
+        greaterThan(bar.top),
+      );
+    });
+
+    testWidgets('내려도 위 고정 바와 아래 고정 바는 그 자리에 있다', (tester) async {
+      await _open(tester, _FakePurchases());
+      final close = tester.getRect(find.byTooltip('닫기'));
+      final cta = tester.getRect(find.byType(FilledButton));
+
+      await tester.ensureVisible(find.text('이용약관'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.byTooltip('닫기')), close);
+      expect(tester.getRect(find.byType(FilledButton)), cta);
+      expect(find.text(kPaywallRestoreLabel), findsOneWidget);
+      expect(find.text('구독하기'), findsOneWidget);
+    });
+
+    testWidgets('머리는 꼬리표·제목·부제이고, 꼬리표는 혜택 이름과 같은 말이다', (tester) async {
+      await pumpAt(tester);
+
+      for (final benefit in [
+        PaywallBenefit.flameReport,
+        PaywallBenefit.shareDecor,
+      ]) {
+        final name = paywallBenefitCopy(benefit).title;
+        final tag = find.widgetWithText(PaywallTag, name);
+        expect(tag, findsOneWidget);
+        expect(tester.widget<PaywallTag>(tag).face, AppColors.paywallAccent);
+      }
+      expect(
+        find.bySemanticsLabel('한 달 식단, 불꽃이가 읽어줘요'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('내 기록을 내 취향대로 꾸며요'), findsOneWidget);
+      // 두 제목은 읽기 도구에 제목으로 알린다.
+      for (final title in ['한 달 식단, 불꽃이가 읽어줘요', '내 기록을 내 취향대로 꾸며요']) {
+        final node = tester.getSemantics(find.bySemanticsLabel(title));
+        expect(node.flagsCollection.isHeader, isTrue, reason: title);
+      }
+      expect(_label(kPaywallReportSubtitle), findsOneWidget);
+      expect(_label(kPaywallShareSubtitle), findsOneWidget);
+    });
+
+    testWidgets('상품을 골라도 두 블록을 다시 만들지 않는다', (tester) async {
+      await pumpAt(tester);
+      final report = tester.widget(find.byType(PaywallReportFeature));
+      final share = tester.widget(find.byType(PaywallShareFeature));
+
+      await _tapPlan(tester, '1개월');
+      await _tapPlan(tester, '6개월');
+
+      // 같은 위젯을 넘겨야 예시 그림(공유 이미지 셋 등)을 다시 빌드하지 않는다.
+      expect(tester.widget(find.byType(PaywallReportFeature)), same(report));
+      expect(tester.widget(find.byType(PaywallShareFeature)), same(share));
+    });
+
+    testWidgets('겨울 꾸밈이 켜지면 공유 블록을 새로 만들어 넘긴다', (tester) async {
+      await pumpAt(tester, winterDecor: true);
+
+      final share = tester.widget<PaywallShareFeature>(
+        find.byType(PaywallShareFeature),
+      );
+      expect(share.winter, isTrue);
+    });
+
+    testWidgets('예시 그림은 따로 칠하는 층이다', (tester) async {
+      await pumpAt(tester);
+
+      for (final label in [
+        kPaywallReportExampleLabel,
+        kPaywallShareSamplesLabel,
+        kPaywallPickerExampleLabel,
+      ]) {
+        expect(
+          find.descendant(
+            of: find.bySemanticsLabel(label),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsWidgets,
+          reason: label,
+        );
+      }
+    });
+
+    testWidgets("공유 꾸미기 제목은 '내 취향'만 주황이고 나머지는 흰색이다", (tester) async {
+      await pumpAt(tester);
+
+      final title = tester.widget<RichText>(
+        find.descendant(
+          of: find.bySemanticsLabel('내 기록을 내 취향대로 꾸며요'),
+          matching: find.byType(RichText),
+        ),
+      );
+      final root = (title.text as TextSpan).children!.single as TextSpan;
+      expect(root.style?.color, AppColors.textOnDark);
+      expect(root.style?.fontSize, AppFontSize.paywallFeatureTitle);
+      expect(root.style?.fontWeight, AppFontWeight.heavy);
+      final accented = [
+        for (final span in root.children!.cast<TextSpan>())
+          if (span.style?.color == AppColors.paywallAccent)
+            keepAllPlain(span.text!),
+      ];
+      expect(accented, [kPaywallShareTitleAccent]);
+      for (final span in root.children!.cast<TextSpan>()) {
+        if (span.style?.color != AppColors.paywallAccent) {
+          expect(span.style?.color, isNull, reason: '바탕 글자색(흰색)을 그대로 쓴다');
+        }
+      }
+    });
+
+    test("새 문구에 'AI'와 가운데점이 없다", () {
+      for (final copy in [
+        kPaywallReportTitle,
+        kPaywallReportSubtitle,
+        kPaywallShareTitleLead,
+        kPaywallShareTitleAccent,
+        kPaywallShareTitleTail,
+        kPaywallShareSubtitle,
+        kPaywallPickerFlameLabel,
+        kPaywallPickerPaletteLabel,
+        kPaywallReportExampleLabel,
+        kPaywallShareSamplesLabel,
+        kPaywallPickerExampleLabel,
+      ]) {
+        expect(copy, isNot(contains('AI')));
+        expect(copy, isNot(contains('·')));
+      }
+    });
+
+    testWidgets('리포트 예시는 한마디·하루 평균·탄단지 비율·시상대 1~3등을 보인다', (tester) async {
+      await pumpAt(tester);
+
+      final example = find.bySemanticsLabel(kPaywallReportExampleLabel);
+      Finder inExample(String text) =>
+          find.descendant(of: example, matching: find.text(text));
+      for (final text in [
+        '불꽃이 한마디',
+        '하루 평균',
+        '1,920',
+        '탄단지 비율',
+        '탄 49%',
+        '단 19%',
+        '지 32%',
+        '자주 먹는 음식',
+        '1',
+        '2',
+        '3',
+        '6번',
+      ]) {
+        expect(inExample(text), findsOneWidget, reason: text);
+      }
+      expect(inExample('5번'), findsNWidgets(2));
+      // 시상대 불꽃이 셋 + 한마디 불꽃이. 새 그림 없이 있는 불꽃이만 쓴다.
+      final flames = tester.widgetList<FlameMascot>(
+        find.descendant(of: example, matching: find.byType(FlameMascot)),
+      );
+      expect(flames, hasLength(4));
+      expect(flames.map((f) => f.state).toSet(), {FlameState.growing});
+      // 높은 단일수록 불꽃이가 크다.
+      expect(
+        flames.map((f) => f.height).toSet(),
+        containsAll([
+          AppSizes.paywallPodiumMascotFirst,
+          AppSizes.paywallPodiumMascotSecond,
+          AppSizes.paywallPodiumMascotThird,
+        ]),
+      );
+    });
+
+    testWidgets('시상대는 왼쪽부터 2등·1등·3등이고 1등 단이 가장 높다', (tester) async {
+      await pumpAt(tester);
+
+      final example = find.bySemanticsLabel(kPaywallReportExampleLabel);
+      Rect rank(String n) => tester.getRect(
+        find.descendant(of: example, matching: find.text(n)),
+      );
+      expect(rank('2').center.dx, lessThan(rank('1').center.dx));
+      expect(rank('1').center.dx, lessThan(rank('3').center.dx));
+      expect(rank('1').top, lessThan(rank('2').top));
+      expect(rank('2').top, lessThan(rank('3').top));
+    });
+
+    testWidgets('공유 이미지 셋은 실제 공유 이미지이고 분홍이 맨 위에 겹친다', (tester) async {
+      await pumpAt(tester);
+
+      final images = tester.widgetList<RecordShareImage>(samples()).toList();
+      expect(images.map((i) => i.style.palette), [
+        RecordSharePalette.mint,
+        RecordSharePalette.winterBurgundy,
+        RecordSharePalette.pink,
+      ]);
+      expect(images.map((i) => i.shape).toSet(), {RecordShareShape.story});
+      // 같은 가짜 한 달을 담는다: 기록한 날 24일(달성 14, 근접 6, 기록만 4).
+      final summary = images.first.summary;
+      expect(images.map((i) => i.summary).toSet(), {summary});
+      expect(summary.recordedDays, 24);
+      expect(summary.achievedDays, 14);
+      expect(summary.nearDays, 6);
+      expect(summary.recordedOnlyDays, 4);
+      expect(recordShareBubbleCopy(summary), '8월도 잘 탔다!');
+
+      // 가운데 분홍은 바로 서고 양옆은 서로 반대로 기운다. getRect 는 왼쪽 위와
+      // 오른쪽 아래 모서리를 옮겨 재므로, 시계 반대로 기운 민트는 바로 선 것보다
+      // 넓고 낮게, 시계 방향으로 기운 버건디는 좁고 높게 나온다.
+      final mint = tester.getRect(samples().at(0));
+      final burgundy = tester.getRect(samples().at(1));
+      final pink = tester.getRect(samples().at(2));
+      const upright = 360 / 640;
+      expect(pink.width / pink.height, closeTo(upright, 0.001));
+      expect(mint.width / mint.height, greaterThan(upright + 0.05));
+      expect(burgundy.width / burgundy.height, lessThan(upright - 0.05));
+      expect(mint.center.dx, lessThan(pink.left));
+      expect(burgundy.center.dx, greaterThan(pink.right));
+      // 가운데가 양옆보다 크다(0.44배와 0.36배).
+      expect(
+        pink.width,
+        closeTo(360 * AppSizes.paywallShareSampleScale, 0.5),
+      );
+      expect(pink.height, greaterThan(mint.height));
+    });
+
+    testWidgets('겨울 꾸밈은 켜져 있을 때만 예시에 그린다', (tester) async {
+      await pumpAt(tester);
+      expect(
+        tester.widgetList<RecordShareImage>(samples()).map((i) => i.winter),
+        everyElement(isFalse),
+      );
+
+      await pumpAt(tester, winterDecor: true);
+      expect(
+        tester.widgetList<RecordShareImage>(samples()).map((i) => i.winter),
+        everyElement(isTrue),
+      );
+    });
+
+    testWidgets('고르기 칸 예시는 불꽃이 여섯(넷 모음)과 배경색 여섯이다', (tester) async {
+      await pumpAt(tester);
+
+      final example = find.bySemanticsLabel(kPaywallPickerExampleLabel);
+      expect(
+        find.descendant(
+          of: example,
+          matching: find.text(kPaywallPickerFlameLabel),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: example,
+          matching: find.text(kPaywallPickerPaletteLabel),
+        ),
+        findsOneWidget,
+      );
+      final flames = tester
+          .widgetList<FlameMascot>(
+            find.descendant(of: example, matching: find.byType(FlameMascot)),
+          )
+          .toList();
+      expect(flames.map((f) => f.state), [
+        FlameState.beforeRecord,
+        FlameState.started,
+        FlameState.growing,
+        FlameState.reached,
+        FlameState.over,
+        FlameState.missedYesterday,
+      ]);
+      expect(flames.every((f) => f.fixedBodySize), isTrue);
+      // 못 모은 둘은 밝은 원에 옅게 그린다.
+      expect(flames.map((f) => f.onLightSurface), [
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+      ]);
+      expect(
+        find.descendant(of: example, matching: find.byType(Opacity)),
+        findsNWidgets(2),
+      );
+      // 고른 테는 불꽃이 하나, 배경색 하나.
+      final rings = tester
+          .widgetList<Container>(
+            find.descendant(of: example, matching: find.byType(Container)),
+          )
+          .where((c) => c.foregroundDecoration != null);
+      expect(rings, hasLength(2));
+      // 바탕색 원은 팔레트 순서대로 여섯이다.
+      final swatches = [
+        for (final c in tester.widgetList<Container>(
+          find.descendant(of: example, matching: find.byType(Container)),
+        ))
+          if (c.constraints?.maxWidth == AppSizes.sharePickerSwatch)
+            (c.decoration! as BoxDecoration).color,
+      ];
+      expect(swatches, [
+        for (final p in RecordSharePalette.values) p.background,
+      ]);
+    });
+
+    testWidgets('예시 그림은 누를 수 없고 읽기 도구에는 그림 하나로 읽힌다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpAt(tester);
+
+      for (final label in [
+        kPaywallReportExampleLabel,
+        kPaywallShareSamplesLabel,
+        kPaywallPickerExampleLabel,
+      ]) {
+        final node = tester.getSemantics(find.bySemanticsLabel(label));
+        expect(node.label, label);
+        expect(node.flagsCollection.isImage, isTrue, reason: label);
+        expect(node.childrenCount, 0, reason: '안의 글자는 따로 읽히지 않는다');
+      }
+      for (final type in [
+        PaywallReportFeature,
+        PaywallShareFeature,
+      ]) {
+        expect(
+          find.descendant(of: find.byType(type), matching: find.byType(InkWell)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(type),
+            matching: find.byType(GestureDetector),
+          ),
+          findsNothing,
+        );
+      }
+      handle.dispose();
+    });
+
+    testWidgets('그라데이션·그림자 없이 평면이다', (tester) async {
+      await pumpAt(tester, winterDecor: true);
+
+      for (final type in [PaywallReportFeature, PaywallShareFeature]) {
+        final boxes = [
+          ...tester
+              .widgetList<Container>(
+                find.descendant(
+                  of: find.byType(type),
+                  matching: find.byType(Container),
+                ),
+              )
+              .map((c) => c.decoration),
+          ...tester
+              .widgetList<DecoratedBox>(
+                find.descendant(
+                  of: find.byType(type),
+                  matching: find.byType(DecoratedBox),
+                ),
+              )
+              .map((d) => d.decoration),
+        ].whereType<BoxDecoration>();
+        expect(boxes, isNotEmpty);
+        for (final box in boxes) {
+          expect(box.gradient, isNull);
+          expect(box.boxShadow, isNull);
+        }
+        expect(
+          find.descendant(
+            of: find.byType(type),
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsNothing,
+        );
+      }
+    });
+
+    testWidgets('예시 그림 안 글자는 기기 글자 크기를 따르지 않고, 머리 글자는 따른다', (tester) async {
+      Size sizeOf(String text) => tester.getSize(
+        find.descendant(
+          of: find.bySemanticsLabel(kPaywallReportExampleLabel),
+          matching: find.text(text),
+        ),
+      );
+      await pumpAt(tester, width: 400);
+      final card = sizeOf('불꽃이 한마디');
+      final subtitle = tester.getSize(_label(kPaywallReportSubtitle));
+
+      await pumpAt(tester, width: 400, scale: 2);
+      expect(sizeOf('불꽃이 한마디'), card);
+      expect(
+        tester.getSize(_label(kPaywallReportSubtitle)).height,
+        greaterThan(subtitle.height),
+      );
+    });
+
+    testWidgets('기준 폭보다 좁은 화면에서는 예시 그림을 통째로 줄인다', (tester) async {
+      Finder example() => find.bySemanticsLabel(kPaywallReportExampleLabel);
+      Finder coach() =>
+          find.descendant(of: example(), matching: find.text('불꽃이 한마디'));
+
+      await pumpAt(tester);
+      final full = tester.getRect(example());
+      final fullTitle = tester.getRect(coach());
+      expect(full.width, AppSizes.paywallExampleWidth);
+
+      await pumpAt(tester, width: 320);
+      final narrow = tester.getRect(example());
+      expect(narrow.left, AppSpacing.screenHorizontal);
+      expect(narrow.right, 320 - AppSpacing.screenHorizontal);
+      // 같은 그림을 280/320 로 줄였다: 높이도 글자도 같은 비율로 준다.
+      const ratio = 280 / 320;
+      expect(narrow.height, closeTo(full.height * ratio, 0.5));
+      expect(tester.getRect(coach()).height, closeTo(fullTitle.height * ratio, 0.5));
+      // 겹친 공유 이미지 상자도 화면 여백 안으로 준다.
+      final box = tester.getRect(find.byType(PaywallShareSamples));
+      expect(box.left, AppSpacing.screenHorizontal);
+      expect(box.right, 320 - AppSpacing.screenHorizontal);
+      expect(tester.getRect(samples().at(2)).left, greaterThan(box.left));
+    });
+
+    for (final width in [320.0, 360.0, 430.0, 834.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        for (final winter in [false, true]) {
+          final decor = winter ? '겨울 꾸밈 켬' : '겨울 꾸밈 끔';
+          testWidgets('$width폭·글자 $scale배·$decor 화면을 끝까지 내려도 넘치지 않는다', (
+            tester,
+          ) async {
+            await pumpAt(
+              tester,
+              width: width,
+              scale: scale,
+              winterDecor: winter,
+            );
+            expect(tester.takeException(), isNull);
+
+            await tester.ensureVisible(find.text('개인정보 처리방침'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            // 예시 그림은 화면 폭 안에 있다.
+            for (final label in [
+              kPaywallReportExampleLabel,
+              kPaywallPickerExampleLabel,
+            ]) {
+              final rect = tester.getRect(find.bySemanticsLabel(label));
+              expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+              expect(rect.right, lessThanOrEqualTo(width), reason: label);
+            }
+            // 머리 글자는 화면 좌우 여백을 넘지 않는다.
+            for (final subtitle in [
+              kPaywallReportSubtitle,
+              kPaywallShareSubtitle,
+            ]) {
+              final rect = tester.getRect(_label(subtitle));
+              expect(rect.left, AppSpacing.screenHorizontal, reason: subtitle);
+              expect(
+                rect.right,
+                lessThanOrEqualTo(width - AppSpacing.screenHorizontal),
+                reason: subtitle,
+              );
+            }
+          });
+        }
+      }
+    }
   });
 
   group('진입 도우미', () {

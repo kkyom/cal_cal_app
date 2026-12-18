@@ -183,7 +183,7 @@ class PaywallSparklesPainter extends CustomPainter {
     canvas.drawCircle(const Offset(178.5, 112.5), 2.5, dim);
     canvas.drawCircle(const Offset(181, 201), 3, accent);
     canvas.drawCircle(const Offset(32, 138), 2, dim);
-    _star(
+    paintStar(
       canvas,
       const Offset(143, 83),
       7,
@@ -192,8 +192,9 @@ class PaywallSparklesPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// 네 갈래 반짝임 별. [r]은 가운데에서 갈래 끝까지.
-  static void _star(Canvas canvas, Offset c, double r, Paint paint) {
+  /// 네 갈래 반짝임 별. [r]은 가운데에서 갈래 끝까지. 기능 설명 구역의 예시
+  /// 그림도 같은 별을 쓴다.
+  static void paintStar(Canvas canvas, Offset c, double r, Paint paint) {
     final waist = r * 0.28;
     final path = Path();
     for (var i = 0; i < 4; i++) {
@@ -215,6 +216,37 @@ class PaywallSparklesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(PaywallSparklesPainter oldDelegate) => false;
+}
+
+/// 페이월 꼬리표(알약). 머리 블록 '먹든말든 구독', 상품 카드 '31% 아껴요'·'출시
+/// 기념가', 기능 설명 구역 머리의 기능 이름.
+class PaywallTag extends StatelessWidget {
+  const PaywallTag(this.text, {super.key, required this.face, required this.ink});
+
+  final String text;
+  final Color face;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs / 2,
+      ),
+      decoration: BoxDecoration(
+        color: face,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.caption.copyWith(
+          color: ink,
+          fontWeight: AppFontWeight.heavy,
+        ),
+      ),
+    );
+  }
 }
 
 /// 페이월 머리 블록의 어두운 말풍선: [AppColors.navyRaised] 알약 + 끝쪽(오른쪽)
