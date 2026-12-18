@@ -104,7 +104,7 @@ void main() {
     testWidgets('입력 칸과 다음만 있고 다시 촬영 버튼은 없다', (tester) async {
       await _open(tester, recognize: (_) async => _fullReading);
 
-      expect(find.text('3 / 5회'), findsOneWidget);
+      expect(find.text('3 / 3회'), findsOneWidget);
       expect(find.text('그릭요거트 플레인'), findsOneWidget);
       expect(find.text('다음'), findsOneWidget);
       expect(_notice('인식된 값이 표와 같은지'), findsOneWidget);

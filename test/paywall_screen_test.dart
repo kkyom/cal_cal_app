@@ -272,7 +272,7 @@ void main() {
     test('혜택 설명의 무료 횟수는 무료 한도 상수를 따른다', () {
       expect(
         paywallBenefitCopy(PaywallBenefit.unlimitedScan).description,
-        '하루 5회 제한 없이 마음껏 찍어요',
+        '하루 3회 제한 없이 마음껏 찍어요',
       );
       expect(
         paywallBenefitCopy(PaywallBenefit.shareDecor).description,
