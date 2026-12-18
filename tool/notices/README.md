@@ -34,12 +34,13 @@
 ## 올리기
 
 ```sh
-gcloud auth application-default login   # 처음 한 번
-(cd functions && npm ci)                # firebase-admin 이 없을 때
+firebase login                           # 처음 한 번(이미 했으면 건너뛴다)
+(cd functions && npm ci)                # 패키지가 없을 때
 node tool/notices/upload.js             # 검사하고 바뀔 글만 보여 준다
 node tool/notices/upload.js --apply     # 실제로 올린다
 ```
 
+- 인증은 `firebase login`으로 로그인한 계정을 쓴다. 그 계정이 프로젝트에 가진 권한 그대로 쓰고, 보안 규칙은 건너뛴다. `GOOGLE_APPLICATION_CREDENTIALS`나 gcloud 기본 자격 증명이 있으면 그것이 먼저다.
 - 파일에서 뺀 글은 서버에서 지워지지 않는다. 내리려면 파일에 둔 채 `visible`을 `false`로 바꿔 올린다.
 - 보이는 글의 `publishedAt`은 서로 달라야 하고, 지금보다 뒤일 수 없다(예약 게시는 없다). 앱은 마지막으로 본 글의 시각보다 뒤인 글만 새 공지로 알리기 때문이다.
 - 이미 본 글의 `publishedAt`을 뒤로 옮기면 그 글이 다시 새 공지로 알려진다. 오타를 고칠 때는 `publishedAt`을 그대로 둔다.
