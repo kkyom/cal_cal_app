@@ -475,7 +475,8 @@ class PaywallScreen extends StatefulWidget {
   State<PaywallScreen> createState() => _PaywallScreenState();
 }
 
-class _PaywallScreenState extends State<PaywallScreen> {
+class _PaywallScreenState extends State<PaywallScreen>
+    with WidgetsBindingObserver {
   late final SubscriptionPurchases _purchases =
       widget.purchases ?? SubscriptionService.instance;
   final GlobalKey _bottomBarKey = GlobalKey();
@@ -521,6 +522,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
   PaywallLaunchPrice? _launchPrice;
 
   /// 화면을 띄워 둔 채 안내가 끝나는 순간(한국 시간 0시)을 넘기면 다시 그린다.
+  /// 기기가 잠긴 동안에는 늦게 돌 수 있어, 앱으로 돌아올 때도 다시 그린다
+  /// ([didChangeAppLifecycleState]).
   Timer? _launchPriceEnd;
 
   /// 지난 빌드가 안내를 그렸는지. [_fitPlans]가 그 빌드의 간격으로 잰다.
@@ -530,12 +533,29 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final launch = await (widget.launchPrice ?? readPaywallLaunchPrice)();
     if (!mounted || launch == null) return;
     setState(() => _launchPrice = launch);
-    final left = launch.endsAt.difference(_paywallNow());
-    if (!left.isNegative && left < const Duration(days: 1)) {
-      _launchPriceEnd = Timer(left, () {
-        if (mounted) setState(() {});
-      });
-    }
+    _scheduleLaunchPriceEnd();
+  }
+
+  /// 안내가 끝나는 순간에 다시 그리도록 건다. 이미 끝났으면 걸지 않는다. 조금
+  /// 일찍 돌아 아직 끝나지 않았으면 남은 만큼 다시 건다.
+  void _scheduleLaunchPriceEnd() {
+    _launchPriceEnd?.cancel();
+    _launchPriceEnd = null;
+    final launch = _launchPrice;
+    final now = _paywallNow();
+    if (launch == null || !launch.isActiveAt(now)) return;
+    _launchPriceEnd = Timer(launch.endsAt.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleLaunchPriceEnd();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _launchPrice == null) return;
+    setState(() {});
+    _scheduleLaunchPriceEnd();
   }
 
   /// 지금 보일 출시 가격 안내. 값이 없거나, 끝났거나, 가격을 아직 못 받았거나,
@@ -615,6 +635,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _selected = _currentPlan ?? _selected;
     _lastBusy = _purchases.flow.value.isBusy;
     _purchases.flow.addListener(_onFlowChanged);
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadProducts());
     unawaited(_loadWinterDecor());
     unawaited(_loadLaunchPrice());
@@ -624,6 +645,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void dispose() {
     _launchPriceEnd?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _purchases.flow.removeListener(_onFlowChanged);
     super.dispose();
   }

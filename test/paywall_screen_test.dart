@@ -1395,6 +1395,56 @@ void main() {
       expectNoNotice();
     });
 
+    testWidgets('띄워 둔 채 잠갔다가 2월 1일에 앱으로 돌아오면 사라진다', (tester) async {
+      var now = DateTime.utc(2027, 1, 31, 14, 30);
+      debugPaywallNow = () => now;
+      await _open(
+        tester,
+        _FakePurchases(),
+        launch: launchOf(lastDay: DateTime.utc(2027, 1, 31)),
+      );
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+
+      // 잠긴 동안 타이머가 돌지 못했다(시간을 흘리지 않고 시각만 옮긴다).
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      now = DateTime.utc(2027, 1, 31, 23);
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expectNoNotice();
+    });
+
+    testWidgets('타이머가 조금 일찍 돌아도 끝나는 순간에 다시 따져 사라진다', (tester) async {
+      var now = DateTime.utc(2027, 1, 31, 14);
+      debugPaywallNow = () => now;
+      await _open(
+        tester,
+        _FakePurchases(),
+        launch: launchOf(lastDay: DateTime.utc(2027, 1, 31)),
+      );
+
+      // 한 시간 타이머가 돌 때 시계는 아직 1초 전이다.
+      now = DateTime.utc(2027, 1, 31, 14, 59, 59);
+      await tester.pump(const Duration(hours: 1));
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+
+      now = DateTime.utc(2027, 1, 31, 15);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expectNoNotice();
+    });
+
     testWidgets('나중 가격이 지금 가격보다 높지 않으면 그 카드의 나중 가격 줄만 숨긴다', (tester) async {
       await _open(tester, _FakePurchases(), launch: launchOf(six: 9900));
 
