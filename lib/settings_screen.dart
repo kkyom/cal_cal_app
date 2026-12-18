@@ -183,7 +183,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// 목표 수정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
   Future<void> _openGoalEdit() async {
-    final result = await Navigator.of(context).push<GoalData>(
+    // 화면이 돌려주는 형은 GoalEditResult 다. push 의 형이 다르면 "저장"으로
+    // 닫히는 순간 형 오류가 나서 저장도 안 되고 화면도 닫히지 않는다.
+    final result = await Navigator.of(context).push<GoalEditResult>(
       MaterialPageRoute(
         builder: (_) => GoalEditScreen(
           initial: GoalData(
@@ -194,11 +196,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
-    if (result == null) return;
+    // 여기서는 목표일 칸을 열지 않으므로 바뀔 수 있는 것은 탄단지뿐이다.
+    if (result == null || !result.macrosEdited) return;
+    final goals = result.goals;
     FirestoreService.saveGoals(
-      carb: result.carb,
-      protein: result.protein,
-      fat: result.fat,
+      carb: goals.carb,
+      protein: goals.protein,
+      fat: goals.fat,
       source: GoalsSource.manual,
     );
   }
