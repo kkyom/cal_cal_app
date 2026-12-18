@@ -19,6 +19,7 @@ const {
   RAW_PART_SEGMENTS,
   RAW_VARIANT_SYNONYMS,
 } = require("./raw-food-overrides");
+const { QUERY_VARIANT_GROUPS } = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
 const { brandDisplayNameOf } = require("./brand-overrides");
 const {
@@ -36,6 +37,10 @@ const MIN_TOKEN_LEN = 2;
 // 한 검색에서 이름으로 조회할 검색어 수: 전체 문장 + 가장 긴 토큰.
 const MAX_NAME_QUERIES = 2;
 const MAX_RESULT_ITEMS = 20;
+// 한 말을 표기가 다른 말로 바꿔 훑을 때의 가짓수 상한. 가짓수마다 전체
+// 이름을 한 번씩 훑으므로(한 번에 수 ms) 끝없이 늘리지 않는다. 낱말 하나에
+// 묶음이 셋 넘게 걸려야 닿는 수라 보통은 닿지 않는다.
+const MAX_SPELLINGS = 12;
 // 순위를 매길 때 결과 수의 몇 배를 뽑을지. 같은 제품이 제조사마다 여러
 // 행으로 들어 있어서, 합친 뒤에도 결과 수를 채우려면 더 뽑아야 한다.
 const RANK_OVERFETCH = 3;
@@ -79,12 +84,14 @@ function isGenericFoodAt(index) {
  * 원본 이름의 단어 경계가 비교용 이름(특수문자 제거)에서 몇 번째 글자인지.
  * 덧붙인 한자는 나누기 전에 지운다. 괄호로 나누면 "(辛)"이 "辛" 한 단어가
  * 되어 "신"으로 읽히는데, 이름 전체를 정리할 때는 지워지므로 길이가 어긋난다.
+ * normalize는 비교용 이름에 더 거친 변환(표준 표기로 맞추기)이다. 길이가
+ * 달라지는 표기("케익" → "케이크")가 있어 단어마다 같은 변환을 거친다.
  */
-function wordEdgeOffsets(rawName) {
+function wordEdgeOffsets(rawName, normalize = (text) => text) {
   const edges = new Set([0]);
   let pos = 0;
   for (const part of removeRedundantHanja(rawName).split(WORD_SEPARATORS)) {
-    pos += stripForMatch(part).length;
+    pos += normalize(stripForMatch(part)).length;
     edges.add(pos);
   }
   return edges;
@@ -292,61 +299,166 @@ function insertTopScore(top, index, score, limit) {
   if (top.length > limit) top.pop();
 }
 
+/** 글에 든 말이 있는 표기 묶음(QUERY_VARIANT_GROUPS의 줄)들. */
+function variantGroupsIn(text) {
+  return QUERY_VARIANT_GROUPS.filter((group) =>
+    group.some((word) => text.includes(word))
+  );
+}
+
+/** 묶음의 말을 모두 그 줄의 첫 말(표준 표기)로 바꾼다("치즈돈까스" → "치즈돈가스"). */
+function toStandardSpelling(text, groups) {
+  let out = text;
+  for (const [standard, ...others] of groups) {
+    for (const other of others) {
+      if (out.includes(other)) out = out.replaceAll(other, standard);
+    }
+  }
+  return out;
+}
+
 /**
- * 이름으로 찾아 특수문자 무시 기준으로 엄격 필터·정렬한 상위 limit건.
- * - 노출: 정규화 전체 검색어가 이름에 포함, 또는 모든 토큰이 이름에 포함
- * - 부분 토큰만 맞는 항목은 제외
- * - 정렬: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
- *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
- *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
+ * 표준 표기로 적힌 말을 실제 이름에 쓰였을 수 있는 표기들로 늘린다
+ * ("초코케이크" → 초코케이크·쵸코케이크·초코케익·…). 데이터의 이름은 표기가
+ * 제각각이라, 이름을 훑을 때는 이 말들을 모두 찾아야 한다.
+ */
+function spellingsOf(standardText, groups) {
+  const spellings = [standardText];
+  for (const [standard, ...others] of groups) {
+    for (const spelling of [...spellings]) {
+      if (!spelling.includes(standard)) continue;
+      for (const other of others) {
+        if (spellings.length >= MAX_SPELLINGS) return spellings;
+        spellings.push(spelling.replaceAll(standard, other));
+      }
+    }
+  }
+  return spellings;
+}
+
+/**
+ * 검색어를 이름과 비교할 모양으로 만든다.
+ * - qNorm, tokens: 전체 문장과 토막(특수문자 제거)
+ * - normalize: 이름·제조사를 비교하기 전에 거칠 변환(없으면 그대로)
+ * - needles: 이 검색어에 맞을 수 있는 행을 모두 훑어 낼 말
  *
- * 조회는 "전체 문장 + 가장 긴 토큰" 둘로 충분하다: 통과하는 항목은 전체
- * 문장을 포함하거나 모든 토큰을 포함하는데, 후자는 반드시 가장 긴 토큰도
+ * needles는 "전체 문장 + 가장 긴 토막" 둘로 충분하다: 통과하는 항목은 전체
+ * 문장을 포함하거나 모든 토막을 포함하는데, 후자는 반드시 가장 긴 토막도
  * 포함한다. 건수 제한 없이 전체를 훑으므로 둘의 합집합이 통과 가능한 전부다.
  */
-function rankFoodsByName(query, limit) {
-  const qNorm = stripForMatch(query);
-  const tokens = [
-    ...new Set(
-      query
-        .trim()
-        .split(/\s+/)
-        .map(stripForMatch)
-        .filter((t) => t.length >= MIN_TOKEN_LEN)
-    ),
-  ];
-  const nameQueries = buildSearchQueryCandidates(query).slice(
-    0,
-    MAX_NAME_QUERIES
+function buildNameMatcher(query) {
+  return {
+    qNorm: stripForMatch(query),
+    tokens: [
+      ...new Set(
+        query
+          .trim()
+          .split(/\s+/)
+          .map(stripForMatch)
+          .filter((t) => t.length >= MIN_TOKEN_LEN)
+      ),
+    ],
+    normalize: (text) => text,
+    needles: buildSearchQueryCandidates(query).slice(0, MAX_NAME_QUERIES),
+  };
+}
+
+/**
+ * 표기를 가리지 않는 비교: 검색어와 이름을 둘 다 표준 표기로 맞춘 뒤 견준다.
+ * 검색어에 표기 묶음의 말이 없으면 null(평소 비교만 하면 된다).
+ *
+ * 검색어를 여러 표기로 늘려 하나씩 견주지 않는 이유: 묶음이 여럿 걸리면
+ * 가짓수가 곱으로 늘어 상한에서 잘리고, 그러면 "카라멜 케익"과 "캐러멜
+ * 케이크"의 결과가 달라진다. 양쪽을 표준 표기로 맞추면 견줄 것이 하나라
+ * 어느 표기로 쳐도 점수가 같다.
+ *
+ * 이름을 훑을 말은 늘려야 한다(이름은 원래 표기로 색인돼 있다). 가장 긴
+ * 토막 하나만 늘리면 되고, 묶음의 말이 띄어쓰기에 걸쳐 있어("돈 까스")
+ * 토막에는 없을 때만 전체 문장도 늘린다.
+ */
+function buildSpellingMatcher({ qNorm, tokens }) {
+  const groups = variantGroupsIn(qNorm);
+  if (groups.length === 0) return null;
+  const normalize = (text) => toStandardSpelling(text, groups);
+  const standardTokens = [...new Set(tokens.map(normalize))];
+  const standardQuery = normalize(qNorm);
+
+  const longest = standardTokens.reduce(
+    (best, token) => (token.length > best.length ? token : best),
+    ""
   );
+  const tokensCoverGroups = groups.every(([standard]) =>
+    standardTokens.some((token) => token.includes(standard))
+  );
+  const needles = [
+    ...(longest ? spellingsOf(longest, groups) : []),
+    ...(longest && tokensCoverGroups ? [] : spellingsOf(standardQuery, groups)),
+  ];
+  return { qNorm: standardQuery, tokens: standardTokens, normalize, needles };
+}
+
+/**
+ * 이름이 검색어에 맞으면 점수, 아니면 null.
+ * - 맞는 조건: 정규화 전체 검색어가 이름에 포함, 또는 모든 토큰이 이름에 포함.
+ *   부분 토큰만 맞는 항목은 제외한다.
+ * - 점수: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
+ *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
+ *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
+ */
+function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm) {
+  const nNorm = normalize(rawNorm);
+  const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
+  const allTokens = tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
+  if (!fullHit && !allTokens) return null;
+
+  const exact = qNorm.length > 0 && nNorm === qNorm;
+  const prefix = !exact && qNorm.length > 0 && nNorm.startsWith(qNorm);
+  const makerNorm = normalize(normMakerAt(index));
+  const makerFullHit = qNorm.length > 0 && makerNorm.includes(qNorm);
+  const makerTokenHits = tokens.filter((t) => makerNorm.includes(t)).length;
+
+  let score = 0;
+  if (exact) score += 10000;
+  else if (prefix) score += 5000;
+  else if (fullHit) score += 1000;
+  if (allTokens) score += 100;
+  if (makerFullHit) score += 50;
+  score += makerTokenHits * 15;
+  if (isGenericFoodAt(index)) {
+    const edges = wordEdgeOffsets(foodNameAt(index), normalize);
+    const onWordEdge = fullHit
+      ? touchesWordEdge(nNorm, edges, qNorm)
+      : tokens.every((t) => touchesWordEdge(nNorm, edges, t));
+    if (onWordEdge) score += GENERIC_FOOD_BONUS;
+  }
+  return score;
+}
+
+/**
+ * 이름으로 찾아 특수문자 무시 기준으로 엄격 필터·정렬한 상위 limit건.
+ * 맞는 조건과 점수는 scoreNameMatch에 있다.
+ *
+ * 검색어에 표기 묶음의 말이 있으면("돈까스") 표기를 가리지 않는 비교
+ * (buildSpellingMatcher)도 함께 하고, 행마다 높은 점수를 쓴다. "돈까스"와
+ * "돈가스"는 같은 음식이므로 어느 쪽으로 쳐도 결과와 순서가 같다. 글자
+ * 그대로의 비교를 남겨 두는 것은 묶음의 말을 일부만 친 검색어("까스")가
+ * 전처럼 걸리게 하려는 것이다.
+ */
+function rankFoodsByName(query, limit) {
+  const literal = buildNameMatcher(query);
+  const matchers = [literal, buildSpellingMatcher(literal)].filter(Boolean);
+  const needles = matchers.flatMap((matcher) => matcher.needles);
 
   const top = [];
-  forEachFoodNameMatch(nameQueries, (index, nNorm) => {
-    const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
-    const allTokens =
-      tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
-    if (!fullHit && !allTokens) return;
-
-    const exact = qNorm.length > 0 && nNorm === qNorm;
-    const prefix = !exact && qNorm.length > 0 && nNorm.startsWith(qNorm);
-    const makerNorm = normMakerAt(index);
-    const makerFullHit = qNorm.length > 0 && makerNorm.includes(qNorm);
-    const makerTokenHits = tokens.filter((t) => makerNorm.includes(t)).length;
-
-    let score = 0;
-    if (exact) score += 10000;
-    else if (prefix) score += 5000;
-    else if (fullHit) score += 1000;
-    if (allTokens) score += 100;
-    if (makerFullHit) score += 50;
-    score += makerTokenHits * 15;
-    if (isGenericFoodAt(index)) {
-      const edges = wordEdgeOffsets(foodNameAt(index));
-      const onWordEdge = fullHit
-        ? touchesWordEdge(nNorm, edges, qNorm)
-        : tokens.every((t) => touchesWordEdge(nNorm, edges, t));
-      if (onWordEdge) score += GENERIC_FOOD_BONUS;
+  forEachFoodNameMatch(needles, (index, nNorm) => {
+    let score = null;
+    for (const matcher of matchers) {
+      const matched = scoreNameMatch(matcher, index, nNorm);
+      if (matched !== null && (score === null || matched > score)) {
+        score = matched;
+      }
     }
+    if (score === null) return;
     // 동점이면 짧은 이름이 위로
     score -= Math.min(nNorm.length, 200) * 0.01;
     insertTopScore(top, index, score, limit);
@@ -435,17 +547,21 @@ function findFoodOverrideItem(override) {
  * 같은 단어로 시작하는 수많은 가공식품에 묻힌다. 가공식품/조리식품 형태를
  * 가리키는 검색어(가루/즙/주스/잼/통조림/냉동/건조)는 제외한다.
  *
- * 돌려주는 값: head는 찾을 이름의 앞 조각들(식품, 동의어 표가 품종까지
- * 정하면 품종 포함), stateRule은 마지막 조각(상태)을 고르는 규칙. 검색어에
- * 상태 표현이 없으면 생것이다(RAW_DEFAULT_STATE에 적어 둔 식품은 그 상태).
+ * 돌려주는 값은 찾을 대상의 목록이다. 보통 하나이고, 동의어 표가 여러
+ * 식품을 가리키면 여럿이다("등심" → 돼지고기 등심, 소고기 한우 등심).
+ * 걸리지 않는 검색어면 빈 배열. 대상마다 head는 찾을 이름의 앞 조각들(식품,
+ * 동의어 표가 품종까지 정하면 품종 포함), stateRule은 마지막 조각(상태)을
+ * 고르는 규칙이다. 검색어에 상태 표현이 없으면 생것이다(RAW_DEFAULT_STATE에
+ * 적어 둔 식품은 그 상태). label은 대상이 여럿일 때 서로 가려 보여 줄
+ * 이름이고("돼지고기 등심"), 하나면 null이다(검색어 그대로 보여 준다).
  */
-function buildRawVariantQuery(query) {
+function buildRawVariantQueries(query) {
   const trimmed = trimEdgePunctuation(query.trim().replace(/\s+/g, ""));
-  if (!trimmed) return null;
+  if (!trimmed) return [];
   // 상태 조각은 한글 식재료명 관례이므로 한글이 없는 검색어(영문 브랜드명
   // 등)는 애초에 걸릴 리 없어 훑지 않는다.
-  if (!/\p{Script=Hangul}/u.test(trimmed)) return null;
-  if (/가루|분말|즙|주스|잼|통조림|냉동|건조/.test(trimmed)) return null;
+  if (!/\p{Script=Hangul}/u.test(trimmed)) return [];
+  if (/가루|분말|즙|주스|잼|통조림|냉동|건조/.test(trimmed)) return [];
 
   const statedRule = STATE_RULES.find((rule) => rule.pattern.test(trimmed));
   const foodPart = statedRule
@@ -456,17 +572,22 @@ function buildRawVariantQuery(query) {
   // 없어, 다단어 토큰화용 MIN_TOKEN_LEN(2)과 달리 1글자 식재료명("밤",
   // "배" 등)도 허용한다.
   const normalized = stripForMatch(foodPart);
-  if (normalized.length < 1 || normalized.length > 8) return null;
+  if (normalized.length < 1 || normalized.length > 8) return [];
 
-  const canonical = Object.hasOwn(RAW_VARIANT_SYNONYMS, foodPart)
-    ? RAW_VARIANT_SYNONYMS[foodPart]
-    : foodPart;
-  const head = nameSegments(canonical);
-  return {
-    head,
-    stateRule: statedRule ?? defaultStateRuleOf(head),
-    hasStatedState: Boolean(statedRule),
-  };
+  const targets = [
+    Object.hasOwn(RAW_VARIANT_SYNONYMS, foodPart)
+      ? RAW_VARIANT_SYNONYMS[foodPart]
+      : foodPart,
+  ].flat();
+  return targets.map((target) => {
+    const head = nameSegments(target);
+    return {
+      head,
+      stateRule: statedRule ?? defaultStateRuleOf(head),
+      hasStatedState: Boolean(statedRule),
+      label: targets.length > 1 ? head.join(" ") : null,
+    };
+  });
 }
 
 /** 검색어에 상태가 없을 때의 상태 규칙. 보통 생것이고, 표에 있으면 그 상태. */
@@ -503,7 +624,9 @@ function varietyDisplayName(head, variety, state) {
 /**
  * 원재료 표제어를 이름 조각 단위로 찾아 두 단계로 채택한다.
  * 1) "{식품}, {상태}"처럼 앞 조각 바로 뒤가 상태인 행이 있으면 그것만
- *    채택하고, 사용자에게는 검색한 단어 그대로 보여 준다.
+ *    채택하고, 사용자에게는 검색한 단어 그대로 보여 준다. 검색어가 여러
+ *    식품을 가리키면(label이 있음) 식품이 드러나는 이름으로 보여 준다
+ *    ("등심" → "돼지고기 등심", "소고기 한우 등심").
  * 2) 없으면 "{식품}, {품종…}, {상태}"처럼 사이에 품종 조각이 낀 행(품종
  *    분화)을 채택한다. 품종 조각 수는 가리지 않는다("소고기, 한우, 등심,
  *    생것"은 둘).
@@ -522,22 +645,32 @@ function varietyDisplayName(head, variety, state) {
  * 그런 행을 최상단에 올리고 이름까지 바꿔 보여 주면 안 된다.
  */
 function findRawVariantCandidates(rawVariant, originalQuery) {
-  if (!rawVariant) return [];
-  const { head, stateRule, hasStatedState } = rawVariant;
+  const { head, stateRule, hasStatedState, label } = rawVariant;
   const headNorm = stripForMatch(head.join(""));
   const stateNorms = stateRule.acceptSuffixes.map(stripForMatch);
   const exactNorms = stateNorms.map((state) => headNorm + state);
 
+  // 특수문자를 떼면 같아지는 이름이 있다("한우(1등급)"과 "한우(1++등급)").
+  // 조각까지 글자 그대로 같은 행(exactIndex)을 먼저 쓰고, 없으면 특수문자를
+  // 뗀 이름이 같은 첫 행(looseExactIndex)을 쓴다("넙치광어" → "넙치(광어)").
   let exactIndex = -1;
+  let looseExactIndex = -1;
   const varieties = [];
   forEachFoodNameMatch([stateRule.querySuffix], (index, nNorm) => {
     if (exactIndex >= 0 || !nNorm.startsWith(headNorm)) return;
     if (!foodCodeAt(index).startsWith("R")) return;
+    const segments = nameSegments(foodNameAt(index));
     if (exactNorms.includes(nNorm)) {
-      exactIndex = index;
+      if (
+        segments.length === head.length + 1 &&
+        head.every((part, k) => segments[k] === part)
+      ) {
+        exactIndex = index;
+      } else if (looseExactIndex < 0) {
+        looseExactIndex = index;
+      }
       return;
     }
-    const segments = nameSegments(foodNameAt(index));
     const middle = segments.slice(head.length, -1);
     if (middle.length === 0) return;
     if (!head.every((part, k) => segments[k] === part)) return;
@@ -560,8 +693,20 @@ function findRawVariantCandidates(rawVariant, originalQuery) {
   const displayQuery = trimEdgePunctuation(
     originalQuery.trim().replace(/\s+/g, " ")
   );
+  if (exactIndex < 0) exactIndex = looseExactIndex;
   if (exactIndex >= 0) {
-    return [applyDisplayName(foodAt(exactIndex), displayQuery)];
+    if (!label) return [applyDisplayName(foodAt(exactIndex), displayQuery)];
+    // 생것은 이름에 붙이지 않는다(품종 행과 같은 규칙).
+    const state =
+      stateRule === DEFAULT_STATE_RULE
+        ? ""
+        : nameSegments(foodNameAt(exactIndex)).pop();
+    return [
+      applyDisplayName(
+        foodAt(exactIndex),
+        [label, state].filter(Boolean).join(" ")
+      ),
+    ];
   }
 
   const food = head.join(", ");
@@ -578,7 +723,11 @@ function findRawVariantCandidates(rawVariant, originalQuery) {
         );
         if (!row) return null;
         if (order.length === 1) {
-          return applyDisplayName(foodAt(row.index), displayQuery);
+          // 검색어가 여러 식품을 가리키면 검색어 그대로는 서로 가릴 수 없다.
+          const single = label
+            ? [label, row.state].filter(Boolean).join(" ")
+            : displayQuery;
+          return applyDisplayName(foodAt(row.index), single);
         }
         const displayName = name
           ? [name, row.state].filter(Boolean).join(" ")
@@ -663,12 +812,14 @@ function dedupeItems(items, pinnedCount = 0) {
 function searchFoodItems(query) {
   const override = findFoodOverride(query);
   // 식품코드로 지정한 행이 있으면 원재료 표제어 찾기는 생략한다.
-  const rawVariant = override ? null : buildRawVariantQuery(query);
+  const rawVariants = override ? [] : buildRawVariantQueries(query);
 
   // 지정한 행 → 원재료 표제어(상태 정확 일치/품종 후보) 순으로 최상단에 고정한다.
   const pinned = [
     findFoodOverrideItem(override),
-    ...findRawVariantCandidates(rawVariant, query),
+    ...rawVariants.flatMap((rawVariant) =>
+      findRawVariantCandidates(rawVariant, query)
+    ),
   ].filter(Boolean);
   // 같은 식품을 합치면 수가 줄어드니, 합친 뒤에도 결과 수를 채우도록
   // 넉넉히 뽑는다. 그래도 모자라면 더 크게 다시 뽑는다. 뽑힌 수가 limit보다
