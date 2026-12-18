@@ -71,6 +71,12 @@ abstract final class AppSizes {
   /// 검색창 높이(알약). 탭 영역 하한과 같다.
   static const double searchFieldHeight = 48;
 
+  /// 검색창 '검색어 지우기' 원의 지름과 그 안 x 아이콘 크기. 누르는 칸은
+  /// `IconButton` 기본 48 그대로라 원만 작게 그린다. Lucide `x`는 상자의 가운데
+  /// 절반에 그려지므로 14면 원 안에 약 7 너비로 들어간다.
+  static const double searchClearCircle = 18;
+  static const double searchClearGlyph = 14;
+
   /// 직접 기록 시트의 "먹은 양" 칸 폭(음식명 칸 옆, 단위 g 포함).
   static const double directAmountFieldWidth = 104;
 
