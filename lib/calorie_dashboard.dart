@@ -20,6 +20,8 @@ import 'home_meal_list.dart';
 import 'home_tab.dart';
 import 'meal_picker_sheet.dart';
 import 'models.dart';
+import 'notice.dart';
+import 'notice_screen.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'onboarding_goal_calculator.dart';
@@ -166,9 +168,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   StreamSubscription<void>? _syncSub;
 
+  /// 앱으로 돌아올 때 새 공지를 다시 확인한다(간격은 [NoticeService]가 둔다).
+  late final AppLifecycleListener _noticeLifecycle;
+
   @override
   void initState() {
     super.initState();
+    _noticeLifecycle = AppLifecycleListener(
+      onResume: () => unawaited(NoticeService.refreshUnread()),
+    );
+    unawaited(NoticeService.refreshUnread());
     _scroll.addListener(_onScroll);
     _dateNotifier.addListener(_onSelectedDateChanged);
     widget.homeController?.attach(this);
@@ -210,6 +219,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   @override
   void dispose() {
+    _noticeLifecycle.dispose();
     _syncSub?.cancel();
     _dateNotifier.removeListener(_onSelectedDateChanged);
     widget.homeController?.detach(this);
@@ -1040,8 +1050,13 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                   0,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    // 오른쪽 공지 벨만큼 왼쪽을 비워 날짜를 가운데에 둔다.
+                    const SizedBox(width: AppSizes.minTouch),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
                     IconButton(
                       onPressed: _goToPreviousDay,
                       icon: const Icon(Icons.chevron_left),
@@ -1095,6 +1110,17 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                       icon: const Icon(Icons.chevron_right),
                       color: AppColors.textPrimary,
                       tooltip: '다음 날',
+                    ),
+                        ],
+                      ),
+                    ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: NoticeService.hasUnread,
+                      builder: (_, hasUnread, _) => IconButton(
+                        onPressed: () => openNoticeScreen(context),
+                        icon: NoticeBellIcon(hasUnread: hasUnread),
+                        tooltip: hasUnread ? '공지사항, 새 공지 있음' : '공지사항',
+                      ),
                     ),
                   ],
                 ),
