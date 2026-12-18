@@ -206,6 +206,11 @@ abstract final class AppSizes {
   static const double flameBadgeLarge = 120;
   static const double flameBadgeRow = 40;
 
+  /// 공지사항 피드의 프로필 그림(`FlameBadgeTile`) 지름과 새 글 점 지름.
+  /// Figma 36절(502:2200).
+  static const double noticeAvatar = 40;
+  static const double noticeNewDot = 6;
+
   /// 기록 탭 공유 이미지의 논리 폭과 두 모양의 높이(스토리용 9:16 / 게시물용
   /// 4:5). 이 크기를 3배로 찍어 1080px 이미지가 된다. Figma 14절(214:3567).
   static const double shareImageWidth = 360;

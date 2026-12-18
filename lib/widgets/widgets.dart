@@ -19,6 +19,7 @@ export 'keep_all.dart';
 export 'light_bubble.dart';
 export 'meal_icon.dart';
 export 'menu_pill.dart';
+export 'notice_bell_icon.dart';
 export 'paywall_art.dart';
 export 'record_menu.dart';
 export 'report_sparks.dart';

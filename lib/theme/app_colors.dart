@@ -549,6 +549,11 @@ abstract final class AppColors {
   /// [statusOver] 는 흰 글자 대비가 약 3:1 이라 버튼 면으로 쓰지 않는다.
   static const Color dangerFill = Color(0xFFD93A3F);
 
+  /// 홈 머리줄 공지 벨과 공지사항 피드의 '새 공지' 점(Figma 36절 502:2200).
+  /// 값은 [dangerFill]과 같지만 삭제 면이 아니라 안 읽음 표시라 따로 둔다.
+  /// 글자를 얹지 않는다.
+  static const Color noticeUnread = dangerFill;
+
   /// [bgInverse] 위 성공 아이콘(민트). Figma 는 `status/remain` 을 쓰지만
   /// "남은 칼로리" 뜻과 섞이지 않게 따로 둔다.
   static const Color onInverseSuccess = Color(0xFF5FE0A6);
