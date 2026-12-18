@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 
 part 'flame_badge.dart';
 part 'flame_diner.dart';
+part 'flame_tally.dart';
 
 /// 불꽃이 마스코트. Figma `불꽃이`(53:1592)의 136×120 상자 좌표를 그대로 옮겨
 /// 받은 높이에 맞춰 같은 비율로 그린다(평면, 그라데이션·그림자 없음).
@@ -69,6 +70,12 @@ class FlameMascot extends StatelessWidget {
 
   /// 시안 상자 비율(136×120).
   static const double aspectRatio = _boxW / _boxH;
+
+  /// 위젯 상자 왼쪽 끝에서 몸통 왼쪽 끝까지의 빈 폭(높이 [height]로 그렸을 때,
+  /// 오른쪽도 같다). 몸통을 옆 글자의 왼쪽 선에 맞출 때 상자를 이만큼 왼쪽으로
+  /// 당긴다(불꽃이 리포트 한마디 카드). 넘음은 몸통이 기울어 맞지 않는다.
+  static double bodySideInset(FlameState state, double height) =>
+      (_boxW - _bodyFor(state).scale * _bodyWidth) / 2 * height / _boxH;
 
   /// 위젯 상자 안에서 몸통 바닥 가운데의 자리(136×120 상자의 (68, 116)). 몸통
   /// 가운데(x 60)는 그린 폭의 가운데에 오므로 가로는 가운데다. 불꽃이를 돌리거나

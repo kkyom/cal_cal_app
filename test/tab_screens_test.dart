@@ -674,6 +674,15 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(keepAll('조금만 더 모아줘')), findsOneWidget);
+        // 자주 먹는 음식은 맨 아래 카드라 화면 밖이다. 거기까지 내린다.
+        await tester.scrollUntilVisible(
+          find.text(keepAll('비빔밥')),
+          200,
+          scrollable: find.descendant(
+            of: find.byType(FlameReportScreen),
+            matching: find.byType(Scrollable),
+          ),
+        );
         expect(find.text(keepAll('비빔밥')), findsOneWidget);
 
         await tester.pageBack();
