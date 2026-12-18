@@ -748,7 +748,7 @@ const FOOD_SEARCH_CASES = [
     query: "삼겹살",
     title: "삼겹살 → 돼지고기 삼겹살 생것이 1위, 이름은 '삼겹살'",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       {
         code: "R109-014006601-0000",
@@ -763,7 +763,7 @@ const FOOD_SEARCH_CASES = [
     query: "목살",
     title: "목살 → 돼지고기 목심 생것이 1위, 이름은 '목살'",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       {
         code: "R109-014008401-0000",
@@ -777,7 +777,7 @@ const FOOD_SEARCH_CASES = [
     query: "등심",
     title: "등심 → 돼지고기 등심·소고기 한우 등심 순, 이름에 식품이 보임",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       {
         code: "R109-014008301-0000",
@@ -797,7 +797,7 @@ const FOOD_SEARCH_CASES = [
     query: "구운 등심",
     title: "구운 등심 → 돼지고기 등심 구운것이 1위, 이름에 상태가 보임",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       {
         code: "R109-014008351-0000",
@@ -813,7 +813,7 @@ const FOOD_SEARCH_CASES = [
     query: "안심",
     title: "안심 → 돼지고기 안심·소고기 한우(1등급) 안심 순",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       { code: "R109-014008701-0000", name: "돼지고기, 안심, 생것", within: 1 },
       {
@@ -828,7 +828,7 @@ const FOOD_SEARCH_CASES = [
     query: "닭다리",
     title: "닭다리 → 닭고기 아랫다리·넓적다리 생것 순",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       {
         code: "R109-008006301-0000",
@@ -847,7 +847,7 @@ const FOOD_SEARCH_CASES = [
     query: "깻잎",
     title: "깻잎 → 들깻잎 생것이 1위, 이름은 '깻잎'",
     status: "pass",
-    issue: "1-5 고침(부위 이름)",
+    issue: "#111 (1-5)",
     expect: [
       {
         code: "R106-207007801-0000",
@@ -863,7 +863,7 @@ const FOOD_SEARCH_CASES = [
     query: "돈까스",
     title: "돈까스 → 음식 '돈가스'가 1위, 상품 '돈까스'도 10위 안",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [
       { code: "D312-550000000-0002", name: "돈가스", within: 1 },
       { code: "P117-700080000-0143", name: "돈까스", within: 10 },
@@ -873,7 +873,7 @@ const FOOD_SEARCH_CASES = [
     query: "돈가스",
     title: "돈가스 → 돈까스와 같은 결과(음식 '돈가스' 1위, 상품 '돈까스' 10위 안)",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [
       { code: "D312-550000000-0002", name: "돈가스", within: 1 },
       { code: "P117-700080000-0143", name: "돈까스", within: 10 },
@@ -883,7 +883,7 @@ const FOOD_SEARCH_CASES = [
     query: "치즈돈까스",
     title: "치즈돈까스 → 낱말 안의 표기도 바꿔 '치즈돈가스'를 찾음",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [
       { code: "P117-100050200-F039-002", name: "치즈돈가스", within: 3 },
     ],
@@ -892,14 +892,14 @@ const FOOD_SEARCH_CASES = [
     query: "계란말이",
     title: "계란말이 → 음식 '달걀말이'가 3위 안",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [{ code: "D109-416000000-0001", name: "달걀말이", within: 3 }],
   },
   {
     query: "짜장면",
     title: "짜장면 → 음식 '자장면'과 '짜장면'이 함께 5위 안",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [
       { code: "D103-168000000-0001", name: "자장면", within: 5 },
       { code: "D403-197000000-0001", name: "짜장면", within: 5 },
@@ -909,14 +909,14 @@ const FOOD_SEARCH_CASES = [
     query: "김치찌게",
     title: "김치찌게 → 맞춤법이 틀려도 음식 '김치찌개'가 1위",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [{ code: "D306-266000000-0001", name: "김치찌개", within: 1 }],
   },
   {
     query: "카페라테",
     title: "카페라테 → 음식 '카페라떼'가 1위",
     status: "pass",
-    issue: "1-5 고침(표기)",
+    issue: "#111 (1-5)",
     expect: [{ code: "D420-762000000-0001", name: "카페라떼", within: 1 }],
   },
 
