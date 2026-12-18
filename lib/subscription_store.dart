@@ -38,10 +38,11 @@ abstract interface class PurchaseStore {
   /// 빈 목록이 한 번 온다(StoreKit 2).
   Future<void> restorePurchases();
 
-  /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품 ID.
-  /// [productIds]는 같은 구독 묶음의 상품들이다. 예약이 없거나(다음에도 지금
-  /// 상품) 구독이 없거나 자동 갱신을 껐으면 null.
-  Future<String?> renewalProductId(Set<String> productIds);
+  /// 이 기기 Apple 계정의 살아 있는 구독 갱신 정보. [productIds]는 같은 구독
+  /// 묶음의 상품들이다. 구독이 없으면 null. 값은 `willAutoRenew`(bool),
+  /// `expiresAtMillis`(int, 이번 기간이 끝나는 때), `nextProductId`(String, 다른
+  /// 기간으로 바꾸기를 예약해 뒀을 때만)이고, 모르는 값은 빠져 있다.
+  Future<Map<String, Object?>?> renewalInfo(Set<String> productIds);
 }
 
 /// [InAppPurchase]를 그대로 쓰는 [PurchaseStore]. iOS에서만 만든다. 다른
@@ -88,8 +89,8 @@ class InAppPurchaseStore implements PurchaseStore {
   );
 
   @override
-  Future<String?> renewalProductId(Set<String> productIds) =>
-      _channel.invokeMethod<String>('renewalProductId', productIds.toList());
+  Future<Map<String, Object?>?> renewalInfo(Set<String> productIds) => _channel
+      .invokeMapMethod<String, Object?>('renewalInfo', productIds.toList());
 }
 
 /// 서버가 거래를 확인한 결과.
