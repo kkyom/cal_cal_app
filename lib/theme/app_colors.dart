@@ -236,6 +236,18 @@ abstract final class AppColors {
   static const Color recordMenuFood = Color(0xFFC2410C);
   static const Color recordMenuFoodFace = Color(0xFFFFEDD5);
 
+  // 검색창 오른쪽 '검색어 지우기' 버튼: 칠한 원 안에 흰 x(iOS 검색창 모양).
+  // 검색창에만 쓴다.
+
+  /// 원 면. 안내 글자('음식명을 검색하세요', [textMuted])와 같은 회색이라 입력한
+  /// 글자보다 덜 눈에 띄는 보조 버튼으로 읽힌다. 흰 검색창 위 약 2.7:1로 3:1에
+  /// 못 미치지만, 버튼 이름('검색어 지우기')을 읽기 도구에 넘기고 iOS 기본 검색창도
+  /// 같은 옅기라 그대로 둔다. 글자·다른 버튼에 빌려 쓰지 않는다.
+  static const Color searchClearFill = textMuted;
+
+  /// 원 안 x.
+  static const Color onSearchClear = bgSurface;
+
   /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
   static const Color flameProp = Color(0xFFFFFFFF);
 

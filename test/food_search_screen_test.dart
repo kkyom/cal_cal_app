@@ -4,6 +4,7 @@ import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/keyboard_actions_config.dart';
+import 'package:cal_cal_app/keyboard_dismiss.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -28,11 +29,16 @@ Future<void> _pushSearch(
   WidgetTester tester, {
   List<FoodRecord> initialFoods = const [],
   FoodSearchRequest? search,
+  bool dismissKeyboardOnTap = false,
 }) async {
   _useNarrowView(tester);
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
+      // 앱처럼 입력칸 밖을 누르면 키보드를 내리는 감싸개(lib/main.dart).
+      builder: dismissKeyboardOnTap
+          ? (context, child) => KeyboardDismissWrapper(child: child)
+          : null,
       home: const Scaffold(body: Text('홈')),
     ),
   );
@@ -418,6 +424,46 @@ void main() {
       await tester.tap(find.byTooltip('검색어 지우기'));
       await tester.pump();
       expect(find.byTooltip(_feedbackTooltip), findsNothing);
+    });
+
+    testWidgets('검색어를 지우면 키보드가 내려가 있었어도 검색창에 커서를 준다', (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [_item('바나나')], error: null),
+      );
+      await _typeQuery(tester, '바나나');
+
+      // '검색' 키나 결과 끌기로 키보드를 내린 상태.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      expect(field.focusNode!.hasFocus, isFalse);
+
+      await tester.tap(find.byTooltip('검색어 지우기'));
+      await tester.pump();
+      expect(field.controller!.text, isEmpty);
+      expect(field.focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('키보드가 올라와 있으면 지우는 동안 한 번도 내려가지 않는다', (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [_item('바나나')], error: null),
+        dismissKeyboardOnTap: true,
+      );
+      await tester.showKeyboard(find.byType(TextField).first);
+      await _typeQuery(tester, '바나나');
+
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      final changes = <bool>[];
+      field.focusNode!.addListener(() => changes.add(field.focusNode!.hasFocus));
+
+      // 손가락이 닿는 순간(누름)에 키보드를 내리는 감싸개가 있어도 그대로다.
+      await tester.tap(find.byTooltip('검색어 지우기'));
+      await tester.pump();
+      expect(field.controller!.text, isEmpty);
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(changes, isEmpty);
     });
 
     testWidgets('결과가 없으면 아이콘 대신 "없다고 알려주기"로 문의를 연다', (tester) async {

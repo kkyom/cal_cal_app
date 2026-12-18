@@ -16,6 +16,7 @@ import 'food_merge.dart';
 import 'food_photo_analysis_screen.dart';
 import 'food_search_warmup.dart';
 import 'guest_upgrade.dart';
+import 'keyboard_dismiss.dart';
 import 'models.dart';
 import 'my_diet_screen.dart';
 import 'nutrition_label_scan_screen.dart';
@@ -830,12 +831,34 @@ class _SearchField extends StatelessWidget {
             ),
           ),
           if (hasQuery)
-            IconButton(
-              onPressed: controller.clear,
-              icon: const Icon(LucideIcons.x),
-              iconSize: AppSizes.iconSm,
-              color: AppColors.textSecondary,
-              tooltip: '검색어 지우기',
+            // 앱 전체의 [KeyboardDismissWrapper] 는 손가락이 닿는 순간 키보드를
+            // 내린다. 감싸지 않으면 내려갔다가 아래 requestFocus 로 다시 올라와
+            // 깜빡인다.
+            KeepKeyboardOnTap(
+              child: IconButton(
+                // 지운 뒤 바로 다른 말을 치게 키보드를 올려 둔다. '검색'을
+                // 누르거나 결과를 끌어 키보드가 내려가 있었어도 다시 올린다.
+                onPressed: () {
+                  controller.clear();
+                  focusNode.requestFocus();
+                },
+                // 칠한 원 안에 흰 x(iOS 검색창 모양). 원은 직접 칠하고 x만
+                // Lucide 로 둬서 옆 돋보기와 같은 아이콘 묶음을 쓴다.
+                icon: Container(
+                  width: AppSizes.searchClearCircle,
+                  height: AppSizes.searchClearCircle,
+                  decoration: const BoxDecoration(
+                    color: AppColors.searchClearFill,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    LucideIcons.x,
+                    size: AppSizes.searchClearGlyph,
+                    color: AppColors.onSearchClear,
+                  ),
+                ),
+                tooltip: '검색어 지우기',
+              ),
             )
           else
             const SizedBox(width: AppSpacing.md),
