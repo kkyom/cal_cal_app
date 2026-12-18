@@ -19,12 +19,13 @@ abstract final class AppColors {
   /// `bg/surface` 카드·시트·대화창 바탕.
   static const Color bgSurface = Color(0xFFFFFFFF);
 
-  /// `bg/icon-tile` 식사 아이콘 같은 작은 타일 바탕.
+  /// `bg/icon-tile` 작은 아이콘 타일 바탕(구독 화면 예시 그림). 홈 식사 카드와
+  /// '사진으로 기록' 배너의 아이콘은 타일 없이 흰 카드 위에 바로 둔다.
   static const Color bgIconTile = Color(0xFFF0F4FA);
 
   /// 식사 아이콘(`MealIcon`) 그림 안의 주황 면(해·해돋이·쿠키, 달 옆 별).
-  /// 불꽃이 몸 색과 같은 값이지만 뜻이 달라 따로 둔다. 타일 위 대비가 약
-  /// 1.7:1이라 혼자 뜻을 나르지 않고, 남색 선·점과 함께 모양을 만든다.
+  /// 불꽃이 몸 색과 같은 값이지만 뜻이 달라 따로 둔다. 흰 카드 위 대비가 약
+  /// 1.9:1이라 혼자 뜻을 나르지 않고, 남색 선·점과 함께 모양을 만든다.
   /// 글자·버튼에 쓰지 않는다. Figma 26절 C(375:1729).
   static const Color mealIconAccent = Color(0xFFFFA93A);
 

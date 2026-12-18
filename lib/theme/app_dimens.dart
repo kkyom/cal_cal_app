@@ -119,9 +119,14 @@ abstract final class AppSizes {
 
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
-  /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 타일의 한 변.
+  /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 칸의 한 변. 칸은 바탕 없는
+  /// 자리이고, '사진으로 기록' 배너도 같은 칸을 쓴다.
   static const double mealCardMinHeight = 72;
   static const double mealIconTile = 40;
+
+  /// 식사 카드 아이콘(`MealIcon`)의 한 변. 타일 없이 그림만 크게 둔다
+  /// (Figma 35절 가). 글자 두 줄 높이(38)의 74%.
+  static const double mealIcon = 28;
 
   /// 목록 끝 '간식 추가' 점선 칸의 높이·선 굵기·점선 길이·점선 사이.
   static const double mealAddSlotHeight = 56;
@@ -132,9 +137,11 @@ abstract final class AppSizes {
   /// 순서 바꾸기에서 끄는 카드의 남색 테두리 굵기.
   static const double mealDragBorder = 2;
 
-  /// 홈 '사진으로 기록' 배너의 불꽃이 카메라(`FlameCameraIcon`) 폭(높이 18).
-  /// 타일은 바로 아래 식사 카드와 같은 [mealIconTile]이다(Figma 29절 B).
-  static const double photoBannerCamera = 24;
+  /// 홈 '사진으로 기록' 배너의 불꽃이 카메라(`FlameCameraIcon`) 폭(높이 22.5).
+  /// 바로 아래 식사 카드처럼 타일 없이 [mealIconTile] 칸 가운데에 둔다. 식사
+  /// 아이콘([mealIcon], 28)은 칸 안에 그림이 22~23만 차므로, 꽉 찬 잉크 면인
+  /// 카메라는 높이를 그 그림 높이에 맞춘다(Figma 35절 가).
+  static const double photoBannerCamera = 30;
 
   // --- 대시보드 카드·불꽃이 (Figma F/Dashboard Card 다, Flame Mark, Week Strip) ---
 
