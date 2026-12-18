@@ -301,10 +301,6 @@ Future<({List<FoodItem> items, String? error})> _searchRemote(
   }
 }
 
-/// 검색 결과 카드·담은 음식 카드의 영양 줄. "77 kcal · 탄 20g · 단 1g · 지 0g".
-String _macroLine(double carb, double protein, double fat) =>
-    '탄 ${_fmt(carb)}g · 단 ${_fmt(protein)}g · 지 ${_fmt(fat)}g';
-
 // --- 음식 검색 화면 ---
 class FoodSearchScreen extends StatefulWidget {
   final String mealName;
@@ -1099,10 +1095,8 @@ class _RecordedFoodList extends StatelessWidget {
         final unit =
             (food.sourceFoodItemJson?['servingUnit'] as String?) ?? 'g';
         final amount = food.sourceLoggedAmount;
-        final kcal = '${food.kcal.toStringAsFixed(0)} kcal';
-        final amountLine = amount != null && amount > 0
-            ? '${_fmt(amount)}$unit · $kcal'
-            : kcal;
+        final amountLabel =
+            amount != null && amount > 0 ? '${_fmt(amount)}$unit' : '';
         return _WhiteCard(
           onTap: () => onTapFood(index),
           padding: const EdgeInsets.fromLTRB(
@@ -1116,8 +1110,11 @@ class _RecordedFoodList extends StatelessWidget {
               Expanded(
                 child: _FoodLines(
                   name: food.name,
-                  lines: [amountLine],
-                  macroLine: _macroLine(food.carb, food.protein, food.fat),
+                  serving: amountLabel,
+                  kcal: food.kcal.toStringAsFixed(0),
+                  carb: food.carb,
+                  protein: food.protein,
+                  fat: food.fat,
                 ),
               ),
               _FavoriteStarButton(
@@ -1138,25 +1135,34 @@ class _RecordedFoodList extends StatelessWidget {
   }
 }
 
-/// 음식 카드의 글자 묶음: (브랜드 작게) / 이름 굵게 / 보조 줄 / 탄단지 줄.
+/// 음식 카드의 글자 묶음: (브랜드 작게) / 이름 굵게 / 기준량 + kcal / 탄단지.
+/// 기준량 줄은 `small`, 탄단지 줄은 `caption`이고 값은 간격으로 가른다
+/// ([FoodServingKcalLine]·[FoodMacroLine], 마이 식단 카드와 같은 구조).
 class _FoodLines extends StatelessWidget {
   const _FoodLines({
     required this.name,
-    required this.lines,
-    required this.macroLine,
+    required this.serving,
+    required this.kcal,
+    required this.carb,
+    required this.protein,
+    required this.fat,
     this.brand = '',
   });
 
   final String brand;
   final String name;
-  final List<String> lines;
-  final String macroLine;
+
+  /// 기준량(또는 담은 양) 글자. 비면 kcal 만 둔다.
+  final String serving;
+
+  /// 단위 없이 다 만든 kcal 숫자.
+  final String kcal;
+  final double carb;
+  final double protein;
+  final double fat;
 
   @override
   Widget build(BuildContext context) {
-    final secondary = AppTextStyles.small.copyWith(
-      color: AppColors.textSecondary,
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1178,20 +1184,16 @@ class _FoodLines extends StatelessWidget {
             fontWeight: AppFontWeight.bold,
           ),
         ),
-        for (final line in lines)
-          Text(
-            line,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: secondary,
-          ),
-        Text(
-          macroLine,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.caption.copyWith(
-            color: AppColors.textSecondary,
-          ),
+        FoodServingKcalLine(
+          serving: serving,
+          kcal: kcal,
+          style: AppTextStyles.small,
+        ),
+        FoodMacroLine(
+          carb: _fmt(carb),
+          protein: _fmt(protein),
+          fat: _fmt(fat),
+          style: AppTextStyles.caption,
         ),
       ],
     );
@@ -1439,9 +1441,11 @@ class _MealResultCard extends StatelessWidget {
             child: _FoodLines(
               brand: item.brand,
               name: item.name,
-              lines: [item.servingLabel],
-              macroLine:
-                  '${_fmt(item.kcal)} kcal · ${_macroLine(item.carb, item.protein, item.fat)}',
+              serving: item.servingLabel,
+              kcal: _fmt(item.kcal),
+              carb: item.carb,
+              protein: item.protein,
+              fat: item.fat,
             ),
           ),
           _FavoriteStarButton(food: item),

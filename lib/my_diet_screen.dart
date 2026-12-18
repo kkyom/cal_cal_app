@@ -464,10 +464,10 @@ class _MyDietScreenState extends State<MyDietScreen> {
   }
 }
 
-/// 마이 식단 카드 한 장(Figma 20절 A): 이름(직접 입력이면 꼬리표) / "기준량 ·
-/// kcal" / "탄 · 단 · 지", 오른쪽 '⋯'. 카드를 누르면 [onTap](상세에서 양을 정해
-/// 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에 카드 자리(전역 좌표)를
-/// 넘긴다. [onMenu]가 null 이면(게스트 예시 카드) '⋯'를 두지 않는다.
+/// 마이 식단 카드 한 장(Figma 20절 A): 이름(직접 입력이면 꼬리표) / 기준량 +
+/// kcal / 탄단지(점 없이 간격으로 가른다), 오른쪽 '⋯'. 카드를 누르면
+/// [onTap](상세에서 양을 정해 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에
+/// 카드 자리(전역 좌표)를 넘긴다. [onMenu]가 null 이면(게스트 예시 카드) '⋯'를 두지 않는다.
 class _MyDietCard extends StatelessWidget {
   const _MyDietCard({
     required this.item,
@@ -497,9 +497,6 @@ class _MyDietCard extends StatelessWidget {
     final food = item.food;
     final hasMenu = onMenu != null;
     final hasStar = starred && !hasMenu;
-    final secondary = AppTextStyles.small.copyWith(
-      color: AppColors.textSecondary,
-    );
     return Material(
       color: AppColors.bgSurface,
       borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -554,14 +551,16 @@ class _MyDietCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          '${food.servingLabel} · ${_fmt(food.kcal)} kcal',
-                          style: secondary,
+                        FoodServingKcalLine(
+                          serving: food.servingLabel,
+                          kcal: _fmt(food.kcal),
+                          style: AppTextStyles.small,
                         ),
-                        Text(
-                          '탄 ${_fmt(food.carb)}g · 단 ${_fmt(food.protein)}g · '
-                          '지 ${_fmt(food.fat)}g',
-                          style: secondary,
+                        FoodMacroLine(
+                          carb: _fmt(food.carb),
+                          protein: _fmt(food.protein),
+                          fat: _fmt(food.fat),
+                          style: AppTextStyles.small,
                         ),
                       ],
                     ),

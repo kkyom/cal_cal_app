@@ -85,7 +85,65 @@ Future<void> _typeQuery(WidgetTester tester, String query) async {
 
 const _feedbackTooltip = '검색 결과가 이상하면 알려주세요';
 
+/// 카드 안 영양 줄에 가운데점이 남아 있으면 찾는다.
+Finder _dotSeparated() => find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().contains(' · '),
+    );
+
 void main() {
+  group('음식 카드 영양 줄', () {
+    testWidgets('검색 결과: kcal 은 기준량 줄에 오르고 탄단지 줄은 점 없이 caption 이다',
+        (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [_item('바나나')], error: null),
+      );
+      await _typeQuery(tester, '바나나');
+
+      final kcal = find.text('77 kcal');
+      final carb = find.text('탄 20g', findRichText: true);
+      expect(kcal, findsOneWidget);
+      expect(carb, findsOneWidget);
+      expect(tester.getRect(kcal).bottom,
+          lessThanOrEqualTo(tester.getRect(carb).top));
+      double? valueSize;
+      tester.widget<RichText>(carb).text.visitChildren((span) {
+        if (span is TextSpan && span.text == '20g') {
+          valueSize = span.style?.fontSize;
+          return false;
+        }
+        return true;
+      });
+      expect(valueSize, AppFontSize.caption);
+      expect(tester.widget<Text>(kcal).style?.fontSize, AppFontSize.small);
+      expect(_dotSeparated(), findsNothing);
+    });
+
+    testWidgets('담은 음식: 담은 양 옆에 kcal, 양을 모르면 kcal 만 둔다', (tester) async {
+      const weighed = FoodRecord(
+        name: '현미밥',
+        carb: 70,
+        protein: 7,
+        fat: 1,
+        sourceFoodItemJson: {'servingUnit': 'g'},
+        sourceLoggedAmount: 210,
+      );
+      await _pushSearch(tester, initialFoods: const [weighed, _egg]);
+
+      final amount = find.text('210g');
+      final weighedKcal = find.text('${weighed.kcal.toStringAsFixed(0)} kcal');
+      expect(amount, findsOneWidget);
+      expect(weighedKcal, findsWidgets);
+      expect(tester.getRect(weighedKcal.first).top,
+          tester.getRect(amount).top);
+      // 양을 모르는 계란은 kcal 만: 앞에 빈 간격이 생기지 않는다.
+      final eggKcal = find.text('${_egg.kcal.toStringAsFixed(0)} kcal');
+      final eggName = find.text('계란');
+      expect(tester.getRect(eggKcal.last).left, tester.getRect(eggName).left);
+      expect(_dotSeparated(), findsNothing);
+    });
+  });
+
   group('나가기', () {
     testWidgets('바뀐 게 없으면 스와이프로 나갈 수 있고 확인 없이 닫힌다', (tester) async {
       await _pushSearch(tester);
