@@ -171,9 +171,11 @@ class _MyDietResultCard extends StatelessWidget {
                 child: _FoodLines(
                   brand: item.brand,
                   name: item.name,
-                  lines: [item.servingLabel],
-                  macroLine:
-                      '${_fmt(item.kcal)} kcal · ${_macroLine(item.carb, item.protein, item.fat)}',
+                  serving: item.servingLabel,
+                  kcal: _fmt(item.kcal),
+                  carb: item.carb,
+                  protein: item.protein,
+                  fat: item.fat,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),

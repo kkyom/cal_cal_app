@@ -409,8 +409,12 @@ void main() {
             .height,
         greaterThanOrEqualTo(AppSizes.minTouch),
       );
-      expect(find.text('100g · 245 kcal'), findsOneWidget);
-      expect(find.text('350g · 438 kcal'), findsOneWidget);
+      // 기준량 옆 kcal, 탄단지는 가운데점 없이 따로 놓인다.
+      expect(find.text('100g'), findsOneWidget);
+      expect(find.text('245 kcal'), findsOneWidget);
+      expect(find.text('350g'), findsOneWidget);
+      expect(find.text('438 kcal'), findsOneWidget);
+      expect(find.textContaining('·'), findsNothing);
 
       final cardRect = tester.getRect(card('닭가슴살 샐러드'));
       await _tapAndSettle(tester, more('닭가슴살 샐러드'));
@@ -556,7 +560,8 @@ void main() {
       expect(saved.food.name, '회사 샐러드');
       expect(saved.food.servingAmount, 210);
       expect(saved.food.kcalPerUnit, closeTo(2.45, 1e-9));
-      expect(find.text('210g · 514.5 kcal'), findsOneWidget);
+      expect(find.text('210g'), findsOneWidget);
+      expect(find.text('514.5 kcal'), findsOneWidget);
       await _waitToast(tester);
     });
 
@@ -621,7 +626,8 @@ void main() {
       for (final name in ['닭가슴살 샐러드', '그릭요거트', '삶은 계란']) {
         expect(find.text(name), findsOneWidget);
       }
-      expect(find.text('1팩(210g) · 245 kcal'), findsOneWidget);
+      expect(find.text('1팩(210g)'), findsOneWidget);
+      expect(find.text('245 kcal'), findsOneWidget);
       // 예시 카드 오른쪽 끝마다 채운 별(저장한 음식처럼 보이게).
       final stars = find.byIcon(Icons.star_rounded);
       expect(stars, findsNWidgets(3));

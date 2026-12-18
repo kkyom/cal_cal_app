@@ -13,6 +13,7 @@ export 'app_text_field.dart';
 export 'app_toast.dart';
 export 'dashed_add_slot.dart';
 export 'flame_mascot.dart';
+export 'food_card_lines.dart';
 export 'home_guide.dart';
 export 'keep_all.dart';
 export 'light_bubble.dart';
