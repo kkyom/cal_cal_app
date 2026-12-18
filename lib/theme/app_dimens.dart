@@ -316,10 +316,74 @@ abstract final class AppSizes {
   static const double paywallShareSampleBorder = 4;
   static const double paywallPickerScale = 0.84;
 
-  /// 불꽃이 리포트 화면(구독 전용): 한마디 카드의 말풍선 옆 불꽃이 높이와, 막대를
-  /// 조각으로 나눌 때 조각 사이 틈. Figma 18절. Figma 변수 없음.
-  static const double reportMascotHeight = 56;
+  /// 불꽃이 리포트 화면(구독 전용): 한마디 카드의 말풍선 옆 불꽃이 상자 높이와,
+  /// 그 상자 위 빈 자리 가운데 잘라 쓰는 높이(제목과 불꽃이 머리 사이가 벌어지지
+  /// 않게), 그래프 막대의 최소 높이. Figma 34절 라(463:1726). Figma 변수 없음.
+  static const double reportMascotHeight = 96;
+  static const double reportMascotTopCrop = 20;
   static const double reportBarGap = 2;
+
+  /// 기록한 날 카드의 불꽃이 그림표(Figma 34절 라 463:1910): 날마다 불꽃이 하나의
+  /// 폭(높이는 몸통 비율로 약 27.1), 가로·세로 간격. 글자를 키워도 그대로다.
+  static const double reportTallyWidth = 23;
+  static const double reportTallyGapX = 3;
+  static const double reportTallyGapY = 4;
+
+  /// 지난달과 비교 카드(Figma 34절 라 470:2096): 막대 폭·한 쌍의 사이·가장 큰
+  /// 막대 높이·윗모서리, 값 글자와 막대 사이, 막대와 달 이름 사이.
+  static const double reportCompareBarWidth = 30;
+  static const double reportCompareBarGap = 8;
+  static const double reportCompareBarMaxHeight = 56;
+  static const double reportCompareBarRadius = 6;
+  static const double reportCompareValueGap = 1;
+  static const double reportCompareMonthGap = 4;
+
+  /// 지난달 기록이 없을 때 안내 옆 불꽃이 높이(Figma 470:2138).
+  static const double reportCompareMascotHeight = 56;
+
+  /// 하루 평균 카드의 가장 많이·적게 먹은 날 타일 앞 원 지름과, 원·이름·값 사이
+  /// (Figma 463:1948).
+  static const double reportDayTileBadge = 32;
+  static const double reportDayTileGap = 10;
+
+  /// 탄단지 칸 아래 '목표까지' 막대 두께(끝은 두께의 반으로 둥글린다)와 위 틈
+  /// (Figma 464:1731).
+  static const double reportMacroBarHeight = 6;
+  static const double reportMacroBarGap = 6;
+
+  /// 불꽃이 리포트 하루 평균 카드의 날마다 막대 그래프(Figma 34절, Figma 변수
+  /// 없음): 막대가 서는 높이, 막대 폭의 상한과 칸에서 차지하는 몫, 막대 윗모서리를
+  /// 폭의 얼마로 둥글릴지, 목표 점선의 선·틈 길이, 값 글자와 막대 사이 틈, 누른
+  /// 날 꼬리표의 안쪽 여백, 누르지 않은 막대의 옅기.
+  static const double reportChartHeight = 112;
+  static const double reportChartBarMaxWidth = 16;
+  static const double reportChartBarShare = 0.6;
+  static const double reportChartBarRadiusShare = 0.3;
+  static const double reportChartDash = 3;
+  static const double reportChartLabelGap = 3;
+  static const double reportChartTagPaddingH = 8;
+  static const double reportChartTagPaddingV = 4;
+  static const double reportChartDimOpacity = 0.35;
+
+  /// 그래프의 가는 선(바닥 선·목표 점선·올린 값 글자를 잇는 선) 두께.
+  static const double reportChartLine = 1;
+
+  /// 불꽃이 리포트 탄단지 카드의 원 그래프 지름·선 두께·조각 사이 틈(Figma 34절
+  /// 라 463:1837, 선 두께 27.13 을 27 로). Figma 변수 없음.
+  static const double reportDonut = 148;
+  static const double reportDonutStroke = 27;
+  static const double reportDonutGap = 2;
+
+  /// 불꽃이 리포트 자주 먹는 음식 카드의 시상대(Figma 34절, Figma 변수 없음): 1·2·3등
+  /// 단 높이와 단 위 불꽃이 높이. 단 윗모서리는 `AppRadius.md`.
+  static const double reportPodiumFirst = 84;
+  static const double reportPodiumSecond = 60;
+  static const double reportPodiumThird = 44;
+  static const double reportPodiumMascotHeight = 48;
+
+  /// 시상대 2등·3등 단 위 불꽃이. 순위가 낮을수록 작다.
+  static const double reportPodiumMascotSecond = 36;
+  static const double reportPodiumMascotThird = 28;
 
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;

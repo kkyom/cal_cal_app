@@ -136,6 +136,10 @@ class ReportGoals {
   final double fat;
 }
 
+/// 목표 근처의 폭: 목표에서 이 kcal 안쪽이면 목표 근처다(달력의 근접 경계,
+/// [goalAchievementFor]의 ±300 과 같다). 하루 평균 그래프의 띠가 쓴다.
+const double reportNearKcal = 300;
+
 /// 기록한 날의 kcal 이 목표에서 어디쯤인지.
 enum DayBand {
   /// 목표에서 300kcal 안쪽(달력의 달성 + 근접).
@@ -182,6 +186,49 @@ class FrequentFood {
 /// 기록한 날의 탄·단·지 하루 평균 g.
 typedef MacroAverage = ({double carb, double protein, double fat});
 
+/// 탄·단·지가 열량에서 차지하는 몫(퍼센트, 정수). 셋을 더하면 100이다.
+typedef MacroPercents = ({int carb, int protein, int fat});
+
+/// [macros]의 열량 비율(탄 4 · 단 4 · 지 9 kcal/g). 내림한 뒤 남는 몫을 나머지가
+/// 큰 순서로 1씩 나눠 줘 합이 늘 100이다. 셋 다 0이면 null.
+MacroPercents? macroKcalPercents(MacroAverage macros) {
+  final kcals = [macros.carb * 4, macros.protein * 4, macros.fat * 9];
+  final total = kcals[0] + kcals[1] + kcals[2];
+  if (total <= 0) return null;
+  final exact = [for (final k in kcals) k * 100 / total];
+  final floors = [for (final e in exact) e.floor()];
+  var left = 100 - (floors[0] + floors[1] + floors[2]);
+  // 나머지가 큰 것부터(같으면 탄·단·지 순).
+  final order = [0, 1, 2]
+    ..sort((a, b) {
+      final byRest = (exact[b] - floors[b]).compareTo(exact[a] - floors[a]);
+      return byRest != 0 ? byRest : a.compareTo(b);
+    });
+  for (final i in order) {
+    if (left <= 0) break;
+    floors[i]++;
+    left--;
+  }
+  return (carb: floors[0], protein: floors[1], fat: floors[2]);
+}
+
+/// 기록한 날 하루의 먹은 양(하루 평균 카드의 날마다 막대 하나).
+class ReportDayKcal {
+  const ReportDayKcal({
+    required this.date,
+    required this.kcal,
+    required this.band,
+  });
+
+  final DateTime date;
+
+  /// 그날 먹은 kcal(달성 판정과 같은 기준).
+  final double kcal;
+
+  /// 그날 목표 스냅샷으로 가른 묶음. 스냅샷이 없으면 null.
+  final DayBand? band;
+}
+
 /// 한 달의 기록을 읽어 낸 값들. 규칙과 화면이 함께 쓴다.
 class FlameReportMonth {
   FlameReportMonth._({
@@ -191,6 +238,8 @@ class FlameReportMonth {
     required this.over,
     required this.under,
     required this.unjudged,
+    required this.achieved,
+    required this.dayKcals,
     required this.goalKcal,
     required this.goalKcalVaried,
     required this.macros,
@@ -241,6 +290,8 @@ class FlameReportMonth {
     );
 
     var near = 0, over = 0, under = 0, unjudged = 0;
+    var achieved = 0;
+    final dayKcals = <ReportDayKcal>[];
     var goalSum = 0.0, goalDays = 0;
     double? firstGoal;
     var goalVaried = false;
@@ -264,6 +315,14 @@ class FlameReportMonth {
         intakeKcal: intake.kcal,
         goalKcal: record.goalKcal,
       );
+      dayKcals.add(ReportDayKcal(date: date, kcal: intake.kcal, band: band));
+      if (goalAchievementFor(
+            intakeKcal: intake.kcal,
+            goalKcal: record.goalKcal,
+          ) ==
+          GoalAchievement.good) {
+        achieved++;
+      }
       switch (band) {
         case DayBand.near:
           near++;
@@ -328,6 +387,8 @@ class FlameReportMonth {
       over: over,
       under: under,
       unjudged: unjudged,
+      achieved: achieved,
+      dayKcals: dayKcals,
       goalKcal: goalDays == 0 ? null : goalSum / goalDays,
       goalKcalVaried: goalVaried,
       macros: macroDays == 0
@@ -370,6 +431,13 @@ class FlameReportMonth {
   final int under;
   final int unjudged;
 
+  /// 목표 근처([near]) 가운데 달력이 '달성'으로 그리는 날(목표에서 100kcal 안쪽,
+  /// [GoalAchievement.good]).
+  final int achieved;
+
+  /// 기록한 날마다 먹은 양, 날짜 순.
+  final List<ReportDayKcal> dayKcals;
+
   /// 그 달 기록한 날의 목표 스냅샷 평균. 스냅샷이 하나도 없으면 null.
   final double? goalKcal;
 
@@ -404,10 +472,84 @@ class FlameReportMonth {
 
   /// 목표 근처·넘음·모자람으로 가른 날 수.
   int get judgedDays => near + over + under;
+
+  /// 가장 많이 먹은 날과 가장 적게 먹은 날. 같은 값이면 앞선 날이다. 기록한 날이
+  /// 없으면 null 이고, 하루뿐이면 둘이 같은 날이다.
+  ReportDayKcal? get highestDay => _extreme((a, b) => a.kcal > b.kcal);
+  ReportDayKcal? get lowestDay => _extreme((a, b) => a.kcal < b.kcal);
+
+  ReportDayKcal? _extreme(
+    bool Function(ReportDayKcal a, ReportDayKcal b) beats,
+  ) {
+    ReportDayKcal? best;
+    for (final day in dayKcals) {
+      if (best == null || beats(day, best)) best = day;
+    }
+    return best;
+  }
 }
 
-/// 구독 전용 불꽃이 리포트: 한 달 기록에서 고른 불꽃이 한마디와 찾은 것, 기록한
-/// 날 묶음, 하루 평균, 탄단지 비율, 자주 먹는 음식.
+/// 지난달과 비교 카드가 보이는 모양.
+enum FlameReportCompareKind {
+  /// 지난달 기록이 하루도 없다. 칸 대신 '이번 달이 첫 기준' 안내를 둔다.
+  firstMonth,
+
+  /// 기록한 날·하루 평균·목표 근처 세 칸을 늘 견준다.
+  full,
+}
+
+/// 지난달 값과 이번 달 값 한 쌍.
+typedef ReportPair = ({int previous, int current});
+
+/// 지난달과 비교 카드의 값. 지난달은 이번 달이 진행 중이어도 한 달 전체를 센다.
+///
+/// 차이는 화면이 말로 적는다. 퍼센트와 분모는 내지 않고, 하루 평균은 많고 적음만
+/// 말하고 좋고 나쁨을 가르지 않는다.
+class FlameReportComparison {
+  const FlameReportComparison._({
+    required this.previousMonth,
+    required this.days,
+    required this.averageKcal,
+    required this.near,
+  });
+
+  /// [current]와 [previous](지난달 전체).
+  factory FlameReportComparison.of(
+    FlameReportMonth current,
+    FlameReportMonth previous,
+  ) {
+    // 평균은 기록한 날이 없는 달만 null 이다. 그런 달은 0으로 둔다(지난달이
+    // 0일이면 카드는 칸 대신 첫 기준 안내라 이 값을 보이지 않는다).
+    return FlameReportComparison._(
+      previousMonth: previous.month,
+      days: (previous: previous.recordedDays, current: current.recordedDays),
+      averageKcal: (
+        previous: previous.average?.kcal.round() ?? 0,
+        current: current.average?.kcal.round() ?? 0,
+      ),
+      near: (previous: previous.near, current: current.near),
+    );
+  }
+
+  /// 지난달 1일.
+  final DateTime previousMonth;
+
+  /// 기록한 날 수.
+  final ReportPair days;
+
+  /// 기록한 날의 하루 평균 kcal(반올림). 기록한 날이 없는 달은 0.
+  final ReportPair averageKcal;
+
+  /// 목표 근처인 날 수. 목표 스냅샷이 없어 가를 수 없는 날은 세지 않는다.
+  final ReportPair near;
+
+  FlameReportCompareKind get kind => days.previous == 0
+      ? FlameReportCompareKind.firstMonth
+      : FlameReportCompareKind.full;
+}
+
+/// 구독 전용 불꽃이 리포트: 한 달 기록에서 고른 불꽃이 한마디와 찾은 것, 지난달과
+/// 비교, 기록한 날 묶음, 하루 평균, 탄단지 비율, 자주 먹는 음식.
 ///
 /// 규칙 기반이다(AI 호출 없음). 기록은 주입받은 [ReportDay] 함수로만 읽어
 /// Firestore 를 직접 부르지 않는다(캐시 도우미는 `calendar_tab_screen.dart`).
@@ -422,6 +564,7 @@ class FlameReport {
     required this.bubbleRule,
     required this.findings,
     required this.proteinSuggestion,
+    required this.comparison,
   });
 
   /// [month]의 리포트. 지난달 말풍선 규칙을 이번 달 말풍선에서 건너뛰려고
@@ -458,10 +601,12 @@ class FlameReport {
       bubbleRule: bubble,
       findings: pickFlameReportFindings(matched, bubble),
       proteinSuggestion: _proteinSuggestion(current, goals),
+      comparison: FlameReportComparison.of(current, previous),
     );
   }
 
-  /// 이번 달과 지난달.
+  /// 이번 달과 지난달(한 달 전체). 지난달과 견주는 규칙과 그 문구, 지난달과
+  /// 비교 카드가 모두 이 값을 쓴다.
   final FlameReportMonth current;
   final FlameReportMonth previous;
 
@@ -482,6 +627,9 @@ class FlameReport {
 
   /// 단백질이 모자랄 때 '한 번이면 채워져요'로 드는 음식. 없으면 null.
   final FrequentFood? proteinSuggestion;
+
+  /// 지난달과 비교 카드의 값.
+  final FlameReportComparison comparison;
 
   DateTime get month => current.month;
 

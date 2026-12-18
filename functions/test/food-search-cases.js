@@ -743,6 +743,183 @@ const FOOD_SEARCH_CASES = [
     expect: [{ ...SINDANGDONG, within: 20 }],
   },
 
+  // 부위 이름으로 찾기(RAW_VARIANT_SYNONYMS)
+  {
+    query: "삼겹살",
+    title: "삼겹살 → 돼지고기 삼겹살 생것이 1위, 이름은 '삼겹살'",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      {
+        code: "R109-014006601-0000",
+        name: "돼지고기, 삼겹살, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "삼겹살" },
+      },
+    ],
+  },
+  {
+    // DB의 부위 이름은 "목심"이다.
+    query: "목살",
+    title: "목살 → 돼지고기 목심 생것이 1위, 이름은 '목살'",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      {
+        code: "R109-014008401-0000",
+        name: "돼지고기, 목심, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "목살" },
+      },
+    ],
+  },
+  {
+    query: "등심",
+    title: "등심 → 돼지고기 등심·소고기 한우 등심 순, 이름에 식품이 보임",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      {
+        code: "R109-014008301-0000",
+        name: "돼지고기, 등심, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "돼지고기 등심" },
+      },
+      {
+        code: "R109-027038301-0000",
+        name: "소고기, 한우, 등심, 생것",
+        within: 2,
+        fields: { FOOD_NM_KR: "소고기 한우 등심" },
+      },
+    ],
+  },
+  {
+    query: "구운 등심",
+    title: "구운 등심 → 돼지고기 등심 구운것이 1위, 이름에 상태가 보임",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      {
+        code: "R109-014008351-0000",
+        name: "돼지고기, 등심, 구운것(팬)",
+        within: 1,
+        fields: { FOOD_NM_KR: "돼지고기 등심 구운것(팬)" },
+      },
+    ],
+  },
+  {
+    // "한우(1등급)"과 "한우(1++등급)"은 특수문자를 떼면 같은 이름이다.
+    // 표에 적은 1등급 행이 걸려야 한다.
+    query: "안심",
+    title: "안심 → 돼지고기 안심·소고기 한우(1등급) 안심 순",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      { code: "R109-014008701-0000", name: "돼지고기, 안심, 생것", within: 1 },
+      {
+        code: "R109-027068701-0000",
+        name: "소고기, 한우(1등급), 안심, 생것",
+        within: 2,
+        fields: { FOOD_NM_KR: "소고기 한우(1등급) 안심" },
+      },
+    ],
+  },
+  {
+    query: "닭다리",
+    title: "닭다리 → 닭고기 아랫다리·넓적다리 생것 순",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      {
+        code: "R109-008006301-0000",
+        name: "닭고기, 다리(아랫다리), 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "닭고기 다리(아랫다리)" },
+      },
+      {
+        code: "R109-008000701-0000",
+        name: "닭고기, 다리(넓적다리), 생것",
+        within: 2,
+      },
+    ],
+  },
+  {
+    query: "깻잎",
+    title: "깻잎 → 들깻잎 생것이 1위, 이름은 '깻잎'",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      {
+        code: "R106-207007801-0000",
+        name: "들깻잎, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "깻잎" },
+      },
+    ],
+  },
+
+  // 표기가 다른 말로도 찾기(QUERY_VARIANT_GROUPS)
+  {
+    query: "돈까스",
+    title: "돈까스 → 음식 '돈가스'가 1위, 상품 '돈까스'도 10위 안",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      { code: "D312-550000000-0002", name: "돈가스", within: 1 },
+      { code: "P117-700080000-0143", name: "돈까스", within: 10 },
+    ],
+  },
+  {
+    query: "돈가스",
+    title: "돈가스 → 돈까스와 같은 결과(음식 '돈가스' 1위, 상품 '돈까스' 10위 안)",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      { code: "D312-550000000-0002", name: "돈가스", within: 1 },
+      { code: "P117-700080000-0143", name: "돈까스", within: 10 },
+    ],
+  },
+  {
+    query: "치즈돈까스",
+    title: "치즈돈까스 → 낱말 안의 표기도 바꿔 '치즈돈가스'를 찾음",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      { code: "P117-100050200-F039-002", name: "치즈돈가스", within: 3 },
+    ],
+  },
+  {
+    query: "계란말이",
+    title: "계란말이 → 음식 '달걀말이'가 3위 안",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [{ code: "D109-416000000-0001", name: "달걀말이", within: 3 }],
+  },
+  {
+    query: "짜장면",
+    title: "짜장면 → 음식 '자장면'과 '짜장면'이 함께 5위 안",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [
+      { code: "D103-168000000-0001", name: "자장면", within: 5 },
+      { code: "D403-197000000-0001", name: "짜장면", within: 5 },
+    ],
+  },
+  {
+    query: "김치찌게",
+    title: "김치찌게 → 맞춤법이 틀려도 음식 '김치찌개'가 1위",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [{ code: "D306-266000000-0001", name: "김치찌개", within: 1 }],
+  },
+  {
+    query: "카페라테",
+    title: "카페라테 → 음식 '카페라떼'가 1위",
+    status: "pass",
+    issue: "#111 (1-5)",
+    expect: [{ code: "D420-762000000-0001", name: "카페라떼", within: 1 }],
+  },
+
   // ───────── 나. 지금 실패하는 것: 아직 못 고친 문제 ─────────
 
   // 2-2. 브랜드가 비어 보이는 행
@@ -819,15 +996,6 @@ const FOOD_SEARCH_CASES = [
   },
 
   // 1-5. 부위·품종 이름으로 찾기
-  {
-    query: "삼겹살",
-    title: "삼겹살 → 돼지고기 삼겹살 생것이 3위 안",
-    status: "fail",
-    issue: "1-5",
-    expect: [
-      { code: "R109-014006601-0000", name: "돼지고기, 삼겹살, 생것", within: 3 },
-    ],
-  },
   {
     query: "애호박",
     title: "애호박 → 생 애호박이 1위, 1개 300g",

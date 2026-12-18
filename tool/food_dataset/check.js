@@ -240,7 +240,11 @@ for (const [food, varieties] of Object.entries(RAW_VARIETY_ORDER)) {
     }
   }
 }
-for (const [word, target] of Object.entries(RAW_VARIANT_SYNONYMS)) {
+// 값이 배열이면 여러 식품을 가리키는 말이다(등심 → 돼지고기 등심, 소고기 등심).
+const synonymRows = Object.entries(RAW_VARIANT_SYNONYMS).flatMap(
+  ([word, targets]) => [targets].flat().map((target) => [word, target])
+);
+for (const [word, target] of synonymRows) {
   const segments = segmentsOf(target);
   // 검색어는 띄어쓰기를 떼고 표에서 찾으므로, 띄어쓰기나 특수문자가 든
   // 키는 영영 쓰이지 않는다.
@@ -271,6 +275,25 @@ for (const [word, target] of Object.entries(RAW_VARIANT_SYNONYMS)) {
     );
   }
 }
+// 행이 있어도 줄이 쓰이지 않을 수 있다(FOOD_OVERRIDES가 먼저 걸리는 등).
+// 실제로 검색해서 맨 위부터 적은 순서대로 그 식품의 행이 오는지 본다.
+// 상태 조각이 없는 이름("들깻잎장아찌")은 원재료 표제어가 아니라서 뺀다.
+for (const [word, targets] of Object.entries(RAW_VARIANT_SYNONYMS)) {
+  const results = searchFoodItems(word);
+  [targets].flat().forEach((target, rank) => {
+    const stem = segmentsOf(target).join("|");
+    const found = segmentsOf(
+      nameByCode.get(results[rank]?.FOOD_CD) ?? ""
+    ).join("|");
+    if (!found.startsWith(`${stem}|`)) {
+      problems.push(
+        `RAW_VARIANT_SYNONYMS의 "${word}": "${word}" 검색의 ${rank + 1}위가 ` +
+          `"${target}"의 행이 아니라 "${found.replaceAll("|", ", ") || "없음"}"` +
+          `입니다. ${tablePath}를 고치세요`
+      );
+    }
+  });
+}
 for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
   // 상태 이름이 검색 로직이 모르는 말이면 조용히 생것으로 찾는다. 실제로
   // 검색해서 1위가 그 상태의 행인지 본다.
@@ -286,6 +309,70 @@ for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
     );
   }
 }
+
+// 표기가 다른 말의 묶음(functions/query-variants.js).
+const { QUERY_VARIANT_GROUPS } = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "query-variants.js"
+));
+const variantsPath = "functions/query-variants.js";
+const seenVariantWords = new Map();
+QUERY_VARIANT_GROUPS.forEach((group, row) => {
+  const label = `QUERY_VARIANT_GROUPS의 ${row + 1}번째 줄(${group.join("/")})`;
+  if (!Array.isArray(group) || group.length < 2) {
+    problems.push(`${label}에 말이 둘 이상 있어야 합니다. ${variantsPath}를 고치세요`);
+    return;
+  }
+  for (const word of group) {
+    // 검색어 글자 그대로에서 찾아 바꾸므로, 특수문자가 든 말은 쓰이지 않는다.
+    if (dataset.stripForMatch(word) !== word || word.length < 2) {
+      problems.push(
+        `${label}의 "${word}"는 띄어쓰기·특수문자 없이 두 글자 이상이어야 ` +
+          `합니다. ${variantsPath}를 고치세요`
+      );
+    }
+    // 한 말이 다른 말에 들어 있으면 바꾼 검색어가 다시 걸려 엉뚱하게 바뀐다.
+    // 다른 줄의 말과 겹쳐도 어느 줄이 먼저 걸리느냐에 따라 결과가 달라진다.
+    for (const [other, otherRow] of seenVariantWords) {
+      if (other.includes(word) || word.includes(other)) {
+        problems.push(
+          `${label}의 "${word}"가 ${otherRow + 1}번째 줄의 "${other}"와 ` +
+            `겹칩니다. ${variantsPath}를 고치세요`
+        );
+      }
+    }
+    seenVariantWords.set(word, row);
+  }
+  // 묶음의 어느 말로 쳐도 결과가 같아야 한다. 다르면 원재료 고정 표
+  // (raw-food-overrides.js)가 한쪽 말만 알고 있는 것이다.
+  const codesOf = (query) =>
+    searchFoodItems(query)
+      .map((item) => item.FOOD_CD)
+      .join(" ");
+  const first = codesOf(group[0]);
+  for (const word of group.slice(1)) {
+    if (codesOf(word) !== first) {
+      problems.push(
+        `${label}: "${group[0]}"와 "${word}"의 검색 결과가 다릅니다. ` +
+          `${tablePath}의 표가 한쪽 말만 알고 있는지 보세요`
+      );
+    }
+  }
+  // 묶음 둘이 함께 걸리는 검색어도 표기와 상관없이 결과가 같아야 한다.
+  // 다음 줄과 짝지어, 첫 말끼리와 끝 말끼리를 견준다.
+  const next = QUERY_VARIANT_GROUPS[(row + 1) % QUERY_VARIANT_GROUPS.length];
+  const standardPair = `${group[0]} ${next[0]}`;
+  const otherPair = `${group.at(-1)} ${next.at(-1)}`;
+  if (codesOf(standardPair) !== codesOf(otherPair)) {
+    problems.push(
+      `QUERY_VARIANT_GROUPS: "${standardPair}"와 "${otherPair}"의 검색 결과가 ` +
+        `다릅니다. 표기만 다른 검색어는 결과가 같아야 합니다`
+    );
+  }
+});
 
 if (problems.length > 0) {
   for (const p of problems) console.error(`✖ ${p}`);
