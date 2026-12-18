@@ -9,13 +9,14 @@
  * 글은 지우지 않고 알려만 준다. 내리려면 지우지 말고 visible 을 false 로
  * 바꿔 올린다(앱은 숨긴 글을 읽지 못한다).
  *
- * 인증은 gcloud 기본 자격 증명을 쓴다:
- *   gcloud auth application-default login
- * firebase-admin 은 functions/ 에 깔린 것을 쓴다(functions 에서 npm ci).
+ * 인증은 이 컴퓨터의 `firebase login` 을 쓴다(gcloud 기본 자격 증명이 있으면
+ * 그것이 먼저다). firebase-login.js 참고.
+ * Firestore 클라이언트는 functions/ 에 깔린 것을 쓴다(functions 에서 npm ci).
  */
 const fs = require("fs");
 const path = require("path");
 
+const { resolveCredential } = require("./firebase-login.js");
 const { validateNotices, toDocument, reviewUpload } = require("./notices-lib.js");
 
 const PROJECT_ID = "cal-cal-app";
@@ -31,15 +32,25 @@ async function main() {
     process.exit(1);
   }
 
-  let admin;
+  let firestore;
   try {
-    admin = require(path.resolve(__dirname, "..", "..", "functions", "node_modules", "firebase-admin"));
+    firestore = require(
+      path.resolve(__dirname, "..", "..", "functions", "node_modules", "@google-cloud", "firestore"),
+    );
   } catch (_) {
-    console.error("firebase-admin 이 없어요. 먼저 실행하세요: (cd functions && npm ci)");
+    console.error("Firestore 클라이언트가 없어요. 먼저 실행하세요: (cd functions && npm ci)");
     process.exit(1);
   }
-  admin.initializeApp({ projectId: PROJECT_ID });
-  const col = admin.firestore().collection(COLLECTION);
+  let auth;
+  try {
+    auth = resolveCredential();
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+  const db = new firestore.Firestore({ projectId: PROJECT_ID, credentials: auth.credentials });
+  console.log(`인증: ${auth.label}`);
+  const col = db.collection(COLLECTION);
 
   const existing = new Map();
   (await col.get()).forEach((doc) => existing.set(doc.id, doc.data()));
@@ -86,12 +97,12 @@ async function main() {
     return;
   }
   // 한 묶음으로 써서 중간에 실패해도 일부만 올라가지 않게 한다.
-  const batch = admin.firestore().batch();
+  const batch = db.batch();
   for (const c of changes) {
     batch.set(col.doc(c.id), {
       ...c.doc,
-      publishedAt: admin.firestore.Timestamp.fromDate(c.doc.publishedAt),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      publishedAt: firestore.Timestamp.fromDate(c.doc.publishedAt),
+      updatedAt: firestore.FieldValue.serverTimestamp(),
     });
   }
   if (changes.length > 0) await batch.commit();
