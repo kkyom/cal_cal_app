@@ -7,7 +7,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'flame_report.dart';
 import 'flame_report_copy.dart';
+import 'flame_report_share.dart';
 import 'flame_status.dart';
+import 'record_share_sheet.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -19,17 +21,103 @@ import 'widgets/widgets.dart';
 /// → 하루 평균(날마다 막대) → 탄단지 비율(원 그래프) → 자주 먹는 음식(시상대).
 /// 받은 [report]를 그리기만 하고 기록을 읽지 않는다. 퍼센트는 탄단지 비율에만
 /// 쓰고, 분모(/31)·기록 없는 날 수는 어디에도 쓰지 않는다.
-class FlameReportScreen extends StatelessWidget {
-  const FlameReportScreen({super.key, required this.report});
+class FlameReportScreen extends StatefulWidget {
+  const FlameReportScreen({
+    super.key,
+    required this.report,
+    this.capture = captureFlameReportImage,
+    this.send = sendRecordShareImage,
+  });
 
   final FlameReport report;
+
+  /// 리포트 그림을 PNG 로 찍는다(기본 [captureFlameReportImage]). 테스트가
+  /// 바꿔 끼운다.
+  final FlameReportCapture capture;
+
+  /// 찍은 PNG 를 OS 공유 창으로 넘긴다(기본 [sendRecordShareImage]).
+  final RecordShareSender send;
 
   static Route<void> route(FlameReport report) => MaterialPageRoute<void>(
     builder: (_) => FlameReportScreen(report: report),
   );
 
   @override
+  State<FlameReportScreen> createState() => _FlameReportScreenState();
+}
+
+/// 리포트 그림([FlameReportShareImage])을 PNG 로 찍는 함수.
+typedef FlameReportCapture =
+    Future<Uint8List> Function(BuildContext context, Widget image);
+
+/// 카드 여섯 장과 그 사이 여백. 화면과 공유 그림이 같은 목록을 쓴다. 부를
+/// 때마다 새 위젯이라, 그림에는 화면에서 눌러 둔 상태가 담기지 않는다.
+List<Widget> _reportCards(FlameReport report) => [
+  _CoachCard(report: report),
+  const SizedBox(height: AppSpacing.sm),
+  _CompareCard(comparison: report.comparison),
+  const SizedBox(height: AppSpacing.sm),
+  _DaysCard(month: report.current),
+  const SizedBox(height: AppSpacing.sm),
+  _AverageCard(month: report.current),
+  const SizedBox(height: AppSpacing.sm),
+  _MacroCard(report: report),
+  const SizedBox(height: AppSpacing.sm),
+  _FoodsCard(foods: report.topFoods),
+];
+
+class _FlameReportScreenState extends State<FlameReportScreen> {
+  final _shareKey = GlobalKey();
+  bool _sharing = false;
+
+  Rect? _shareButtonRect() {
+    final box = _shareKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// 카드들을 긴 그림 한 장으로 찍어 OS 공유 창에 넘긴다. 공유 창을 그냥 닫으면
+  /// 아무것도 하지 않는다. 만드는 동안 버튼은 글자·색 그대로 누름만 막는다.
+  Future<void> _share() async {
+    if (_sharing) return;
+    final report = widget.report;
+    // 끝까지 내린 화면에서 방금 누른 버튼을 가리지 않게 버튼 높이와 목록 아래
+    // 여백만큼 띄운다.
+    final toaster = AppToaster.of(
+      context,
+      extraBottomInset: AppSizes.primaryButtonHeight + AppSpacing.lg,
+    );
+    final origin = _shareButtonRect();
+    setState(() => _sharing = true);
+    try {
+      final png = await widget.capture(
+        context,
+        FlameReportShareImage(
+          month: report.month,
+          cards: _reportCards(report),
+        ),
+      );
+      // 찍는 동안 화면을 닫았으면 공유 창을 띄우지 않는다.
+      if (!mounted) return;
+      await widget.send(
+        png,
+        fileName: flameReportShareFileName(report.month),
+        origin: origin,
+      );
+    } catch (e, stack) {
+      debugPrint('flame report share failed: $e\n$stack');
+      toaster.show(
+        '이미지를 공유하지 못했어요. 잠시 후 다시 시도해주세요',
+        kind: AppToastKind.error,
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final report = widget.report;
     return Scaffold(
       appBar: AppBar(title: Text('${report.month.month}월 리포트')),
       body: SafeArea(
@@ -43,17 +131,19 @@ class FlameReportScreen extends StatelessWidget {
               AppSpacing.lg,
             ),
             children: [
-              _CoachCard(report: report),
-              const SizedBox(height: AppSpacing.sm),
-              _CompareCard(comparison: report.comparison),
-              const SizedBox(height: AppSpacing.sm),
-              _DaysCard(month: report.current),
-              const SizedBox(height: AppSpacing.sm),
-              _AverageCard(month: report.current),
-              const SizedBox(height: AppSpacing.sm),
-              _MacroCard(report: report),
-              const SizedBox(height: AppSpacing.sm),
-              _FoodsCard(foods: report.topFoods),
+              ..._reportCards(report),
+              // 마지막 카드 아래 한 칸 더 띄운다(카드 사이 sm보다 넓게, Figma
+              // 477:6147).
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                key: _shareKey,
+                onPressed: _sharing ? null : _share,
+                style: _sharing
+                    ? AppButtonStyles.primaryCtaBusy
+                    : AppButtonStyles.primaryCta,
+                icon: const Icon(LucideIcons.share, size: AppSizes.iconSm),
+                label: const Text('공유하기'),
+              ),
             ],
           ),
         ),
