@@ -15,6 +15,7 @@ import 'legal_document.dart';
 import 'legal_document_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'paywall_features.dart';
+import 'paywall_launch_price.dart';
 import 'pro_access.dart';
 import 'subscription_service.dart';
 import 'theme/theme.dart';
@@ -28,6 +29,13 @@ bool paywallAvailable() =>
 /// 테스트에서 진입점을 보이게 하는 덮어쓰기. 앱 코드에서는 쓰지 않는다.
 @visibleForTesting
 bool? debugPaywallAvailableOverride;
+
+/// 출시 가격 안내가 끝났는지 따질 때 쓰는 지금 시각. 테스트에서 끝나는 순간을
+/// 넘겨 보려고 바꾼다. 앱 코드에서는 쓰지 않는다.
+@visibleForTesting
+DateTime Function()? debugPaywallNow;
+
+DateTime _paywallNow() => (debugPaywallNow ?? DateTime.now)();
 
 /// 구독 중인 사용자에게 아래 고정 바 버튼 위 한 줄로 알리는 다음 결제일. 자동
 /// 갱신이 켜져 있으면 "1월 31일에 갱신 예정", 껐으면 "1월 31일까지 이용할
@@ -81,6 +89,17 @@ const String kPaywallCurrentPlanTag = '이용 중';
 
 /// 바꾸기를 예약해 둔 상품 카드에 붙는 꼬리표.
 const String kPaywallScheduledPlanTag = '다음 결제일부터';
+
+/// 상품 카드 위 출시 가격 안내 한 줄의 꼬리표([PaywallLaunchPrice]).
+const String kPaywallLaunchPriceTag = '출시 가격';
+
+/// 상품 카드 가격 아래 나중 가격 한 줄("2월부터 14,900원"). 나중 가격이 지금
+/// 스토어 가격보다 높지 않으면 null이라 줄이 없다.
+String? paywallLaterPriceText(PaywallLaunchPrice launch, SubscriptionProduct p) {
+  final later = launch.laterPriceAbove(p.plan, p.rawPrice);
+  if (later == null) return null;
+  return '${launch.laterStartText}부터 ${withThousands(later)}원';
+}
 
 /// 바꾸기를 예약해 둔 상품을 골랐을 때의 아래 버튼 글자. 누를 수 없다.
 const String kPaywallScheduledLabel = '다음 결제일부터 바뀌어요';
@@ -242,6 +261,16 @@ const String _noticeRestore = '구매 복원은 구독을 결제한 계정으로
 /// 시작한다.
 const List<String> paywallRenewalNoticeItems = [
   _noticeRenewal,
+  _noticeBilling,
+  _noticeCancel,
+  _noticeRestore,
+];
+
+/// 화면에 그리는 고지 줄. 출시 가격 안내가 보이는 동안([launch])에는 갱신 문장
+/// 바로 뒤에 출시 가격으로 갱신된다는 문장을 더한다.
+List<String> paywallRenewalNoticeLines({PaywallLaunchPrice? launch}) => [
+  _noticeRenewal,
+  ?launch?.renewalNoticeSentence,
   _noticeBilling,
   _noticeCancel,
   _noticeRestore,
@@ -412,6 +441,7 @@ class PaywallScreen extends StatefulWidget {
     this.login,
     this.isSubscribed,
     this.winterDecor,
+    this.launchPrice,
   });
 
   /// 결제 서비스. null 이면 [SubscriptionService.instance].
@@ -428,6 +458,9 @@ class PaywallScreen extends StatefulWidget {
 
   /// 공유 이미지 겨울 꾸밈을 켰는지. null 이면 [readShareWinterDecor]. 테스트용.
   final Future<bool> Function()? winterDecor;
+
+  /// 출시 가격 안내 값. null 이면 [readPaywallLaunchPrice]. 테스트용.
+  final Future<PaywallLaunchPrice?> Function()? launchPrice;
 
   /// 구독을 연결하거나 상품 바꾸기를 예약하고 닫히면 [PaywallOutcome], 그냥
   /// 닫히면 null 을 돌려주는 길.
@@ -482,6 +515,39 @@ class _PaywallScreenState extends State<PaywallScreen> {
     tag: paywallBenefitCopy(PaywallBenefit.shareDecor).title,
     winter: _winterDecor,
   );
+
+  /// Remote Config 의 출시 가격 안내 값. 화면에 보일지는 [_activeLaunchPrice]가
+  /// 따진다.
+  PaywallLaunchPrice? _launchPrice;
+
+  /// 화면을 띄워 둔 채 안내가 끝나는 순간(한국 시간 0시)을 넘기면 다시 그린다.
+  Timer? _launchPriceEnd;
+
+  /// 지난 빌드가 안내를 그렸는지. [_fitPlans]가 그 빌드의 간격으로 잰다.
+  bool _laidOutLaunchPrice = false;
+
+  Future<void> _loadLaunchPrice() async {
+    final launch = await (widget.launchPrice ?? readPaywallLaunchPrice)();
+    if (!mounted || launch == null) return;
+    setState(() => _launchPrice = launch);
+    final left = launch.endsAt.difference(_paywallNow());
+    if (!left.isNegative && left < const Duration(days: 1)) {
+      _launchPriceEnd = Timer(left, () {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  /// 지금 보일 출시 가격 안내. 값이 없거나, 끝났거나, 가격을 아직 못 받았거나,
+  /// 스토어 통화가 원화가 아니거나, 이미 구독 중이면('이용 중') null이다. null이면
+  /// 안내 한 줄·나중 가격 줄·고지 문장·줄인 여백이 모두 없다.
+  PaywallLaunchPrice? get _activeLaunchPrice {
+    final launch = _launchPrice;
+    if (launch == null || _subscribed || _load != _Load.ready) return null;
+    if (!launch.isActiveAt(_paywallNow())) return null;
+    if (_products.values.any((p) => p.currencyCode != 'KRW')) return null;
+    return launch;
+  }
 
   Future<void> _loadWinterDecor() async {
     final on = await (widget.winterDecor ?? readShareWinterDecor)();
@@ -551,11 +617,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _purchases.flow.addListener(_onFlowChanged);
     unawaited(_loadProducts());
     unawaited(_loadWinterDecor());
+    unawaited(_loadLaunchPrice());
     if (_subscribed) unawaited(_loadRenewal());
   }
 
   @override
   void dispose() {
+    _launchPriceEnd?.cancel();
     _purchases.flow.removeListener(_onFlowChanged);
     super.dispose();
   }
@@ -744,16 +812,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
         .localToGlobal(Offset(0, plans.size.height), ancestor: content)
         .dy;
     // 좁히기 전 높이로 따져야 좁힌 뒤에도 같은 답이 나온다.
-    final natural = bottom + _tighten * paywallMaxTighten;
+    final max = paywallMaxTighten(launchPrice: _laidOutLaunchPrice);
+    final natural = bottom + _tighten * max;
     final over = natural + AppSpacing.sm - viewport.size.height;
-    final want = over <= 0 || over > paywallMaxTighten
-        ? 0.0
-        : over / paywallMaxTighten;
+    final want = over <= 0 || over > max ? 0.0 : over / max;
     if ((want - _tighten).abs() < 0.01) return;
     setState(() => _tighten = want);
   }
 
   Widget _scrollBody(bool busy) {
+    final launch = _activeLaunchPrice;
+    _laidOutLaunchPrice = launch != null;
     // 가격이 오거나 아래 바 높이가 바뀌면 다시 잰다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _fitPlans());
     return Stack(
@@ -775,18 +844,29 @@ class _PaywallScreenState extends State<PaywallScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Hero(tighten: _tighten),
-                _BenefitsCard(tighten: _tighten),
+                _BenefitsCard(tighten: _tighten, compact: launch != null),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,
-                    _tightened(AppSpacing.md, AppSpacing.sm, _tighten),
+                    launch == null
+                        ? _tightened(AppSpacing.md, AppSpacing.sm, _tighten)
+                        : _tightened(AppSpacing.sm, AppSpacing.xs, _tighten),
                     AppSpacing.screenHorizontal,
                     0,
                   ),
                   child: Column(
-                    key: _plansKey,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _plans(busy),
+                    children: [
+                      if (launch != null) ...[
+                        _LaunchPriceNotice(launch.noticeSentence),
+                        const SizedBox(height: AppSpacing.xs),
+                      ],
+                      Column(
+                        key: _plansKey,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _plans(busy, launch),
+                      ),
+                    ],
                   ),
                 ),
                 // 여기부터는 내려야 보인다. 첫 화면의 상품 카드 자리([_fitPlans])는
@@ -795,8 +875,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 _reportFeature,
                 const SizedBox(height: _featureGap),
                 _shareFeature,
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,
                     AppSpacing.xl,
                     AppSpacing.screenHorizontal,
@@ -805,9 +885,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _RenewalNotice(),
-                      SizedBox(height: AppSpacing.xs),
-                      _LegalLinks(),
+                      _RenewalNotice(launch: launch),
+                      const SizedBox(height: AppSpacing.xs),
+                      const _LegalLinks(),
                     ],
                   ),
                 ),
@@ -819,7 +899,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  List<Widget> _plans(bool busy) {
+  List<Widget> _plans(bool busy, PaywallLaunchPrice? launch) {
     // 구독 중이면 쓰는 상품이 처음 고른 상품이고 '이용 중'이 붙는다. 다른 상품을
     // 고르면 아래 버튼이 그 상품으로 바꾸기가 된다. 쓰는 상품을 모르면 고르지
     // 못하고 어느 카드도 고른 모양이 아니다.
@@ -855,6 +935,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
             _PlanCard(
               plan: plan,
               product: _products[plan],
+              laterPrice: launch == null
+                  ? null
+                  : paywallLaterPriceText(launch, _products[plan]!),
               selected: canPick && plan == _selected,
               tag: plan == current
                   ? kPaywallCurrentPlanTag
@@ -863,7 +946,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   : switch (plan) {
                       SubscriptionPlan.sixMonths =>
                         savings == null ? null : '$savings% 아껴요',
-                      SubscriptionPlan.monthly => '출시 기념가',
+                      SubscriptionPlan.monthly => null,
                     },
               onTap: busy || !canPick
                   ? null
@@ -1058,13 +1141,27 @@ const double _heroGapTight = AppSpacing.xl + AppSpacing.xxs;
 double _tightened(double loose, double tight, double t) =>
     loose + (tight - loose) * t;
 
+/// 출시 가격 안내가 보이는 동안의 혜택 카드 위아래 여백(14). 안내 한 줄이 늘어난
+/// 만큼 혜택 카드에서 빼, 852 높이 첫 화면에 상품 카드 둘이 다 들어가게 한다
+/// (Figma 32절 사 507:1469). 줄 사이는 `xs`다.
+const double _benefitPadCompact = AppSpacing.sm + AppSpacing.xxs / 2;
+
 /// 간격을 다 좁혔을 때 상품 카드가 올라가는 높이: 제목-말풍선 사이, 혜택 카드
-/// 위아래 여백과 줄 사이, 혜택 카드와 상품 카드 사이.
+/// 위아래 여백과 줄 사이, 혜택 카드와 상품 카드(안내가 보이면 안내 한 줄) 사이.
+/// 안내가 보이는 동안([launchPrice])에는 혜택 카드 줄 사이가 이미 `xs`라 더
+/// 좁히지 않는다.
 @visibleForTesting
-double get paywallMaxTighten =>
-    (_heroGapLoose - _heroGapTight) +
-    (AppSpacing.md - AppSpacing.sm) * (2 + PaywallBenefit.values.length - 1) +
-    (AppSpacing.md - AppSpacing.sm);
+double paywallMaxTighten({bool launchPrice = false}) {
+  const hero = _heroGapLoose - _heroGapTight;
+  if (launchPrice) {
+    return hero +
+        (_benefitPadCompact - AppSpacing.sm) * 2 +
+        (AppSpacing.sm - AppSpacing.xs);
+  }
+  return hero +
+      (AppSpacing.md - AppSpacing.sm) * (2 + PaywallBenefit.values.length - 1) +
+      (AppSpacing.md - AppSpacing.sm);
+}
 
 /// 밤색 머리 블록. 아래끝이 혜택 카드 윗선이고, 카메라 든 불꽃이의 몸통 바닥이
 /// 거기 앉는다. 말풍선은 불꽃이 몸통 높이에 둔다.
@@ -1174,13 +1271,22 @@ class _Hero extends StatelessWidget {
 
 /// 혜택 셋. 머리 블록 밤색 위로 [AppSizes.paywallHeroOverlap]만큼 겹쳐 올라온다.
 class _BenefitsCard extends StatelessWidget {
-  const _BenefitsCard({required this.tighten});
+  const _BenefitsCard({required this.tighten, required this.compact});
 
   /// 0~1. 카드 위아래 여백과 줄 사이를 좁힌다([_PaywallScreenState._fitPlans]).
   final double tighten;
 
+  /// 출시 가격 안내가 보이는 동안 여백을 줄인다(위아래 14, 줄 사이 `xs`).
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
+    final vertical = compact
+        ? _tightened(_benefitPadCompact, AppSpacing.sm, tighten)
+        : _tightened(AppSpacing.md, AppSpacing.sm, tighten);
+    final gap = compact
+        ? AppSpacing.xs
+        : _tightened(AppSpacing.md, AppSpacing.sm, tighten);
     return Stack(
       children: [
         const Positioned(
@@ -1197,7 +1303,7 @@ class _BenefitsCard extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
-              vertical: _tightened(AppSpacing.md, AppSpacing.sm, tighten),
+              vertical: vertical,
             ),
             decoration: BoxDecoration(
               color: AppColors.bgSurface,
@@ -1206,10 +1312,7 @@ class _BenefitsCard extends StatelessWidget {
             child: Column(
               children: [
                 for (final b in PaywallBenefit.values) ...[
-                  if (b != PaywallBenefit.values.first)
-                    SizedBox(
-                      height: _tightened(AppSpacing.md, AppSpacing.sm, tighten),
-                    ),
+                  if (b != PaywallBenefit.values.first) SizedBox(height: gap),
                   _BenefitRow(b),
                 ],
               ],
@@ -1273,6 +1376,9 @@ class _BenefitRow extends StatelessWidget {
 
 /// 상품 한 장. [product]가 null 이면 가격을 불러오는 중이라 꼬리표·보조 줄·가격
 /// 자리에 회색 막대를 둔다(움직이지 않는다). 6개월은 가격을 가장 크게 보인다.
+/// 출시 가격 안내가 보이는 동안에는 가격 아래에 나중 가격 한 줄([laterPrice])을
+/// 작은 회색 글자로 둔다. 빗금 친 정가처럼 보이지 않게 한다(아직 받은 적 없는
+/// 가격이다).
 class _PlanCard extends StatelessWidget {
   const _PlanCard({
     required this.plan,
@@ -1280,6 +1386,7 @@ class _PlanCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.tag,
+    this.laterPrice,
   });
 
   final SubscriptionPlan plan;
@@ -1287,6 +1394,9 @@ class _PlanCard extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
   final String? tag;
+
+  /// "2월부터 14,900원". 없으면 줄이 없다.
+  final String? laterPrice;
 
   /// [text]를 한 줄로 그릴 때의 폭. 기기 글자 크기를 따른다.
   static double _textWidth(BuildContext context, String text, TextStyle style) {
@@ -1314,7 +1424,8 @@ class _PlanCard extends StatelessWidget {
         : (six ? paywallPerMonthText(product) : '매달 결제');
     final price = product == null ? null : paywallPriceText(product);
     final tag = product == null ? null : this.tag;
-    final semantics = [name, ?price, ?sub, ?tag].join(', ');
+    final later = product == null ? null : laterPrice;
+    final semantics = [name, ?price, ?later, ?sub, ?tag].join(', ');
     final nameStyle = AppTextStyles.title.copyWith(
       color: AppColors.textStrong,
       fontWeight: AppFontWeight.heavy,
@@ -1372,12 +1483,29 @@ class _PlanCard extends StatelessWidget {
           ),
       ],
     );
-    final priceBlock = price == null
-        ? const _Skeleton(
-            width: AppSizes.paywallPriceSkeletonWidth,
-            height: AppSizes.skeletonTitleHeight,
-          )
-        : Text(price, style: priceStyle);
+    final laterStyle = AppTextStyles.caption.copyWith(
+      color: AppColors.textSecondary,
+    );
+    // 가격을 이름 아래로 내리면 나중 가격도 왼쪽에 맞춘다.
+    Widget priceBlock({required bool stacked}) {
+      if (price == null) {
+        return const _Skeleton(
+          width: AppSizes.paywallPriceSkeletonWidth,
+          height: AppSizes.skeletonTitleHeight,
+        );
+      }
+      if (later == null) return Text(price, style: priceStyle);
+      return Column(
+        crossAxisAlignment: stacked
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end,
+        children: [
+          Text(price, style: priceStyle),
+          Text(later, style: laterStyle),
+        ],
+      );
+    }
+
     // 라디오 단추처럼 읽힌다: 고름 여부, 한 묶음에서 하나만, 두 번 눌러 고르기.
     return Semantics(
       container: true,
@@ -1409,9 +1537,15 @@ class _PlanCard extends StatelessWidget {
                   _textWidth(context, name, nameStyle),
                   sub == null ? 0.0 : _textWidth(context, sub, subStyle),
                 );
-                final stacked =
-                    price != null &&
-                    left + _textWidth(context, price, priceStyle) > room;
+                final right = price == null
+                    ? 0.0
+                    : math.max(
+                        _textWidth(context, price, priceStyle),
+                        later == null
+                            ? 0.0
+                            : _textWidth(context, later, laterStyle),
+                      );
+                final stacked = price != null && left + right > room;
                 return Row(
                   children: [
                     _Radio(selected: selected),
@@ -1423,14 +1557,14 @@ class _PlanCard extends StatelessWidget {
                               children: [
                                 nameBlock,
                                 const SizedBox(height: AppSpacing.xxs),
-                                priceBlock,
+                                priceBlock(stacked: true),
                               ],
                             )
                           : nameBlock,
                     ),
                     if (!stacked) ...[
                       const SizedBox(width: AppSpacing.sm),
-                      priceBlock,
+                      priceBlock(stacked: false),
                     ],
                   ],
                 );
@@ -1497,6 +1631,45 @@ class _Skeleton extends StatelessWidget {
   }
 }
 
+/// 상품 카드 바로 위 출시 가격 안내 한 줄: 꼬리표 '출시 가격' + "1월 31일까지
+/// 구독하면 이 가격 그대로"(Figma 32절 사 507:1469). 꼬리표는 남색이다. 주황은
+/// 6개월 카드의 'N% 아껴요'와 강조가 겹친다. 글자를 키워 줄이 넘치면 문장만
+/// 다음 줄로 이어진다.
+class _LaunchPriceNotice extends StatelessWidget {
+  const _LaunchPriceNotice(this.sentence);
+
+  final String sentence;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            const PaywallTag(
+              kPaywallLaunchPriceTag,
+              face: AppColors.brandPrimaryTint,
+              ink: AppColors.brandPrimary,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(
+              child: Text(
+                keepAll(sentence),
+                semanticsLabel: sentence,
+                style: AppTextStyles.small.copyWith(
+                  color: AppColors.textStrong,
+                  fontWeight: AppFontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 가격을 못 불러왔을 때 상품 자리에 두는 안내와 "다시 시도".
 class _LoadFailedCard extends StatelessWidget {
   const _LoadFailedCard({required this.onRetry});
@@ -1541,9 +1714,12 @@ class _LoadFailedCard extends StatelessWidget {
 }
 
 /// 자동 갱신 고지. 문장마다 '·'로 시작하는 줄로 나누고, 줄이 넘치면 글머리표 뒤에
-/// 맞춰 들여 쓴다.
+/// 맞춰 들여 쓴다. 출시 가격 안내가 보이는 동안([launch])에는 출시 가격으로
+/// 갱신된다는 줄이 더해진다([paywallRenewalNoticeLines]).
 class _RenewalNotice extends StatelessWidget {
-  const _RenewalNotice();
+  const _RenewalNotice({required this.launch});
+
+  final PaywallLaunchPrice? launch;
 
   @override
   Widget build(BuildContext context) {
@@ -1551,11 +1727,12 @@ class _RenewalNotice extends StatelessWidget {
       color: AppColors.textTertiary,
       height: AppLineHeight.normal,
     );
+    final lines = paywallRenewalNoticeLines(launch: launch);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final item in paywallRenewalNoticeItems) ...[
-          if (item != paywallRenewalNoticeItems.first)
+        for (final item in lines) ...[
+          if (item != lines.first)
             const SizedBox(height: AppSpacing.xxs),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
