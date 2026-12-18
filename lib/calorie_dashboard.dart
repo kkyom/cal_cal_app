@@ -1447,8 +1447,8 @@ class _BackupBanner extends StatelessWidget {
 // --- 사진 AI 기록 안내 배너 ---
 /// 처음 쓰는 사람에게 사진 AI 기록을 알려주는 배너. 닫거나 한 번 쓰면
 /// 사라지고, 그 뒤로는 하단 메뉴바 위 기록 버튼으로 같은 기능을 연다.
-/// 흰 면에 바로 아래 식사 카드와 같은 옅은 타일을 두고, 그 안에 분석 중
-/// 화면에서 불꽃이가 드는 카메라([FlameCameraIcon])를 그린다(Figma 29절 B).
+/// 흰 면에 바로 아래 식사 카드처럼 타일 없이, 분석 중 화면에서 불꽃이가
+/// 드는 카메라([FlameCameraIcon])를 크게 그린다(Figma 29절 B · 35절 가).
 class _PhotoAiBanner extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDismiss;
@@ -1472,17 +1472,12 @@ class _PhotoAiBanner extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: AppSizes.mealIconTile,
-                height: AppSizes.mealIconTile,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.bgIconTile,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: const FlameCameraIcon(),
+              const SizedBox.square(
+                dimension: AppSizes.mealIconTile,
+                child: Center(child: FlameCameraIcon()),
               ),
-              const SizedBox(width: 14),
+              // 식사 카드와 같은 간격이라 글자 시작 자리가 아래 카드와 맞는다.
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

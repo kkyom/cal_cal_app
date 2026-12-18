@@ -48,7 +48,7 @@ void main() {
   final ink = AppColors.flameInk.toARGB32();
   final white = AppColors.flameProp.toARGB32();
 
-  testWidgets('기본 크기는 폭 24, 높이 18(몸체 34 : 25.5)', (tester) async {
+  testWidgets('기본 크기는 폭 30, 높이 22.5(몸체 34 : 25.5)', (tester) async {
     await tester.pumpWidget(const Center(child: FlameCameraIcon()));
     expect(
       tester.getSize(find.byType(FlameCameraIcon)),
