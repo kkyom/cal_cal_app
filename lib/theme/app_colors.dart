@@ -170,6 +170,49 @@ abstract final class AppColors {
   static const Color recordButton = flameBody;
   static const Color onRecordButton = flameInk;
 
+  // --- 불꽃이 리포트(`lib/flame_report_screen.dart`, 구독 전용) ---
+  // 그림 전용 `flame*`·어두운 면 전용 [flameNight]를 화면 코드에 직접 쓰지 않도록
+  // 같은 값의 별칭으로 둔다. 이 화면에만 쓴다.
+
+  /// 시상대 1등 단의 면과 그 위 순위 숫자. 홈 카드의 밤색·불꽃이 몸 색과 같은
+  /// 값이다(대비 약 6.4:1). Figma 변수 없음.
+  static const Color reportPodiumFirst = flameNight;
+  static const Color onReportPodiumFirst = flameBody;
+
+  /// `navy/300` 시상대 3등 단의 면. 숫자는 [textStrong](대비 약 8:1). 2등 단은
+  /// [brandPrimary] 면에 [textOnDark] 숫자다.
+  static const Color reportPodiumThird = Color(0xFFB5BDD8);
+
+  /// 날마다 막대를 눌렀을 때 뜨는 꼬리표 면. 글자는 [textOnDark].
+  static const Color reportDayTag = flameNight;
+
+  /// 불꽃이 한마디 카드의 면(밤색, Figma 34절 라 463:1723). 이 위 글자는 제목·
+  /// 본문 [textOnDark], 보조 줄 [textOnDarkMuted]이고, 말풍선은 밝은
+  /// [bgBubbleLight] 그대로다.
+  static const Color reportCoachSurface = flameNight;
+
+  /// 불꽃이 한마디 카드의 찾은 것 줄머리 점. 불꽃이 몸 색과 같은 값이다.
+  static const Color reportCoachDot = flameBody;
+
+  /// 한마디 카드 오른쪽 위와 시상대 1등 둘레의 불티(점·네 갈래 별): 주황(불꽃이
+  /// 몸 색), 흰색(밤색 면 위에서만), `navy/300`.
+  static const Color reportSpark = flameBody;
+  static const Color reportSparkLight = Color(0xFFFFFFFF);
+  static const Color reportSparkMuted = Color(0xFFB5BDD8);
+
+  /// `navy/300` 모자란 날: 기록한 날 불꽃이 그림표·묶음 점·날마다 막대, 가장
+  /// 적게 먹은 날 원. 이 면 위 눈·화살표는 [textStrong]이다(대비 약 8:1).
+  static const Color reportUnderDay = Color(0xFFB5BDD8);
+
+  /// `navy/300` 지난달과 비교 카드의 지난달 막대. 이번 달 막대는 [brandPrimary].
+  static const Color reportPreviousMonth = Color(0xFFB5BDD8);
+
+  /// `navy/100` 하루 평균 그래프의 목표 근처 띠(목표 ±300kcal, 막대 뒤).
+  static const Color reportNearBand = Color(0xFFE7EBF6);
+
+  /// `navy/100` 탄단지 칸 아래 '목표까지' 막대의 빈 바탕. 채움은 `macro*OnLight`.
+  static const Color reportMacroTrack = Color(0xFFE7EBF6);
+
   // 구독 화면(페이월, `lib/paywall_screen.dart`, Figma 32절 2차 안 428:219). 시선을
   // 끌어야 하는 화면이라 앱의 다른 화면보다 화려하게 간다(2026-12-16 사용자 확정):
   // 밤색 머리 블록([flameNight]) + 주황 강조. 이 화면과 혜택 아이콘에만 쓴다.

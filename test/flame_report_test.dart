@@ -289,7 +289,7 @@ void main() {
       expect(r.matched, contains(FlameReportRule.weekendOver));
       expect(
         flameReportLine(r, FlameReportRule.weekendOver).sub,
-        '토·일 3일 가운데 2일을 넘었어요',
+        '주말 3일 가운데 2일을 넘었어요',
       );
 
       final half = _base()
@@ -736,5 +736,287 @@ void main() {
         }
       }
     });
+  });
+
+  group('그래프 값', () {
+    test('달성은 목표 근처 가운데 100kcal 안쪽인 날만 센다', () {
+      final days = _base();
+      // 근처 5일 가운데 하나를 근접(±300 안, ±100 밖)으로, 하나를 ±100 경계로.
+      _setNov(days, 0, (o) => _with(o, kcal: 2200));
+      _setNov(days, 1, (o) => _with(o, kcal: 1900));
+      final m = _report(days).current;
+      expect(m.near, 5);
+      expect(m.achieved, 4);
+    });
+
+    test('목표가 없던 날은 달성으로 세지 않는다', () {
+      final days = _base();
+      final key = _d(11, _novDays[0]);
+      days[key] = _day(2000, goal: null);
+      final m = _report(days).current;
+      expect(m.unjudged, 1);
+      expect(m.achieved, 4);
+    });
+
+    test('날마다 먹은 양은 기록한 날만, 날짜 순으로, 그날 묶음과 함께', () {
+      final m = _report(_base()).current;
+      expect([for (final d in m.dayKcals) d.date.day], _novDays);
+      expect(
+        [for (final d in m.dayKcals) d.kcal],
+        [for (var i = 0; i < _novDays.length; i++) _baseKcal(i)],
+      );
+      expect(m.dayKcals.first.band, DayBand.near);
+      expect(m.dayKcals[5].band, DayBand.over);
+      expect(m.dayKcals.last.band, DayBand.under);
+      expect(m.dayKcals.where((d) => d.band == DayBand.near).length, m.near);
+    });
+
+    test('가장 많이·적게 먹은 날: 같은 값이면 앞선 날', () {
+      final days = _base();
+      _setNov(days, 6, (o) => _with(o, kcal: 2900));
+      _setNov(days, 7, (o) => _with(o, kcal: 2900));
+      final m = _report(days).current;
+      expect(m.highestDay!.date, _d(11, _novDays[6]));
+      expect(m.highestDay!.kcal, 2900);
+      // 모자란 날 둘(1500)이 같은 값이라 앞선 날이다.
+      expect(m.lowestDay!.date, _d(11, _novDays[8]));
+    });
+
+    test('기록이 없는 달은 가장 많이·적게 먹은 날이 없다', () {
+      final m = _report(const {}).current;
+      expect(m.dayKcals, isEmpty);
+      expect(m.highestDay, isNull);
+      expect(m.lowestDay, isNull);
+    });
+
+    test('탄단지 퍼센트는 열량 비율이고 셋을 더하면 100이다', () {
+      // 920 · 280 · 549 kcal → 52.6 · 16.0 · 31.4. 내림 합 99, 남은 1은 나머지가
+      // 가장 큰 탄수화물로 간다.
+      expect(macroKcalPercents((carb: 230, protein: 70, fat: 61)), (
+        carb: 53,
+        protein: 16,
+        fat: 31,
+      ));
+      // 셋이 똑같이 나뉘면(33.3씩) 남은 1은 탄수화물로.
+      expect(macroKcalPercents((carb: 90, protein: 90, fat: 40)), (
+        carb: 34,
+        protein: 33,
+        fat: 33,
+      ));
+      expect(macroKcalPercents((carb: 100, protein: 0, fat: 0)), (
+        carb: 100,
+        protein: 0,
+        fat: 0,
+      ));
+      expect(macroKcalPercents((carb: 0, protein: 0, fat: 0)), isNull);
+      for (var c = 1; c < 400; c += 37) {
+        for (var f = 1; f < 150; f += 13) {
+          final p = macroKcalPercents((
+            carb: c.toDouble(),
+            protein: 80,
+            fat: f.toDouble(),
+          ))!;
+          expect(p.carb + p.protein + p.fat, 100, reason: '$c · $f');
+        }
+      }
+    });
+
+    test('날짜·꼬리표 문구', () {
+      expect(flameReportDate(DateTime(2026, 12, 5)), '12월 5일 (토)');
+      expect(
+        flameReportDayTag(
+          ReportDayKcal(
+            date: DateTime(2026, 12, 9),
+            kcal: 1960.4,
+            band: DayBand.near,
+          ),
+        ),
+        (date: '9일 (수)', value: '1,960kcal'),
+      );
+    });
+  });
+
+  group('지난달과 비교', () {
+    /// [month]의 1일부터 [days]일 동안 날마다 기록한 기록표(목표 [goal]).
+    Map<DateTime, ReportDay> daily(
+      DateTime month,
+      int days, {
+      double kcal = 2000,
+      double? goal = 2000,
+    }) => {
+      for (var d = 1; d <= days; d++)
+        DateTime(month.year, month.month, d): _day(kcal, goal: goal),
+    };
+
+    FlameReportComparison compare(
+      Map<DateTime, ReportDay> days, {
+      required DateTime month,
+      required DateTime today,
+    }) => _report(days, month: month, today: today).comparison;
+
+    test('지난 달의 리포트는 그 전달을 다 센다', () {
+      final c = compare(
+        {
+          ...daily(DateTime(2026, 10), 31),
+          ...daily(DateTime(2026, 11), 20),
+        },
+        month: DateTime(2026, 11),
+        today: _today,
+      );
+      expect(c.days, (previous: 31, current: 20));
+      expect(c.kind, FlameReportCompareKind.full);
+    });
+
+    test('진행 중인 달도 지난달은 한 달 전체를 센다', () {
+      final c = compare(
+        {
+          ...daily(DateTime(2026, 11), 30, kcal: 2100),
+          ...daily(DateTime(2026, 12), 15),
+        },
+        month: DateTime(2026, 12),
+        today: _today,
+      );
+      expect(c.days, (previous: 30, current: 15));
+      expect(c.averageKcal, (previous: 2100, current: 2000));
+      expect(c.near, (previous: 30, current: 15));
+    });
+
+    test('1월이 진행 중이면 전년 12월 전체와 견준다', () {
+      final c = compare(
+        {
+          ...daily(DateTime(2026, 12), 31),
+          ...daily(DateTime(2027, 1), 15),
+        },
+        month: DateTime(2027, 1),
+        today: DateTime(2027, 1, 15),
+      );
+      expect(c.previousMonth, DateTime(2026, 12));
+      expect(c.days, (previous: 31, current: 15));
+    });
+
+    test('지난달 기록이 오늘 날짜 뒤에만 있어도 견준다', () {
+      // 11월은 20~24일(5일)만 기록. 12월 15일에 열어도 11월 5일과 견주고,
+      // 한마디의 지난달 견주기 규칙도 같은 값(11월 전체)을 쓴다.
+      final r = _report(
+        {
+          for (var d = 20; d <= 24; d++) DateTime(2026, 11, d): _day(2000),
+          for (var d = 1; d <= 15; d += 2) DateTime(2026, 12, d): _day(2000),
+        },
+        month: DateTime(2026, 12),
+        today: _today,
+      );
+      expect(r.comparison.kind, FlameReportCompareKind.full);
+      expect(r.comparison.days, (previous: 5, current: 8));
+      expect(r.previous.recordedDays, 5);
+      expect(r.matched, contains(FlameReportRule.moreDays));
+    });
+
+    test('1일에도 지난달 전체와 세 칸을 견준다', () {
+      final c = compare(
+        {
+          ...daily(DateTime(2026, 11), 30),
+          DateTime(2026, 12, 1): _day(1800),
+        },
+        month: DateTime(2026, 12),
+        today: DateTime(2026, 12, 1),
+      );
+      expect(c.kind, FlameReportCompareKind.full);
+      expect(c.days, (previous: 30, current: 1));
+      expect(c.averageKcal, (previous: 2000, current: 1800));
+    });
+
+    test('지난달 0일: 첫 기준 안내', () {
+      final c = compare(
+        daily(DateTime(2026, 11), 10),
+        month: DateTime(2026, 11),
+        today: _today,
+      );
+      expect(c.days.previous, 0);
+      expect(c.kind, FlameReportCompareKind.firstMonth);
+    });
+
+    test('지난달 1일만 기록해도 세 칸을 다 견준다', () {
+      final c = compare(
+        {
+          DateTime(2026, 10, 3): _day(2040),
+          ...daily(DateTime(2026, 11), 9),
+        },
+        month: DateTime(2026, 11),
+        today: _today,
+      );
+      expect(c.kind, FlameReportCompareKind.full);
+      expect(c.days, (previous: 1, current: 9));
+      expect(c.averageKcal, (previous: 2040, current: 2000));
+      expect(c.near, (previous: 1, current: 9));
+    });
+
+    test('지난달 7일: 기록한 날·하루 평균·목표 근처를 견준다', () {
+      final c = compare(
+        {
+          ...daily(DateTime(2026, 10), 7, kcal: 2040),
+          for (var d = 1; d <= 9; d++)
+            DateTime(2026, 11, d): _day(d <= 5 ? 2000 : 1800),
+        },
+        month: DateTime(2026, 11),
+        today: _today,
+      );
+      expect(c.kind, FlameReportCompareKind.full);
+      expect(c.days, (previous: 7, current: 9));
+      // 11월 평균: (2000×5 + 1800×4) / 9 = 1911.1.
+      expect(c.averageKcal, (previous: 2040, current: 1911));
+      expect(c.near, (previous: 7, current: 9));
+    });
+
+    test('목표를 정한 기록이 없어도 목표 근처 칸은 0일로 둔다', () {
+      final noGoal = compare(
+        {
+          ...daily(DateTime(2026, 10), 8, goal: null),
+          ...daily(DateTime(2026, 11), 8),
+        },
+        month: DateTime(2026, 11),
+        today: _today,
+      );
+      expect(noGoal.kind, FlameReportCompareKind.full);
+      expect(noGoal.near, (previous: 0, current: 8));
+      expect(noGoal.averageKcal, (previous: 2000, current: 2000));
+    });
+
+    test('차이는 말로: 퍼센트·분모 없이 더·적게', () {
+      expect(flameReportCompareDays(2), '2일 더');
+      expect(flameReportCompareDays(-1), '1일 적게');
+      expect(flameReportCompareDays(0), '같아요');
+      expect(flameReportCompareKcal(-120), '120kcal 적게');
+      expect(flameReportCompareKcal(1240), '1,240kcal 더');
+      expect(flameReportCompareKcal(0), '같아요');
+      expect(flameReportCompareKcalSpoken(-1240), '1240 킬로칼로리 적게');
+      expect(flameReportFirstMonthTitle, '이번 달이 첫 기준이에요');
+      expect(flameReportFirstMonthBody, '다음 달 리포트부터\n이번 달과 나란히 비교해드려요');
+    });
+  });
+
+  test('문구에서 값을 가운데점(·)으로 가르지 않는다', () {
+    // 주말에 넘고 평일·주말 평균이 다른 달.
+    final days = _novMacros(protein: 70, fat: 80, carb: 320)
+      ..[_d(11, 7)] = _day(2600)
+      ..[_d(11, 8)] = _day(2600)
+      ..[_d(11, 14)] = _day(2600);
+    final r = _report(days);
+    final lines = [
+      for (final rule in FlameReportRule.values) flameReportLine(r, rule),
+      ...flameReportFacts(r),
+    ];
+    for (final line in lines) {
+      for (final text in [line.text, ?line.sub]) {
+        expect(text.contains('·'), isFalse, reason: text);
+      }
+    }
+    final week = flameReportFacts(
+      _report({
+        for (final d in [2, 3, 4]) _d(11, d): _day(2000),
+        // 주말에 넘지도(±300 안쪽), 평일과 고르지도(10% 넘게 차이) 않게.
+        for (final d in [7, 8]) _d(11, d): _day(2250),
+      }),
+    ).where((l) => l.text.startsWith('주말에 평일보다'));
+    expect(week.single.sub, '평일은 2,000kcal, 주말은 2,250kcal이에요');
   });
 }

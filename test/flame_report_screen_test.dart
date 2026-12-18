@@ -1,10 +1,12 @@
 import 'package:cal_cal_app/flame_report.dart';
+import 'package:cal_cal_app/flame_report_copy.dart';
 import 'package:cal_cal_app/flame_report_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 불꽃이 리포트 화면(구독 전용).
@@ -26,16 +28,24 @@ ReportDay _day(
   foods: foods,
 );
 
-/// 11월에 [days]일(1일부터 이어서) 기록한 리포트. 단백질이 모자라고 닭가슴살
-/// 샐러드를 자주 먹는다.
+/// [month](기본 11월)에 [days]일(1일부터 이어서) 기록한 리포트. 단백질이
+/// 모자라고 닭가슴살 샐러드를 자주 먹는다. 그 전달에는 [previousDays]일(1일부터)
+/// 기록한다([previousGoal]이 null 이면 목표 스냅샷 없이).
 FlameReport _report({
   int days = 20,
   ReportGoals? goals = _goals,
   double? goal = 2000,
+  DateTime? month,
+  DateTime? today,
+  int previousDays = 0,
+  double? previousGoal = 2000,
 }) {
+  final m = month ?? DateTime(2026, 11);
   final records = <DateTime, ReportDay>{
+    for (var d = 1; d <= previousDays; d++)
+      DateTime(m.year, m.month - 1, d): _day(2100, goal: previousGoal),
     for (var d = 1; d <= days; d++)
-      DateTime(2026, 11, d): _day(
+      DateTime(m.year, m.month, d): _day(
         d.isEven ? 1840 : (d % 3 == 0 ? 2600 : 1500),
         goal: goal,
         foods: [
@@ -46,16 +56,23 @@ FlameReport _report({
       ),
   };
   return FlameReport.of(
-    DateTime(2026, 11),
-    today: _today,
+    m,
+    today: today ?? _today,
     dayFor: (d) => records[DateTime(d.year, d.month, d.day)],
     goals: goals,
   );
 }
 
+/// [width]폭, 카드가 한 번에 그려지게 높이를 넉넉히.
+void _useTallView(WidgetTester tester, double width) {
+  tester.view.physicalSize = Size(width * 3, 18000);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
 /// 360폭, 다섯 카드가 한 번에 그려지게 높이를 넉넉히.
 void _useTallNarrowView(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 9000);
+  tester.view.physicalSize = const Size(1080, 18000);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 }
@@ -86,7 +103,9 @@ void main() {
   };
 
   for (final scale in [1.0, 1.3, 2.0]) {
-    testWidgets('360폭·글자 $scale배: 넘치지 않고 퍼센트·분모를 쓰지 않는다', (tester) async {
+    testWidgets('360폭·글자 $scale배: 넘치지 않고 퍼센트는 탄단지에만, 분모는 쓰지 않는다', (
+      tester,
+    ) async {
       _useTallNarrowView(tester);
       for (final MapEntry(key: name, value: report) in reports.entries) {
         await tester.pumpWidget(_app(FlameReportScreen(report: report), scale));
@@ -94,6 +113,7 @@ void main() {
         expect(find.text('11월 리포트'), findsOneWidget, reason: name);
         for (final title in [
           '불꽃이 한마디',
+          '지난달과 비교',
           '기록한 날',
           '하루 평균',
           '탄단지 비율',
@@ -101,10 +121,16 @@ void main() {
         ]) {
           expect(find.text(title), findsOneWidget, reason: '$name $title');
         }
+        final percents = <String>[];
         for (final text in _texts(tester)) {
-          expect(text.contains('%'), isFalse, reason: '$name: $text');
+          // 퍼센트는 탄단지 범례의 "53%" 꼴 셋뿐이다.
+          if (text.contains('%')) {
+            expect(RegExp(r'^\d+%$').hasMatch(text), isTrue, reason: text);
+            percents.add(text);
+          }
           expect(text.contains('/'), isFalse, reason: '$name: $text');
         }
+        expect(percents, ['53%', '16%', '31%'], reason: name);
       }
     });
   }
@@ -122,15 +148,23 @@ void main() {
     expect(_text('닭가슴살 샐러드 한 번이면 채워져요'), findsOneWidget);
     expect(report.findings.length, lessThanOrEqualTo(3));
 
-    // 기록한 날: 숫자 + 세 묶음(근처·넘음·모자람). 합이 기록한 날과 같다.
+    // 기록한 날: 숫자 + 세 묶음(근처·넘음·모자람). 합이 기록한 날과 같다. 목표
+    // 근처 칸은 그 가운데 달성(±100)한 날을 따로 적는다.
     final m = report.current;
     expect(m.near + m.over + m.under, 20);
+    expect(m.near, 10);
+    expect(m.achieved, 0);
     expect(find.bySemanticsLabel('기록한 날 20일'), findsOneWidget);
-    expect(find.bySemanticsLabel('목표 근처 ${m.near}일'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('목표 근처 ${m.near}일, 그 가운데 달성 ${m.achieved}일'),
+      findsOneWidget,
+    );
+    expect(_text('달성 ${m.achieved}일'), findsOneWidget);
     expect(find.bySemanticsLabel('넘은 날 ${m.over}일'), findsOneWidget);
     expect(find.bySemanticsLabel('모자란 날 ${m.under}일'), findsOneWidget);
     expect(_text('목표 없던 날'), findsNothing);
-    expect(_text('목표에서 300kcal 안쪽이면 목표 근처예요'), findsOneWidget);
+    expect(_text('목표에서 300kcal 안쪽이면 목표 근처,'), findsOneWidget);
+    expect(_text('100kcal 안쪽이면 달성이에요'), findsOneWidget);
 
     // 하루 평균: 요약 카드와 같은 계산, 목표 줄 둘.
     final average = m.average!.kcal.round();
@@ -141,18 +175,252 @@ void main() {
     expect(_text('${2000 - average}kcal 적어요'), findsOneWidget);
     expect(_text('기록한 날만 평균에 넣어요'), findsOneWidget);
 
-    // 탄단지: 내 평균·목표 두 줄과 내 평균 g 범례.
-    expect(find.text('내 평균'), findsOneWidget);
+    // 날마다 막대: 최고·최저 값은 막대 위 글자, 목표 값은 오른쪽 두 줄. 아래
+    // 타일 둘이 그 두 날을 짚는다(11월 1일은 일요일).
+    expect(find.text('2,600'), findsOneWidget);
+    expect(find.text('1,500'), findsOneWidget);
     expect(find.text('목표'), findsOneWidget);
-    expect(find.text('탄 230g'), findsOneWidget);
-    expect(find.text('단 70g'), findsOneWidget);
-    expect(find.text('지 61g'), findsOneWidget);
-    expect(_text('탄단지가 있는 기록 기준'), findsOneWidget);
+    expect(find.text('2,000'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('가장 많이 먹은 날 11월 3일 (화) 2600 킬로칼로리'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('가장 적게 먹은 날 11월 1일 (일) 1500 킬로칼로리'),
+      findsOneWidget,
+    );
+
+    // 탄단지: 원 그래프 가운데 "내 평균", 범례는 이름 + 퍼센트, 아래 g 과 목표.
+    expect(find.text('내 평균'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('탄수화물 53퍼센트, 평균 230그램, 목표 250그램'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('단백질 16퍼센트, 평균 70그램, 목표 100그램'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('지방 31퍼센트, 평균 61그램, 목표 60그램'), findsOneWidget);
+    expect(_text('230g'), findsOneWidget);
+    expect(_text('목표 250g'), findsOneWidget);
+    expect(_text('탄단지가 있는 기록 기준이에요'), findsOneWidget);
+    expect(_text('비율은 열량으로 따져요'), findsOneWidget);
 
     // 자주 먹는 음식: 순위·이름·횟수.
     expect(_text('닭가슴살 샐러드'), findsOneWidget);
     expect(find.text('20번'), findsOneWidget);
     expect(find.bySemanticsLabel('1위 닭가슴살 샐러드 20번'), findsOneWidget);
+    // 시상대는 왼쪽부터 2등 · 1등 · 3등이고, 4·5등은 아래 줄이다.
+    final first = tester.getCenter(_text('닭가슴살 샐러드'));
+    final second = tester.getCenter(_text('현미밥'));
+    final third = tester.getCenter(_text('김치찌개'));
+    expect(second.dx, lessThan(first.dx));
+    expect(first.dx, lessThan(third.dx));
+    expect(find.bySemanticsLabel(RegExp('^4위 아주 긴 이름의')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('막대를 누르면 그날 값이 뜨고, 다시 누르거나 밖을 누르면 닫힌다', (tester) async {
+    _useTallNarrowView(tester);
+    await tester.pumpWidget(
+      _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
+    );
+    final chart = tester.getRect(
+      find.byKey(const ValueKey('flame-report-day-chart')),
+    );
+    // 맨 왼쪽 막대(11월 1일, 일요일, 1,500kcal).
+    final firstBar = Offset(chart.left + 2, chart.bottom - 30);
+    const tag = '1일 (일) 1,500kcal';
+    expect(find.text(tag), findsNothing);
+
+    await tester.tapAt(firstBar);
+    await tester.pump();
+    expect(find.text(tag), findsOneWidget);
+    // 누른 동안 최고·최저 값은 숨는다. 그래프 크기는 그대로다.
+    expect(find.text('2,600'), findsNothing);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('flame-report-day-chart'))),
+      chart,
+    );
+
+    await tester.tapAt(firstBar);
+    await tester.pump();
+    expect(find.text(tag), findsNothing);
+    expect(find.text('2,600'), findsOneWidget);
+
+    await tester.tapAt(firstBar);
+    await tester.pump();
+    expect(find.text(tag), findsOneWidget);
+    await tester.tap(find.text('자주 먹는 음식'));
+    await tester.pump();
+    expect(find.text(tag), findsNothing);
+
+    // 다른 막대를 누르면 그날로 옮겨 간다(맨 오른쪽 = 20일, 금요일, 1,840kcal).
+    await tester.tapAt(firstBar);
+    await tester.pump();
+    // 목표 값 글자 왼쪽이 막대가 서는 면의 오른쪽 끝이다.
+    final goalLabel = tester.getRect(find.text('2,000'));
+    await tester.tapAt(Offset(goalLabel.left - 14, chart.bottom - 30));
+    await tester.pump();
+    expect(find.text(tag), findsNothing);
+    expect(find.text('20일 (금) 1,840kcal'), findsOneWidget);
+  });
+
+  /// 11월 1일부터 [kcals]를 차례로 기록한 달.
+  FlameReport chartReport(List<double> kcals, {double? goal = 2000}) {
+    final records = <DateTime, ReportDay>{
+      for (var i = 0; i < kcals.length; i++)
+        DateTime(2026, 11, i + 1): _day(kcals[i], goal: goal),
+    };
+    return FlameReport.of(
+      DateTime(2026, 11),
+      today: _today,
+      dayFor: (d) => records[DateTime(d.year, d.month, d.day)],
+      goals: _goals,
+    );
+  }
+
+  final chartCases = <String, FlameReport>{
+    '하루': chartReport([1800]),
+    '이틀': chartReport([1800, 2300]),
+    '30일': chartReport([for (var d = 0; d < 30; d++) 1500.0 + d * 37 % 900]),
+    '모두 같은 값': chartReport([for (var d = 0; d < 9; d++) 2000]),
+    '모두 0': chartReport([0, 0, 0], goal: null),
+    '목표가 훨씬 큼': chartReport([1200, 1300, 900], goal: 9000),
+    '목표가 훨씬 작음': chartReport([2400, 2600, 2500], goal: 100),
+    '이웃이 거의 같음': chartReport([2000, 2001, 1999, 2000]),
+  };
+
+  for (final scale in [1.0, 1.25]) {
+    testWidgets('날마다 막대 $scale배: 어떤 기록에서도 넘치지 않고, 눌러도 높이가 그대로다', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      final chartFinder = find.byKey(const ValueKey('flame-report-day-chart'));
+      for (final MapEntry(key: name, value: report) in chartCases.entries) {
+        await tester.pumpWidget(_app(FlameReportScreen(report: report), scale));
+        expect(tester.takeException(), isNull, reason: name);
+        final chart = tester.getRect(chartFinder);
+        for (final at in [0.01, 0.4, 0.8]) {
+          await tester.tapAt(
+            Offset(chart.left + chart.width * at, chart.bottom - 30),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$name $at');
+          expect(tester.getRect(chartFinder), chart, reason: '$name $at');
+        }
+        await tester.tap(find.text('자주 먹는 음식'));
+        await tester.pump();
+      }
+    });
+  }
+
+  testWidgets('하루뿐이거나 모두 같은 값이면 두 날 타일을 빼고, 목표가 없으면 목표 글자도 없다', (tester) async {
+    _useTallNarrowView(tester);
+    for (final name in ['하루', '모두 같은 값', '모두 0']) {
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: chartCases[name]!), 1),
+      );
+      expect(_text('가장 많이 먹은 날'), findsNothing, reason: name);
+      expect(_text('가장 적게 먹은 날'), findsNothing, reason: name);
+    }
+    expect(find.text('목표'), findsNothing);
+    await tester.pumpWidget(
+      _app(FlameReportScreen(report: chartCases['이틀']!), 1),
+    );
+    expect(_text('가장 많이 먹은 날'), findsOneWidget);
+    expect(_text('가장 적게 먹은 날'), findsOneWidget);
+  });
+
+  testWidgets('달성한 날이 있으면 목표 근처 칸 아래에 적는다', (tester) async {
+    _useTallNarrowView(tester);
+    final semantics = tester.ensureSemantics();
+    // 근처 3일(2000·2050·2250) 가운데 100kcal 안쪽은 둘.
+    await tester.pumpWidget(
+      _app(
+        FlameReportScreen(report: chartReport([2000, 2050, 2250, 2600, 1500])),
+        1,
+      ),
+    );
+    expect(find.bySemanticsLabel('목표 근처 3일, 그 가운데 달성 2일'), findsOneWidget);
+    expect(_text('달성 2일'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('누른 채 옆으로 끌면 손가락 아래 날로 옮겨 가고, 꼬리표는 목표 글자를 덮지 않는다', (
+    tester,
+  ) async {
+    _useTallNarrowView(tester);
+    await tester.pumpWidget(
+      _app(FlameReportScreen(report: chartCases['30일']!), 1),
+    );
+    final chart = tester.getRect(
+      find.byKey(const ValueKey('flame-report-day-chart')),
+    );
+    final plotRight = tester.getRect(find.text('2,000')).left;
+    final gesture = await tester.startGesture(
+      Offset(chart.left + 2, chart.bottom - 30),
+    );
+    await gesture.moveBy(const Offset(30, 0));
+    await tester.pump();
+    // 꼬리표는 "N일 (요일) N,NNNkcal" 꼴의 글자 하나다(값만 굵게).
+    final tagPattern = RegExp(r'^\d+일 \(.\) [\d,]+kcal$');
+    String tagText() => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+        .firstWhere(tagPattern.hasMatch);
+    final early = tagText();
+    expect(early, isNot(startsWith('30일')));
+    // 그래프 오른쪽 끝까지 끈다.
+    await gesture.moveTo(Offset(plotRight - 10, chart.bottom - 30));
+    await tester.pump();
+    final late = tagText();
+    expect(late, startsWith('30일'));
+    expect(late, isNot(early));
+    // 꼬리표는 막대가 서는 면 안에 둔다. 테스트 글꼴은 글자마다 1em 네모라
+    // 꼬리표가 면보다 넓은데, 그때는 왼쪽 끝에 붙인다(오른쪽으로 밀지 않는다).
+    final tag = tester.getRect(find.text(late));
+    expect(
+      tag.right <= plotRight || tag.left - chart.left < 12,
+      isTrue,
+      reason: '$tag',
+    );
+    await gesture.up();
+    await tester.pump();
+    // 손을 떼도 고른 날은 그대로다.
+    expect(find.text(late), findsOneWidget);
+  });
+
+  testWidgets('읽기 도구: 그래프는 조절 요소 하나로, 날을 하나씩 옮기며 값을 읽는다', (tester) async {
+    _useTallNarrowView(tester);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _app(FlameReportScreen(report: chartCases['이틀']!), 1),
+    );
+    final chart = find.bySemanticsLabel('날마다 먹은 양 그래프, 기록한 날 2일');
+    expect(chart, findsOneWidget);
+    SemanticsNode node() => tester.getSemantics(chart);
+    void act(SemanticsAction action) => tester.binding.performSemanticsAction(
+      SemanticsActionEvent(
+        type: action,
+        nodeId: node().id,
+        viewId: tester.view.viewId,
+      ),
+    );
+    expect(node().value, '고른 날 없음');
+    act(SemanticsAction.increase);
+    await tester.pump();
+    expect(node().value, '1일 1800 킬로칼로리');
+    act(SemanticsAction.increase);
+    await tester.pump();
+    expect(node().value, '2일 2300 킬로칼로리');
+    // 끝에서는 더 가지 않는다.
+    act(SemanticsAction.increase);
+    await tester.pump();
+    expect(node().value, '2일 2300 킬로칼로리');
+    act(SemanticsAction.decrease);
+    await tester.pump();
+    expect(node().value, '1일 1800 킬로칼로리');
     semantics.dispose();
   });
 
@@ -187,5 +455,247 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^목표 근처')), findsNothing);
     expect(_text('목표를 정한 뒤 기록한 날부터 나눠 볼 수 있어요'), findsOneWidget);
     semantics.dispose();
+  });
+
+  group('라 안', () {
+    final cases = <String, FlameReport>{
+      '기록 1일': _report(days: 1),
+      // 10월은 31일, 9월에 8일 기록.
+      '기록 31일': _report(
+        days: 31,
+        month: DateTime(2026, 10),
+        previousDays: 8,
+      ),
+      '지난달 0일': _report(),
+      '지난달 1일': _report(previousDays: 1),
+      // 진행 중인 12월(15일까지), 11월은 30일 내내 기록.
+      '진행 중': _report(
+        days: 15,
+        month: DateTime(2026, 12),
+        previousDays: 30,
+      ),
+      '목표 없음': _report(
+        goals: null,
+        goal: null,
+        previousDays: 10,
+        previousGoal: null,
+      ),
+    };
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.25]) {
+        testWidgets('$width폭·글자 $scale배: 어떤 경우에도 넘치지 않는다', (tester) async {
+          _useTallView(tester, width);
+          for (final MapEntry(key: name, value: report) in cases.entries) {
+            await tester.pumpWidget(
+              _app(FlameReportScreen(report: report), scale),
+            );
+            expect(tester.takeException(), isNull, reason: name);
+            expect(find.text('지난달과 비교'), findsOneWidget, reason: name);
+            expect(find.byType(FlameTally), findsOneWidget, reason: name);
+          }
+        });
+      }
+    }
+
+    testWidgets('불꽃이 한마디는 밤색 카드, 오른쪽 위와 시상대 1등 둘레에 불티', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(_app(FlameReportScreen(report: _report()), 1));
+      expect(find.byType(ReportSparks), findsNWidgets(2));
+      final surfaces = tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(
+              of: find.text('불꽃이 한마디'),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((b) => (b.decoration as BoxDecoration).color);
+      expect(surfaces, contains(AppColors.reportCoachSurface));
+      // 불꽃이는 높이 96 상자로 그린다.
+      expect(
+        tester
+            .widgetList<FlameMascot>(find.byType(FlameMascot))
+            .map((f) => f.height),
+        contains(AppSizes.reportMascotHeight),
+      );
+    });
+
+    testWidgets('지난달 0일: 첫 기준 안내와 불꽃이, 막대는 없다', (tester) async {
+      _useTallNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_app(FlameReportScreen(report: _report()), 1));
+      expect(_text('이번 달이 첫 기준이에요'), findsOneWidget);
+      expect(find.text(keepAll('다음 달 리포트부터\n이번 달과 나란히 비교해드려요')), findsOneWidget);
+      expect(find.text('10월'), findsNothing);
+      expect(
+        tester
+            .widgetList<FlameMascot>(find.byType(FlameMascot))
+            .map((f) => f.height),
+        contains(AppSizes.reportCompareMascotHeight),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('지난달 1일: 세 칸을 다 둔다', (tester) async {
+      _useTallNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: _report(previousDays: 1)), 1),
+      );
+      expect(
+        find.bySemanticsLabel('기록한 날, 10월 1일, 11월 20일, 19일 더'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('^하루 평균, 10월')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^목표 근처, 10월')), findsOneWidget);
+      expect(find.text('11월'), findsNWidgets(3));
+      semantics.dispose();
+    });
+
+    testWidgets('진행 중인 달: 지난달 전체와 세 칸을 견주고, 자른 안내는 없다', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      final report = cases['진행 중']!;
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+      expect(
+        find.bySemanticsLabel('기록한 날, 11월 30일, 12월 15일, 15일 적게'),
+        findsOneWidget,
+      );
+      final c = report.comparison;
+      final kcal = c.averageKcal;
+      expect(
+        find.bySemanticsLabel(
+          '하루 평균, 11월 ${kcal.previous} 킬로칼로리, '
+          '12월 ${kcal.current} 킬로칼로리, '
+          '${flameReportCompareKcalSpoken(kcal.current - kcal.previous)}',
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('^목표 근처, 11월')), findsOneWidget);
+      expect(find.textContaining('까지만 비교했어요'), findsNothing);
+      // 값은 막대 위, 달은 막대 아래. 이번 달은 굵게.
+      expect(find.text('12월'), findsNWidgets(3));
+      semantics.dispose();
+    });
+
+    testWidgets('목표 없음: 목표 근처 칸도 0일로 둔다', (tester) async {
+      _useTallNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: cases['목표 없음']!), 1),
+      );
+      expect(find.bySemanticsLabel(RegExp('^하루 평균, 10월')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('목표 근처, 10월 0일, 11월 0일, 같아요'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('기록한 날 그림표: 날마다 하나, 360폭이면 한 줄에 11, 31일은 세 줄', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      final report = cases['기록 31일']!;
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+      final tally = find.byType(FlameTally);
+      final width = tester.getSize(tally).width;
+      expect(FlameTally.perRow(width), 11);
+      final item = FlameTally.itemSize;
+      expect(item.height, closeTo(27.125, 0.01));
+      expect(
+        tester.getSize(tally).height,
+        closeTo(item.height * 3 + AppSizes.reportTallyGapY * 2, 0.01),
+      );
+      // 묶음 순서(근처 → 넘음 → 모자람)와 개수.
+      final painter =
+          tester
+                  .widget<CustomPaint>(
+                    find.descendant(of: tally, matching: find.byType(CustomPaint)),
+                  )
+                  .painter!
+              as FlameTallyPainter;
+      final m = report.current;
+      expect([for (final g in painter.groups) g.count], [
+        m.near,
+        m.over,
+        m.under,
+      ]);
+      expect([for (final g in painter.groups) g.body], [
+        AppColors.brandPrimary,
+        AppColors.statusOver,
+        AppColors.reportUnderDay,
+      ]);
+      expect([for (final g in painter.groups) g.eye], [
+        AppColors.textOnDark,
+        AppColors.textOnDark,
+        AppColors.textStrong,
+      ]);
+      // 그림은 읽기 도구에서 빠지고, 아래 칸이 묶음별 일수를 읽는다.
+      expect(find.bySemanticsLabel(RegExp('^넘은 날 ')), findsOneWidget);
+      // 글자를 키워도 그림표는 그대로다.
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), 1.25));
+      expect(
+        tester.getSize(find.byType(FlameTally)).height,
+        closeTo(item.height * 3 + AppSizes.reportTallyGapY * 2, 0.01),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('1월 리포트: 달 이름은 12월과 1월', (tester) async {
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(
+          FlameReportScreen(
+            report: _report(
+              days: 10,
+              month: DateTime(2027, 1),
+              today: DateTime(2027, 1, 10),
+              previousDays: 31,
+            ),
+          ),
+          1,
+        ),
+      );
+      expect(find.text('12월'), findsNWidgets(3));
+      expect(find.text('1월'), findsNWidgets(3));
+    });
+
+    testWidgets('320폭·글자 1.25배: 비슷한 값이라도 막대 위 두 글자가 겹치지 않는다', (
+      tester,
+    ) async {
+      _useTallView(tester, 320);
+      // 지난달 2,100 과 이번 달 2,0xx 처럼 막대 높이가 거의 같다.
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: _report(previousDays: 10)), 1.25),
+      );
+      expect(tester.takeException(), isNull);
+      final report = _report(previousDays: 10);
+      final kcal = report.comparison.averageKcal;
+      final before = tester.getRect(find.text(withThousands(kcal.previous)));
+      final now = tester.getRect(find.text(withThousands(kcal.current)));
+      expect(before.overlaps(now), isFalse, reason: '$before $now');
+      for (final r in [before, now]) {
+        // 칸 밖으로 나가지 않는다(칸 폭은 카드 안 폭의 약 1/3).
+        expect(r.width, lessThan(320 / 3));
+      }
+    });
+
+    testWidgets('기록 1일: 그림표 한 마리, 두 날 타일 없음', (tester) async {
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: cases['기록 1일']!), 1),
+      );
+      expect(
+        tester.getSize(find.byType(FlameTally)).height,
+        closeTo(FlameTally.itemSize.height, 0.01),
+      );
+      expect(_text('가장 많이 먹은 날'), findsNothing);
+    });
   });
 }

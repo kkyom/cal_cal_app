@@ -13,20 +13,28 @@ import 'keep_all.dart';
 /// [reserve]의 문구가 있으면 그중 가장 큰 것만큼 자리를 잡는다(보이지 않게 그려
 /// 둔다). 문구가 바뀌어도 말풍선 크기가 그대로여야 하는 곳에 쓴다.
 class LightBubble extends StatelessWidget {
-  const LightBubble(this.text, {super.key, this.reserve = const []});
+  const LightBubble(
+    this.text, {
+    super.key,
+    this.reserve = const [],
+    this.large = false,
+  });
 
   final String text;
   final List<String> reserve;
 
-  static const TextStyle _style = TextStyle(
-    fontSize: AppFontSize.small,
-    fontWeight: AppFontWeight.semibold,
-    color: AppColors.textPrimary,
-  );
+  /// 글자를 한 단계 키운다(`body`). 불꽃이 리포트 한마디 카드처럼 불꽃이를 크게
+  /// 그리는 곳에 쓴다.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
-    final label = Text(keepAll(text), semanticsLabel: text, style: _style);
+    final style = TextStyle(
+      fontSize: large ? AppFontSize.body : AppFontSize.small,
+      fontWeight: AppFontWeight.semibold,
+      color: AppColors.textPrimary,
+    );
+    final label = Text(keepAll(text), semanticsLabel: text, style: style);
     return CustomPaint(
       painter: const _LightBubblePainter(),
       child: Padding(
@@ -46,7 +54,7 @@ class LightBubble extends StatelessWidget {
                       maintainSize: true,
                       maintainAnimation: true,
                       maintainState: true,
-                      child: Text(keepAll(r), style: _style),
+                      child: Text(keepAll(r), style: style),
                     ),
                   label,
                 ],

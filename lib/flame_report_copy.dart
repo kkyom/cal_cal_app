@@ -99,7 +99,8 @@ List<FlameReportLine> flameReportFacts(FlameReport report) {
       FlameReportLine(
         '주말에 평일보다 하루 ${withThousands(weekGap.abs())}kcal '
             '${weekGap > 0 ? '더' : '덜'} 먹었어요',
-        '평일 ${flameReportKcal(weekday!)}kcal · 주말 ${flameReportKcal(weekend!)}kcal',
+        '평일은 ${flameReportKcal(weekday!)}kcal, '
+            '주말은 ${flameReportKcal(weekend!)}kcal이에요',
       ),
   ];
 }
@@ -127,7 +128,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
     case FlameReportRule.weekendOver:
       return FlameReportLine(
         '주말에는 목표를 넘는 날이 많아요',
-        '토·일 ${m.weekendDays}일 가운데 ${m.weekendOver}일을 넘었어요',
+        '주말 ${m.weekendDays}일 가운데 ${m.weekendOver}일을 넘었어요',
       );
     case FlameReportRule.fatHigh:
       final over = goals == null || macros == null
@@ -202,3 +203,38 @@ String flameReportKcalDiff(int diff) {
 
 /// "1,840 kcal"처럼 쓰는 kcal 숫자(반올림, 천 단위 쉼표).
 String flameReportKcal(double kcal) => withThousands(kcal.round());
+
+const List<String> _weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
+
+/// "12월 5일 (토)". 가장 많이·적게 먹은 날 타일의 날짜 줄.
+String flameReportDate(DateTime date) =>
+    '${date.month}월 ${date.day}일 (${_weekdayNames[date.weekday - 1]})';
+
+/// 날마다 막대를 눌렀을 때 뜨는 꼬리표: 날짜("9일 (수)")와 그 옆에 굵게 놓는
+/// 값("1,960kcal"). 가운데점으로 가르지 않고 굵기로 가른다.
+({String date, String value}) flameReportDayTag(ReportDayKcal day) => (
+  date: '${day.date.day}일 (${_weekdayNames[day.date.weekday - 1]})',
+  value: '${flameReportKcal(day.kcal)}kcal',
+);
+
+// --- 지난달과 비교 ---
+
+const String flameReportCompareTitle = '지난달과 비교';
+
+/// 지난달 기록이 하루도 없을 때의 안내(제목, 본문).
+const String flameReportFirstMonthTitle = '이번 달이 첫 기준이에요';
+const String flameReportFirstMonthBody = '다음 달 리포트부터\n이번 달과 나란히 비교해드려요';
+
+/// 기록한 날·목표 근처의 차이("2일 더", "1일 적게"). [diff]는 이번 달 − 지난달.
+String flameReportCompareDays(int diff) =>
+    diff == 0 ? '같아요' : '${diff.abs()}일 ${diff > 0 ? '더' : '적게'}';
+
+/// 하루 평균의 차이("120kcal 적게"). 많고 적음만 말하고 좋고 나쁨은 가르지 않는다.
+String flameReportCompareKcal(int diff) => diff == 0
+    ? '같아요'
+    : '${withThousands(diff.abs())}kcal ${diff > 0 ? '더' : '적게'}';
+
+/// [flameReportCompareKcal]의 읽기 도구용. 막대 값처럼 '킬로칼로리'로 읽힌다.
+String flameReportCompareKcalSpoken(int diff) => diff == 0
+    ? '같아요'
+    : '${diff.abs()} 킬로칼로리 ${diff > 0 ? '더' : '적게'}';

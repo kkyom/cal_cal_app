@@ -20,6 +20,7 @@ export 'meal_icon.dart';
 export 'menu_pill.dart';
 export 'paywall_art.dart';
 export 'record_menu.dart';
+export 'report_sparks.dart';
 export 'settings_group.dart';
 export 'social_login_button.dart';
 export 'text_scale_cap.dart';
