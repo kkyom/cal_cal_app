@@ -72,7 +72,7 @@ void main() {
     });
   });
 
-  testWidgets('식사 카드는 아이콘 타일에 18 크기 MealIcon을 둔다', (tester) async {
+  testWidgets('식사 카드는 타일 없이 40 칸 가운데에 28 크기 MealIcon을 둔다', (tester) async {
     for (final (meal, kind) in [
       (_meal('아침', isFixed: true), MealIconKind.breakfast),
       (_meal('점심', isFixed: true), MealIconKind.lunch),
@@ -90,8 +90,26 @@ void main() {
       expect(icon.kind, kind, reason: meal.name);
       expect(
         tester.getSize(find.byType(MealIcon)),
-        const Size.square(AppSizes.iconSm),
+        const Size.square(AppSizes.mealIcon),
       );
+      // 타일(바탕 있는 Container)은 없고, 칸은 40 그대로다.
+      expect(
+        find.ancestor(
+          of: find.byType(MealIcon),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Container &&
+                (w.decoration as BoxDecoration?)?.color == AppColors.bgIconTile,
+          ),
+        ),
+        findsNothing,
+        reason: meal.name,
+      );
+      final slot = find
+          .ancestor(of: find.byType(MealIcon), matching: find.byType(SizedBox))
+          .first;
+      expect(tester.getSize(slot), const Size.square(AppSizes.mealIconTile));
+      expect(tester.getCenter(find.byType(MealIcon)), tester.getCenter(slot));
     }
   });
 
