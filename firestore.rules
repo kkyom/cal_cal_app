@@ -81,6 +81,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 공지사항(홈 머리줄 벨). 누구나(게스트 포함) 읽고, 쓰기는 저장소의
+    // tool/notices/upload.js(Admin SDK)만 한다. 숨긴 글(visible == false)은
+    // 읽을 수 없으므로 앱의 목록 읽기는 `where('visible', isEqualTo: true)`를
+    // 걸어야 한다(lib/notice.dart). 그 쿼리는 type 도 같이 걸므로 색인은
+    // visible + type + publishedAt 이다(firestore.indexes.json).
+    match /notices/{noticeId} {
+      allow read: if resource.data.visible == true;
+      allow write: if false;
+    }
+
     // appAccountToken(UUID) -> uid 역방향 인덱스. App Store Server
     // Notifications 웹훅이 어떤 유저의 구독인지 찾을 때 쓴다(nicknames와
     // 동일 패턴). 클라이언트는 발급 시점에 Cloud Function을 통해서만 쓴다.
