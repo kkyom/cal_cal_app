@@ -190,7 +190,7 @@ void main() {
       await _open(tester, h);
 
       expect(find.text('오늘 남은 횟수'), findsOneWidget);
-      expect(find.text('3 / 5회'), findsOneWidget);
+      expect(find.text('3 / 3회'), findsOneWidget);
       final photo = tester.getRect(find.byType(ScanPhotoPreview));
       final quota = tester.getRect(find.byType(ScanQuotaRow));
       expect(quota.top - photo.bottom, AppSpacing.sm);
@@ -202,7 +202,7 @@ void main() {
         '무료',
         const NutritionScanQuotaStatus(isSubscribed: false, remaining: 3),
         '오늘 남은 횟수',
-        '3 / 5회',
+        '3 / 3회',
       ),
       (
         '구독',
@@ -374,7 +374,7 @@ void main() {
       final notice = tester.widget<ScanNotice>(_notice('사진에서 음식을 찾지 못했어요'));
       expect(notice.tone, ScanNoticeTone.error);
       expect(notice.icon, isNull);
-      expect(find.text('3 / 5회'), findsOneWidget);
+      expect(find.text('3 / 3회'), findsOneWidget);
       // 실패 화면에는 불꽃이를 두지 않는다. 빼꼼 불꽃이는 결과에만.
       expect(find.byType(FlameMascot), findsNothing);
       expect(find.byType(FlamePeek), findsNothing);

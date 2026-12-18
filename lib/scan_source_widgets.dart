@@ -14,7 +14,7 @@ import 'nutrition_scan_quota.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 왼쪽 글자 + 오른쪽 남색 칩 한 줄. 무료는 "오늘 남은 횟수" + "3 / 5회",
+/// 왼쪽 글자 + 오른쪽 남색 칩 한 줄. 무료는 "오늘 남은 횟수" + "2 / 3회",
 /// 구독 중은 "사진 인식" + "무제한"이다.
 ///
 /// 구독 중에도 줄 모양을 바꾸지 않는다. 음식 분석 결과의 빼꼼 불꽃이 머리가

@@ -102,7 +102,10 @@ void main() {
       changes.add(null);
       await pumpEventQueue();
       expect(seen, [
-        const NutritionScanQuotaStatus(isSubscribed: false, remaining: 3),
+        const NutritionScanQuotaStatus(
+          isSubscribed: false,
+          remaining: kFreeDailyScanLimit - 2,
+        ),
       ]);
     });
 

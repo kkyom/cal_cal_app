@@ -530,7 +530,7 @@ void main() {
         ),
       );
 
-      expect(find.text('2 / 5회'), findsOneWidget);
+      expect(find.text('2 / 3회'), findsOneWidget);
       expect(
         tester.getTopLeft(find.byType(ScanQuotaRow)).dy -
             tester.getTopLeft(find.byType(ScanQuotaUnderPhoto)).dy,
