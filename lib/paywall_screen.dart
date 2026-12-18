@@ -1323,7 +1323,7 @@ class _PlanCard extends StatelessWidget {
       color: AppColors.textSecondary,
     );
     final priceStyle = six
-        ? AppTextStyles.display.copyWith(
+        ? AppTextStyles.headline.copyWith(
             color: AppColors.textStrong,
             fontWeight: AppFontWeight.heavy,
           )
