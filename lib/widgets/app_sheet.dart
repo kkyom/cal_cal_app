@@ -71,8 +71,10 @@ class AppSheetHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              // 꺾쇠의 탭 영역(48)이 자리를 차지하면 제목이 멀어진다. 그래서 꺾쇠는
-              // 제목 위에 겹쳐 놓고, 제목은 꺾쇠 그림 바로 옆(간격 xs)에서 시작한다.
+              // 꺾쇠 버튼(48×48)은 머리 범위 안 맨 왼쪽에 둔다. 머리 밖(시트 여백)으로
+              // 내밀면 그 부분은 눌리지 않아 탭 영역이 48 아래로 줄어든다. 그래서
+              // 꺾쇠 그림은 본문 왼쪽 선에서 12 안쪽에 오고, 제목은 버튼 오른쪽에서
+              // 시작한다.
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
                 child: Stack(
@@ -83,9 +85,7 @@ class AppSheetHeader extends StatelessWidget {
                   children: [
                     Padding(
                       padding: EdgeInsets.only(
-                        left: onBack == null
-                            ? 0
-                            : AppSizes.iconNav + AppSpacing.xs,
+                        left: onBack == null ? 0 : AppSizes.minTouch,
                       ),
                       child: Semantics(
                         header: true,
@@ -102,11 +102,11 @@ class AppSheetHeader extends StatelessWidget {
                       ),
                     ),
                     if (onBack != null)
-                      // 꺾쇠 그림이 시트 왼쪽 선에 맞도록 탭 영역의 남는 폭만큼 당긴다.
                       Positioned(
-                        left: -(AppSizes.minTouch - AppSizes.iconNav) / 2,
+                        left: 0,
                         top: 0,
                         bottom: 0,
+                        width: AppSizes.minTouch,
                         child: AppBackButton(onPressed: onBack),
                       ),
                   ],

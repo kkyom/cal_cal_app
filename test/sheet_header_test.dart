@@ -140,7 +140,7 @@ void main() {
         expect(style.color, AppColors.textStrong);
         // 본문 첫 줄이 머리와 어긋나지 않는다(머리만 24 가 되고 본문은 20 으로 남지 않는다).
         expect(tester.getTopLeft(c.body()).dx, AppSpacing.sheetHorizontal);
-        // 제목은 손잡이 아래 같은 높이에서 시작한다(뒤로·삭제·닫기가 있든 없든 한 줄이면 같다).
+        // 머리 맨 위에 손잡이가 하나 있다(손잡이 아래 간격 비교는 다음 테스트가 한다).
         expect(find.byType(AppSheetHandle), findsOneWidget);
       });
     }
@@ -194,7 +194,9 @@ void main() {
       expect(tester.getCenter(title).dx, _logical.width / 2);
     });
 
-    testWidgets('뒤로 꺾쇠가 있는 단계도 제목이 꺾쇠 바로 옆에서 시작하고 꺾쇠는 하나다', (tester) async {
+    testWidgets('뒤로 꺾쇠가 있는 단계는 버튼 48×48이 머리 안에 있어 왼쪽 끝도 눌리고 제목은 버튼 옆에서 시작한다', (
+      tester,
+    ) async {
       await _pumpLauncher(
         tester,
         (c) => showPhotoRecordSheet(
@@ -213,28 +215,53 @@ void main() {
       await tester.tap(find.text('영양성분표'));
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);
+      // 버튼 상자는 본문 왼쪽 선(24)에서 시작하고 그림은 그 안 가운데에 놓인다.
+      final button = tester.getRect(find.byType(IconButton));
+      expect(button.left, AppSpacing.sheetHorizontal);
+      expect(button.size, const Size.square(AppSizes.minTouch));
       final icon = tester.getTopLeft(find.byIcon(LucideIcons.chevronLeft));
-      // 꺾쇠 그림은 시트 왼쪽 선(24)에 맞는다.
-      expect(icon.dx, AppSpacing.sheetHorizontal);
+      expect(
+        icon.dx,
+        AppSpacing.sheetHorizontal + (AppSizes.minTouch - AppSizes.iconNav) / 2,
+      );
       final title = tester.getTopLeft(find.text('영양성분표').first);
-      expect(title.dx, AppSpacing.sheetHorizontal + AppSizes.iconNav + 8);
+      expect(title.dx, AppSpacing.sheetHorizontal + AppSizes.minTouch);
 
-      await tester.tap(find.byTooltip('뒤로'));
+      // 상자 맨 왼쪽 끝(그림 바깥)을 눌러도 앞 단계로 돌아간다.
+      await tester.tapAt(Offset(button.left + 1, button.center.dy));
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.chevronLeft), findsNothing);
       expect(find.text('사진으로 기록하기'), findsOneWidget);
+
+      // 읽기 도구용 이름으로도 눌린다.
+      await tester.tap(find.text('영양성분표'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      expect(find.text('사진으로 기록하기'), findsOneWidget);
     });
 
-    testWidgets('글자를 1.25배로 키우면 긴 제목은 말줄임 없이 줄바꿈한다', (tester) async {
-      final c = sheets['로그인']!;
-      await _pumpLauncher(tester, c.open, textScale: 1.25);
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      final title = tester.widget<Text>(titleFinder(c));
-      expect(title.overflow, isNot(TextOverflow.ellipsis));
-      expect(title.maxLines, isNull);
-      expect(tester.takeException(), isNull);
-    });
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('글자 $scale배: 긴 제목은 말줄임 없이 줄바꿈하고 본문을 밀어 내린다', (tester) async {
+        final c = sheets['로그인']!;
+        await _pumpLauncher(tester, c.open, textScale: scale);
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final title = tester.widget<Text>(titleFinder(c));
+        expect(title.overflow, isNot(TextOverflow.ellipsis));
+        expect(title.maxLines, isNull);
+        // 제목 줄이 고정 높이면 글자가 본문 위로 넘친다. 제목 아랫선이 본문 윗선 위에 있어야 한다.
+        final titleBottom = tester.getBottomLeft(titleFinder(c)).dy;
+        final bodyTop = tester.getTopLeft(c.body()).dy;
+        expect(titleBottom, lessThanOrEqualTo(bodyTop));
+        // 한 줄일 때(1배)보다 제목 높이가 확실히 커졌다.
+        expect(
+          tester.getSize(titleFinder(c)).height,
+          greaterThan(AppSizes.minTouch),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
 

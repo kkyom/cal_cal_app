@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/food_photo_analysis_screen.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/nutrition_label_scan_screen.dart';
 import 'package:cal_cal_app/support_screen.dart';
@@ -144,6 +145,48 @@ void main() {
     testWidgets('음식 상세', (tester) async {
       await _pushScreen(tester, FoodDetailScreen(food: _food()));
       await _expectBackCloses(tester, FoodDetailScreen);
+    });
+
+    testWidgets('음식 분석', (tester) async {
+      await _pushScreen(
+        tester,
+        FoodPhotoAnalysisScreen(
+          initialSource: ImageSource.camera,
+          addToPendingList: true,
+          // 사진을 고르는 동안 멈춰 있게 둔다(끝나지 않는 Future).
+          pickImage: (_) => Completer<XFile?>().future,
+          quotaStream: () => null,
+        ),
+      );
+      await _expectBackCloses(tester, FoodPhotoAnalysisScreen);
+    });
+
+    testWidgets('AppBar leading 의 AppBackButton 은 기본 뒤로 버튼과 같은 48×48이다', (
+      tester,
+    ) async {
+      await _pushScreen(
+        tester,
+        Scaffold(appBar: AppBar(title: const Text('기본'))),
+      );
+      final basic = tester.getRect(find.byType(IconButton));
+      expect(basic.size, const Size.square(AppSizes.minTouch));
+      await tester.tap(find.byType(IconButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await _pushScreen(
+        tester,
+        Scaffold(
+          appBar: AppBar(
+            leading: AppBackButton(onPressed: () {}),
+            title: const Text('직접'),
+          ),
+        ),
+      );
+      final custom = tester.getRect(find.byType(IconButton));
+      // AppBar leading 칸(56)을 다 채워 커지지 않는다. 그림 자리도 같다.
+      expect(custom.size, basic.size);
+      expect(custom.center, basic.center);
     });
 
     testWidgets('영양성분표 분석', (tester) async {

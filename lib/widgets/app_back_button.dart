@@ -17,15 +17,19 @@ class AppBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed ?? () => Navigator.maybePop(context),
-      tooltip: '뒤로',
-      color: AppColors.textPrimary,
-      constraints: const BoxConstraints.tightFor(
-        width: AppSizes.minTouch,
-        height: AppSizes.minTouch,
+    // AppBar 는 `leading`이 IconButton 일 때만 가운데 정렬로 감싼다. 이 위젯은 한 겹
+    // 감싼 것이라 직접 가운데에 둬야 56 칸을 다 채워 커지지 않는다.
+    return Center(
+      child: IconButton(
+        onPressed: onPressed ?? () => Navigator.maybePop(context),
+        tooltip: '뒤로',
+        color: AppColors.textPrimary,
+        constraints: const BoxConstraints.tightFor(
+          width: AppSizes.minTouch,
+          height: AppSizes.minTouch,
+        ),
+        icon: const BackButtonIcon(),
       ),
-      icon: const BackButtonIcon(),
     );
   }
 }
