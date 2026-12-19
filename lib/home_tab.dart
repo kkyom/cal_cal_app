@@ -54,6 +54,11 @@ abstract interface class HomeTabActions {
   /// 목표 계산(온보딩)을 연다. 불꽃이 안내가 목표 버튼을 짚고 있을 때 쓴다.
   Future<void> openGoalSetup();
 
+  /// 설정 탭의 "목표 수정": 홈 카드의 "목표 수정"과 같은 화면을 열고 저장한다.
+  /// 홈이 열어야 목표일 칸이 같이 보이고, 저장한 값이 홈 카드에도 바로 반영된다.
+  /// 아직 목표를 정하지 않았으면 홈 카드처럼 목표 계산([openGoalSetup])을 연다.
+  Future<void> openGoalEdit();
+
   /// 홈 칸을 다시 눌렀을 때 맨 위로 올린다. [animate]가 false면 바로 옮긴다
   /// (불꽃이 안내를 다시 볼 때. 안내가 짚을 자리를 곧바로 읽어야 한다).
   void scrollToTop({bool animate = true});

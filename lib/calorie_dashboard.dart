@@ -791,6 +791,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   Future<void> openGoalSetup() => _openGoalSetup();
 
   @override
+  Future<void> openGoalEdit() => _hasGoal ? _openGoalEdit() : _openGoalSetup();
+
+  @override
   void scrollToTop({bool animate = true}) {
     if (!_scroll.hasClients) return;
     if (!animate) {
