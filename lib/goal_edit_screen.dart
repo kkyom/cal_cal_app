@@ -384,7 +384,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                       ),
                     );
                   },
-                  style: AppButtonStyles.tertiaryCta,
+                  style: AppButtonStyles.secondaryCta,
                   child: const Text('처음부터 다시 설정'),
                 ),
               ],

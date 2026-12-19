@@ -152,9 +152,14 @@ void main() {
     expect(save.bottom, lessThanOrEqualTo(screen.bottom));
     final reset = find.widgetWithText(TextButton, '처음부터 다시 설정');
     expect(tester.getRect(reset).bottom, lessThanOrEqualTo(screen.bottom));
+    // 버튼처럼 보이게 옅은 브랜드 면이 있는 보조 버튼이다(글자만 두지 않는다).
+    expect(
+      tester.widget<TextButton>(reset).style,
+      same(AppButtonStyles.secondaryCta),
+    );
     expect(
       tester.getSize(reset).height,
-      greaterThanOrEqualTo(AppSizes.minTouchCompact),
+      greaterThanOrEqualTo(AppSizes.primaryButtonHeight),
     );
   });
 
