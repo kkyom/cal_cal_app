@@ -95,6 +95,17 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
   final FocusNode _proteinFocus = FocusNode();
   final FocusNode _fatFocus = FocusNode();
 
+  /// 탄단지 칸 하나에라도 포커스가 있는지. 있으면 키보드 위 완료 바가 본문
+  /// 아래를 덮으므로 그만큼 본문을 줄인다. 그래야 누른 칸이나 바의 위·아래
+  /// 화살표로 옮겨 간 칸이 바 위로 올라온다(영양성분표 분석과 같다).
+  bool _hasFieldFocus = false;
+
+  void _onFieldFocusChanged() {
+    final has =
+        _carbFocus.hasFocus || _proteinFocus.hasFocus || _fatFocus.hasFocus;
+    if (has != _hasFieldFocus) setState(() => _hasFieldFocus = has);
+  }
+
   double _carb = 0;
   double _protein = 0;
   double _fat = 0;
@@ -127,6 +138,9 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     _carbCtrl = TextEditingController(text: _carb.toStringAsFixed(0));
     _proteinCtrl = TextEditingController(text: _protein.toStringAsFixed(0));
     _fatCtrl = TextEditingController(text: _fat.toStringAsFixed(0));
+    for (final node in [_carbFocus, _proteinFocus, _fatFocus]) {
+      node.addListener(_onFieldFocusChanged);
+    }
   }
 
   /// 날짜 창에서 목표일을 고른다. 저장 전까지는 미리보기라 아무것도 쓰지 않는다.
@@ -205,148 +219,159 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
         // ),
         // 버튼을 화면 아래에 고정하지 않고 내용과 함께 스크롤한다. 고정하면
         // 키보드·완료 바·토스트 위치를 따로 맞춰야 한다.
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenHorizontal,
-            AppSpacing.xs,
-            AppSpacing.screenHorizontal,
-            AppSpacing.xl,
+        // 완료 바가 덮는 만큼 본문을 줄인다. 올라올 때는 바로, 내려갈 때만
+        // 바가 사라지는 움직임에 맞춘다.
+        body: AnimatedPadding(
+          duration: _hasFieldFocus
+              ? Duration.zero
+              : AppMotion.keyboardBarDismiss,
+          curve: AppMotion.keyboardBarDismissCurve,
+          padding: EdgeInsets.only(
+            bottom: _hasFieldFocus ? kKeyboardActionsBarHeight : 0,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _TotalKcalCard(
-                totalKcal: _totalKcal,
-                carbKcal: _carb * 4,
-                proteinKcal: _protein * 4,
-                fatKcal: _fat * 9,
-                autoCalculated: _autoCalculated,
-              ),
-
-              const SizedBox(height: AppSpacing.xl),
-
-              if (widget.showGoalDate) ...[
-                AppInlinePickerField(
-                  label: '목표일',
-                  // 남은 날 수는 이름 옆 작은 글자, 날짜는 오른쪽 값이다.
-                  meta: _goalDate == null
-                      ? null
-                      : formatGoalDaysLeft(_goalDate!),
-                  value: _goalDate == null ? null : formatGoalDate(_goalDate!),
-                  placeholder: '정해주세요',
-                  onTap: _pickGoalDate,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xs,
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _TotalKcalCard(
+                  totalKcal: _totalKcal,
+                  carbKcal: _carb * 4,
+                  proteinKcal: _protein * 4,
+                  fatKcal: _fat * 9,
+                  autoCalculated: _autoCalculated,
                 ),
+
                 const SizedBox(height: AppSpacing.xl),
+
+                if (widget.showGoalDate) ...[
+                  AppInlinePickerField(
+                    label: '목표일',
+                    // 남은 날 수는 이름 옆 작은 글자, 날짜는 오른쪽 값이다.
+                    meta: _goalDate == null
+                        ? null
+                        : formatGoalDaysLeft(_goalDate!),
+                    value: _goalDate == null ? null : formatGoalDate(_goalDate!),
+                    placeholder: '정해주세요',
+                    onTap: _pickGoalDate,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                ],
+
+                _MacroField(
+                  label: '탄수화물',
+                  grams: _carb,
+                  kcalPerGram: 4,
+                  controller: _carbCtrl,
+                  focusNode: _carbFocus,
+                  onChanged: (_) => _onChanged(),
+                  color: AppColors.macroCarbOnLight,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _MacroField(
+                  label: '단백질',
+                  grams: _protein,
+                  kcalPerGram: 4,
+                  controller: _proteinCtrl,
+                  focusNode: _proteinFocus,
+                  onChanged: (_) => _onChanged(),
+                  color: AppColors.macroProteinOnLight,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _MacroField(
+                  label: '지방',
+                  grams: _fat,
+                  kcalPerGram: 9,
+                  controller: _fatCtrl,
+                  focusNode: _fatFocus,
+                  onChanged: (_) => _onChanged(),
+                  color: AppColors.macroFatOnLight,
+                ),
+
+                const SizedBox(height: AppSpacing.xxl),
+
+                FilledButton(
+                  onPressed: () {
+                    // 바뀐 것이 없으면 null 로 닫는다. 결과를 돌려주면 호출부가
+                    // 자동 목표를 직접 입력(manual)으로 바꿔 저장해 버린다.
+                    // 버튼을 끄지 않는 것은, 손대지 않고 "저장"으로 나가려는
+                    // 사람에게 눌리지 않는 버튼보다 닫히는 편이 덜 헷갈려서다.
+                    if (!_goalDateChanged && !_macrosEdited) {
+                      Navigator.pop(context);
+                      return;
+                    }
+                    Navigator.pop(
+                      context,
+                      GoalEditResult(
+                        goals: GoalData(
+                          carb: _carb,
+                          protein: _protein,
+                          fat: _fat,
+                        ),
+                        goalDate: _goalDate,
+                        goalDateChanged: _goalDateChanged,
+                        macrosEdited: _macrosEdited,
+                      ),
+                    );
+                  },
+                  style: AppButtonStyles.primaryCta,
+                  child: const Text('저장'),
+                ),
+
+                const SizedBox(height: AppSpacing.xs),
+
+                TextButton(
+                  onPressed: () async {
+                    final confirmed = await showConfirmDialog(
+                      context,
+                      title: '목표 재설정',
+                      message: '목표 설정을 처음부터 다시 해볼까요?',
+                      confirmLabel: '다시 설정',
+                      barrierDismissible: false,
+                    );
+                    if (!confirmed) return;
+                    if (!context.mounted) return;
+
+                    // GoalEdit만 온보딩으로 교체한다. AuthGate(루트)는 유지해야
+                    // 이후 로그아웃 시 로그인 화면으로 돌아갈 수 있다.
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (onboardingContext) => OnboardingScreen(
+                          onFinished: (result) async {
+                            final goal = calculateGoalsFromOnboarding(result);
+                            // 프로필·목표(자동 계산)·목표일·완료 플래그를 한 번의
+                            // 쓰기로 저장하고 서버 반영까지 기다린다. 실패하면
+                            // 예외가 OnboardingScreen 으로 전파돼 재시도 안내가 뜬다.
+                            await FirestoreService.completeOnboarding(
+                              profile: result,
+                              carbGoal: goal.carb,
+                              proteinGoal: goal.protein,
+                              fatGoal: goal.fat,
+                              goalDate: result.goalDate,
+                            );
+
+                            // 새 대시보드를 push하지 않고, AuthGate 아래 기존
+                            // 대시보드까지 pop한다. 목표 변경은 Firestore 리스너로 반영된다.
+                            if (!onboardingContext.mounted) return;
+                            Navigator.of(
+                              onboardingContext,
+                            ).popUntil((route) => route.isFirst);
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  style: AppButtonStyles.tertiaryCta,
+                  child: const Text('처음부터 다시 설정'),
+                ),
               ],
-
-              _MacroField(
-                label: '탄수화물',
-                grams: _carb,
-                kcalPerGram: 4,
-                controller: _carbCtrl,
-                focusNode: _carbFocus,
-                onChanged: (_) => _onChanged(),
-                color: AppColors.macroCarbOnLight,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              _MacroField(
-                label: '단백질',
-                grams: _protein,
-                kcalPerGram: 4,
-                controller: _proteinCtrl,
-                focusNode: _proteinFocus,
-                onChanged: (_) => _onChanged(),
-                color: AppColors.macroProteinOnLight,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              _MacroField(
-                label: '지방',
-                grams: _fat,
-                kcalPerGram: 9,
-                controller: _fatCtrl,
-                focusNode: _fatFocus,
-                onChanged: (_) => _onChanged(),
-                color: AppColors.macroFatOnLight,
-              ),
-
-              const SizedBox(height: AppSpacing.xxl),
-
-              FilledButton(
-                onPressed: () {
-                  // 바뀐 것이 없으면 null 로 닫는다. 결과를 돌려주면 호출부가
-                  // 자동 목표를 직접 입력(manual)으로 바꿔 저장해 버린다.
-                  // 버튼을 끄지 않는 것은, 손대지 않고 "저장"으로 나가려는
-                  // 사람에게 눌리지 않는 버튼보다 닫히는 편이 덜 헷갈려서다.
-                  if (!_goalDateChanged && !_macrosEdited) {
-                    Navigator.pop(context);
-                    return;
-                  }
-                  Navigator.pop(
-                    context,
-                    GoalEditResult(
-                      goals: GoalData(
-                        carb: _carb,
-                        protein: _protein,
-                        fat: _fat,
-                      ),
-                      goalDate: _goalDate,
-                      goalDateChanged: _goalDateChanged,
-                      macrosEdited: _macrosEdited,
-                    ),
-                  );
-                },
-                style: AppButtonStyles.primaryCta,
-                child: const Text('저장'),
-              ),
-
-              const SizedBox(height: AppSpacing.xs),
-
-              TextButton(
-                onPressed: () async {
-                  final confirmed = await showConfirmDialog(
-                    context,
-                    title: '목표 재설정',
-                    message: '목표 설정을 처음부터 다시 해볼까요?',
-                    confirmLabel: '다시 설정',
-                    barrierDismissible: false,
-                  );
-                  if (!confirmed) return;
-                  if (!context.mounted) return;
-
-                  // GoalEdit만 온보딩으로 교체한다. AuthGate(루트)는 유지해야
-                  // 이후 로그아웃 시 로그인 화면으로 돌아갈 수 있다.
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (onboardingContext) => OnboardingScreen(
-                        onFinished: (result) async {
-                          final goal = calculateGoalsFromOnboarding(result);
-                          // 프로필·목표(자동 계산)·목표일·완료 플래그를 한 번의
-                          // 쓰기로 저장하고 서버 반영까지 기다린다. 실패하면
-                          // 예외가 OnboardingScreen 으로 전파돼 재시도 안내가 뜬다.
-                          await FirestoreService.completeOnboarding(
-                            profile: result,
-                            carbGoal: goal.carb,
-                            proteinGoal: goal.protein,
-                            fatGoal: goal.fat,
-                            goalDate: result.goalDate,
-                          );
-
-                          // 새 대시보드를 push하지 않고, AuthGate 아래 기존
-                          // 대시보드까지 pop한다. 목표 변경은 Firestore 리스너로 반영된다.
-                          if (!onboardingContext.mounted) return;
-                          Navigator.of(
-                            onboardingContext,
-                          ).popUntil((route) => route.isFirst);
-                        },
-                      ),
-                    ),
-                  );
-                },
-                style: AppButtonStyles.tertiaryCta,
-                child: const Text('처음부터 다시 설정'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

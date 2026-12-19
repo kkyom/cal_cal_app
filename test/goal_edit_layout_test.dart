@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cal_cal_app/goal_date.dart';
 import 'package:cal_cal_app/goal_edit_screen.dart';
+import 'package:cal_cal_app/keyboard_actions_config.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -155,6 +156,37 @@ void main() {
       tester.getSize(reset).height,
       greaterThanOrEqualTo(AppSizes.minTouchCompact),
     );
+  });
+
+  testWidgets('칸을 누르면 키보드 위 완료 바가 덮는 만큼 본문을 줄여 그 칸이 바 위에 보인다', (tester) async {
+    useMiniView(tester);
+    await tester.pumpWidget(app(goalDate: DateTime.now()));
+    await tester.pumpAndSettle();
+
+    // 13 mini 숫자 키보드 높이쯤.
+    const keyboard = 291.0;
+    await tester.tap(find.text('지방'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    final visibleBottom = 812 - keyboard - kKeyboardActionsBarHeight;
+    expect(
+      tester.getRect(macroField('지방')).bottom,
+      lessThanOrEqualTo(visibleBottom),
+    );
+
+    // 포커스를 놓으면 줄인 만큼을 되돌린다.
+    tester.view.resetViewInsets();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final padding = tester.widget<AnimatedPadding>(
+      find.descendant(
+        of: find.byType(Scaffold),
+        matching: find.byType(AnimatedPadding),
+      ),
+    );
+    expect(padding.padding, EdgeInsets.zero);
   });
 
   testWidgets('칸 높이는 56이고, 칸 사이 16·묶음 사이 24다', (tester) async {
