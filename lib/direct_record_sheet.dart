@@ -556,9 +556,9 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                 Flexible(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
+                      AppSpacing.sheetHorizontal,
                       AppSpacing.xs,
-                      AppSpacing.xl,
+                      AppSpacing.sheetHorizontal,
                       0,
                     ),
                     child: _fields(kcal),
@@ -566,9 +566,9 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xl,
+                    AppSpacing.sheetHorizontal,
                     0,
-                    AppSpacing.xl,
+                    AppSpacing.sheetHorizontal,
                     AppSpacing.xl,
                   ),
                   child: Column(

@@ -49,43 +49,23 @@ class _MealPickerSheet extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
+            AppSpacing.sheetHorizontal,
             AppSpacing.xs,
-            AppSpacing.xl,
+            AppSpacing.sheetHorizontal,
             AppSpacing.md,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderChip,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
+              AppSheetHeader(
+                title: '어느 식사에 기록할까요?',
+                trailing: IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, size: AppSizes.iconNav),
+                  color: AppColors.textSecondary,
+                  tooltip: '닫기',
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '어느 식사에 기록할까요?',
-                      style: AppTextStyles.headline.copyWith(
-                        color: AppColors.textStrong,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: AppSizes.iconNav),
-                    color: AppColors.textSecondary,
-                    tooltip: '닫기',
-                  ),
-                ],
               ),
               if (notice != null)
                 Padding(

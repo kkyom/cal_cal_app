@@ -249,9 +249,9 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xs,
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xl,
         ),
         child: _PhotoRecordSheet(

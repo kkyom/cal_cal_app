@@ -199,37 +199,16 @@ class _GuestUpgradeSheet extends StatelessWidget {
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenHorizontal,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xs,
-          AppSpacing.screenHorizontal,
+          AppSpacing.sheetHorizontal,
           AppSpacing.md,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: AppSizes.sheetHandleWidth,
-                height: AppSizes.sheetHandleHeight,
-                decoration: BoxDecoration(
-                  color: AppColors.borderChip,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Semantics(
-              header: true,
-              child: Text(
-                keepAll(title),
-                semanticsLabel: title,
-                style: AppTextStyles.title.copyWith(
-                  fontWeight: AppFontWeight.heavy,
-                  color: AppColors.textStrong,
-                ),
-              ),
-            ),
+            AppSheetHeader(title: keepAll(title), semanticsLabel: title),
             const SizedBox(height: AppSpacing.xxs),
             Text(
               keepAll(message),

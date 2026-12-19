@@ -135,37 +135,16 @@ class _LoginSheetState extends State<_LoginSheet> {
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenHorizontal,
+            AppSpacing.sheetHorizontal,
             AppSpacing.xs,
-            AppSpacing.screenHorizontal,
+            AppSpacing.sheetHorizontal,
             AppSpacing.md,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: AppSizes.sheetHandleWidth,
-                  height: AppSizes.sheetHandleHeight,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderChip,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Semantics(
-                header: true,
-                child: Text(
-                  keepAll(_title),
-                  semanticsLabel: _title,
-                  style: AppTextStyles.title.copyWith(
-                    fontWeight: AppFontWeight.heavy,
-                    color: AppColors.textStrong,
-                  ),
-                ),
-              ),
+              AppSheetHeader(title: keepAll(_title), semanticsLabel: _title),
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 keepAll(_message),
