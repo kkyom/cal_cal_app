@@ -73,7 +73,7 @@ void main() {
     );
   });
 
-  testWidgets('목표 점검: 칼로리 숫자를 크게, 탄수화물 카드에 돋보기 불꽃이, "완료"는 밤색', (tester) async {
+  testWidgets('목표 점검: 칼로리 숫자를 크게, 탄수화물 카드에 빼꼼 불꽃이, "완료"는 밤색', (tester) async {
     _useNarrowView(tester);
     final saving = Completer<void>();
     await _pumpBodyStep(tester, onFinished: (_) => saving.future);
@@ -92,33 +92,25 @@ void main() {
     );
     expect(kcal.style!.fontSize, AppFontSize.hero);
 
-    // 돋보기 불꽃이는 탄수화물 카드 윗선 오른쪽 끝에 통째로 선다. 이 화면의
-    // 불꽃이는 이것 하나다.
+    // 빼꼼 불꽃이는 탄수화물 카드 윗선 오른쪽 끝에 하나만 걸린다.
     final overlay = find.ancestor(
       of: find.text('탄수화물'),
       matching: find.byType(TopEdgeOverlay),
     );
     expect(overlay, findsOneWidget);
     expect(
-      find.descendant(of: overlay, matching: find.byType(FlameMagnifier)),
+      find.descendant(of: overlay, matching: find.byType(FlamePeek)),
       findsOneWidget,
     );
-    expect(find.byType(FlameMagnifier), findsOneWidget);
-    expect(find.byType(FlamePeek), findsNothing);
-    expect(find.byType(FlameMascot), findsNothing);
-    final magnifier = tester.widget<FlameMagnifier>(
-      find.byType(FlameMagnifier),
-    );
-    expect(magnifier.onLightSurface, isTrue);
-    expect(magnifier.height, AppSizes.reviewMagnifierHeight);
+    expect(find.byType(FlamePeek), findsOneWidget);
     final card = tester.getRect(
       find
           .ancestor(of: find.text('탄수화물'), matching: find.byType(Container))
           .first,
     );
-    final flame = tester.getRect(find.byType(FlameMagnifier));
-    expect(flame.bottom, moreOrLessEquals(card.top));
-    expect(flame.center.dx, greaterThan(card.center.dx));
+    final peek = tester.getRect(find.byType(FlamePeek));
+    expect(peek.bottom, moreOrLessEquals(card.top));
+    expect(peek.center.dx, greaterThan(card.center.dx));
 
     expect(_button(tester, '완료').style, same(AppButtonStyles.primaryCtaNight));
 

@@ -107,10 +107,10 @@ abstract final class AppSizes {
   /// 불꽃이([FlamePeek])의 자르기 전 상자 높이. 보이는 높이는 이것의 0.62배다.
   static const double scanResultPeekHeight = 80;
 
-  /// 온보딩 목표 점검의 탄수화물 카드 오른쪽 끝 윗선에 세운 돋보기 불꽃이
-  /// ([FlameMagnifier], 136×132 상자)의 높이. 예전 빼꼼 불꽃이(120 상자를 64로)와
-  /// 불꽃이 크기가 같도록 64 × 132/120으로 둔다. 머리부터 종이 아래끝까지 약 55.
-  static const double reviewMagnifierHeight = 70.4;
+  /// 온보딩 목표 점검의 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이
+  /// ([FlamePeek])의 자르기 전 상자 높이. 카드(약 72)가 낮아 사진 인식 결과(80)
+  /// 보다 작다. 보이는 높이는 약 40.
+  static const double reviewPeekHeight = 64;
 
   /// 분석 중 사진 아래 가운데의 카메라 불꽃이([ScanAnalyzingFlame]) 상자 높이.
   /// 사진 · 남은 횟수 · 불꽃이 · 문구 두 줄 · 취소가 작은 폰(SE, 667)에서도
