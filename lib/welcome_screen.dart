@@ -224,15 +224,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               ? AppButtonStyles.secondaryCtaBusy
               : AppButtonStyles.secondaryCta,
           onPressed: _loading ? null : _start,
-          child: _loading
-              ? const SizedBox.square(
-                  dimension: AppSizes.iconSm,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: AppColors.brandPrimary,
-                  ),
-                )
-              : const Text('로그인 없이 사용하기'),
+          // 처리 중에도 글자·색은 그대로 두고 누름만 막는다(스피너 없음).
+          child: const Text('로그인 없이 사용하기'),
         ),
       ],
     );
