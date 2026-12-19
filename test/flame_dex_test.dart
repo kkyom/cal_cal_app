@@ -406,7 +406,7 @@ void main() {
       await tester.tap(find.text(keepAll('30일째 불꽃이')));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('기록한 날이 30일이 되면 만나요'), findsOneWidget);
-      expect(find.bySemanticsLabel('지금 12일 · 18일 남았어요'), findsOneWidget);
+      expect(find.bySemanticsLabel('18일 남았어요'), findsOneWidget);
     });
 
     testWidgets('못 모은 비밀의 불꽃이: 조건 대신 힌트만 보인다', (tester) async {

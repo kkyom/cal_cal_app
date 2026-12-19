@@ -3,6 +3,7 @@ import 'package:cal_cal_app/flame_report_copy.dart';
 import 'package:cal_cal_app/flame_report_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
+import 'package:cal_cal_app/number_text.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -163,16 +164,16 @@ void main() {
     expect(find.bySemanticsLabel('넘은 날 ${m.over}일'), findsOneWidget);
     expect(find.bySemanticsLabel('모자란 날 ${m.under}일'), findsOneWidget);
     expect(_text('목표 없던 날'), findsNothing);
-    expect(_text('목표에서 300kcal 안쪽이면 목표 근처,'), findsOneWidget);
-    expect(_text('100kcal 안쪽이면 달성이에요'), findsOneWidget);
+    expect(_text('목표에서 300 kcal 안쪽이면 목표 근처,'), findsOneWidget);
+    expect(_text('100 kcal 안쪽이면 달성이에요'), findsOneWidget);
 
     // 하루 평균: 요약 카드와 같은 계산, 목표 줄 둘.
     final average = m.average!.kcal.round();
     expect(find.bySemanticsLabel('하루 평균 $average 킬로칼로리'), findsOneWidget);
     expect(_text('내 목표'), findsOneWidget);
-    expect(_text('2,000kcal'), findsOneWidget);
+    expect(_text('2,000 kcal'), findsOneWidget);
     expect(_text('목표와 차이'), findsOneWidget);
-    expect(_text('${2000 - average}kcal 적어요'), findsOneWidget);
+    expect(_text('${2000 - average} kcal 적어요'), findsOneWidget);
     expect(_text('기록한 날만 평균에 넣어요'), findsOneWidget);
 
     // 날마다 막대: 최고·최저 값은 막대 위 글자, 목표 값은 오른쪽 두 줄. 아래
@@ -230,7 +231,7 @@ void main() {
     );
     // 맨 왼쪽 막대(11월 1일, 일요일, 1,500kcal).
     final firstBar = Offset(chart.left + 2, chart.bottom - 30);
-    const tag = '1일 (일) 1,500kcal';
+    const tag = '1일 (일) 1,500 kcal';
     expect(find.text(tag), findsNothing);
 
     await tester.tapAt(firstBar);
@@ -263,7 +264,7 @@ void main() {
     await tester.tapAt(Offset(goalLabel.left - 14, chart.bottom - 30));
     await tester.pump();
     expect(find.text(tag), findsNothing);
-    expect(find.text('20일 (금) 1,840kcal'), findsOneWidget);
+    expect(find.text('20일 (금) 1,840 kcal'), findsOneWidget);
   });
 
   /// 11월 1일부터 [kcals]를 차례로 기록한 달.
@@ -363,8 +364,8 @@ void main() {
     );
     await gesture.moveBy(const Offset(30, 0));
     await tester.pump();
-    // 꼬리표는 "N일 (요일) N,NNNkcal" 꼴의 글자 하나다(값만 굵게).
-    final tagPattern = RegExp(r'^\d+일 \(.\) [\d,]+kcal$');
+    // 꼬리표는 "N일 (요일) N,NNN kcal" 꼴의 글자 하나다(값만 굵게).
+    final tagPattern = RegExp(r'^\d+일 \(.\) [\d,]+ kcal$');
     String tagText() => tester
         .widgetList<Text>(find.byType(Text))
         .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
@@ -453,7 +454,7 @@ void main() {
     expect(find.text('내 평균'), findsOneWidget);
     expect(find.bySemanticsLabel('목표 없던 날 20일'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^목표 근처')), findsNothing);
-    expect(_text('목표를 정한 뒤 기록한 날부터 나눠 볼 수 있어요'), findsOneWidget);
+    expect(_text('목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요'), findsOneWidget);
     semantics.dispose();
   });
 

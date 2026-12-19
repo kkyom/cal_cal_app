@@ -6,6 +6,7 @@ import 'flame_report_copy.dart';
 import 'flame_status.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 

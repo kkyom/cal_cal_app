@@ -676,12 +676,12 @@ void main() {
         const AppTextField(
           label: '탄수화물',
           labelLeading: SizedBox(width: 8, height: 8),
-          labelTrailing: '1g당 4kcal',
+          labelTrailing: '1g당 4 kcal',
           suffix: 'g',
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(find.text('1g당 4kcal'), findsOneWidget);
+      expect(find.text('1g당 4 kcal'), findsOneWidget);
     });
 
     testWidgets('화면 낭독기: 레이블·값·오류를 한 칸으로 읽는다', (tester) async {

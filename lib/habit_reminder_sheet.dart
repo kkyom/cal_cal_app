@@ -14,13 +14,13 @@ String formatReminderTime(int hour, int minute) {
 }
 
 /// 알림 카드의 일정 글. 요일은 일요일부터 늘어놓고(저장 값은 1=월 … 7=일 그대로)
-/// 쉼표로 잇는다: '일,수,금 오후 7:00'. 7일 다면 '매일 오전 9:00'.
+/// 쉼표와 띄어쓰기로 잇는다: '일, 수, 금 오후 7:00'. 7일 다면 '매일 오전 9:00'.
 String formatHabitSchedule(HabitReminder reminder) {
   final time = formatReminderTime(reminder.hour, reminder.minute);
   if (reminder.weekdays.toSet().length == 7) return '매일 $time';
   final days = sortWeekdaysSundayFirst(
     reminder.weekdays.toSet(),
-  ).map(weekdayShortLabel).join(',');
+  ).map(weekdayShortLabel).join(', ');
   return '$days $time';
 }
 

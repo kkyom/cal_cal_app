@@ -379,7 +379,7 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
             ScanSourceOption(
               icon: LucideIcons.images,
               label: '앨범에서 선택',
-              description: '찍어 둔 사진에서 골라요',
+              description: '찍어둔 사진에서 골라요',
               onTap: () => _pick(ImageSource.gallery),
             ),
           ],

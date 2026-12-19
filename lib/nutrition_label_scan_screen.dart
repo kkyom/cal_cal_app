@@ -749,23 +749,28 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   Widget _buildPreview(String path) => ScanPhotoPreview(path: path);
 
   /// 아래 수치가 어느 양 기준인지. 회색 문장에 기준(예: "100g 기준")만 굵게.
+  /// 총 내용량과 기준을 함께 알릴 때는 가운데점으로 잇지 않고 두 줄로 둔다:
+  /// "총 내용량 400g" / "아래 수치는 **100g 기준**이에요".
   Widget _buildScaleHint() {
     final basis = _reading.nutrientBasis;
     final total = _reading.totalContent;
     final totalText = total == null
         ? null
         : '총 내용량 ${formatLabelNumber(total.amount)}${total.unit}';
-    // (앞, 굵게, 뒤)
+    // 윗줄(총 내용량, 없으면 한 줄만) + (앞, 굵게, 뒤)
+    String? top;
     final (String, String, String) parts;
     if (_reading.isPerHundred) {
+      top = totalText ?? '총 내용량은 인식되지 않았어요';
       parts = (
-        '${totalText ?? '총 내용량은 인식되지 않았어요'} · 아래 수치는 ',
+        '아래 수치는 ',
         basis == null ? '100 단위 기준' : '${basis.label} 기준',
         '이에요',
       );
     } else if (_reading.isPerPiece) {
+      top = totalText;
       parts = (
-        totalText == null ? '아래 수치는 ' : '$totalText · 아래 수치는 ',
+        '아래 수치는 ',
         basis == null ? '1개 기준' : '${basis.display} 기준',
         '',
       );
@@ -785,7 +790,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       height: AppLineHeight.normal,
       color: AppColors.textSecondary,
     );
-    return Text.rich(
+    final basisLine = Text.rich(
       TextSpan(
         style: plain,
         children: [
@@ -802,6 +807,14 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       ),
       semanticsLabel: '$lead$strong$tail',
     );
+    if (top == null) return basisLine;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(keepAll(top), semanticsLabel: top, style: plain),
+        basisLine,
+      ],
+    );
   }
 
   Widget _buildNotice() {
@@ -814,7 +827,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         ScanNoticeTone.error,
       ),
       _ => (
-        '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해주세요.',
+        '일부만 인식했어요. 비어있는 값을 채우고 나머지도 확인해주세요.',
         ScanNoticeTone.warning,
       ),
     };

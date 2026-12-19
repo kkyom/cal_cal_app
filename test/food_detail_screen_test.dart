@@ -112,13 +112,13 @@ void main() {
       FoodDetailScreen(food: _food(), initialInputAmount: 420),
     );
 
-    expect(find.text('2개 · 1개 210g'), findsOneWidget);
+    expect(find.text('2개(1개 210g)'), findsOneWidget);
     expect(find.text('420g 기준'), findsOneWidget);
     expect(find.text('600 kcal'), findsOneWidget);
 
     await tester.tap(find.byTooltip('줄이기'));
     await tester.pumpAndSettle();
-    expect(find.text('1개 · 1개 210g'), findsOneWidget);
+    expect(find.text('1개(210g)'), findsOneWidget);
     expect(find.text('210g 기준'), findsOneWidget);
   });
 

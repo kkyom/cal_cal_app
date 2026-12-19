@@ -99,10 +99,10 @@ class FoodPhotoItem {
   /// 추정 양 그대로 기록할 [FoodRecord].
   FoodRecord toRecord() => toFoodItem().toRecord(grams);
 
-  /// "1인분 · 400g" 형태의 양 표기.
+  /// "1인분(400g)" 형태의 양 표기(음식 카드 기준량 "1개(55g)"와 같은 꼴).
   String get amountLabel {
     final g = '${formatLabelNumber(grams)}g';
-    return portion.isEmpty ? g : '$portion · $g';
+    return portion.isEmpty ? g : '$portion($g)';
   }
 }
 
@@ -160,7 +160,7 @@ Future<FoodPhotoAnalysis> analyzeFoodPhoto(File file) async {
       throw FoodPhotoQuotaExceeded(
         e.message?.trim().isNotEmpty == true
             ? e.message!
-            : '오늘 무료 인식 횟수를 모두 사용했어요. 내일 다시 시도해 주세요.',
+            : '오늘 무료 인식 횟수를 모두 사용했어요. 내일 다시 시도해주세요.',
       );
     }
     rethrow;
