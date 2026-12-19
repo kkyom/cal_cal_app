@@ -176,7 +176,9 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     );
   }
 
-  /// 숫자 아래 한 줄: "2개 · 1개 105g". 1개 용량이 없으면 개수 없이 용량만.
+  /// 숫자 아래 한 줄: "2개(1개 105g)", 1개면 음식 카드처럼 "1개(105g)". 숫자만
+  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 보통 굵기 회색이다. 1개 용량이
+  /// 없으면 개수 없이 용량만.
   Widget _buildServingLine() {
     final count = _servingCount;
     final raw = _food.rawServingSize.trim();
@@ -187,18 +189,20 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       if (raw.isEmpty) return const SizedBox.shrink();
       return Text('1개 용량 $raw', style: secondary);
     }
+    final countText = _formatAmount(count);
+    final one = countText == '1';
     return Text.rich(
       TextSpan(
         style: secondary,
         children: [
           TextSpan(
-            text: '${_formatAmount(count)}개',
+            text: countText,
             style: const TextStyle(
               fontWeight: AppFontWeight.bold,
               color: AppColors.textStrong,
             ),
           ),
-          if (raw.isNotEmpty) TextSpan(text: ' · 1개 $raw'),
+          TextSpan(text: raw.isEmpty ? '개' : '개(${one ? '' : '1개 '}$raw)'),
         ],
       ),
     );

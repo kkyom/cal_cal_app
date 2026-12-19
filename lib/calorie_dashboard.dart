@@ -1340,11 +1340,17 @@ class _NoGoalCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            '탄수화물 ${carbGram.toStringAsFixed(0)}g · '
-            '단백질 ${proteinGram.toStringAsFixed(0)}g · '
-            '지방 ${fatGram.toStringAsFixed(0)}g',
-            style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+          // 값은 가운데점 대신 간격으로 가른다. 넘치면 묶음째 다음 줄로 내려간다.
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final (name, gram) in [('탄수화물', carbGram), ('단백질', proteinGram), ('지방', fatGram)])
+                Text(
+                  '$name ${gram.toStringAsFixed(0)}g',
+                  softWrap: false,
+                  style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+                ),
+            ],
           ),
           const SizedBox(height: 18),
           Container(height: 1, color: AppColors.dividerOnDark),

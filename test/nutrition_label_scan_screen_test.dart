@@ -112,16 +112,20 @@ void main() {
       expect(find.text('오류 신고'), findsNothing);
     });
 
-    testWidgets('기준 안내는 기준만 굵게 보인다', (tester) async {
+    testWidgets('기준 안내는 총 내용량과 기준을 두 줄로, 기준만 굵게 보인다', (tester) async {
       await _open(tester, recognize: (_) async => _fullReading);
 
-      final hint = tester.widget<Text>(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Text &&
-              (w.semanticsLabel ?? '') == '총 내용량 400g · 아래 수치는 100g 기준이에요',
-        ),
+      Finder line(String label) => find.byWidgetPredicate(
+        (w) => w is Text && (w.semanticsLabel ?? '') == label,
       );
+      // 가운데점으로 잇지 않고 총 내용량 줄 아래에 기준 줄을 둔다.
+      final top = tester.getRect(line('총 내용량 400g'));
+      final below = tester.getRect(line('아래 수치는 100g 기준이에요'));
+      expect(below.top, greaterThanOrEqualTo(top.bottom));
+      expect(below.left, top.left);
+      expect(find.textContaining('·'), findsNothing);
+
+      final hint = tester.widget<Text>(line('아래 수치는 100g 기준이에요'));
       final spans = (hint.textSpan! as TextSpan).children!.cast<TextSpan>();
       final bold = spans.where(
         (t) => t.style?.fontWeight == AppFontWeight.bold,

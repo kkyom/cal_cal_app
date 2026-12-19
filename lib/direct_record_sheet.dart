@@ -661,10 +661,6 @@ class _LockedNutrition extends StatelessWidget {
   Widget build(BuildContext context) {
     final basis = FoodItem.formatServingLabel(amount, food.servingUnit);
     final kcal = _displayText(food.kcalFor(amount));
-    final macros =
-        '탄 ${_displayText(food.carbFor(amount))}g · '
-        '단 ${_displayText(food.proteinFor(amount))}g · '
-        '지 ${_displayText(food.fatFor(amount))}g';
     final secondary = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
     );
@@ -698,7 +694,12 @@ class _LockedNutrition extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.xxs),
-              Text(macros, style: secondary),
+              FoodMacroLine(
+                carb: _displayText(food.carbFor(amount)),
+                protein: _displayText(food.proteinFor(amount)),
+                fat: _displayText(food.fatFor(amount)),
+                style: AppTextStyles.small,
+              ),
             ],
           ),
         ),

@@ -23,8 +23,9 @@ import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 설정 첫 화면 알림 카드의 상태 요약 한 줄. 하루 기록 리마인더가 켜졌는지와
-/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 가운뎃점으로 잇는다.
+/// 설정 첫 화면 알림 카드의 상태 요약. 하루 기록 리마인더가 켜졌는지와
+/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 한 줄에 하나씩 둔다(가운데점으로
+/// 값을 가르지 않는다).
 String notificationSummary({
   required bool dailyReminderEnabled,
   required List<HabitReminder> habitReminders,
@@ -35,7 +36,7 @@ String notificationSummary({
     if (dailyReminderEnabled) '저녁 8시 리마인더',
     if (habitCount > 0) '내 알림 $habitCount개',
   ];
-  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join(' · ');
+  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join('\n');
 }
 
 /// 하단 메뉴바의 설정 탭. 위에서부터 계정 카드(게스트면 로그인 권유, 로그인이면

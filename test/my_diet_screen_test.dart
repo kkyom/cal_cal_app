@@ -549,7 +549,11 @@ void main() {
       await tester.pump();
       expect(_inSheet(find.text('영양성분 (210g 기준)')), findsOneWidget);
       expect(_inSheet(find.text('514.5 kcal')), findsOneWidget);
-      expect(_inSheet(find.text('탄 42g · 단 0g · 지 0g')), findsOneWidget);
+      // 탄단지는 가운데점 없이 묶음마다 따로 둔다(음식 카드 영양 줄).
+      expect(_inSheet(find.byType(FoodMacroLine)), findsOneWidget);
+      for (final group in ['탄 42g', '단 0g', '지 0g']) {
+        expect(_inSheet(find.text(group)), findsOneWidget, reason: group);
+      }
 
       await tester.tap(_inSheet(find.text('저장')));
       await tester.pump();

@@ -99,10 +99,10 @@ class FoodPhotoItem {
   /// 추정 양 그대로 기록할 [FoodRecord].
   FoodRecord toRecord() => toFoodItem().toRecord(grams);
 
-  /// "1인분 · 400g" 형태의 양 표기.
+  /// "1인분(400g)" 형태의 양 표기(음식 카드 기준량 "1개(55g)"와 같은 꼴).
   String get amountLabel {
     final g = '${formatLabelNumber(grams)}g';
-    return portion.isEmpty ? g : '$portion · $g';
+    return portion.isEmpty ? g : '$portion($g)';
   }
 }
 

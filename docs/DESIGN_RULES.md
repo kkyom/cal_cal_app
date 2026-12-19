@@ -46,7 +46,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 오류 문구 | `AppColors.textDanger` |
 | 여러 줄 문단 줄 높이 | `height: AppLineHeight.relaxed`(본문·안내문) / `normal`(보조 설명) / `tight`(두 줄 큰 제목). 한 줄 라벨은 지정하지 않는다 |
 | 화면 하단 주요 버튼 | `FilledButton(style: AppButtonStyles.primaryCta, ...)` |
-| 밤색 주 버튼(핵심 동작) | `FilledButton(style: AppButtonStyles.primaryCtaNight, ...)` (`primaryCta`에서 면만 `flameNight`. 앱의 핵심 동작에만 쓴다(2026-12-16 사용자 결정). **기록으로 이어지는 버튼**: 음식 상세 "기록에 추가하기", 음식 분석 "○○에 기록하기 · n kcal"·"기록에 추가하기 · n kcal", 검색 "기록 완료", 직접 기록 시트 "기록에 추가하기". 그 밖에 웰컴 "로그인하기", 설정 게스트 카드 "로그인하고 기록 백업하기", 마이 식단 게스트 잠금 "로그인하기", 횟수 소진 시트 "구독하기", 온보딩 마지막 "완료"(저장 중은 `primaryCtaNightBusy`). 단계 버튼(성분표 "다음")과 고치기("양 바꾸기")는 `primaryCta`. 같은 직접 기록 시트라도 마이 식단 '직접 입력'의 "마이 식단에 저장"은 기록이 아니라 `primaryCta`. 기록 화면으로 들어가는 입구(검색의 "사진으로 기록"·"직접 기록" 알약, 홈 기록 버튼)는 각자 모양 그대로) |
+| 밤색 주 버튼(핵심 동작) | `FilledButton(style: AppButtonStyles.primaryCtaNight, ...)` (`primaryCta`에서 면만 `flameNight`. 앱의 핵심 동작에만 쓴다(2026-12-16 사용자 결정). **기록으로 이어지는 버튼**: 음식 상세 "기록에 추가하기", 음식 분석 "○○에 기록하기 n kcal"·"기록에 추가하기 n kcal"(kcal은 간격 `xs` 뒤 보통 굵기), 검색 "기록 완료", 직접 기록 시트 "기록에 추가하기". 그 밖에 웰컴 "로그인하기", 설정 게스트 카드 "로그인하고 기록 백업하기", 마이 식단 게스트 잠금 "로그인하기", 횟수 소진 시트 "구독하기", 온보딩 마지막 "완료"(저장 중은 `primaryCtaNightBusy`). 단계 버튼(성분표 "다음")과 고치기("양 바꾸기")는 `primaryCta`. 같은 직접 기록 시트라도 마이 식단 '직접 입력'의 "마이 식단에 저장"은 기록이 아니라 `primaryCta`. 기록 화면으로 들어가는 입구(검색의 "사진으로 기록"·"직접 기록" 알약, 홈 기록 버튼)는 각자 모양 그대로) |
 | 구독 화면(페이월) 주 버튼 | `FilledButton(style: AppButtonStyles.primaryCtaFlame, ...)` / 처리 중 `primaryCtaFlameBusy` (주황 면 `paywallCta` + 잉크 글자 `onPaywallCta`, `title` 18 heavy. 꺼진 동안은 옅은 주황 면 + 흐린 글자. 구독 화면 아래 고정 바의 "구독하기"·"로그인하고 구독하기"에만 쓴다(2026-12-16 사용자 결정: 이 화면은 시선을 끌도록 디자인 시스템보다 조금 화려하게 간다). 다른 화면의 구독 입구(횟수 소진 시트 "구독하기")는 밤색 `primaryCtaNight` 그대로) |
 | 서비스 이용 동의 창 "동의하고 계속하기" | `showConfirmDialog(..., night: true)` (`AppDialogActionVariant.primaryNight`: 대화창 주 동작에서 면만 `flameNight`. 웰컴 "로그인하기"와 색을 맞춘다. 이 창에만 쓴다) |
 | 그 밖의 채운 버튼 | `FilledButton`(스타일 지정 없음) |
@@ -311,7 +311,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 
   - 한 묶음은 띄어쓰기를 빼고 10글자(`maxBoundLength`)까지다. 한 줄보다 긴 묶음은 글자 단위로 갈리기 때문이다. 문구에 쓴 U+00A0 앞뒤도 같은 묶음으로 센다.
   - 표에 없는데 꼭 붙여야 하는 곳은 문구에 줄바꿈 없는 띄어쓰기(`\u00A0`)를 쓴다. 표에 넣을 만큼 자주 나오면 규칙에 더한다.
-  - 줄바꿈(`\n`)을 문구에 넣어 줄을 맞추지 않는다. 폭이 바뀌면 짧은 줄이 생긴다. 짧은 두 문장을 한 줄에 하나씩 보이려고 문장 사이에 넣는 `\n`만 예외다(제목·말풍선·대화창 설명). 문장 가운데에는 넣지 않는다.
+  - 줄바꿈(`\n`)을 문구에 넣어 줄을 맞추지 않는다. 폭이 바뀌면 짧은 줄이 생긴다. 짧은 두 문장을 한 줄에 하나씩 보이려고 문장 사이에 넣는 `\n`(제목·말풍선·대화창 설명)과, 값 몇 개를 가운데점 대신 한 줄에 하나씩 두는 `\n`(설정 알림 카드 요약)만 예외다. 문장 가운데에는 넣지 않는다.
   - 화면 낭독기에는 원문을 넘긴다(`semanticsLabel: s`). 테스트에서 글자로 찾을 때는 `keepAll(s)`로 찾거나 `keepAllPlain(화면 글자)`(U+2060을 빼고 U+00A0을 띄어쓰기로 바꾼다)으로 원문과 비교한다. U+2060만 빼면 묶은 자리의 U+00A0이 남아 어긋난다. `keepAllPlain`은 문구에 직접 쓴 U+00A0도 띄어쓰기로 바꾸므로, 그런 원문은 원문 쪽도 `keepAllPlain`에 넣어 비교한다.
 - 불꽃이 말투: 불꽃이는 지켜본다. 압박은 풀 방법이 있는 곳에만 건다.
   - 기록을 안 한 날: 시간이 갈수록 세게 조른다. 기록하면 바로 풀린다.
