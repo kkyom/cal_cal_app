@@ -3,6 +3,7 @@ library;
 
 export 'anchored_menu.dart';
 export 'app_dialog.dart';
+export 'app_inline_field.dart';
 export 'app_loading_screen.dart';
 export 'app_page_title.dart';
 export 'app_picker_field.dart';
