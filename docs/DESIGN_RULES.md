@@ -214,7 +214,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - `FilledButton`: 배경 `brandPrimary`, 글자 `textOnDark`, 최소 높이 48, 글자 `AppTextStyles.button`. 비활성(`onPressed: null`)은 `brandPrimary40` 면 + `textOnDark` 글자. 버튼 색은 상태별로 위젯 style → 테마 → 기본값 순으로 찾으므로, 비활성 색을 정하지 않은 `primaryCta`·`styleFrom(...)`도 이 값을 쓴다
 - `OutlinedButton`/`ElevatedButton`: 최소 높이 48, 글자 `AppTextStyles.button`. `ElevatedButton`·`Card`: `elevation` 0. `TextButton`: 글자 스타일
 - 입력창 `errorMaxLines: 3`, 기본 대화창 본문 글자, 바텀시트 배경 `bgSurface`와 윗모서리 `AppRadius.xl`
-- 뒤로 아이콘(`actionIconTheme.backButtonIconBuilder`): `LucideIcons.chevronLeft`(`iconNav`). `leading`이 없는 AppBar의 자동 뒤로 버튼과 `AppBackButton`이 이 그림을 쓴다. 빌더는 정적 메서드(`AppTheme._backButtonIcon`)여야 한다. 익명 함수면 `AppTheme.light()`를 부를 때마다 테마끼리 `==`가 깨져 `MaterialApp`이 리빌드마다 테마 전환 애니메이션을 돌린다(`test/sheet_header_back_icon_test.dart`가 지킨다)
+- 뒤로 아이콘(`actionIconTheme.backButtonIconBuilder`): `LucideIcons.chevronLeft`(`iconNav`). `leading`이 없는 AppBar의 자동 뒤로 버튼과 `AppBackButton`이 이 그림을 쓴다. 빌더는 정적 메서드(`AppTheme._backButtonIcon`)여야 한다. 익명 함수면 `AppTheme.light()`를 부를 때마다 테마끼리 `==`가 깨져 `MaterialApp`이 리빌드마다 테마 전환 애니메이션을 돌린다(`test/back_icon_test.dart`가 지킨다)
 
 상태바 글자(시계·배터리)는 `MaterialApp.builder`(`MyApp.appBuilder`)가 앱 기본값(`MyApp.defaultSystemUiStyle`, 밝은 화면용 어두운 글자)을 한 번 건다. `AppBar`가 없는 화면(탭 화면들)은 스스로 걸지 않아, 기본값이 없으면 밝은 글자를 건 화면을 닫은 뒤에도 흰 글자가 남는다. 어두운 면이 상태바까지 올라오는 화면만 `AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light)`로 따로 건다(구독 화면이 이렇게 건다. 검은 바탕의 사진 크게 보기 `ScanPhotoPreview`는 아직 걸지 않아 어두운 글자가 남는다). `SystemChrome.setSystemUIOverlayStyle`은 부르지 않는다(닫을 때 되돌려 주지 않는다).
 
@@ -294,7 +294,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 좌우 여백 | `AppSpacing.sheetHorizontal`(24). 머리와 본문이 같은 값이어야 해서 시트 안쪽 `Padding`/`SingleChildScrollView`에서 한 번만 준다. `screenHorizontal`(20)·`xl` 직접 쓰기를 하지 않는다 |
 | 위 간격 | 시트 위 `AppSpacing.xs` → 손잡이 → `xs` → 제목 줄(최소 높이 `AppSizes.minTouch` 48, 제목은 줄 가운데) |
 | 제목 | `AppTextStyles.headline`(20 굵게) + `AppColors.textStrong`. 말줄임 없이 줄바꿈한다. 낱말이 갈리면 `title: keepAll(t), semanticsLabel: t`로 넘긴다 |
-| 뒤로 | 시트 안에서 앞 단계로 돌아갈 때만 `onBack`(`AppBackButton`). 꺾쇠 그림이 시트 왼쪽 선(24)에 닿고 제목은 그 옆 `xs`다 |
+| 뒤로 | 시트 안에서 앞 단계로 돌아갈 때만 `onBack`(`AppBackButton`). 버튼 48×48이 머리 범위 안 맨 왼쪽에 들어가(머리 밖으로 내밀면 그 부분은 눌리지 않는다) 꺾쇠 그림은 본문 왼쪽 선에서 12 안쪽이고, 제목은 버튼 오른쪽(`minTouch`)에서 시작한다 |
 | 오른쪽 버튼 | `trailing`에 탭 영역 48 이상으로(알림 수정 '삭제', 식사 고르기 닫기 `X`) |
 | 가운데 제목 | `centered: true`. 내용이 가운데 정렬인 시트(기록 공유 미리보기, 새 불꽃이)만. `onBack`·`trailing`과 함께 쓰지 않는다 |
 | 제목 아래 설명 줄 | 머리가 아니라 본문이다. 머리 바로 아래에 `small` `textSecondary`(줄 높이 `normal`)로 둔다. 로그인·게스트 전환 시트는 `body` |
@@ -305,7 +305,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | --- | --- |
 | 도감 뱃지 시트(`showFlameBadgeSheet`) | 큰 뱃지 그림(`flameBadgeLarge` 120)이 머리 자리를 차지하고 이름은 그림 아래에 온다. 손잡이만 `AppSheetHandle`로 두고 좌우 여백은 같다 |
 
-**뒤로 가기 버튼.** 앱 전체 뒤로 아이콘은 `LucideIcons.chevronLeft`(`iconNav`, 색 `textPrimary`)이고 테마(6절)가 정한다. AppBar는 `leading`·`automaticallyImplyLeading`을 지정하지 않는다. 누르면 하는 일이 `Navigator.maybePop`과 다르거나(나가기 전 확인) AppBar 밖(시트 머리)에 두는 경우에만 `AppBackButton(onPressed:)`을 쓴다. 이름은 어느 언어에서나 '뒤로', 탭 영역은 48이다. '이전 날·이전 달로 넘기기'(홈 날짜 이동, 달력 달 이동, 날짜 선택 창)는 뒤로 가기가 아니라 이 규칙의 대상이 아니다.
+**뒤로 가기 버튼.** 앱 전체 뒤로 아이콘은 `LucideIcons.chevronLeft`(`iconNav`, 색 `textPrimary`)이고 테마(6절)가 정한다. AppBar는 `leading`·`automaticallyImplyLeading`을 지정하지 않는다. 누르면 하는 일이 `Navigator.maybePop`과 다르거나(나가기 전 확인) AppBar 밖(시트 머리)에 두는 경우에만 `AppBackButton(onPressed:)`을 쓴다. 이름은 어느 언어에서나 '뒤로', 탭 영역은 48×48이다(AppBar 칸 56 안에서도 48로 가운데에 놓인다). '이전 날·이전 달로 넘기기'(홈 날짜 이동, 달력 달 이동, 날짜 선택 창)는 뒤로 가기가 아니라 이 규칙의 대상이 아니다.
 
 공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`, 높이 `searchFieldHeight` 알약), 여러 줄 메모(검색 문의 시트는 `AppTextField`와 같은 면·테두리를 직접 그린다), 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 날짜 선택·시간 입력·사진 출처 대화창.
 
