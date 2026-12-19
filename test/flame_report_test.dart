@@ -3,6 +3,7 @@ import 'package:cal_cal_app/flame_report.dart';
 import 'package:cal_cal_app/flame_report_copy.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
+import 'package:cal_cal_app/number_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 불꽃이 리포트 계산(규칙 기반 코칭, 묶음, 자주 먹는 음식).
@@ -445,14 +446,14 @@ void main() {
       expect(r.matched, contains(FlameReportRule.weekendSteady));
       expect(
         flameReportLine(r, FlameReportRule.weekendSteady).sub,
-        '주말 평균이 평일보다 100kcal 많아요',
+        '주말 평균이 평일보다 100 kcal 많아요',
       );
       expect(
         flameReportLine(
           _report(weekend(2000, 2000)),
           FlameReportRule.weekendSteady,
         ).sub,
-        '주말 평균이 평일보다 50kcal 적어요',
+        '주말 평균이 평일보다 50 kcal 적어요',
       );
       expect(
         flameReportLine(
@@ -688,8 +689,8 @@ void main() {
 
   group('문구', () {
     test('목표와 차이', () {
-      expect(flameReportKcalDiff(-160), '160kcal 적어요');
-      expect(flameReportKcalDiff(1240), '1,240kcal 많아요');
+      expect(flameReportKcalDiff(-160), '160 kcal 적어요');
+      expect(flameReportKcalDiff(1240), '1,240 kcal 많아요');
       expect(flameReportKcalDiff(0), '목표와 같아요');
     });
 
@@ -831,7 +832,7 @@ void main() {
             band: DayBand.near,
           ),
         ),
-        (date: '9일 (수)', value: '1,960kcal'),
+        (date: '9일 (수)', value: '1,960 kcal'),
       );
     });
   });
@@ -985,8 +986,8 @@ void main() {
       expect(flameReportCompareDays(2), '2일 더');
       expect(flameReportCompareDays(-1), '1일 적게');
       expect(flameReportCompareDays(0), '같아요');
-      expect(flameReportCompareKcal(-120), '120kcal 적게');
-      expect(flameReportCompareKcal(1240), '1,240kcal 더');
+      expect(flameReportCompareKcal(-120), '120 kcal 적게');
+      expect(flameReportCompareKcal(1240), '1,240 kcal 더');
       expect(flameReportCompareKcal(0), '같아요');
       expect(flameReportCompareKcalSpoken(-1240), '1240 킬로칼로리 적게');
       expect(flameReportFirstMonthTitle, '이번 달이 첫 기준이에요');
@@ -1017,6 +1018,6 @@ void main() {
         for (final d in [7, 8]) _d(11, d): _day(2250),
       }),
     ).where((l) => l.text.startsWith('주말에 평일보다'));
-    expect(week.single.sub, '평일은 2,000kcal, 주말은 2,250kcal이에요');
+    expect(week.single.sub, '평일은 2,000 kcal, 주말은 2,250 kcal이에요');
   });
 }

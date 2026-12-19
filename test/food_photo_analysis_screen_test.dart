@@ -158,6 +158,18 @@ Finder _notice(String text) => find.byWidgetPredicate(
       description: 'ScanNotice containing "$text"',
     );
 
+/// 기록 버튼: 동작 이름과 합계 'n kcal'을 버튼 안에 따로 둔다(가운데점 없이 간격과
+/// 굵기로 가른다).
+void _expectRecordButton(String label, String kcal) {
+  final button = find.widgetWithText(FilledButton, label);
+  expect(button, findsOneWidget, reason: label);
+  expect(
+    find.descendant(of: button, matching: find.text(kcal)),
+    findsOneWidget,
+    reason: kcal,
+  );
+}
+
 void main() {
   setUpAll(() {
     _tmpDir = Directory.systemTemp.createTempSync('food_photo_test');
@@ -175,14 +187,14 @@ void main() {
       expect(find.text('음식 분석'), findsOneWidget);
       expect(find.text('인식된 음식 2개'), findsOneWidget);
       expect(find.text('김치찌개'), findsOneWidget);
-      expect(find.text('1인분 · 400g'), findsOneWidget);
+      expect(find.text('1인분(400g)'), findsOneWidget);
       expect(find.text('316 kcal'), findsOneWidget);
       expect(find.text('공기밥'), findsOneWidget);
       // 요약 카드의 탄단지는 비율 막대 아래 점 범례로 하나씩, 이름을 다 쓴다.
       expect(find.text('탄수화물 77g'), findsOneWidget);
       expect(find.text('단백질 28g'), findsOneWidget);
       expect(find.text('지방 21g'), findsOneWidget);
-      expect(find.text('점심에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('점심에 기록하기', '616 kcal');
     });
 
     testWidgets('사진 바로 아래 오늘 남은 횟수를 보여준다', (tester) async {
@@ -273,13 +285,13 @@ void main() {
     testWidgets('아침 시간이면 아침을 기본으로 고른다', (tester) async {
       final h = _Harness(analyze: (_) async => _twoFoods, hour: 8);
       await _open(tester, h);
-      expect(find.text('아침에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('아침에 기록하기', '616 kcal');
     });
 
     testWidgets('저녁 시간이면 저녁을 기본으로 고른다', (tester) async {
       final h = _Harness(analyze: (_) async => _twoFoods, hour: 19);
       await _open(tester, h);
-      expect(find.text('저녁에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('저녁에 기록하기', '616 kcal');
     });
 
     testWidgets('식사 칩을 바꾸면 버튼 문구도 바뀐다', (tester) async {
@@ -288,7 +300,7 @@ void main() {
 
       await tester.tap(find.text('간식 1'));
       await tester.pump();
-      expect(find.text('간식 1에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('간식 1에 기록하기', '616 kcal');
     });
 
     testWidgets('기록하면 고른 식사와 음식들을 돌려준다', (tester) async {
@@ -317,7 +329,7 @@ void main() {
 
       expect(find.text('김치찌개'), findsNothing);
       expect(find.text('인식된 음식 1개'), findsOneWidget);
-      expect(find.text('점심에 기록하기 · 300 kcal'), findsOneWidget);
+      _expectRecordButton('점심에 기록하기', '300 kcal');
     });
 
     testWidgets('음식을 모두 지우면 기록 버튼 없이 안내를 보여준다', (tester) async {
@@ -542,7 +554,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('어느 식사에 기록할까요?'), findsNothing);
-      await tester.tap(find.text('기록에 추가하기 · 616 kcal'));
+      await tester.tap(find.text('기록에 추가하기'));
       await tester.pumpAndSettle();
 
       expect(h.results.single!.mealId, isEmpty);

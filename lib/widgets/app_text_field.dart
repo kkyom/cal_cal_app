@@ -10,7 +10,7 @@ import 'top_edge_overlay.dart';
 /// ```dart
 /// AppTextField(label: '현재 체중', suffix: 'kg', controller: _ctrl,
 ///   focusNode: _focus, keyboardType: TextInputType.number,
-///   errorText: invalid ? '올바른 체중을 다시 입력해 주세요' : null);
+///   errorText: invalid ? '올바른 체중을 다시 입력해주세요' : null);
 /// ```
 ///
 /// `keyboard_actions` 를 쓰는 화면은 같은 [focusNode] 를 `KeyboardActionsItem`

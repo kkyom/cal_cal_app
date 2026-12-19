@@ -9,6 +9,7 @@ import 'flame_report.dart';
 import 'flame_report_copy.dart';
 import 'flame_report_share.dart';
 import 'flame_status.dart';
+import 'number_text.dart';
 import 'record_share_sheet.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -878,10 +879,10 @@ class _DaysCard extends StatelessWidget {
         // 시안대로 쉼표 뒤에서 줄을 바꾼다. 폭이 넓어도 한 줄로 붙지 않게 줄을
         // 따로 둔다.
         if (judged) ...[
-          Text(keepAll('목표에서 300kcal 안쪽이면 목표 근처,'), style: _noteStyle),
-          Text(keepAll('100kcal 안쪽이면 달성이에요'), style: _noteStyle),
+          Text(keepAll('목표에서 300 kcal 안쪽이면 목표 근처,'), style: _noteStyle),
+          Text(keepAll('100 kcal 안쪽이면 달성이에요'), style: _noteStyle),
         ] else
-          Text(keepAll('목표를 정한 뒤 기록한 날부터 나눠 볼 수 있어요'), style: _noteStyle),
+          Text(keepAll('목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요'), style: _noteStyle),
       ],
     );
   }
@@ -974,7 +975,7 @@ class _AverageCard extends StatelessWidget {
           _ValueRow(
             // 그 달 안에 목표를 바꿨으면 기록한 날 목표의 평균이다.
             label: month.goalKcalVaried ? '내 목표 평균' : '내 목표',
-            value: '${flameReportKcal(goal)}kcal',
+            value: '${flameReportKcal(goal)} kcal',
             semanticsValue: '${goal.round()} 킬로칼로리',
           ),
           _ValueRow(

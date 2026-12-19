@@ -119,22 +119,22 @@ void main() {
     useMiniView(tester);
     await tester.pumpWidget(app(goalDate: DateTime.now()));
     await tester.pumpAndSettle();
-    expect(find.text('1664kcal'), findsOneWidget);
-    expect(find.text('544kcal'), findsOneWidget);
-    expect(find.text('828kcal'), findsOneWidget);
-    expect(find.text('3036'), findsOneWidget);
+    expect(find.text('1,664 kcal'), findsOneWidget);
+    expect(find.text('544 kcal'), findsOneWidget);
+    expect(find.text('828 kcal'), findsOneWidget);
+    expect(find.text('3,036 kcal'), findsOneWidget);
 
     await tester.enterText(macroInput('탄수화물'), '300');
     await tester.pump();
-    expect(find.text('1200kcal'), findsOneWidget);
-    expect(find.text('1664kcal'), findsNothing);
-    expect(find.text('2572'), findsOneWidget); // 1200 + 544 + 828
+    expect(find.text('1,200 kcal'), findsOneWidget);
+    expect(find.text('1,664 kcal'), findsNothing);
+    expect(find.text('2,572 kcal'), findsOneWidget); // 1200 + 544 + 828
 
     // 지방은 1g당 9kcal.
     await tester.enterText(macroInput('지방'), '50');
     await tester.pump();
-    expect(find.text('450kcal'), findsOneWidget);
-    expect(find.text('2194'), findsOneWidget); // 1200 + 544 + 450
+    expect(find.text('450 kcal'), findsOneWidget);
+    expect(find.text('2,194 kcal'), findsOneWidget); // 1200 + 544 + 450
   });
 
   testWidgets('13 mini 폭, 글자 1.25배에서 저장과 처음부터 다시 설정이 첫 화면 안에 있다', (
@@ -260,7 +260,7 @@ void main() {
         .getSemantics(find.byType(EditableText).first)
         .getSemanticsData();
     expect(carb.label, contains('탄수화물'));
-    expect(carb.label, contains('1664kcal'));
+    expect(carb.label, contains('1,664 kcal'));
     expect(carb.value, '416');
     expect(carb.hint, 'g');
 
@@ -307,7 +307,7 @@ void main() {
       notCut(find.text(formatGoalDaysLeft(goalDate)));
       notCut(find.text(formatGoalDate(goalDate)));
       notCut(find.text('탄수화물'));
-      notCut(find.text('5000kcal'));
+      notCut(find.text('5,000 kcal'));
 
       // 목표일 줄: 남은 날 수 글자와 날짜가 겹치지 않는다.
       final daysRect = tester.getRect(find.text(formatGoalDaysLeft(goalDate)));
@@ -315,7 +315,7 @@ void main() {
       expect(daysRect.right, lessThanOrEqualTo(dateRect.left));
 
       // 탄수화물 줄: kcal 글자 끝과 입력한 값이 겹치지 않는다.
-      final metaRect = tester.getRect(find.text('5000kcal'));
+      final metaRect = tester.getRect(find.text('5,000 kcal'));
       final valueRect = tester.getRect(
         find.descendant(
           of: macroInput('탄수화물'),

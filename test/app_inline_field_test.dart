@@ -31,7 +31,7 @@ void main() {
       host(
         AppInlineTextField(
           label: '단백질',
-          meta: '544kcal',
+          meta: '544 kcal',
           suffix: 'g',
           focusNode: node,
         ),

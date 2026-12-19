@@ -6,6 +6,7 @@ import 'firestore_service.dart';
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'goal_date.dart';
 import 'keyboard_actions_config.dart';
+import 'number_text.dart';
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'theme/theme.dart';
@@ -448,25 +449,26 @@ class _TotalKcalCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '$totalKcal',
-                style: AppTextStyles.hero.copyWith(
-                  color: AppColors.textStrong,
-                  fontWeight: AppFontWeight.bold,
+          // 한 글자 덩이라 아주 좁거나 글자가 크면 'kcal'만 다음 줄로 내려간다
+          // (Row 였으면 쉼표가 든 숫자가 칸을 넘쳤다).
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: withThousands(totalKcal),
+                  style: AppTextStyles.hero.copyWith(
+                    color: AppColors.textStrong,
+                    fontWeight: AppFontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'kcal',
-                style: AppTextStyles.title.copyWith(
-                  color: AppColors.textSecondary,
+                TextSpan(
+                  text: ' kcal',
+                  style: AppTextStyles.title.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (hasBar) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -578,8 +580,8 @@ class _MacroField extends StatelessWidget {
     return AppInlineTextField(
       label: label,
       leading: _MacroBar(color: color),
-      // 예전 범례("탄 1316kcal")와 같은 표기(숫자에 단위를 붙여 쓴다).
-      meta: '${(grams * kcalPerGram).round()}kcal',
+      // 앱의 숫자 표기(천 단위 쉼표 + kcal 앞 띄어쓰기, DESIGN_RULES 8절).
+      meta: '${kcalNumber(grams * kcalPerGram)} kcal',
       suffix: 'g',
       controller: controller,
       focusNode: focusNode,

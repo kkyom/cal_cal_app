@@ -10,7 +10,7 @@ import 'keep_all.dart';
 /// 탄수화물·단백질·지방).
 ///
 /// ```dart
-/// AppInlineTextField(label: '탄수화물', meta: '1316kcal', suffix: 'g',
+/// AppInlineTextField(label: '탄수화물', meta: '1,316 kcal', suffix: 'g',
 ///   leading: dot, controller: _ctrl, focusNode: _focus,
 ///   keyboardType: const TextInputType.numberWithOptions(decimal: true));
 /// ```
@@ -45,7 +45,7 @@ class AppInlineTextField extends StatefulWidget {
   /// 이름 앞 장식(예: 탄단지 색 점).
   final Widget? leading;
 
-  /// 이름 옆 작은 보조 글자(예: "1316kcal"). 자리가 모자라면 이것부터 줄인다.
+  /// 이름 옆 작은 보조 글자(예: "1,316 kcal"). 자리가 모자라면 이것부터 줄인다.
   final String? meta;
 
   /// 값 오른쪽 단위(g).

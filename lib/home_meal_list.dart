@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'models.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -282,7 +283,7 @@ class _MealCardState extends State<MealCard>
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: meal.kcal.toStringAsFixed(0),
+                      text: kcalNumber(meal.kcal),
                       style: AppTextStyles.body.copyWith(
                         color: AppColors.textStrong,
                         fontWeight: AppFontWeight.bold,

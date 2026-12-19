@@ -234,7 +234,7 @@ class ForceUpdateScreen extends StatelessWidget {
   final ForceUpdateInfo info;
 
   static const String _defaultMessage =
-      '더 안전하게 쓰실 수 있도록 새 버전이 나왔어요.\n업데이트 후 계속 이용해 주세요.';
+      '더 안전하게 쓰실 수 있도록 새 버전이 나왔어요.\n업데이트 후 계속 이용해주세요.';
 
   Future<void> _openStore(BuildContext context) async {
     var opened = false;
@@ -247,7 +247,7 @@ class ForceUpdateScreen extends StatelessWidget {
       }
     }
     if (!opened && context.mounted) {
-      showAppToast(context, '스토어에서 \'$appName\'을 검색해 업데이트해 주세요');
+      showAppToast(context, '스토어에서 \'$appName\'을 검색해 업데이트해주세요');
     }
   }
 

@@ -45,7 +45,7 @@ struct MacroEntryView: View {
             KcalHeadline(summary: summary, size: 32)
             MutedLine(
               summary.hasRecord
-                ? "\(summary.intakeKcal.formatted()) / \(summary.goalKcal.formatted())kcal"
+                ? "\(summary.intakeKcal.formatted()) / \(summary.goalKcal.formatted()) kcal"
                 : NoRecordScene.footnote)
           }
           .frame(width: 134, alignment: .leading)

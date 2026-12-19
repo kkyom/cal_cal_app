@@ -113,8 +113,8 @@ void main() {
       fat: 20,
     );
 
-    test('amountLabel은 "양 · 그램"으로 보여준다', () {
-      expect(item.amountLabel, '1인분 · 400g');
+    test('amountLabel은 "양(그램)"으로 보여준다', () {
+      expect(item.amountLabel, '1인분(400g)');
     });
 
     test('portion이 없으면 그램만 보여준다', () {
