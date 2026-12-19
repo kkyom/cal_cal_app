@@ -155,8 +155,10 @@ void main() {
       final busy = _button(tester, '다음');
       expect(busy.onPressed, isNull);
       expect(busy.style, same(AppButtonStyles.primaryCtaBusy));
-      await tester.tap(find.text('다음'), warnIfMissed: false);
-      await tester.tap(find.byTooltip('이전'), warnIfMissed: false);
+      final back = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.arrow_back_ios_new_rounded),
+      );
+      expect(back.onPressed, isNull);
 
       const frame = Duration(milliseconds: 16);
       await tester.pump(AppMotion.goalCalc - frame);
@@ -232,6 +234,31 @@ void main() {
       expect(calc, findsOneWidget);
       await tester.pump(frame * 2);
       await tester.pump();
+      expect(find.text('일일 목표 칼로리'), findsOneWidget);
+    });
+
+    testWidgets('동작 줄이기: 흔들지 않고 문구만 1초 보인 뒤 넘어간다', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      _useNarrowView(tester);
+      await _pumpBodyStep(tester);
+      await _fillBody(tester);
+      await tester.tap(find.text('다음'));
+      await tester.pump();
+      await tester.pump();
+      expect(calc, findsOneWidget);
+      const frame = Duration(milliseconds: 16);
+      await tester.pump(AppMotion.goalCalc ~/ 4);
+      final sway = tester
+          .widget<Transform>(find.byKey(OnboardingCalcFlame.swayKey))
+          .transform;
+      expect(sway.entry(1, 0), 0);
+      await tester.pump(AppMotion.goalCalc - AppMotion.goalCalc ~/ 4 - frame);
+      expect(calc, findsOneWidget);
+      await tester.pump(frame * 2);
+      await tester.pump();
+      expect(calc, findsNothing);
       expect(find.text('일일 목표 칼로리'), findsOneWidget);
     });
   });
