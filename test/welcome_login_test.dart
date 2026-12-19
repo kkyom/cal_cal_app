@@ -94,21 +94,41 @@ void main() {
       }
     });
 
-    testWidgets('처리 중인 버튼만 스피너, 다른 버튼은 눌리지 않아도 제 색', (tester) async {
+    testWidgets('처리 중인 버튼도 스피너 없이 글자 그대로, 다른 버튼은 눌리지 않아도 제 색', (
+      tester,
+    ) async {
       _useView(tester);
       await tester.pumpWidget(
         _app(column(busy: SocialLoginProvider.kakao, locked: true)),
       );
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey(SocialLoginProvider.kakao)),
-          matching: find.byType(CircularProgressIndicator),
+          matching: find.text('카카오로 로그인'),
         ),
         findsOneWidget,
       );
-      expect(find.text('카카오로 로그인'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey(SocialLoginProvider.kakao)),
+          matching: find.byIcon(Icons.chat_bubble_rounded),
+        ),
+        findsOneWidget,
+      );
+      // 처리 중인 버튼은 눌리지 않는다.
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.descendant(
+                of: find.byKey(const ValueKey(SocialLoginProvider.kakao)),
+                matching: find.byType(FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
 
       const disabled = {WidgetState.disabled};
       expect(
