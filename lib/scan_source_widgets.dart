@@ -212,6 +212,17 @@ void closeSheetForPendingAdCharge(BuildContext sheetContext) {
   toaster.show('광고 보고 충전하기는 준비 중이에요', kind: AppToastKind.info);
 }
 
+/// 처음 사진 선택을 취소했을 때 스캔 화면을 닫는다. 자기 화면이 아직 맨 위에
+/// 살아 있을 때만 닫는다.
+///
+/// 앨범을 내리자마자 뒤로 스와이프하면 선택 결과보다 화면이 먼저 닫힌다.
+/// 닫히는 애니메이션 동안 `mounted`는 아직 true라, 확인 없이 pop하면 이미
+/// 닫히는 화면을 건너뛰고 그 아래 화면(검색 화면, 루트면 검은 화면)을 닫는다.
+void popScanScreenIfCurrent(BuildContext context) {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  Navigator.pop(context);
+}
+
 /// 검색 화면 "사진으로 기록"에서 무엇을 찍는지.
 enum PhotoRecordKind { nutritionLabel, foodPhoto }
 

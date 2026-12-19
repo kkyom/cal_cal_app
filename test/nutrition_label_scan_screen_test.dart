@@ -297,4 +297,59 @@ void main() {
       await tester.pump();
     });
   });
+
+  group('사진 선택 취소', () {
+    /// 아래 화면 위에 스캔 화면을 올린다. 스캔 화면이 닫히면 아래 화면이 보인다.
+    Future<void> openOverBase(
+      WidgetTester tester,
+      Future<XFile?> Function(ImageSource) pickImage,
+    ) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: AppTheme.light(),
+          home: const Scaffold(body: Text('아래 화면')),
+        ),
+      );
+      unawaited(
+        navigatorKey.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => NutritionLabelScanScreen(
+              pickImage: pickImage,
+              recognize: (_) async => _fullReading,
+              quotaStream: () => null,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+    }
+
+    testWidgets('처음 사진 선택을 취소하면 화면을 닫는다', (tester) async {
+      await openOverBase(tester, (_) async => null);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NutritionLabelScanScreen), findsNothing);
+      expect(find.text('아래 화면'), findsOneWidget);
+    });
+
+    testWidgets('사진 선택 중 뒤로 가서 닫히는 동안 취소가 와도 아래 화면은 남는다', (tester) async {
+      final picking = Completer<XFile?>();
+      await openOverBase(tester, (_) => picking.future);
+
+      // 앨범을 내리자마자 뒤로 스와이프한 것처럼, 선택 결과가 오기 전에 닫는다.
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      // 닫히는 애니메이션이 끝나기 전에 취소 결과가 온다.
+      picking.complete(null);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NutritionLabelScanScreen), findsNothing);
+      expect(find.text('아래 화면'), findsOneWidget);
+    });
+  });
 }
