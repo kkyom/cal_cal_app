@@ -83,9 +83,9 @@ Future<_Harness> _open(
 }
 
 Future<void> _pickDay(WidgetTester tester, int day) async {
-  await tester.ensureVisible(find.byType(AppPickerField));
+  await tester.ensureVisible(find.byType(AppInlinePickerField));
   await tester.pumpAndSettle();
-  await tester.tap(find.byType(AppPickerField));
+  await tester.tap(find.byType(AppInlinePickerField));
   await tester.pumpAndSettle();
   expect(find.text('목표일 바꾸기'), findsOneWidget);
   await tester.tap(find.text('$day').last);
@@ -124,12 +124,13 @@ void main() {
     ) async {
       _useNarrowView(tester);
       final h = await _open(tester, goalDate: _current);
-      expect(find.text(formatGoalDateWithDays(_current)), findsOneWidget);
+      expect(find.text(formatGoalDate(_current)), findsOneWidget);
       expect(find.text('2765'), findsOneWidget);
 
       await _pickDay(tester, 20);
-      expect(find.text(formatGoalDateWithDays(_picked)), findsOneWidget);
-      expect(find.text('저장 전'), findsOneWidget);
+      expect(find.text(formatGoalDate(_picked)), findsOneWidget);
+      // 자동 계산이라 목표일을 바꾸면 칼로리가 다시 계산된다.
+      expect(find.text('자동 계산'), findsOneWidget);
       // 200*4 + 100*4 + 50*9 = 1650. 저장 전 미리보기.
       expect(find.text('1650'), findsOneWidget);
 
@@ -145,10 +146,7 @@ void main() {
     testWidgets('직접 입력한 목표: 목표일을 바꿔도 칼로리는 그대로', (tester) async {
       _useNarrowView(tester);
       final h = await _open(tester, auto: false, goalDate: _current);
-      expect(
-        tester.widget<AppPickerField>(find.byType(AppPickerField)).helperText,
-        contains('직접 입력한 목표라'),
-      );
+      expect(find.text('직접 입력'), findsOneWidget);
       await _pickDay(tester, 20);
       expect(find.text('2765'), findsOneWidget);
       await _save(tester);
@@ -184,7 +182,6 @@ void main() {
       _useNarrowView(tester);
       final h = await _open(tester, goalDate: _current);
       await _pickDay(tester, 10);
-      expect(find.text('저장 전'), findsNothing);
       await _save(tester);
       // 바뀐 것이 없으니 닫기만 하고 결과를 돌려주지 않는다.
       expect(h.popped, isTrue);
@@ -194,9 +191,9 @@ void main() {
     testWidgets('목표일이 없으면 안내를 보이고 추천 목표일 달에서 창을 연다', (tester) async {
       _useNarrowView(tester);
       final h = await _open(tester, suggested: _current);
-      expect(find.text('목표일을 정해주세요'), findsOneWidget);
+      expect(find.text('정해주세요'), findsOneWidget);
       await _pickDay(tester, 20);
-      expect(find.text(formatGoalDateWithDays(_picked)), findsOneWidget);
+      expect(find.text(formatGoalDate(_picked)), findsOneWidget);
       await _save(tester);
       expect(h.result!.goalDate, _picked);
       expect(h.result!.goalDateChanged, isTrue);
@@ -213,7 +210,7 @@ void main() {
     testWidgets('체중 유지 목표에는 목표일 칸이 없다', (tester) async {
       _useNarrowView(tester);
       await _open(tester, showGoalDate: false, goalDate: _current);
-      expect(find.byType(AppPickerField), findsNothing);
+      expect(find.byType(AppInlinePickerField), findsNothing);
     });
 
     for (final scale in const [1.0, 1.3]) {
@@ -222,7 +219,7 @@ void main() {
         await _open(tester, goalDate: _current, textScale: scale);
         expect(tester.takeException(), isNull);
         final box = find.descendant(
-          of: find.byType(AppPickerField),
+          of: find.byType(AppInlinePickerField),
           matching: find.byType(InkWell),
         );
         expect(

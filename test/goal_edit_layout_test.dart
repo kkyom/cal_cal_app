@@ -9,10 +9,19 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 목표 수정 화면의 목표일 칸(2026-12-19). 값은 목표 점검과 같은
-/// "2027.05.26 (N일 뒤)"다.
+/// 목표 수정 화면의 한 줄 칸 배치(Figma 2.0 설정 5절 523:98, 2026-12-19).
+/// 레이블이 칸 안에 있고, 13 mini 폭·글자 1.25배에서도 '저장'이 첫 화면에
+/// 보인다.
 void main() {
-  Widget app(DateTime goalDate, {String? fontFamily}) => MaterialApp(
+  // 416*4 + 136*4 + 92*9 = 1664 + 544 + 828 = 3036
+  const initial = GoalData(carb: 416, protein: 136, fat: 92);
+
+  Widget app({
+    DateTime? goalDate,
+    bool showGoalDate = true,
+    bool autoGoals = true,
+    String? fontFamily,
+  }) => MaterialApp(
     theme: fontFamily == null
         ? AppTheme.light()
         : AppTheme.light().copyWith(
@@ -28,9 +37,10 @@ void main() {
       ),
     ),
     home: GoalEditScreen(
-      initial: const GoalData(carb: 416, protein: 136, fat: 92),
-      showGoalDate: true,
+      initial: initial,
+      showGoalDate: showGoalDate,
       goalDate: goalDate,
+      autoGoals: autoGoals,
     ),
   );
 
@@ -41,19 +51,147 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  // 목표일 칸 값은 목표 점검과 같은 "2027.05.26 (N일 뒤)"다.
-  testWidgets('목표일 칸에 남은 날 수가 같이 보이고 도움말은 날 수를 다시 말하지 않는다', (
+  Finder macroField(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byType(AppInlineTextField),
+  );
+
+  Finder macroInput(String label) =>
+      find.descendant(of: macroField(label), matching: find.byType(TextField));
+
+  testWidgets('목표일 줄: 이름 옆 작은 글자에 남은 날 수, 오른쪽에 날짜', (tester) async {
+    useMiniView(tester);
+    final goalDate = DateTime.now().add(const Duration(days: 70));
+    await tester.pumpWidget(app(goalDate: goalDate));
+    await tester.pumpAndSettle();
+
+    expect(find.text('목표일'), findsOneWidget);
+    expect(find.text(formatGoalDaysLeft(goalDate)), findsOneWidget);
+    expect(formatGoalDaysLeft(goalDate), '70일 뒤');
+    expect(find.text(formatGoalDate(goalDate)), findsOneWidget);
+    // 예전 괄호 표기와 안내 문구·'저장 전'은 없다.
+    expect(find.textContaining('('), findsNothing);
+    expect(find.text('저장 전'), findsNothing);
+    expect(find.textContaining('1g당'), findsNothing);
+  });
+
+  group('꼬리표', () {
+    testWidgets('자동 목표는 자동 계산, 탄단지를 바꾸면 직접 입력, 되돌리면 다시 자동 계산', (tester) async {
+      useMiniView(tester);
+      await tester.pumpWidget(app(goalDate: DateTime.now()));
+      await tester.pumpAndSettle();
+      expect(find.text('자동 계산'), findsOneWidget);
+      expect(find.text('직접 입력'), findsNothing);
+
+      await tester.enterText(macroInput('단백질'), '150');
+      await tester.pump();
+      expect(find.text('직접 입력'), findsOneWidget);
+      expect(find.text('자동 계산'), findsNothing);
+
+      await tester.enterText(macroInput('단백질'), '136');
+      await tester.pump();
+      expect(find.text('자동 계산'), findsOneWidget);
+    });
+
+    testWidgets('직접 입력 목표는 처음부터 직접 입력', (tester) async {
+      useMiniView(tester);
+      await tester.pumpWidget(app(goalDate: DateTime.now(), autoGoals: false));
+      await tester.pumpAndSettle();
+      expect(find.text('직접 입력'), findsOneWidget);
+      expect(find.text('자동 계산'), findsNothing);
+    });
+
+    testWidgets('목표일이 없는 화면(체중 유지)에서도 같은 기준으로 보인다', (tester) async {
+      useMiniView(tester);
+      await tester.pumpWidget(app(showGoalDate: false));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppInlinePickerField), findsNothing);
+      expect(find.text('자동 계산'), findsOneWidget);
+
+      await tester.enterText(macroInput('지방'), '90');
+      await tester.pump();
+      expect(find.text('직접 입력'), findsOneWidget);
+    });
+  });
+
+  testWidgets('g을 바꾸면 그 줄의 kcal과 합계가 바뀐다', (tester) async {
+    useMiniView(tester);
+    await tester.pumpWidget(app(goalDate: DateTime.now()));
+    await tester.pumpAndSettle();
+    expect(find.text('1664kcal'), findsOneWidget);
+    expect(find.text('544kcal'), findsOneWidget);
+    expect(find.text('828kcal'), findsOneWidget);
+    expect(find.text('3036'), findsOneWidget);
+
+    await tester.enterText(macroInput('탄수화물'), '300');
+    await tester.pump();
+    expect(find.text('1200kcal'), findsOneWidget);
+    expect(find.text('1664kcal'), findsNothing);
+    expect(find.text('2572'), findsOneWidget); // 1200 + 544 + 828
+
+    // 지방은 1g당 9kcal.
+    await tester.enterText(macroInput('지방'), '50');
+    await tester.pump();
+    expect(find.text('450kcal'), findsOneWidget);
+    expect(find.text('2194'), findsOneWidget); // 1200 + 544 + 450
+  });
+
+  testWidgets('13 mini 폭, 글자 1.25배에서 저장과 처음부터 다시 설정이 첫 화면 안에 있다', (
     tester,
   ) async {
     useMiniView(tester);
-    final goalDate = DateTime.now().add(const Duration(days: 70));
-    await tester.pumpWidget(app(goalDate));
+    await tester.pumpWidget(
+      app(goalDate: DateTime.now().add(const Duration(days: 70))),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final screen = tester.getRect(find.byType(Scaffold));
+    final save = tester.getRect(find.widgetWithText(FilledButton, '저장'));
+    expect(save.bottom, lessThanOrEqualTo(screen.bottom));
+    final reset = find.widgetWithText(TextButton, '처음부터 다시 설정');
+    expect(tester.getRect(reset).bottom, lessThanOrEqualTo(screen.bottom));
+    expect(
+      tester.getSize(reset).height,
+      greaterThanOrEqualTo(AppSizes.minTouchCompact),
+    );
+  });
+
+  testWidgets('칸 높이는 56이고, 칸 사이 16·묶음 사이 24다', (tester) async {
+    useMiniView(tester);
+    await tester.pumpWidget(app(goalDate: DateTime.now()));
     await tester.pumpAndSettle();
 
-    final label = formatGoalDateWithDays(goalDate);
-    expect(label, endsWith('일 뒤)'));
-    expect(find.text(label), findsOneWidget);
-    expect(find.textContaining('일 뒤'), findsOneWidget);
+    final carb = tester.getRect(macroField('탄수화물'));
+    final protein = tester.getRect(macroField('단백질'));
+    final date = tester.getRect(find.byType(AppInlinePickerField));
+    expect(carb.height, AppSizes.inputHeight);
+    expect(date.height, AppSizes.inputHeight);
+    expect(protein.top - carb.bottom, AppSpacing.md);
+    expect(carb.top - date.bottom, AppSpacing.xl);
+  });
+
+  testWidgets('읽기 도구는 탄단지 줄 하나를 이름·kcal·값·단위 한 덩어리로 읽는다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    useMiniView(tester);
+    final goalDate = DateTime.now().add(const Duration(days: 70));
+    await tester.pumpWidget(app(goalDate: goalDate));
+    await tester.pumpAndSettle();
+
+    final carb = tester
+        .getSemantics(find.byType(EditableText).first)
+        .getSemanticsData();
+    expect(carb.label, contains('탄수화물'));
+    expect(carb.label, contains('1664kcal'));
+    expect(carb.value, '416');
+    expect(carb.hint, 'g');
+
+    final date = tester
+        .getSemantics(find.byType(AppInlinePickerField))
+        .getSemanticsData();
+    expect(date.label, '목표일');
+    expect(date.value, '${formatGoalDate(goalDate)}, 70일 뒤');
+    semantics.dispose();
   });
 
   // 테스트 기본 글꼴은 모든 글자가 1em 네모라 실제 폭과 다르다. 이 기기에 한글
@@ -63,23 +201,60 @@ void main() {
     '/System/Library/Fonts/Supplemental/AppleGothic.ttf',
   ].map(File.new).where((f) => f.existsSync()).firstOrNull;
   testWidgets(
-    '13 mini 폭, 글자 1.25배에서 네 자리 날 수까지 목표일 칸이 잘리지 않는다(한글 글꼴)',
+    '13 mini 폭, 글자 1.25배에서 네 자리 날 수·네 자리 kcal까지 이름과 값이 겹치거나 잘리지 않는다(한글 글꼴)',
     skip: korean == null,
     (tester) async {
       useMiniView(tester);
-      final loader = FontLoader('KoreanTest')
-        ..addFont(
-          Future.value(ByteData.sublistView(korean!.readAsBytesSync())),
-        );
+      final loader = FontLoader(
+        'KoreanTest',
+      )..addFont(Future.value(ByteData.sublistView(korean!.readAsBytesSync())));
       await loader.load();
       // 고르기 창의 끝(5년 뒤)에 가까운 날.
       final goalDate = DateTime.now().add(const Duration(days: 1800));
-      await tester.pumpWidget(app(goalDate, fontFamily: 'KoreanTest'));
+      await tester.pumpWidget(
+        app(goalDate: goalDate, fontFamily: 'KoreanTest'),
+      );
       await tester.pumpAndSettle();
+      // 가장 긴 kcal(네 자리)과 g(네 자리)을 넣는다.
+      await tester.enterText(macroInput('탄수화물'), '1250');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
 
-      final value = find.text(formatGoalDateWithDays(goalDate));
-      final paragraph = tester.renderObject<RenderParagraph>(value);
-      expect(paragraph.didExceedMaxLines, isFalse);
+      void notCut(Finder f) => expect(
+        tester.renderObject<RenderParagraph>(f).didExceedMaxLines,
+        isFalse,
+        reason: '$f',
+      );
+      notCut(find.text('목표일'));
+      notCut(find.text(formatGoalDaysLeft(goalDate)));
+      notCut(find.text(formatGoalDate(goalDate)));
+      notCut(find.text('탄수화물'));
+      notCut(find.text('5000kcal'));
+
+      // 목표일 줄: 남은 날 수 글자와 날짜가 겹치지 않는다.
+      final daysRect = tester.getRect(find.text(formatGoalDaysLeft(goalDate)));
+      final dateRect = tester.getRect(find.text(formatGoalDate(goalDate)));
+      expect(daysRect.right, lessThanOrEqualTo(dateRect.left));
+
+      // 탄수화물 줄: kcal 글자 끝과 입력한 값이 겹치지 않는다.
+      final metaRect = tester.getRect(find.text('5000kcal'));
+      final valueRect = tester.getRect(
+        find.descendant(
+          of: macroInput('탄수화물'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      final editable = tester
+          .state<EditableTextState>(
+            find.descendant(
+              of: macroInput('탄수화물'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .renderEditable;
+      final textWidth = editable.getMaxIntrinsicWidth(double.infinity);
+      expect(textWidth, lessThanOrEqualTo(valueRect.width));
+      expect(metaRect.right, lessThanOrEqualTo(valueRect.right - textWidth));
     },
   );
 }

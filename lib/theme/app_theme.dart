@@ -225,6 +225,20 @@ abstract final class AppButtonStyles {
     foregroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
   );
 
+  /// 주요 버튼 아래 면 없는 글자 버튼: 남색 굵은 14 글자, 높이 48(탭 영역), 폭
+  /// 가득. [secondaryCta]보다 한 단계 약한 동작(목표 수정 "처음부터 다시 설정").
+  static final ButtonStyle tertiaryCta = TextButton.styleFrom(
+    foregroundColor: AppColors.brandPrimary,
+    minimumSize: const Size.fromHeight(AppSizes.minTouch),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+    ),
+    textStyle: const TextStyle(
+      fontSize: AppFontSize.small,
+      fontWeight: AppFontWeight.bold,
+    ),
+  );
+
   /// 연한 네이비 알약 버튼(대시보드 캘린더·목표일). 보이는 높이 40, 탭 영역 48.
   static final ButtonStyle pillTonal = TextButton.styleFrom(
     foregroundColor: AppColors.brandPrimary,

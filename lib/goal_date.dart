@@ -62,6 +62,16 @@ GoalData? autoMacroGoalsFor(DateTime goalDate, {DateTime? today}) {
   );
 }
 
+/// 오늘부터 목표일까지 남은 날 수(70일 뒤). 오늘이면 "오늘", 지난 날이면
+/// "N일 지남". 목표 수정의 목표일 줄이 날짜 옆 작은 글자로 쓴다.
+String formatGoalDaysLeft(DateTime d, {DateTime? today}) {
+  final from = NutritionCalculator.dateOnly(today ?? DateTime.now());
+  final days = NutritionCalculator.dateOnly(d).difference(from).inDays;
+  if (days > 0) return '$days일 뒤';
+  if (days == 0) return '오늘';
+  return '${-days}일 지남';
+}
+
 /// 목표일 고르기 창. [current]가 없으면 [suggested], 그것도 없으면 4주 뒤를
 /// 연다. 오늘 이전 날은 고를 수 없다(지난 목표일이면 오늘을 연다).
 Future<DateTime?> pickGoalDate(
@@ -78,7 +88,7 @@ Future<DateTime?> pickGoalDate(
     initialDate: initial,
     firstDate: firstDate,
     lastDate: now.add(const Duration(days: 365 * 5)),
-    // 칼로리가 바뀌는지는 목표 수정 화면의 칸 아래 안내가 상황에 맞게 말한다.
+    // 칼로리가 바뀌는지는 목표 수정 화면의 카드 꼬리표(자동 계산/직접 입력)가 말한다.
     helpText: '목표일 바꾸기',
     headerColor: AppColors.brandGoalCalendar,
   );

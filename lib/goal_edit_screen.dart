@@ -155,11 +155,10 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     });
   }
 
-  String get _goalDateHelper {
-    if (!widget.autoGoals) return '직접 입력한 목표라 목표일을 바꿔도 칼로리는 그대로예요';
-    if (_macrosEdited) return '탄단지를 직접 바꿔서 목표일을 바꿔도 칼로리는 그대로예요';
-    return '목표일을 바꾸면 칼로리가 다시 계산돼요. 저장해야 반영돼요';
-  }
+  /// 카드 꼬리표가 '자동 계산'인지. 자동 목표이고 탄단지를 직접 바꾸지 않았을
+  /// 때만이다. 이때만 목표일을 바꾸면 칼로리가 다시 계산된다. 아니면 '직접
+  /// 입력'이고 목표일을 바꿔도 칼로리는 그대로다.
+  bool get _autoCalculated => widget.autoGoals && !_macrosEdited;
 
   @override
   void dispose() {
@@ -221,20 +220,20 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                 carbKcal: _carb * 4,
                 proteinKcal: _protein * 4,
                 fatKcal: _fat * 9,
+                autoCalculated: _autoCalculated,
               ),
 
               const SizedBox(height: AppSpacing.xl),
 
               if (widget.showGoalDate) ...[
-                AppPickerField(
+                AppInlinePickerField(
                   label: '목표일',
-                  // 남은 날 수는 목표 점검과 같은 표기로 값 옆 괄호에 둔다.
-                  value: _goalDate == null
+                  // 남은 날 수는 이름 옆 작은 글자, 날짜는 오른쪽 값이다.
+                  meta: _goalDate == null
                       ? null
-                      : formatGoalDateWithDays(_goalDate!),
-                  placeholder: '목표일을 정해주세요',
-                  labelTrailing: _goalDateChanged ? '저장 전' : null,
-                  helperText: _goalDateHelper,
+                      : formatGoalDaysLeft(_goalDate!),
+                  value: _goalDate == null ? null : formatGoalDate(_goalDate!),
+                  placeholder: '정해주세요',
                   onTap: _pickGoalDate,
                 ),
                 const SizedBox(height: AppSpacing.xl),
@@ -242,6 +241,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
 
               _MacroField(
                 label: '탄수화물',
+                grams: _carb,
                 kcalPerGram: 4,
                 controller: _carbCtrl,
                 focusNode: _carbFocus,
@@ -251,6 +251,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
               const SizedBox(height: AppSpacing.md),
               _MacroField(
                 label: '단백질',
+                grams: _protein,
                 kcalPerGram: 4,
                 controller: _proteinCtrl,
                 focusNode: _proteinFocus,
@@ -260,6 +261,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
               const SizedBox(height: AppSpacing.md),
               _MacroField(
                 label: '지방',
+                grams: _fat,
                 kcalPerGram: 9,
                 controller: _fatCtrl,
                 focusNode: _fatFocus,
@@ -341,8 +343,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                     ),
                   );
                 },
-                style: AppButtonStyles.secondaryCta,
-                child: const Text('처음부터 목표 다시 설정하기'),
+                style: AppButtonStyles.tertiaryCta,
+                child: const Text('처음부터 다시 설정'),
               ),
             ],
           ),
@@ -352,29 +354,33 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
   }
 }
 
-/// 총 목표 칼로리 + 탄단지 몫 막대(Figma 45:903 Total Kcal Card).
+/// 하루 목표 칼로리 + 계산 방식 꼬리표 + 탄단지 몫 막대(Figma 523:98).
 class _TotalKcalCard extends StatelessWidget {
   const _TotalKcalCard({
     required this.totalKcal,
     required this.carbKcal,
     required this.proteinKcal,
     required this.fatKcal,
+    required this.autoCalculated,
   });
 
   final int totalKcal;
   final double carbKcal;
   final double proteinKcal;
   final double fatKcal;
+  final bool autoCalculated;
 
   @override
   Widget build(BuildContext context) {
-    final parts = [
-      (label: '탄', kcal: carbKcal, color: AppColors.macroCarbOnLight),
-      (label: '단', kcal: proteinKcal, color: AppColors.macroProteinOnLight),
-      (label: '지', kcal: fatKcal, color: AppColors.macroFatOnLight),
+    final colors = [
+      AppColors.macroCarbOnLight,
+      AppColors.macroProteinOnLight,
+      AppColors.macroFatOnLight,
     ];
     // flex 는 정수라 0.1kcal 단위로 나눈다. 모두 0 이면 막대를 그리지 않는다.
-    final flexes = [for (final p in parts) (p.kcal * 10).round()];
+    final flexes = [
+      for (final kcal in [carbKcal, proteinKcal, fatKcal]) (kcal * 10).round(),
+    ];
     final hasBar = flexes.any((f) => f > 0);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -385,9 +391,19 @@ class _TotalKcalCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '총 목표 칼로리',
-            style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '하루 목표',
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _GoalSourceTag(autoCalculated: autoCalculated),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Row(
@@ -420,12 +436,12 @@ class _TotalKcalCard extends StatelessWidget {
                 height: AppSizes.compositionBarHeight,
                 child: Row(
                   children: [
-                    for (var i = 0; i < parts.length; i++)
+                    for (var i = 0; i < flexes.length; i++)
                       if (flexes[i] > 0)
                         Expanded(
                           flex: flexes[i],
                           child: Container(
-                            color: parts[i].color,
+                            color: colors[i],
                             // 몫 사이 2px 틈은 카드 면(흰색)으로 둔다.
                             margin: EdgeInsets.only(
                               left: flexes.take(i).any((f) => f > 0) ? 2 : 0,
@@ -437,29 +453,41 @@ class _TotalKcalCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xxs,
-            children: [
-              for (final p in parts)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _Dot(color: p.color, size: AppSizes.legendDot),
-                    const SizedBox(width: 6),
-                    // 탄수화물 색은 글자 대비가 부족해 글자는 보조 글자색으로 둔다.
-                    Text(
-                      '${p.label} ${p.kcal.round()}kcal',
-                      style: AppTextStyles.small.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
         ],
+      ),
+    );
+  }
+}
+
+/// 하루 목표가 어떻게 정해지는지 알리는 꼬리표. 마이 식단 '직접 입력'
+/// 꼬리표(`_GreyTag`)와 같은 모양이고, '자동 계산'만 옅은 브랜드 면이다.
+/// 예전 목표일 칸 아래 안내 세 가지와 '저장 전' 표시를 이것 하나로 바꿨다.
+class _GoalSourceTag extends StatelessWidget {
+  const _GoalSourceTag({required this.autoCalculated});
+
+  final bool autoCalculated;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs / 2,
+      ),
+      decoration: BoxDecoration(
+        color: autoCalculated
+            ? AppColors.brandPrimaryTint
+            : AppColors.tagNeutral,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Text(
+        autoCalculated ? '자동 계산' : '직접 입력',
+        maxLines: 1,
+        style: AppTextStyles.caption.copyWith(
+          color: autoCalculated
+              ? AppColors.brandPrimary
+              : AppColors.textSecondary,
+        ),
       ),
     );
   }
@@ -479,9 +507,10 @@ class _Dot extends StatelessWidget {
   );
 }
 
-/// 탄단지 g 입력. 공용 입력창에 색 점(그래픽)과 "1g당 Nkcal"을 붙인다.
+/// 탄단지 g 입력. 칸 안 왼쪽에 색 점(그래픽)·이름·그 줄의 kcal, 오른쪽에 g.
 class _MacroField extends StatelessWidget {
   final String label;
+  final double grams;
   final int kcalPerGram;
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -490,6 +519,7 @@ class _MacroField extends StatelessWidget {
 
   const _MacroField({
     required this.label,
+    required this.grams,
     required this.kcalPerGram,
     required this.controller,
     required this.focusNode,
@@ -499,10 +529,11 @@ class _MacroField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppTextField(
+    return AppInlineTextField(
       label: label,
-      labelLeading: _Dot(color: color, size: AppSizes.labelDot),
-      labelTrailing: '1g당 ${kcalPerGram}kcal',
+      leading: _Dot(color: color, size: AppSizes.labelDot),
+      // 예전 범례("탄 1316kcal")와 같은 표기(숫자에 단위를 붙여 쓴다).
+      meta: '${(grams * kcalPerGram).round()}kcal',
       suffix: 'g',
       controller: controller,
       focusNode: focusNode,
