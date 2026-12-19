@@ -1297,8 +1297,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('2,765 kcal'), findsOneWidget);
-        expect(find.byType(AppTextField), findsNWidgets(3));
-        expect(find.text('1g당 9 kcal'), findsOneWidget);
+        expect(find.byType(AppInlineTextField), findsNWidgets(3));
+        expect(find.text('657 kcal'), findsOneWidget); // 지방 73g * 9
         // 흰 면 위 탄수화물 색은 그래픽에만: 글자색으로 쓰인 곳이 없다.
         for (final t in tester.widgetList<Text>(find.byType(Text))) {
           expect(t.style?.color, isNot(AppColors.macroCarbOnLight));
