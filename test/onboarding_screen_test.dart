@@ -128,7 +128,7 @@ void main() {
   group('목표 계산 연출', () {
     final calc = find.text(keepAll(OnboardingCalcFlame.message));
 
-    testWidgets('신체 정보 "다음": 1초 동안 계산 연출, 그동안 다시 눌러도 그대로', (
+    testWidgets('신체 정보 "다음": 1.5초 동안 계산 연출, 그동안 다시 눌러도 그대로', (
       tester,
     ) async {
       _useNarrowView(tester);
@@ -216,7 +216,7 @@ void main() {
       await tester.pump(AppMotion.goalCalc * 2);
       expect(find.text('일일 목표 칼로리'), findsNothing);
 
-      // 키보드가 다 내려가면 그때부터 1초.
+      // 키보드가 다 내려가면 그때부터 1.5초.
       tester.view.resetViewInsets();
       await tester.pump();
       await tester.pump();
@@ -229,7 +229,7 @@ void main() {
       expect(find.text('일일 목표 칼로리'), findsOneWidget);
     });
 
-    testWidgets('동작 줄이기: 흔들지 않고 문구만 1초 보인 뒤 넘어간다', (tester) async {
+    testWidgets('동작 줄이기: 흔들지 않고 문구만 1.5초 보인 뒤 넘어간다', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);

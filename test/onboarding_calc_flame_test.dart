@@ -6,7 +6,7 @@ import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 온보딩 목표 계산 연출: 돋보기 불꽃이 흔들기 + 문구 한 줄, 1초 뒤 끝남.
+/// 온보딩 목표 계산 연출: 돋보기 불꽃이 흔들기 + 문구 한 줄, 1.5초 뒤 끝남.
 
 /// 끝나는 때를 볼 때 두는 여유(한 프레임).
 const Duration _frame = Duration(milliseconds: 16);
@@ -44,7 +44,7 @@ void main() {
     expect(find.byType(ProgressIndicator), findsNothing);
   });
 
-  testWidgets('몸통 바닥 가운데를 축으로 ±7°를 1초에 한 번 왕복한다', (tester) async {
+  testWidgets('몸통 바닥 가운데를 축으로 ±7°를 1초에 한 번 왕복하고 똑바로 선 채 끝난다', (tester) async {
     await _pump(tester);
     expect(_swayDegrees(tester), closeTo(0, 0.01));
     final sway = tester.widget<Transform>(
@@ -57,9 +57,11 @@ void main() {
     expect(_swayDegrees(tester), closeTo(AppMotion.scanSwayDegrees, 0.01));
     await tester.pump(quarter * 2);
     expect(_swayDegrees(tester), closeTo(-AppMotion.scanSwayDegrees, 0.01));
+    await tester.pump(AppMotion.goalCalc - quarter * 3);
+    expect(_swayDegrees(tester), closeTo(0, 0.01));
   });
 
-  testWidgets('1초가 지나면 onDone을 한 번 부른다', (tester) async {
+  testWidgets('1.5초가 지나면 onDone을 한 번 부른다', (tester) async {
     final done = await _pump(tester);
     await tester.pump(AppMotion.goalCalc - _frame);
     expect(done(), 0);
@@ -69,7 +71,7 @@ void main() {
     expect(done(), 1);
   });
 
-  testWidgets('동작 줄이기면 흔들지 않고, 문구는 같은 1초 동안 보인다', (tester) async {
+  testWidgets('동작 줄이기면 흔들지 않고, 문구는 같은 1.5초 동안 보인다', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
