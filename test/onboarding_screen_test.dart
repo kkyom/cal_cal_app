@@ -69,7 +69,7 @@ void main() {
     expect(next.onPressed, isNotNull);
     expect(
       next.style!.backgroundColor!.resolve(<WidgetState>{}),
-      AppColors.brandPrimary,
+      AppColors.flameNight,
     );
   });
 
@@ -112,14 +112,14 @@ void main() {
     expect(peek.bottom, moreOrLessEquals(card.top));
     expect(peek.center.dx, greaterThan(card.center.dx));
 
-    expect(_button(tester, '완료').style, same(AppButtonStyles.primaryCtaNight));
+    expect(_button(tester, '완료').style, same(AppButtonStyles.primaryCta));
 
     // 저장을 기다리는 동안 글자·색을 그대로 두고 스피너를 두지 않는다.
     await tester.tap(find.text('완료'));
     await tester.pump();
     final busy = _button(tester, '완료');
     expect(busy.onPressed, isNull);
-    expect(busy.style, same(AppButtonStyles.primaryCtaNightBusy));
+    expect(busy.style, same(AppButtonStyles.primaryCtaBusy));
     expect(find.byType(CircularProgressIndicator), findsNothing);
     saving.complete();
   });

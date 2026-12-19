@@ -242,14 +242,14 @@ void main() {
       });
     }
 
-    testWidgets('기록 버튼은 기록으로 이어지는 핵심 동작이라 밤색이다', (tester) async {
+    testWidgets('기록 버튼은 밤색 주요 버튼이다', (tester) async {
       final h = _Harness(analyze: (_) async => _twoFoods);
       await _open(tester, h);
 
       final button = tester.widget<FilledButton>(
         find.ancestor(of: _submitButton(), matching: find.byType(FilledButton)),
       );
-      expect(button.style, same(AppButtonStyles.primaryCtaNight));
+      expect(button.style, same(AppButtonStyles.primaryCta));
     });
 
     testWidgets('결과 화면에는 다시 촬영 · 앨범 버튼이 없다', (tester) async {

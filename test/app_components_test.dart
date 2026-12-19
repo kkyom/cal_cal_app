@@ -399,7 +399,7 @@ void main() {
       expect(find.byType(AppDialog), findsOneWidget);
     });
 
-    testWidgets('파괴적 동작은 빨강 면, 일반 동작은 네이비 면, 취소는 중립 면',
+    testWidgets('파괴적 동작은 빨강 면, 일반 동작은 밤색 면, 취소는 중립 면',
         (tester) async {
       _useNarrowView(tester);
       await open(tester, destructive: true);
@@ -409,7 +409,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await open(tester, confirmLabel: '다시 설정');
-      expect(fillOf(tester, '다시 설정'), AppColors.brandPrimary);
+      expect(fillOf(tester, '다시 설정'), AppColors.flameNight);
     });
 
     testWidgets('360폭: 짧은 문구는 나란히, 버튼은 48 이상, 취소가 왼쪽',
@@ -843,7 +843,7 @@ void main() {
               .first,
         );
 
-    testWidgets('아직 못 누르는 주요 버튼은 옅은 남색 면 + 흰 글자', (tester) async {
+    testWidgets('아직 못 누르는 주요 버튼은 밤색 40% 면 + 흰 글자', (tester) async {
       await tester.pumpWidget(
         _app(
           Scaffold(
@@ -862,7 +862,7 @@ void main() {
       );
       for (final label in ['다음', '보내기']) {
         final m = materialOf(tester, label);
-        expect(m.color, AppColors.brandPrimary40, reason: label);
+        expect(m.color, AppColors.flameNight40, reason: label);
         expect(m.textStyle?.color, AppColors.textOnDark, reason: label);
       }
     });
@@ -879,10 +879,10 @@ void main() {
           ),
         ),
       );
-      expect(materialOf(tester, '완료').color, AppColors.brandPrimary);
+      expect(materialOf(tester, '완료').color, AppColors.flameNight);
     });
 
-    testWidgets('대화창: 주 동작 비활성은 옅은 남색, 취소는 중립 면', (tester) async {
+    testWidgets('대화창: 주 동작 비활성은 밤색 40%, 취소는 중립 면', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(
         _app(
@@ -906,7 +906,7 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(materialOf(tester, '저장').color, AppColors.brandPrimary40);
+      expect(materialOf(tester, '저장').color, AppColors.flameNight40);
       expect(materialOf(tester, '취소').color, AppColors.bgNeutralButton);
     });
 
@@ -941,7 +941,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(materialOf(tester, '저장').color, AppColors.brandPrimary);
+      expect(materialOf(tester, '저장').color, AppColors.flameNight);
       expect(materialOf(tester, '취소').color, AppColors.bgNeutralButton);
       expect(find.bySemanticsLabel('저장'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);

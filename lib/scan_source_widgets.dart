@@ -189,7 +189,7 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
         if (subscribe != null) ...[
           FilledButton(
             onPressed: subscribe,
-            style: AppButtonStyles.primaryCtaNight,
+            style: AppButtonStyles.primaryCta,
             child: const Text('구독하기'),
           ),
           const SizedBox(height: AppSpacing.xs),
