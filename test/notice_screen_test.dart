@@ -89,7 +89,12 @@ void main() {
     expect(find.text('2026.12.19'), findsOneWidget);
     expect(find.text('2026.12.12'), findsOneWidget);
     expect(find.text(keepAll('식사 아이콘이 새로워졌어요')), findsOneWidget);
-    expect(find.byType(FlameBadgeTile), findsNWidgets(2));
+    // 프로필 그림: 원 크기는 그대로, 불꽃이는 시안(36절) 크기로 원에 가득.
+    expect(find.byType(FlameMascot), findsNWidgets(2));
+    expect(
+      tester.getSize(find.byType(FlameMascot).first).height,
+      AppSizes.noticeAvatarMascot,
+    );
     expect(seen.single, [_long, _short]);
     expect(tester.takeException(), isNull);
   });
@@ -223,9 +228,9 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(FlameBadgeTile), findsNothing);
+    expect(find.byType(FlameMascot), findsNothing);
     gate.complete([_short]);
     await tester.pumpAndSettle();
-    expect(find.byType(FlameBadgeTile), findsOneWidget);
+    expect(find.byType(FlameMascot), findsOneWidget);
   });
 }

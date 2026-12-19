@@ -218,6 +218,10 @@ abstract final class AppSizes {
   static const double noticeAvatar = 40;
   static const double noticeNewDot = 6;
 
+  /// 공지사항 프로필 그림 안 불꽃이 상자(136×120) 높이. 원 지름의 0.81배로,
+  /// 도감 뱃지(0.55배, 소품까지 원 안에 들게)보다 크다. Figma 36절(504:4533).
+  static const double noticeAvatarMascot = 32.4;
+
   /// 기록 탭 공유 이미지의 논리 폭과 두 모양의 높이(스토리용 9:16 / 게시물용
   /// 4:5). 이 크기를 3배로 찍어 1080px 이미지가 된다. Figma 14절(214:3567).
   static const double shareImageWidth = 360;

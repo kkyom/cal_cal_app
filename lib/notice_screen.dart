@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_identity.dart';
+import 'flame_status.dart';
 import 'legal_document.dart';
 import 'legal_document_screen.dart';
 import 'notice.dart';
@@ -233,7 +234,7 @@ class NoticePost extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const FlameBadgeTile(size: AppSizes.noticeAvatar, earned: true),
+              const _NoticeAvatar(),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -490,6 +491,42 @@ class _NoticeSkeleton extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 공지 피드의 프로필 그림: 밤색 원에 소품 없는 불꽃이(자라는 중).
+///
+/// 도감 뱃지([FlameBadgeTile])는 깃발·달력 소품까지 원 안에 들도록 불꽃이를
+/// 작게 그리지만, 여기는 소품이 없어 몸통을 원에 가득 차게 키운다. 몸통은 상자
+/// 바닥에 붙어 있으므로 상자를 올려 몸통 가운데를 원 가운데에 맞춘다.
+/// Figma 36절(504:4533).
+class _NoticeAvatar extends StatelessWidget {
+  const _NoticeAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: AppSizes.noticeAvatar,
+      height: AppSizes.noticeAvatar,
+      decoration: const BoxDecoration(
+        color: AppColors.flameNight,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Transform.translate(
+        offset: Offset(
+          0,
+          -FlameMascot.bodyCenterOffset(
+            FlameState.growing,
+            AppSizes.noticeAvatarMascot,
+          ),
+        ),
+        child: const FlameMascot(
+          state: FlameState.growing,
+          height: AppSizes.noticeAvatarMascot,
+        ),
       ),
     );
   }
