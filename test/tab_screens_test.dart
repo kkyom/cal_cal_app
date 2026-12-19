@@ -85,6 +85,13 @@ void main() {
         expect(find.text('- kcal'), findsNWidgets(3));
         // 오늘이면 날짜 안내를 붙이지 않는다.
         expect(find.textContaining('에 기록돼요'), findsNothing);
+        // 홈 식사 카드와 같은 그림을 식사마다 다르게 둔다.
+        expect(
+          tester
+              .widgetList<MealIcon>(find.byType(MealIcon))
+              .map((icon) => icon.kind),
+          [MealIconKind.breakfast, MealIconKind.lunch, MealIconKind.dinner],
+        );
 
         final option = tester.getRect(
           find.ancestor(of: find.text('저녁'), matching: find.byType(InkWell)),

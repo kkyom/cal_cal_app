@@ -70,6 +70,12 @@ abstract final class AppSizes {
   /// 기록 방법 시트의 선택지 한 줄 최소 높이. Figma Sheet Option v2.
   static const double sheetOptionMinHeight = 76;
 
+  /// 시트 선택지(`SheetOption`) 왼쪽 아이콘 칸의 한 변과 그 안 아이콘 크기.
+  /// 홈 식사 카드와 같은 값이다: 타일 없이 칸 가운데에 그림만 둔다. Lucide
+  /// 아이콘은 28 상자 안에 그림이 23쯤 차서 식사 그림(22~23)과 크기가 맞는다.
+  static const double sheetOptionIconCell = mealIconTile;
+  static const double sheetOptionIcon = mealIcon;
+
   // --- 음식 검색 (Figma 19절) ---
 
   /// 검색창 높이(알약). 탭 영역 하한과 같다.

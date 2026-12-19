@@ -276,7 +276,7 @@ void main() {
   });
 
   group('시트 선택지', () {
-    testWidgets('아이콘은 채운 남색 타일 위 흰색이다', (tester) async {
+    testWidgets('아이콘은 타일 없이 남색 그림만 크게 둔다', (tester) async {
       await _pump(
         tester,
         SheetOption(
@@ -288,15 +288,65 @@ void main() {
       );
 
       final icon = tester.widget<Icon>(find.byIcon(LucideIcons.scanText));
-      expect(icon.color, AppColors.textOnDark);
-      final tile = tester.widget<Container>(
+      expect(icon.color, AppColors.brandPrimary);
+      expect(icon.size, AppSizes.sheetOptionIcon);
+      // 아이콘 둘레에 색을 채운 면(타일)이 없다.
+      expect(
         find.ancestor(
           of: find.byIcon(LucideIcons.scanText),
           matching: find.byType(Container),
-        ).first,
+        ),
+        findsNothing,
       );
-      expect((tile.decoration! as BoxDecoration).color, AppColors.brandPrimary);
+      // 칸(40)과 칸 뒤 간격은 홈 식사 카드와 같다.
+      final option = tester.getRect(find.byType(SheetOption));
+      expect(
+        tester.getRect(find.text('영양성분표')).left - option.left,
+        AppSpacing.sm + AppSizes.sheetOptionIconCell + AppSpacing.sm,
+      );
     });
+
+    testWidgets('직접 그린 그림을 주면 선 아이콘 대신 칸 가운데에 둔다', (tester) async {
+      await _pump(
+        tester,
+        SheetOption(
+          leading: const MealIcon(
+            MealIconKind.dinner,
+            size: AppSizes.mealIcon,
+          ),
+          title: '저녁',
+          subtitle: '- kcal',
+          onTap: () {},
+        ),
+      );
+
+      expect(find.byType(Icon), findsOneWidget); // 끝 꺾쇠뿐이다.
+      final option = tester.getRect(find.byType(SheetOption));
+      final art = tester.getRect(find.byType(MealIcon));
+      expect(art.size, const Size.square(AppSizes.mealIcon));
+      expect(
+        art.center.dx - option.left,
+        AppSpacing.sm + AppSizes.sheetOptionIconCell / 2,
+      );
+      expect(art.center.dy, option.center.dy);
+    });
+  });
+
+  test('시트 선택지는 선 아이콘과 직접 그린 그림 중 하나만 받는다', () {
+    expect(
+      () => SheetOption(title: '저녁', subtitle: '- kcal', onTap: () {}),
+      throwsAssertionError,
+    );
+    expect(
+      () => SheetOption(
+        icon: LucideIcons.utensils,
+        leading: const MealIcon(MealIconKind.dinner),
+        title: '저녁',
+        subtitle: '- kcal',
+        onTap: () {},
+      ),
+      throwsAssertionError,
+    );
   });
 
   group('안내 상자', () {
