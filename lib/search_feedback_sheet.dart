@@ -120,9 +120,9 @@ class _SearchFeedbackSheetState extends State<SearchFeedbackSheet> {
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
+            AppSpacing.sheetHorizontal,
             AppSpacing.xs,
-            AppSpacing.xl,
+            AppSpacing.sheetHorizontal,
             AppSpacing.xl,
           ),
           child: Column(

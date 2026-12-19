@@ -337,12 +337,6 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     final entries = _busy || _error != null ? null : _entries;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(LucideIcons.chevronLeft),
-          iconSize: AppSizes.iconNav,
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        ),
         title: const Text('음식 분석'),
         centerTitle: true,
       ),

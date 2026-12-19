@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'app_colors.dart';
 import 'app_dimens.dart';
@@ -6,6 +7,12 @@ import 'app_typography.dart';
 
 /// 앱 [ThemeData]. `main.dart` 와 위젯 테스트가 같은 테마를 쓰도록 함수로 노출한다.
 abstract final class AppTheme {
+  /// 뒤로 아이콘 그림. 익명 함수가 아니라 정적 메서드로 두어야 한다: `light()`를
+  /// 부를 때마다 새 함수 객체가 생기면 테마끼리 `==`가 깨져 `MaterialApp`이 리빌드
+  /// 때마다 테마 전환 애니메이션을 돌린다(정적 메서드는 늘 같은 객체다).
+  static Widget _backButtonIcon(BuildContext _) =>
+      const Icon(LucideIcons.chevronLeft, size: AppSizes.iconNav);
+
   static ThemeData light() {
     // 색 구성은 예전과 같은 시드 파생 그대로 둔다. primary 를 brandPrimary 로 덮으면
     // 스위치·날짜 선택기·포커스 테두리처럼 기본 색에 기대던 위젯이 모두 달라진다.
@@ -38,6 +45,12 @@ abstract final class AppTheme {
         titleTextStyle: AppTextStyles.title.copyWith(
           color: AppColors.textPrimary,
         ),
+      ),
+      // 뒤로 아이콘은 앱 전체에서 Lucide 꺾쇠 하나다. `BackButtonIcon`이 이 빌더를
+      // 읽으므로 `leading`을 지정하지 않은 AppBar의 기본 뒤로 버튼과 `AppBackButton`이
+      // 같은 그림이 된다(`actionsIconTheme`는 오른쪽 `actions`용이라 상관없다).
+      actionIconTheme: const ActionIconThemeData(
+        backButtonIconBuilder: _backButtonIcon,
       ),
       // 맨 FilledButton 이 시드 파생 색이 아니라 브랜드 네이비가 되게 한다.
       // 색 구성 전체(primary)를 바꾸면 스위치·포커스 테두리까지 번지므로

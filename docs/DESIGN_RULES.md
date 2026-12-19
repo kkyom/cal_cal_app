@@ -30,6 +30,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | --- | --- |
 | 화면 배경 | 지정하지 않는다(`scaffoldBackgroundColor` = `AppColors.bgApp`) |
 | 카드·시트·대화창 면 | `AppColors.bgSurface` (`Card` 대신 `Container` + `BoxDecoration`) |
+| 하단 시트 맨 위(손잡이·제목) / 시트 좌우 여백 | `AppSheetHeader` / `AppSpacing.sheetHorizontal`(24). 손잡이를 직접 그리지 않고 `screenHorizontal`(20)을 시트에 쓰지 않는다(7절 "하단 시트 머리·뒤로 버튼") |
 | 목록 행·보조 카드 면 | `AppColors.bgSubtle` |
 | 입력창 | `AppTextField`(7절). 이름을 칸 안 왼쪽에 두는 한 줄 칸은 `AppInlineTextField`(7절, 11절 "입력칸"). 바탕은 `AppColors.bgSurface`(컴포넌트가 지정). `bgField`는 기존 화면 값을 옮긴 회색이다 |
 | 선택된 항목 바탕 | `AppColors.bgSelected` |
@@ -85,6 +86,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 모서리 | `AppRadius.xs`(막대) `sm`(썸네일·태그) `md`(입력창·칩·대화창 버튼) `lg`(카드·목록 행·주요 버튼) `xl`(큰 카드·대화창·시트) `pill` |
 | 아이콘 크기 | `AppSizes.iconXs`(16) / `iconSm`(18) / `iconMd`(22) / `iconLg`(26) / `iconNav`(24, 메뉴바·시트의 기본 크기). `size:`에 숫자를 쓰지 않는다 |
 | 아이콘 그림 | 새로 넣는 아이콘은 `LucideIcons.*`(`package:lucide_icons_flutter/lucide_icons.dart`, 기본 굵기만). 하단 메뉴바는 옮겼고, 나머지 화면의 `Icons.*`는 옮기는 중이다. 굵기별 묶음(`LucideIcons300` 등)은 쓰지 않는다(글꼴이 굵기마다 따로 묶인다). 예외: 홈 식사 카드 아이콘은 직접 그린 면 그림 `MealIcon`(7절 식사 카드), 홈 '사진으로 기록' 배너 아이콘은 불꽃이 카메라 `FlameCameraIcon`(7절), 홈 머리줄 공지 벨은 직접 그린 둥근 선 그림 `NoticeBellIcon`(7절) |
+| 뒤로 가기 버튼 | AppBar는 `leading`을 지정하지 않는다(테마가 `LucideIcons.chevronLeft`를 그린다). 누르면 하는 일이 다르거나 AppBar 밖(시트)이면 `AppBackButton(onPressed:)`. `IconButton`에 `Icons.arrow_back*`·`chevronLeft`를 직접 쓰지 않는다(7절) |
 | 움직임 시간·곡선 | `AppMotion.*`(`lib/theme/app_motion.dart`). 화면 코드에 `Duration`·`Curves` 숫자를 쓰지 않는다. 기록 직후 연출, 웰컴 등장 연출(`welcome*`), 기록 메뉴(`recordMenu*`)·기록 버튼 숨김(`recordButtonHiddenScale`), 하단 메뉴바 선택 알약(`tab*`, 시간표 대신 스프링 `tabIndicatorSpring`)·누름(`tabPress*`), 불꽃이 안내(`guide`), 사진 인식 분석 중(`scan*`), 식사 카드 누름(`press*`·`hold`)·식사 메뉴(`mealMenu*`)·순서 끌기(`dragLiftScale`) 토큰이 있다(11절 "누름 반응"·"움직임") |
 
 색을 덧입힐 때: `AppTextStyles.small.copyWith(color: AppColors.textSecondary)`. `const`가 필요하면 `const TextStyle(fontSize: AppFontSize.small, color: AppColors.textSecondary)`.
@@ -212,6 +214,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - `FilledButton`: 배경 `brandPrimary`, 글자 `textOnDark`, 최소 높이 48, 글자 `AppTextStyles.button`. 비활성(`onPressed: null`)은 `brandPrimary40` 면 + `textOnDark` 글자. 버튼 색은 상태별로 위젯 style → 테마 → 기본값 순으로 찾으므로, 비활성 색을 정하지 않은 `primaryCta`·`styleFrom(...)`도 이 값을 쓴다
 - `OutlinedButton`/`ElevatedButton`: 최소 높이 48, 글자 `AppTextStyles.button`. `ElevatedButton`·`Card`: `elevation` 0. `TextButton`: 글자 스타일
 - 입력창 `errorMaxLines: 3`, 기본 대화창 본문 글자, 바텀시트 배경 `bgSurface`와 윗모서리 `AppRadius.xl`
+- 뒤로 아이콘(`actionIconTheme.backButtonIconBuilder`): `LucideIcons.chevronLeft`(`iconNav`). `leading`이 없는 AppBar의 자동 뒤로 버튼과 `AppBackButton`이 이 그림을 쓴다. 빌더는 정적 메서드(`AppTheme._backButtonIcon`)여야 한다. 익명 함수면 `AppTheme.light()`를 부를 때마다 테마끼리 `==`가 깨져 `MaterialApp`이 리빌드마다 테마 전환 애니메이션을 돌린다(`test/back_icon_test.dart`가 지킨다)
 
 상태바 글자(시계·배터리)는 `MaterialApp.builder`(`MyApp.appBuilder`)가 앱 기본값(`MyApp.defaultSystemUiStyle`, 밝은 화면용 어두운 글자)을 한 번 건다. `AppBar`가 없는 화면(탭 화면들)은 스스로 걸지 않아, 기본값이 없으면 밝은 글자를 건 화면을 닫은 뒤에도 흰 글자가 남는다. 어두운 면이 상태바까지 올라오는 화면만 `AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light)`로 따로 건다(구독 화면이 이렇게 건다. 검은 바탕의 사진 크게 보기 `ScanPhotoPreview`는 아직 걸지 않아 어두운 글자가 남는다). `SystemChrome.setSystemUIOverlayStyle`은 부르지 않는다(닫을 때 되돌려 주지 않는다).
 
@@ -229,7 +232,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 토스트 위치 | `AppToastScope(bottomInset: h, child: ...)` / `extraBottomInset: h` / `extraBottomInsetWithKeyboard: k` | 토스트는 방금 누른 주요 버튼을 가리지 않고 그 위 12에 뜬다. 하단 메뉴바 셸(`MainTabShell`)은 탭 내용 전체를 `AppToastScope(bottomInset: AppTabBar.heightFor(글자 배율, showRecordButton: false))`로 감싸, 탭 안의 토스트는 모든 탭에서 바(알약) 바로 위 12에 뜬다. 기록 버튼 몫은 빼므로 버튼이 있는 탭에서는 토스트가 기록 버튼과 겹친다(토스트는 누름을 막지 않아 버튼은 그대로 눌린다). 기록 버튼을 비키려고 토스트를 그 위로 띄우거나 폭을 줄이지 않는다. 바와 토스트가 같은 함수를 쓰므로 글자를 키워도 어긋나지 않는다. 키보드가 있으면 메뉴바가 가려지므로 더하지 않는다. 탭 위로 push한 화면(검색·상세·목표 수정 등)은 루트 Navigator에 올라가 스코프 밖이라 메뉴바 높이를 더하지 않는다. 탭 화면에 Navigator를 따로 두지 않는다. **하단 고정 버튼·플로팅 버튼이 있는 화면은 반드시** `extraBottomInset`(버튼 높이 + 버튼 아래 여백)을 넘기고, 이 값은 키보드가 있을 때도 "키보드 + 완료 바" 위에 더해진다. 키보드가 올라오면 버튼이 키보드 밑에 가려지는 화면(`resizeToAvoidBottomInset: false`)은 `extraBottomInsetWithKeyboard: 0`을 같이 넘긴다. 값은 build 결과가 아니라 화면 상태와 상수에서 계산하고, 버튼 높이는 `AppSizes.primaryButtonHeight`로 고정해 쓴다(온보딩·음식 상세·음식 검색은 각 화면의 `_buttonBottomGap` + 버튼 높이. 홈의 기록 버튼은 메뉴바의 일부라 넘기지 않는다) |
 | 하단 메뉴바 | `AppTabBar(items: [AppTabBarItem(icon:, label:)], selectedIndex:, onTap:, onRecord:, recordLabel:, recordOpen:, showRecordButton:)` | 셸(`lib/main_tab_shell.dart`)만 쓴다. 내용 위에 뜬 흰 알약 바(좌우 16, 안전 영역 위 8, 1px `divider` 테두리 + `AppShadows.floatingBar`)와 그 위 12 오른쪽 끝의 주황 기록 버튼(`recordButton` 면 + `onRecordButton` +, `AppShadows.floatingButton`)을 함께 그린다(Figma 12절 D, 177:3772). 칸은 4개(홈·기록·마이 식단·설정)이고 순서는 `MainTab`과 같다. 선택 칸은 옅은 남색 알약(`brandPrimaryTint`)이 아이콘과 글자를 함께 감싸고 남색 굵은 글자다. 알약은 칸 사이를 스프링으로 미끄러져 가고, 바를 길게 누르거나 옆으로 끌어 칸을 고를 수도 있다(11절 "움직임"). 누른 칸에는 물결·눌림 면이 없고, 누르는 동안 바 전체가 살짝 커진다(11절 "누름 반응"). 레이블은 한 줄을 유지하고 칸보다 길면 줄여 맞춘다. 기록 버튼은 칸이 아니라 동작이다: 화면을 바꾸지 않고 기록 메뉴(아래 줄)를 여닫는다. 열려 있으면(`recordOpen`) + 가 45도 돌아 × 가 된다. 글자가 없으므로 이름(`recordLabel`, 닫혔을 때 "기록 추가" / 열렸을 때 "닫기")을 읽기 도구와 길게 누름 안내에 넘긴다. 설정 탭에서는 셸이 `showRecordButton: false`를 넘겨 버튼을 숨긴다(누름·읽기 도구에서도 빠진다). 버튼 자리는 비워 둔 채 바 높이를 바꾸지 않는다: 바 높이가 바뀌면 `IndexedStack`에 남은 모든 탭의 아래 여백이 함께 바뀌어, 끝까지 내려 둔 탭이 돌아왔을 때 68만큼 어긋난다. 비운 자리는 누름을 밑의 내용으로 넘긴다. 셸은 `Scaffold(extendBody: true, bottomNavigationBar: AppTabBar(...))`로 둔다. 본문이 바 밑까지 이어지고, 바와 버튼 밖의 빈 자리는 누름을 밑의 내용으로 넘긴다. 높이(기록 버튼 포함, 안전 영역 제외)는 `AppTabBar.heightFor`가 정하고, 그 높이 + 안전 영역이 탭 화면의 `MediaQuery.padding.bottom`이 된다. 설정 탭만 셸이 여기서 `recordButtonSpace`를 뺀 값을 내려 준다(11절 "권한·메뉴") |
 | 기록 메뉴 | `RecordMenu(open:, items: [RecordMenuItem(icon:, label:, onTap:, iconColor:, iconFace:)], onDismiss:, notices: [RecordMenuNotice(text, strong:)])` | 셸만 쓴다. 기록 버튼을 누르면 버튼 위로 흰 알약 선택지가 올라온다(위에서부터 검색 · 앨범에서 선택 · 영양성분표 촬영 · 음식 촬영. `items`의 마지막 것이 버튼 바로 위다). 경로(route)가 아니라 셸 본문 `Stack`의 맨 위 층이다. 그래서 덮개(`scrimMenu`)가 탭 내용만 덮고 메뉴바와 기록 버튼은 그 위에 그대로 남는다. 덮개·× 버튼·뒤로 가기·메뉴바 칸을 누르면 닫히고, 선택지를 누르면 닫은 뒤 그 동작을 한다. 선택지 위 안내 줄(`notices`)은 작은 흰 알약이다: 오늘이 아닌 날짜에 기록될 때의 날짜(`strong`)와 오늘 남은 무료 인식 횟수. 선택지는 4개를 넘기지 않는다(넘으면 시트로 옮긴다. 3개에서 4개로 늘린 것은 사용자 결정, 2026-12-15). 선택지 알약은 높이 56 이상, 왼쪽에 40 원 아이콘. 원은 선택지마다 색이 다르다: 검색 남색(`brandPrimaryTint` 면 + `brandPrimary`), 앨범 파랑, 영양성분표 초록, 음식 주황(`recordMenu*`, 2절). 앨범은 영양성분표 / 음식 사진을 고르는 시트(`showPhotoRecordSheet(source: ImageSource.gallery)`, Figma 22절 C)를 거쳐 고른 종류로 앨범을 연다. 작은 폰에서 글자를 아주 키우면 안내 줄과 선택지가 화면 높이를 넘으므로, 그때만 메뉴 전체를 비율대로 줄인다(들어가면 그대로. 375×667·글자 3.1배에서도 선택지 높이는 `minTouch` 이상). 스크롤로 감싸지 않는다: 스크롤 뷰가 바깥을 잘라 평소에도 알약 그림자와 올라오는 움직임이 잘린다 |
-| 시트 머리·선택지 | `AppSheetHeader(title:)` / `SheetOption(icon:, title:, subtitle:, onTap:)` | `lib/widgets/app_sheet.dart`. 머리는 손잡이(`sheetHandleWidth`×`sheetHandleHeight`, `borderChip`) → 16 → 제목(`headline` 굵게 `textStrong`)이고, 시트 좌우 여백은 `AppSpacing.xl`이다. 선택지는 Figma Sheet Option v2: `bgFieldTint` 면(모서리 `AppRadius.lg`, 최소 높이 `sheetOptionMinHeight`) 안에 48 타일(`brandPrimary` 면 + `textOnDark` 흰 아이콘 `iconNav`. 2026-12-16 사용자 결정, Figma 22절 C: 연한 타일보다 선택지가 눈에 잘 띈다), 제목 `body` 굵게 `textStrong`, 부제 `small` `textSecondary`, 끝 꺾쇠. 식사 고르기 시트·영양성분표 촬영 시트·사진 출처 시트(`ScanSourceOption`)가 같이 쓴다 |
+| 시트 머리·선택지 | `AppSheetHeader(title:, semanticsLabel:, onBack:, trailing:, centered:)` / `AppSheetHandle()` / `SheetOption(icon:, title:, subtitle:, onTap:)` | `lib/widgets/app_sheet.dart`. 머리 규칙은 아래 "하단 시트 머리·뒤로 버튼". 선택지는 Figma Sheet Option v2: `bgFieldTint` 면(모서리 `AppRadius.lg`, 최소 높이 `sheetOptionMinHeight`) 안에 48 타일(`brandPrimary` 면 + `textOnDark` 흰 아이콘 `iconNav`. 2026-12-16 사용자 결정, Figma 22절 C: 연한 타일보다 선택지가 눈에 잘 띈다), 제목 `body` 굵게 `textStrong`, 부제 `small` `textSecondary`, 끝 꺾쇠. 식사 고르기 시트·영양성분표 촬영 시트·사진 출처 시트(`ScanSourceOption`)가 같이 쓴다 |
 | 사진으로 기록 시트 | `showPhotoRecordSheet(context, quota:, onWatchAd:, onSubscribe:, only:, source:)` → `PhotoRecordChoice?` | `lib/scan_source_widgets.dart`(Figma 19절 N·O·H). ① 영양성분표 / 음식 사진 → ② 사진 촬영 / 앨범에서 선택. `only`를 주면 ①을 건너뛰고 그 종류의 ②로 열리며 꺾쇠가 없고 제목은 '사진으로 기록하기'다(홈의 음식 사진 기록 `showFoodPhotoSourceSheet`, 횟수를 다 썼을 때의 기록 메뉴 영양성분표 촬영 `only: nutritionLabel`). `source`를 주면 거꾸로 출처를 정해 두고 ①만 묻는다(기록 메뉴 '앨범에서 선택', Figma 22절 C): 제목은 출처 이름('앨범에서 선택'), 그 아래 `small` `textSecondary` 한 줄 "어떤 사진을 고를지 골라주세요." → `md` → 남은 횟수 → ①의 두 선택지이고, 고르면 ② 없이 닫으며 그 출처로 돌려준다. `only`와 함께 주지 않는다. 횟수를 다 썼으면 선택지 대신 `ScanQuotaExhaustedNotice`(이때 `source`의 안내 한 줄은 뺀다) |
 | 인식 안내 | `ScanNotice(text:, tone: ScanNoticeTone.info/warning/error, icon:)` | 영양성분표 분석·음식 분석 화면의 안내 한 덩이(`lib/scan_source_widgets.dart`). 카드 없이 화면 바탕 위에 종류별 아이콘(`iconSm`)과 글자만 둔다(Figma 21절, 흰 카드에 넣으면 입력칸·음식 카드와 같은 무게로 보인다). 첫 문장("요. " 등 문장 끝까지)은 `small` 굵은(`bold`) 제목(종류 색), 나머지는 그 아래 줄 `small` 보통 굵기 `textSecondary` 설명이다. 그래서 문구는 "무슨 일이 있었는지. 어떻게 하면 되는지." 두 문장으로 쓰고 `\n`을 넣지 않는다. 색은 아이콘·제목에만 쓴다: 정보 `brandPrimary` / 일부만 됨 `textWarning` / 실패 `textDanger`. 글자는 `keepAll`, 낭독기에는 원문 한 덩이 |
 | 안내 아래 글자 버튼 | `ScanNoticeActions(children: [ScanNoticeAction(label:, onPressed:)])` | `ScanNotice` 바로 아래(틈 `xxs`) "직접 입력하기 ›" · "다시 시도 ›" · 오류 신고. 오류 신고(`SupportReportButton`)는 서버·연결 오류일 때만 둔다. 성분표가 아닌 사진처럼 읽은 값이 하나도 없는 경우는 사진 문제라 두지 않는다. 안내 글자와 같은 왼쪽 줄(`ScanNotice.textIndent`)에서 시작하고, `small` 굵은 `brandPrimary` 글자 + `chevronRight`(`iconXs`), 높이 `minTouchCompact` |
@@ -281,6 +284,29 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 로그인 버튼 | `SocialLoginButton(provider: SocialLoginProvider.google/apple/kakao, onPressed:, busy:)` | 로그인 시트(`showLoginSheet`, 웰컴 "로그인하기"가 화면을 넘기지 않고 하단에서 올림)·게스트 전환 시트. 높이 52, 모서리 `AppRadius.lg`. 아이콘은 왼쪽 같은 자리(`iconMd` 칸), 글자는 버튼 가운데라 쌓아도 아이콘 줄이 맞는다. `busy`인 버튼도 스피너 없이 아이콘·글자 그대로 누름만 막고, 나머지도 `onPressed: null`로 막되 면 색은 서비스 가이드 색 그대로다. Google 아이콘은 4색 `GoogleLogo(size:)`(설정 계정 배지도 같은 로고) |
 | 한글 줄바꿈 | `Text(keepAll(s), semanticsLabel: s)` | 좁은 칸의 한글 문장이 띄어쓰기에서만 줄바꿈되고, 같이 읽히는 낱말 사이에서는 갈리지 않는다(8절 "줄바꿈"). 대화창·입력창·고르기 칸은 이미 적용했다. 두 줄 이상이 될 수 있는 새 글자 자리에는 이것을 쓴다 |
 | 앱 시작 로딩 화면 | `const AppLoadingScreen()` / 로그인 처리 중 `appLoadingRoute()` | 앱을 켤 때 게이트(연결·업데이트·로그인·내 정보)가 기다리는 자리와, 웰컴에서 로그인을 처리하는 동안에만 쓴다. 로그인 처리 중에는 `appLoadingRoute()`를 움직임 없이 올린다: "로그인 없이 사용하기"는 약관 동의 직후, Google·Apple·카카오는 계정 창에서 돌아온 직후(`AuthService.signInWith*`의 `onProviderDone`)다. 버튼 스피너를 보며 기다리지 않고, 홈이 준비될 때까지 같은 화면이 이어진다. 실패하면 걷어 내고 원래 자리에 오류를 보인다. 불꽃이(`AppLoadingScreen.mascotState` = 소품 없이 웃는 `growing` 모양, 앱 아이콘과 같은 얼굴, 높이 `AppSizes.launchMascotHeight` 180, `onLightSurface: true`)는 처음부터 보이고, 소품을 뺀 몸통이 화면 한가운데 온다. 몸통이 상자 바닥에 붙어 있어 상자를 `AppLoadingScreen.mascotLift`(19.2, `FlameMascot.bodyCenterOffset`)만큼 올린다. 문구는 1초(`revealDelay`)를 넘을 때만 그 아래에 나타난다. 문구는 `AppLoadingScreen.copies`("불꽃이가 장작 챙기는 중이에요"·"불꽃이가 기록장 펼치는 중이에요")를 돌려 쓴다. 기다림마다 아무 문구에서 시작해 2.5초(`copyInterval`)마다 다음 문구로 서서히 바뀐다. 불꽃이의 자리·크기·모양은 iOS 런치 화면의 그림과 같아야 한다(11절 "앱을 켤 때"). 게이트가 차례로 넘겨받아도 1초는 처음부터 센다(한 번에 하나라도 떠 있으면 같은 기다림). 게이트에 스피너를 따로 두지 않는다 |
+
+### 하단 시트 머리·뒤로 버튼
+
+**하단 시트 머리** (`lib/widgets/app_sheet.dart`). 시트(`showModalBottomSheet`)는 맨 위를 `AppSheetHeader` 하나로 시작한다. 시트마다 손잡이·제목 줄을 새로 그리지 않는다.
+
+| 항목 | 값 |
+| --- | --- |
+| 위젯 | `AppSheetHeader(title:, semanticsLabel:, onBack:, trailing:, centered:)`. 손잡이는 `AppSheetHandle`(`sheetHandleWidth`×`sheetHandleHeight`, `borderChip`)가 그린다 |
+| 좌우 여백 | `AppSpacing.sheetHorizontal`(24). 머리와 본문이 같은 값이어야 해서 시트 안쪽 `Padding`/`SingleChildScrollView`에서 한 번만 준다. `screenHorizontal`(20)·`xl` 직접 쓰기를 하지 않는다 |
+| 위 간격 | 시트 위 `AppSpacing.xs` → 손잡이 → `xs` → 제목 줄(최소 높이 `AppSizes.minTouch` 48, 제목은 줄 가운데) |
+| 제목 | `AppTextStyles.headline`(20 굵게) + `AppColors.textStrong`. 말줄임 없이 줄바꿈한다. 낱말이 갈리면 `title: keepAll(t), semanticsLabel: t`로 넘긴다 |
+| 뒤로 | 시트 안에서 앞 단계로 돌아갈 때만 `onBack`(`AppBackButton`). 버튼 48×48이 머리 범위 안 맨 왼쪽에 들어가(머리 밖으로 내밀면 그 부분은 눌리지 않는다) 꺾쇠 그림은 본문 왼쪽 선에서 12 안쪽이고, 제목은 버튼 오른쪽(`minTouch`)에서 시작한다 |
+| 오른쪽 버튼 | `trailing`에 탭 영역 48 이상으로(알림 수정 '삭제', 식사 고르기 닫기 `X`) |
+| 가운데 제목 | `centered: true`. 내용이 가운데 정렬인 시트(기록 공유 미리보기, 새 불꽃이)만. `onBack`·`trailing`과 함께 쓰지 않는다 |
+| 제목 아래 설명 줄 | 머리가 아니라 본문이다. 머리 바로 아래에 `small` `textSecondary`(줄 높이 `normal`)로 둔다. 로그인·게스트 전환 시트는 `body` |
+
+예외(머리를 쓰지 않는 시트):
+
+| 시트 | 이유 |
+| --- | --- |
+| 도감 뱃지 시트(`showFlameBadgeSheet`) | 큰 뱃지 그림(`flameBadgeLarge` 120)이 머리 자리를 차지하고 이름은 그림 아래에 온다. 손잡이만 `AppSheetHandle`로 두고 좌우 여백은 같다 |
+
+**뒤로 가기 버튼.** 앱 전체 뒤로 아이콘은 `LucideIcons.chevronLeft`(`iconNav`, 색 `textPrimary`)이고 테마(6절)가 정한다. AppBar는 `leading`·`automaticallyImplyLeading`을 지정하지 않는다. 누르면 하는 일이 `Navigator.maybePop`과 다르거나(나가기 전 확인) AppBar 밖(시트 머리)에 두는 경우에만 `AppBackButton(onPressed:)`을 쓴다. 이름은 어느 언어에서나 '뒤로', 탭 영역은 48×48이다(AppBar 칸 56 안에서도 48로 가운데에 놓인다). '이전 날·이전 달로 넘기기'(홈 날짜 이동, 달력 달 이동, 날짜 선택 창)는 뒤로 가기가 아니라 이 규칙의 대상이 아니다.
 
 공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`, 높이 `searchFieldHeight` 알약), 여러 줄 메모(검색 문의 시트는 `AppTextField`와 같은 면·테두리를 직접 그린다), 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 날짜 선택·시간 입력·사진 출처 대화창.
 
@@ -352,6 +378,7 @@ flutter test
 - [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다(예외: 핵심 동작 `primaryCtaNight`(기록으로 이어지는 버튼·웰컴 "로그인하기"·설정 게스트 카드 로그인·"구독하기" 시트·온보딩 "완료")·동의 창 `primaryNight`·기록 공유 이미지·공유 꾸미기 불꽃이 칸 원·구독 화면 머리 블록과 고른 상품 테두리·구독 화면 기능 설명 구역의 한마디 예시 카드·공유 꾸미기 띠·리포트 예시 시상대 1등 단)
 - [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
 - [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`(이름이 칸 안인 한 줄 칸은 `AppInlineTextField`)다(7·8절)
+- [ ] 하단 시트는 `AppSheetHeader`로 시작하고 좌우 여백이 `AppSpacing.sheetHorizontal`이다. 뒤로 버튼은 AppBar 기본이나 `AppBackButton`이다(7절)
 - [ ] 아직 못 누름은 `onPressed: null`만(색 지정 없음), 처리 중은 `primaryCtaBusy`만(글자 그대로, 스피너 없음)이다. 채운 버튼은 한 화면에 하나, 입력칸은 한 줄에 하나다(11절)
 - [ ] 9절 명령 1)~5)의 기대 결과를 확인했다
 
