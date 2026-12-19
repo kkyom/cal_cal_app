@@ -125,17 +125,10 @@ void main() {
 
   group('돋보기 불꽃이', () {
     testWidgets('크기는 높이의 136/132, 흔드는 축은 (68, 116)', (tester) async {
-      await tester.pumpWidget(
-        const Center(
-          child: FlameMagnifier(height: AppSizes.reviewMagnifierHeight),
-        ),
-      );
+      await tester.pumpWidget(const Center(child: FlameMagnifier(height: 88)));
       final size = tester.getSize(find.byType(FlameMagnifier));
-      expect(
-        size.width,
-        moreOrLessEquals(AppSizes.reviewMagnifierHeight * 136 / 132),
-      );
-      expect(size.height, AppSizes.reviewMagnifierHeight);
+      expect(size.width, moreOrLessEquals(88 * 136 / 132));
+      expect(size.height, 88);
       final axis = FlameMagnifier.bodyBottomAlignment.alongSize(_magnifierBox);
       expect(axis.dx, moreOrLessEquals(68));
       expect(axis.dy, moreOrLessEquals(116));
