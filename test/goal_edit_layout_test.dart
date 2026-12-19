@@ -162,13 +162,31 @@ void main() {
       tester.widget<TextButton>(resetButton()).style,
       same(AppButtonStyles.secondaryCta),
     );
+  });
 
-    // 끝까지 내려도 버튼은 그 자리이고, 마지막 칸은 버튼 줄 위에서 끝난다.
+  testWidgets('내용이 화면보다 길면(SE 높이) 끝까지 내려도 버튼은 그 자리이고 마지막 칸은 그 위에서 끝난다', (
+    tester,
+  ) async {
+    const ratio = 3.0;
+    tester.view.devicePixelRatio = ratio;
+    tester.view.physicalSize = const Size(375, 667) * ratio;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(goalDate: DateTime.now()));
+    await tester.pumpAndSettle();
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    final save = tester.getRect(saveButton());
+    final reset = tester.getRect(resetButton());
+
     await tester.drag(
       find.byType(SingleChildScrollView),
       const Offset(0, -600),
     );
     await tester.pumpAndSettle();
+    expect(position.pixels, position.maxScrollExtent);
     expect(tester.getRect(saveButton()), save);
     expect(tester.getRect(resetButton()), reset);
     expect(
@@ -197,6 +215,7 @@ void main() {
     await tester.pumpWidget(app(goalDate: DateTime.now()));
     await tester.pumpAndSettle();
     expect(find.semantics.byLabel('저장'), findsOneWidget);
+    final saveBefore = tester.getRect(saveButton());
 
     const keyboard = 291.0;
     await tester.tap(find.text('단백질'));
@@ -215,10 +234,7 @@ void main() {
     tester.view.resetViewInsets();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    expect(
-      tester.getRect(saveButton()).bottom,
-      lessThanOrEqualTo(812 - AppSpacing.sm),
-    );
+    expect(tester.getRect(saveButton()), saveBefore);
     expect(find.semantics.byLabel('저장'), findsOneWidget);
     semantics.dispose();
   });
