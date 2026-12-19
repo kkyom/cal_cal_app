@@ -189,19 +189,60 @@ void main() {
     expect(padding.padding, EdgeInsets.zero);
   });
 
-  testWidgets('칸 높이는 56이고, 칸 사이 16·묶음 사이 24다', (tester) async {
+  testWidgets('칸 높이는 56이고, 칸 사이 16, 카드와 목표일 줄 사이 24다', (tester) async {
     useMiniView(tester);
     await tester.pumpWidget(app(goalDate: DateTime.now()));
     await tester.pumpAndSettle();
 
+    final card = tester.getRect(find.text('하루 목표'));
     final carb = tester.getRect(macroField('탄수화물'));
     final protein = tester.getRect(macroField('단백질'));
     final date = tester.getRect(find.byType(AppInlinePickerField));
     expect(carb.height, AppSizes.inputHeight);
     expect(date.height, AppSizes.inputHeight);
     expect(protein.top - carb.bottom, AppSpacing.md);
-    expect(carb.top - date.bottom, AppSpacing.xl);
+    // 카드 아래 끝(글자 위치로는 못 재므로 카드 Container)과 목표일 줄 사이.
+    final cardBox = tester.getRect(
+      find
+          .ancestor(of: find.text('하루 목표'), matching: find.byType(Container))
+          .first,
+    );
+    expect(card.top, greaterThan(cardBox.top));
+    expect(date.top - cardBox.bottom, AppSpacing.xl);
   });
+
+  for (final showGoalDate in const [true, false]) {
+    testWidgets('탄수화물 칸 오른쪽 윗선에 빼꼼 불꽃이, 머리가 위 줄에 닿지 않는다(목표일 $showGoalDate)', (
+      tester,
+    ) async {
+      useMiniView(tester);
+      await tester.pumpWidget(
+        app(goalDate: DateTime.now(), showGoalDate: showGoalDate),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FlamePeek), findsOneWidget);
+      final flame = tester.getRect(find.byType(FlamePeek));
+      final carb = tester.getRect(macroField('탄수화물'));
+      // 바닥이 탄수화물 칸 윗선에 닿고, 오른쪽 끝에서 sm 안쪽이다.
+      expect(flame.bottom, moreOrLessEquals(carb.top));
+      expect(flame.right, moreOrLessEquals(carb.right - AppSpacing.sm));
+      // 머리 위로 xs 이상 비어 있다.
+      final above = showGoalDate
+          ? tester.getRect(find.byType(AppInlinePickerField)).bottom
+          : tester
+                .getRect(
+                  find
+                      .ancestor(
+                        of: find.text('하루 목표'),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .bottom;
+      expect(flame.top - above, greaterThanOrEqualTo(AppSpacing.xs));
+    });
+  }
 
   testWidgets('읽기 도구는 탄단지 줄 하나를 이름·kcal·값·단위 한 덩어리로 읽는다', (tester) async {
     final semantics = tester.ensureSemantics();

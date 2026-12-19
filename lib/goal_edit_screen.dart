@@ -187,6 +187,11 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
 
   int get _totalKcal => (_carb * 4 + _protein * 4 + _fat * 9).round();
 
+  /// 탄단지 묶음 위 간격. 탄수화물 칸 윗선에 건 빼꼼 불꽃이의 보이는 높이
+  /// (약 40)에 `xs`를 더해 머리가 위 줄(목표일, 합계 카드)에 닿지 않게 한다.
+  static final double _peekClearance =
+      FlamePeek.visibleHeight(AppSizes.reviewPeekHeight) + AppSpacing.xs;
+
   void _onChanged() {
     setState(() {
       _carb = double.tryParse(_carbCtrl.text) ?? 0;
@@ -247,7 +252,11 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                   autoCalculated: _autoCalculated,
                 ),
 
-                const SizedBox(height: AppSpacing.xl),
+                // 목표일 줄이 없으면(체중 유지) 카드 바로 아래가 탄단지 칸이라
+                // 불꽃이 머리 자리를 둔다.
+                SizedBox(
+                  height: widget.showGoalDate ? AppSpacing.xl : _peekClearance,
+                ),
 
                 if (widget.showGoalDate) ...[
                   AppInlinePickerField(
@@ -260,17 +269,25 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                     placeholder: '정해주세요',
                     onTap: _pickGoalDate,
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(height: _peekClearance),
                 ],
 
-                _MacroField(
-                  label: '탄수화물',
-                  grams: _carb,
-                  kcalPerGram: 4,
-                  controller: _carbCtrl,
-                  focusNode: _carbFocus,
-                  onChanged: (_) => _onChanged(),
-                  color: AppColors.macroCarbOnLight,
+                // 탄수화물 칸 오른쪽 끝 윗선에 빼꼼 불꽃이를 건다(온보딩 목표
+                // 점검과 같은 자리와 크기). 머리가 위 줄에 닿지 않게 위 간격을
+                // 보이는 높이만큼 둔다([_peekClearance]).
+                TopEdgeOverlay(
+                  alignment: AlignmentDirectional.topEnd,
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+                  overlay: const FlamePeek(height: AppSizes.reviewPeekHeight),
+                  child: _MacroField(
+                    label: '탄수화물',
+                    grams: _carb,
+                    kcalPerGram: 4,
+                    controller: _carbCtrl,
+                    focusNode: _carbFocus,
+                    onChanged: (_) => _onChanged(),
+                    color: AppColors.macroCarbOnLight,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _MacroField(
@@ -518,21 +535,25 @@ class _GoalSourceTag extends StatelessWidget {
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color, required this.size});
+/// 탄단지 칸 이름 앞 색 막대(온보딩 목표 점검과 같은 모양). 색을 짚는
+/// 그래픽이라 흰 면 위 탄수화물 색도 쓸 수 있다.
+class _MacroBar extends StatelessWidget {
+  const _MacroBar({required this.color});
 
   final Color color;
-  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    width: AppSizes.macroLabelBarWidth,
+    height: AppSizes.macroLabelBarHeight,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+    ),
   );
 }
 
-/// 탄단지 g 입력. 칸 안 왼쪽에 색 점(그래픽)·이름·그 줄의 kcal, 오른쪽에 g.
+/// 탄단지 g 입력. 칸 안 왼쪽에 색 막대(그래픽)·이름·그 줄의 kcal, 오른쪽에 g.
 class _MacroField extends StatelessWidget {
   final String label;
   final double grams;
@@ -556,7 +577,7 @@ class _MacroField extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppInlineTextField(
       label: label,
-      leading: _Dot(color: color, size: AppSizes.labelDot),
+      leading: _MacroBar(color: color),
       // 예전 범례("탄 1316kcal")와 같은 표기(숫자에 단위를 붙여 쓴다).
       meta: '${(grams * kcalPerGram).round()}kcal',
       suffix: 'g',
