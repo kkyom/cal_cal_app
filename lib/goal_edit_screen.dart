@@ -459,13 +459,6 @@ class _TotalKcalCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '아래 g을 바꾸면 총 칼로리가 바로 다시 계산돼요',
-            style: AppTextStyles.caption.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
         ],
       ),
     );
