@@ -6,6 +6,7 @@ import 'food_item.dart';
 import 'home_meal_list.dart' show withObjectParticle;
 import 'keyboard_actions_config.dart';
 import 'models.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -514,7 +515,7 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
               label: '계산된 칼로리 $kcal 킬로칼로리',
               excludeSemantics: true,
               child: Text(
-                '$kcal kcal',
+                '${withThousands(kcal)} kcal',
                 style: AppTextStyles.body.copyWith(
                   color: AppColors.textStrong,
                   fontWeight: AppFontWeight.bold,
@@ -689,7 +690,7 @@ class _LockedNutrition extends StatelessWidget {
                   Expanded(child: Text('영양성분 ($basis 기준)', style: secondary)),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
-                    '$kcal kcal',
+                    '${groupThousands(kcal)} kcal',
                     style: AppTextStyles.bodyStrong.copyWith(
                       color: AppColors.textStrong,
                     ),

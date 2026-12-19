@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../number_text.dart';
 import '../theme/theme.dart';
 
 /// 음식 카드의 기준량·kcal 줄: 기준량(회색) 옆 `sm`(12) 간격에 'N kcal'(진한
@@ -18,7 +19,8 @@ class FoodServingKcalLine extends StatelessWidget {
   /// '1개(100g)'처럼 다 만든 기준량 글자.
   final String serving;
 
-  /// 단위 없이 다 만든 숫자('135'). 뒤에 ' kcal'을 붙인다.
+  /// 단위 없이 다 만든 숫자('135'). 천 단위 쉼표를 넣고('1,240') 뒤에 ' kcal'을
+  /// 붙인다.
   final String kcal;
 
   final TextStyle style;
@@ -36,7 +38,7 @@ class FoodServingKcalLine extends StatelessWidget {
             style: style.copyWith(color: AppColors.textSecondary),
           ),
         Text(
-          '$kcal kcal',
+          '${groupThousands(kcal)} kcal',
           maxLines: 1,
           style: style.copyWith(
             color: AppColors.textPrimary,

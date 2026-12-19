@@ -15,6 +15,7 @@ import 'flame_report_screen.dart';
 import 'flame_status.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
+import 'number_text.dart';
 import 'paywall_screen.dart';
 import 'record_share_sheet.dart';
 import 'record_summary_card.dart';
@@ -216,7 +217,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
   Widget? _pickedKcal(DateTime? picked) {
     final intakeKcalFor = widget.intakeKcalFor;
     if (picked == null || intakeKcalFor == null) return null;
-    final kcal = (intakeKcalFor(picked) ?? 0).toStringAsFixed(0);
+    final kcal = kcalNumber(intakeKcalFor(picked) ?? 0);
     return Semantics(
       button: true,
       label: '${picked.month}월 ${picked.day}일 $kcal 킬로칼로리, 이 날 기록 보기',

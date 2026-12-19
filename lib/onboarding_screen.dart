@@ -7,6 +7,7 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'app_date_picker.dart';
 import 'app_identity.dart';
 import 'keyboard_actions_config.dart';
+import 'number_text.dart';
 import 'nutrition_calculator.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
@@ -792,7 +793,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // 띄어쓰기로 잇는다. 402폭에서 "아닙니다."만 혼자 남았다(2026-12-16).
     const disclaimer =
         '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
-    final kcalLabel = '${targets.targetCalories.round()}';
+    final kcalLabel = kcalNumber(targets.targetCalories);
 
     // 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이. 머리는 일일 목표 칼로리
     // 숫자 줄의 오른쪽 빈 곳까지 올라오므로, 숫자 줄은 그 폭만큼 비운다.

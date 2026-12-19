@@ -239,7 +239,7 @@ void main() {
     final chart = tester.getRect(
       find.byKey(const ValueKey('flame-report-day-chart')),
     );
-    const tag = '1일 (일) 1,500kcal';
+    const tag = '1일 (일) 1,500 kcal';
     await tester.tapAt(Offset(chart.left + 2, chart.bottom - 30));
     await tester.pump();
     expect(find.text(tag), findsOneWidget);

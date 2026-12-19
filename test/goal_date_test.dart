@@ -125,13 +125,13 @@ void main() {
       _useNarrowView(tester);
       final h = await _open(tester, goalDate: _current);
       expect(find.text(formatGoalDate(_current)), findsOneWidget);
-      expect(find.text('2765'), findsOneWidget);
+      expect(find.text('2,765 kcal'), findsOneWidget);
 
       await _pickDay(tester, 20);
       expect(find.text(formatGoalDate(_picked)), findsOneWidget);
       expect(find.text('저장 전'), findsOneWidget);
       // 200*4 + 100*4 + 50*9 = 1650. 저장 전 미리보기.
-      expect(find.text('1650'), findsOneWidget);
+      expect(find.text('1,650 kcal'), findsOneWidget);
 
       await _save(tester);
       final r = h.result!;
@@ -150,7 +150,7 @@ void main() {
         contains('직접 입력한 목표라'),
       );
       await _pickDay(tester, 20);
-      expect(find.text('2765'), findsOneWidget);
+      expect(find.text('2,765 kcal'), findsOneWidget);
       await _save(tester);
       expect(h.result!.goalDateChanged, isTrue);
       expect(h.result!.macrosEdited, isFalse);
@@ -163,7 +163,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(2), '100');
       await tester.pump();
       await _pickDay(tester, 20);
-      expect(find.text('3008'), findsOneWidget); // 329*4 + 198*4 + 100*9
+      expect(find.text('3,008 kcal'), findsOneWidget); // 329*4 + 198*4 + 100*9
       await _save(tester);
       expect(h.result!.macrosEdited, isTrue);
       expect(h.result!.goalDateChanged, isTrue);
@@ -252,7 +252,7 @@ void main() {
       final fat = find.byType(TextField).at(2);
       await tester.enterText(fat, '100');
       await tester.pump();
-      expect(find.text('3008'), findsOneWidget);
+      expect(find.text('3,008 kcal'), findsOneWidget);
       await tester.enterText(fat, '73');
       await tester.pump();
       await _save(tester);

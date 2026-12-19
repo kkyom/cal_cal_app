@@ -4,6 +4,7 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'food_item.dart';
 import 'keyboard_actions_config.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -327,7 +328,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                           const SizedBox(height: AppSpacing.sm),
                           _NutrientRow(
                             label: '에너지',
-                            value: _formatNutrient(kcal),
+                            value: groupThousands(_formatNutrient(kcal)),
                             unit: 'kcal',
                             isHighlight: true,
                           ),

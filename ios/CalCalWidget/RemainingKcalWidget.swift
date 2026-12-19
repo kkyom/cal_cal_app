@@ -61,7 +61,7 @@ struct RemainingKcalEntryView: View {
         RectangularAccessoryView(summary: summary)
           .padding(margins)
       case .accessoryInline:
-        Text(summary.isOver ? "\(summary.overKcal)kcal 초과" : "남은 \(summary.remainKcal)kcal")
+        Text(summary.isOver ? "\(summary.overKcal.formatted()) kcal 초과" : "남은 \(summary.remainKcal.formatted()) kcal")
       default:
         if summary.hasRecord {
           SmallView(summary: summary, margins: margins)
@@ -89,7 +89,7 @@ private struct SmallView: View {
         Spacer(minLength: 0)
         KcalHeadline(summary: summary, size: 34)
         ProgressBar(progress: summary.progress, color: .white)
-        MutedLine("목표 \(summary.goalKcal.formatted())kcal")
+        MutedLine("목표 \(summary.goalKcal.formatted()) kcal")
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
       .padding(margins)
@@ -151,7 +151,7 @@ private struct MediumView: View {
             KcalHeadline(summary: summary, size: 32)
             MutedLine(
               summary.hasRecord
-                ? "\(summary.intakeKcal.formatted()) / \(summary.goalKcal.formatted())kcal"
+                ? "\(summary.intakeKcal.formatted()) / \(summary.goalKcal.formatted()) kcal"
                 : NoRecordScene.footnote)
             Spacer(minLength: 0)
             PhotoLogButton()
@@ -192,7 +192,7 @@ private struct RectangularAccessoryView: View {
       Text(summary.isOver ? "목표 초과" : "오늘 남은 칼로리")
         .font(.caption2.weight(.semibold))
         .widgetAccentable()
-      Text("\((summary.isOver ? summary.overKcal : summary.remainKcal).formatted())kcal")
+      Text("\((summary.isOver ? summary.overKcal : summary.remainKcal).formatted()) kcal")
         .font(.title3.weight(.bold))
         .minimumScaleFactor(0.6)
       Gauge(value: summary.progress) { EmptyView() }

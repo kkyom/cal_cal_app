@@ -22,6 +22,7 @@ import 'meal_picker_sheet.dart';
 import 'models.dart';
 import 'notice.dart';
 import 'notice_screen.dart';
+import 'number_text.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'onboarding_goal_calculator.dart';
@@ -1325,7 +1326,7 @@ class _NoGoalCard extends StatelessWidget {
               style: const TextStyle(color: AppColors.textOnDark),
               children: [
                 TextSpan(
-                  text: intakeKcal.toStringAsFixed(0),
+                  text: kcalNumber(intakeKcal),
                   style: const TextStyle(
                     fontSize: AppFontSize.hero,
                     fontWeight: AppFontWeight.bold,

@@ -12,6 +12,7 @@ import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'food_photo_analysis.dart';
 import 'models.dart';
+import 'number_text.dart';
 import 'nutrition_scan_quota.dart';
 import 'paywall_screen.dart';
 import 'responsive_content.dart';
@@ -678,7 +679,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxs),
           Text.rich(
             _numberUnit(
-              _fmt(kcal),
+              kcalNumber(kcal),
               ' kcal',
               numberSize: AppFontSize.hero,
               unitSize: AppFontSize.headline,

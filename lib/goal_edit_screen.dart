@@ -6,6 +6,7 @@ import 'firestore_service.dart';
 // import 'ad_banner_widget.dart'; // 광고 비활성화
 import 'goal_date.dart';
 import 'keyboard_actions_config.dart';
+import 'number_text.dart';
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'theme/theme.dart';
@@ -387,25 +388,26 @@ class _TotalKcalCard extends StatelessWidget {
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '$totalKcal',
-                style: AppTextStyles.hero.copyWith(
-                  color: AppColors.textStrong,
-                  fontWeight: AppFontWeight.bold,
+          // 한 글자 덩이라 아주 좁거나 글자가 크면 'kcal'만 다음 줄로 내려간다
+          // (Row 였으면 쉼표가 든 숫자가 칸을 넘쳤다).
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: withThousands(totalKcal),
+                  style: AppTextStyles.hero.copyWith(
+                    color: AppColors.textStrong,
+                    fontWeight: AppFontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'kcal',
-                style: AppTextStyles.title.copyWith(
-                  color: AppColors.textSecondary,
+                TextSpan(
+                  text: ' kcal',
+                  style: AppTextStyles.title.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (hasBar) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -447,7 +449,7 @@ class _TotalKcalCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     // 탄수화물 색은 글자 대비가 부족해 글자는 보조 글자색으로 둔다.
                     Text(
-                      '${p.label} ${p.kcal.round()}kcal',
+                      '${p.label} ${kcalNumber(p.kcal)} kcal',
                       style: AppTextStyles.small.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -506,7 +508,7 @@ class _MacroField extends StatelessWidget {
     return AppTextField(
       label: label,
       labelLeading: _Dot(color: color, size: AppSizes.labelDot),
-      labelTrailing: '1g당 ${kcalPerGram}kcal',
+      labelTrailing: '1g당 $kcalPerGram kcal',
       suffix: 'g',
       controller: controller,
       focusNode: focusNode,

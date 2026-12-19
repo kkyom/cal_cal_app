@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 
 import 'flame_status.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -453,15 +454,17 @@ class KcalLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final from = fromIntakeKcal;
     final moving = from != null && progress < 1;
-    final settled = intakeKcal.toStringAsFixed(0);
+    final settled = kcalNumber(intakeKcal);
     final intake = moving
-        ? lerpDouble(
-            from,
-            intakeKcal,
-            AppMotion.settle.transform(progress.clamp(0.0, 1.0)),
-          )!.toStringAsFixed(0)
+        ? kcalNumber(
+            lerpDouble(
+              from,
+              intakeKcal,
+              AppMotion.settle.transform(progress.clamp(0.0, 1.0)),
+            )!,
+          )
         : settled;
-    final goal = '/ $goalKcal kcal';
+    final goal = '/ ${kcalNumber(goalKcal)} kcal';
     final base = DefaultTextStyle.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
     double measure(String s, TextStyle style) {
@@ -482,7 +485,7 @@ class KcalLine extends StatelessWidget {
         // 목표가 다음 줄로 내려갔다 올라오지 않게 한다.
         final intakeW = moving
             ? math.max(
-                measure(from.toStringAsFixed(0), _intakeStyle),
+                measure(kcalNumber(from), _intakeStyle),
                 measure(settled, _intakeStyle),
               )
             : measure(intake, _intakeStyle);
