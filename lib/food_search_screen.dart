@@ -755,8 +755,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                       height: AppSizes.primaryButtonHeight,
                       child: FilledButton(
                         onPressed: _completeAndLeave,
-                        // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
-                        style: AppButtonStyles.primaryCtaNight,
+                        style: AppButtonStyles.primaryCta,
                         child: const Text('기록 완료'),
                       ),
                     ),

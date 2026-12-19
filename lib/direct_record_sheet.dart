@@ -80,9 +80,9 @@ double? _parseGram(String raw) {
 /// 적는 시트. 쓰는 곳마다 제목·양 칸 이름·버튼 글자·처음 값·스위치를 바꾼다.
 ///
 /// - 식사 기록 중 "직접 기록"([showDirectRecordSheet]): 기본값 그대로, 스위치를
-///   둔다. 버튼은 기록으로 이어지는 핵심 동작이라 밤색(`primaryCtaNight`).
+///   둔다.
 /// - 마이 식단 "직접 입력": 제목 '직접 입력', 칸 이름 '기준량', 버튼 '마이 식단에
-///   저장'. 기록이 아니라 [recordsMeal] false 로 남색(`primaryCta`).
+///   저장'.
 /// - 마이 식단 "음식 수정": 제목 '음식 수정', 버튼 '저장'. 직접 입력한 음식은
 ///   [initialFood]로 모든 칸을 채워 열고, 검색한 음식은 [nutritionLocked]로 이름과
 ///   기준량만 받고 영양은 1g(ml)당 값으로 셈해 읽기 전용으로 보인다.
@@ -96,7 +96,6 @@ class DirectRecordSheet extends StatefulWidget {
     this.title = '직접 기록',
     this.amountLabel = '먹은 양',
     this.submitLabel = '기록에 추가하기',
-    this.recordsMeal = true,
     this.initialName = '',
     this.offerMyDietSave = false,
     this.validate,
@@ -113,10 +112,6 @@ class DirectRecordSheet extends StatefulWidget {
 
   /// 아래 채운 버튼 글자.
   final String submitLabel;
-
-  /// 버튼을 누르면 식사에 기록되는가. 그러면 버튼 면이 밤색이다(디자인 규칙
-  /// 2절 "기록으로 이어지는 버튼").
-  final bool recordsMeal;
 
   /// 처음 음식명 칸 값(마이 식단 검색에서 결과가 없을 때의 검색어).
   final String initialName;
@@ -593,11 +588,7 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                       const SizedBox(height: AppSpacing.md),
                       FilledButton(
                         onPressed: _submit,
-                        // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight),
-                        // 마이 식단에만 두는 저장은 남색(primaryCta).
-                        style: widget.recordsMeal
-                            ? AppButtonStyles.primaryCtaNight
-                            : AppButtonStyles.primaryCta,
+                        style: AppButtonStyles.primaryCta,
                         child: Text(widget.submitLabel),
                       ),
                     ],
