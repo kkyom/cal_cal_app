@@ -109,7 +109,10 @@ Widget buildMainTab(BuildContext context, MainTab tab, MainShellScope scope) {
         },
       );
     case MainTab.settings:
-      return SettingsScreen(onReplayGuide: scope.replayHomeGuide);
+      return SettingsScreen(
+        onReplayGuide: scope.replayHomeGuide,
+        onEditGoal: () async => scope.home.actions?.openGoalEdit(),
+      );
   }
 }
 

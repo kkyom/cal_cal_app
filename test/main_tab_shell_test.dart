@@ -121,6 +121,9 @@ class _FakeHomeState extends State<_FakeHome> implements HomeTabActions {
   }
 
   @override
+  Future<void> openGoalEdit() async {}
+
+  @override
   Future<void> openSearchRecord() async => widget.calls.search++;
 
   @override

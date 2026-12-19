@@ -8,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'app_info_screen.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
-import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
 import 'keyboard_dismiss.dart';
 import 'legal_document.dart';
@@ -43,11 +42,16 @@ String notificationSummary({
 /// 문의·약관·앱 정보), 맨 아래 계정 관리 글자 버튼(로그아웃·회원 탈퇴, 게스트는
 /// 기록 삭제)을 둔다.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.onReplayGuide});
+  const SettingsScreen({super.key, this.onReplayGuide, this.onEditGoal});
 
   /// "불꽃이 안내 다시 보기"를 눌렀을 때. 셸이 홈으로 옮겨 안내를 띄운다. 비우면
   /// 그 줄을 보이지 않는다.
   final VoidCallback? onReplayGuide;
+
+  /// "목표 수정"을 눌렀을 때. 셸이 홈에 시켜 홈 카드의 "목표 수정"과 같은 화면을
+  /// 연다(목표일 칸 포함, 저장하면 홈 카드에도 바로 반영). 비우면 그 줄을 보이지
+  /// 않는다.
+  final Future<void> Function()? onEditGoal;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -181,32 +185,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {});
   }
 
-  /// 목표 수정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
-  Future<void> _openGoalEdit() async {
-    // 화면이 돌려주는 형은 GoalEditResult 다. push 의 형이 다르면 "저장"으로
-    // 닫히는 순간 형 오류가 나서 저장도 안 되고 화면도 닫히지 않는다.
-    final result = await Navigator.of(context).push<GoalEditResult>(
-      MaterialPageRoute(
-        builder: (_) => GoalEditScreen(
-          initial: GoalData(
-            carb: FirestoreService.loadCarbGoal(),
-            protein: FirestoreService.loadProteinGoal(),
-            fat: FirestoreService.loadFatGoal(),
-          ),
-        ),
-      ),
-    );
-    // 여기서는 목표일 칸을 열지 않으므로 바뀔 수 있는 것은 탄단지뿐이다.
-    if (result == null || !result.macrosEdited) return;
-    final goals = result.goals;
-    FirestoreService.saveGoals(
-      carb: goals.carb,
-      protein: goals.protein,
-      fat: goals.fat,
-      source: GoalsSource.manual,
-    );
-  }
-
   /// 알림 설정에서 돌아오면 알림 카드 요약을 바로 맞춘다.
   Future<void> _openNotificationSettings() async {
     await Navigator.of(context).push(
@@ -329,11 +307,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: AppSpacing.sm),
               SettingsGroup(
                 children: [
-                  SettingsRow(
-                    icon: LucideIcons.target,
-                    title: '목표 수정',
-                    onTap: _openGoalEdit,
-                  ),
+                  if (widget.onEditGoal != null)
+                    SettingsRow(
+                      icon: LucideIcons.target,
+                      title: '목표 수정',
+                      onTap: widget.onEditGoal,
+                    ),
                   if (onReplayGuide != null)
                     SettingsRow(
                       icon: LucideIcons.flame,
