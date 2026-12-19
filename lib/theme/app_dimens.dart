@@ -412,9 +412,13 @@ abstract final class AppSizes {
   /// 목표 수정 총 칼로리 카드의 탄단지 구성 막대 두께(끝은 두께의 반으로 둥글린다).
   static const double compositionBarHeight = 12;
 
-  /// 범례 점(8)과 입력칸 라벨 앞 점(10). 색을 짚는 그래픽이라 글자보다 작다.
+  /// 범례 점. 색을 짚는 그래픽이라 글자보다 작다.
   static const double legendDot = 8;
-  static const double labelDot = 10;
+
+  /// 목표 수정 탄단지 칸 이름 앞 색 막대(폭 × 높이). 온보딩 목표 점검의 탄단지
+  /// 줄 막대와 같은 크기다.
+  static const double macroLabelBarWidth = 8;
+  static const double macroLabelBarHeight = 20;
 
   /// 마이 식단 게스트 예시 카드 밑 세로 '⋮'의 점 지름과 점 사이 간격.
   /// 목록이 아래로 이어진다는 표시라 범례 점(8)보다 작다.

@@ -1335,7 +1335,7 @@ class FirestoreService {
   static Future<void> updateNickname(String nickname) async {
     final trimmed = nickname.trim();
     if (trimmed.isEmpty) {
-      throw ArgumentError('닉네임을 입력해 주세요.');
+      throw ArgumentError('닉네임을 입력해주세요.');
     }
     final callable = FirebaseFunctions.instanceFor(
       region: 'asia-northeast3',

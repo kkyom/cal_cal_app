@@ -87,7 +87,7 @@ void main() {
       find.descendant(
         of: find.byType(Row),
         matching: find.byWidgetPredicate(
-          (w) => w is Text && RegExp(r'^\d+$').hasMatch(w.data ?? ''),
+          (w) => w is Text && RegExp(r"^\d{1,3}(,\d{3})*$").hasMatch(w.data ?? ''),
         ),
       ),
     );

@@ -1,19 +1,9 @@
 import 'flame_report.dart';
 import 'home_meal_list.dart' show withObjectParticle;
+import 'number_text.dart';
 
 /// 불꽃이 리포트의 문구 조립(숫자 넣기)을 한곳에 둔다. 계산은 `flame_report.dart`,
 /// 그리기는 `flame_report_screen.dart`와 달 요약 카드다.
-
-/// 천 단위 쉼표("1,840").
-String withThousands(int n) {
-  final digits = n.abs().toString();
-  final out = StringBuffer(n < 0 ? '-' : '');
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
-    out.write(digits[i]);
-  }
-  return out.toString();
-}
 
 /// 아무 규칙도 안 걸린 달의 말풍선(달 요약 카드의 기존 문구).
 String flameReportReadCopy(int month) => '$month월 기록, 내가 읽어봤어';
@@ -97,10 +87,10 @@ List<FlameReportLine> flameReportFacts(FlameReport report) {
         !said.contains(FlameReportRule.weekendSteady) &&
         !said.contains(FlameReportRule.weekendOver))
       FlameReportLine(
-        '주말에 평일보다 하루 ${withThousands(weekGap.abs())}kcal '
+        '주말에 평일보다 하루 ${withThousands(weekGap.abs())} kcal '
             '${weekGap > 0 ? '더' : '덜'} 먹었어요',
-        '평일은 ${flameReportKcal(weekday!)}kcal, '
-            '주말은 ${flameReportKcal(weekend!)}kcal이에요',
+        '평일은 ${flameReportKcal(weekday!)} kcal, '
+            '주말은 ${flameReportKcal(weekend!)} kcal이에요',
       ),
   ];
 }
@@ -172,7 +162,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
         '평일과 주말이 비슷했어요',
         diff == 0
             ? '주말 평균이 평일과 같아요'
-            : '주말 평균이 평일보다 ${withThousands(diff.abs())}kcal '
+            : '주말 평균이 평일보다 ${withThousands(diff.abs())} kcal '
                   '${diff > 0 ? '많아요' : '적어요'}',
       );
     case FlameReportRule.moreDays:
@@ -198,7 +188,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
 /// 하루 평균 카드의 "목표와 차이" 값. [diff]는 반올림한 평균 − 반올림한 목표.
 String flameReportKcalDiff(int diff) {
   if (diff == 0) return '목표와 같아요';
-  return '${withThousands(diff.abs())}kcal ${diff > 0 ? '많아요' : '적어요'}';
+  return '${withThousands(diff.abs())} kcal ${diff > 0 ? '많아요' : '적어요'}';
 }
 
 /// "1,840 kcal"처럼 쓰는 kcal 숫자(반올림, 천 단위 쉼표).
@@ -211,10 +201,10 @@ String flameReportDate(DateTime date) =>
     '${date.month}월 ${date.day}일 (${_weekdayNames[date.weekday - 1]})';
 
 /// 날마다 막대를 눌렀을 때 뜨는 꼬리표: 날짜("9일 (수)")와 그 옆에 굵게 놓는
-/// 값("1,960kcal"). 가운데점으로 가르지 않고 굵기로 가른다.
+/// 값("1,960 kcal"). 가운데점으로 가르지 않고 굵기로 가른다.
 ({String date, String value}) flameReportDayTag(ReportDayKcal day) => (
   date: '${day.date.day}일 (${_weekdayNames[day.date.weekday - 1]})',
-  value: '${flameReportKcal(day.kcal)}kcal',
+  value: '${flameReportKcal(day.kcal)} kcal',
 );
 
 // --- 지난달과 비교 ---
@@ -229,10 +219,10 @@ const String flameReportFirstMonthBody = '다음 달 리포트부터\n이번 달
 String flameReportCompareDays(int diff) =>
     diff == 0 ? '같아요' : '${diff.abs()}일 ${diff > 0 ? '더' : '적게'}';
 
-/// 하루 평균의 차이("120kcal 적게"). 많고 적음만 말하고 좋고 나쁨은 가르지 않는다.
+/// 하루 평균의 차이("120 kcal 적게"). 많고 적음만 말하고 좋고 나쁨은 가르지 않는다.
 String flameReportCompareKcal(int diff) => diff == 0
     ? '같아요'
-    : '${withThousands(diff.abs())}kcal ${diff > 0 ? '더' : '적게'}';
+    : '${withThousands(diff.abs())} kcal ${diff > 0 ? '더' : '적게'}';
 
 /// [flameReportCompareKcal]의 읽기 도구용. 막대 값처럼 '킬로칼로리'로 읽힌다.
 String flameReportCompareKcalSpoken(int diff) => diff == 0
