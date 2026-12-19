@@ -197,5 +197,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('일일 목표 칼로리'), findsOneWidget);
     });
+
+    testWidgets('키보드가 열린 채 누르면 키보드가 내려간 뒤에 연출을 띄운다', (
+      tester,
+    ) async {
+      _useNarrowView(tester);
+      await _pumpBodyStep(tester);
+      await _fillBody(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      await tester.tap(find.text('다음'));
+      await tester.pump();
+
+      // 키보드가 아직 있으면 덮지 않되, 버튼은 처리 중이고 입력칸은 눌리지 않는다.
+      expect(calc, findsNothing);
+      expect(_button(tester, '다음').style, same(AppButtonStyles.primaryCtaBusy));
+      expect(
+        tester
+            .widgetList<AbsorbPointer>(find.byType(AbsorbPointer))
+            .any((a) => a.absorbing),
+        isTrue,
+      );
+      await tester.pump(AppMotion.goalCalc * 2);
+      expect(find.text('일일 목표 칼로리'), findsNothing);
+
+      // 키보드가 다 내려가면 그때부터 1초.
+      tester.view.resetViewInsets();
+      await tester.pump();
+      await tester.pump();
+      expect(calc, findsOneWidget);
+      const frame = Duration(milliseconds: 16);
+      await tester.pump(AppMotion.goalCalc - frame);
+      expect(calc, findsOneWidget);
+      await tester.pump(frame * 2);
+      await tester.pump();
+      expect(find.text('일일 목표 칼로리'), findsOneWidget);
+    });
   });
 }

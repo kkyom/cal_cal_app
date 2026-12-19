@@ -1044,24 +1044,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Expanded(
                   child: Stack(
                     children: [
-                      // 계산 연출이 덮는 동안 밑의 입력칸은 읽기 도구에서 뺀다.
+                      // 계산 연출 동안 밑의 입력칸은 누름·읽기 도구에서 뺀다.
                       ExcludeSemantics(
                         excluding: _calculating,
-                        child: PageView(
-                          controller: _pageController,
-                          physics: const NeverScrollableScrollPhysics(),
-                          onPageChanged: (i) =>
-                              setState(() => _currentStep = i),
-                          children: [
-                            _buildPurposeStep(),
-                            _buildActivityStep(),
-                            _buildBodyStep(),
-                            _buildReviewStep(),
-                          ],
+                        child: AbsorbPointer(
+                          absorbing: _calculating,
+                          child: PageView(
+                            controller: _pageController,
+                            physics: const NeverScrollableScrollPhysics(),
+                            onPageChanged: (i) =>
+                                setState(() => _currentStep = i),
+                            children: [
+                              _buildPurposeStep(),
+                              _buildActivityStep(),
+                              _buildBodyStep(),
+                              _buildReviewStep(),
+                            ],
+                          ),
                         ),
                       ),
-                      // 화면 바탕과 같은 면으로 신체 정보를 덮고 누름도 막는다.
-                      if (_calculating)
+                      // 화면 바탕과 같은 면으로 신체 정보를 덮는다. 키보드가 열린
+                      // 채 '다음'을 누르면 키보드가 다 내려간 뒤에 띄운다: 이 칸은
+                      // 키보드만큼 줄어 있다가 커지므로, 먼저 띄우면 가운데의
+                      // 불꽃이가 키보드를 따라 아래로 미끄러진다. 연출 시간(1초)은
+                      // 연출이 처음 보인 때부터 잰다.
+                      if (_calculating && !keyboardOpen)
                         Positioned.fill(
                           child: ColoredBox(
                             color: AppColors.bgApp,
