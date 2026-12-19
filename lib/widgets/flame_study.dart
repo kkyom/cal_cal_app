@@ -90,11 +90,6 @@ class FlameMagnifier extends StatelessWidget {
     _bodyBottom * 2 / _magnifierBoxH - 1,
   );
 
-  /// 상자 위에서 머리 꼭대기까지의 빈 높이(높이 [height]로 그렸을 때). 자라는
-  /// 중 몸통은 커질 자리를 위에 비워 두므로, 위를 맞출 때 이만큼 뺀다.
-  static double headTop(double height) =>
-      _growingBodyTop * height / _magnifierBoxH;
-
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
@@ -108,9 +103,8 @@ class FlameMagnifier extends StatelessWidget {
 
 // --- 공통 ---
 
-/// 자라는 중 몸통(0.8배)의 폭과 꼭대기.
+/// 자라는 중 몸통(0.8배)의 폭.
 const double _growingBodyWidth = 0.80 * _bodyWidth;
-const double _growingBodyTop = _bodyBottom - 0.80 * _bodyHeight;
 
 /// 물결 한 개가 줄 위아래로 오르내리는 정도.
 const double _waveRise = 1.5;

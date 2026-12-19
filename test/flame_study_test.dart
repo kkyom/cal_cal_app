@@ -139,7 +139,6 @@ void main() {
       final axis = FlameMagnifier.bodyBottomAlignment.alongSize(_magnifierBox);
       expect(axis.dx, moreOrLessEquals(68));
       expect(axis.dy, moreOrLessEquals(116));
-      expect(FlameMagnifier.headTop(132), moreOrLessEquals(116 - 0.8 * 108));
     });
 
     testWidgets('여러 크기와 두 바탕을 예외 없이 그린다', (tester) async {
