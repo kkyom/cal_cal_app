@@ -138,6 +138,14 @@ void main() {
 
   Finder saveButton() => find.widgetWithText(FilledButton, '저장');
   Finder resetButton() => find.widgetWithText(TextButton, '처음부터 다시 설정');
+  // 버튼 줄을 감싼 Visibility(키보드가 올라오면 숨긴다).
+  bool actionsVisible(WidgetTester tester) => tester
+      .widget<Visibility>(
+        find
+            .ancestor(of: saveButton(), matching: find.byType(Visibility))
+            .first,
+      )
+      .visible;
 
   testWidgets('13 mini 폭, 글자 1.25배에서 저장과 처음부터 다시 설정이 화면 아래에 고정된다', (
     tester,
@@ -209,7 +217,7 @@ void main() {
     );
   });
 
-  testWidgets('키보드가 올라오면 버튼 줄은 키보드 밑에 남고 읽기 도구에서도 빠진다', (tester) async {
+  testWidgets('키보드가 올라오면 버튼 줄은 키보드 밑에 남고 그리지도 읽히지도 않는다', (tester) async {
     final semantics = tester.ensureSemantics();
     useMiniView(tester);
     await tester.pumpWidget(app(goalDate: DateTime.now()));
@@ -229,6 +237,8 @@ void main() {
     );
     expect(find.semantics.byLabel('저장'), findsNothing);
     expect(find.semantics.byLabel('처음부터 다시 설정'), findsNothing);
+    // iOS 26 키보드는 반투명이라 밤색 버튼이 비치지 않게 그리지 않는다.
+    expect(actionsVisible(tester), isFalse);
 
     // 키보드가 내려가면 다시 보이고 읽힌다.
     tester.view.resetViewInsets();
@@ -236,6 +246,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(saveButton()), saveBefore);
     expect(find.semantics.byLabel('저장'), findsOneWidget);
+    expect(actionsVisible(tester), isTrue);
     semantics.dispose();
   });
 
