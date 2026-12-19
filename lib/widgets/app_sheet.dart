@@ -121,19 +121,34 @@ class AppSheetHeader extends StatelessWidget {
   }
 }
 
-/// 시트의 선택지 한 줄: 아이콘 타일 + 제목·설명 + 꺾쇠. Figma Sheet Option v2.
+/// 시트의 선택지 한 줄: 아이콘 + 제목·설명 + 꺾쇠. Figma Sheet Option v2.
+///
+/// 아이콘은 타일 없이 [AppSizes.sheetOptionIconCell] 칸 가운데에 둔다. 똑같은
+/// 채운 타일이 줄마다 놓이면 무게만 차지하고, 줄을 가르는 그림은 그 안에서
+/// 작아진다(2026-12-19 사용자 결정. 홈 식사 카드와 같은 판단이다).
 ///
 /// 식사 고르기 시트, 영양성분표·사진 출처 시트가 같이 쓴다.
 class SheetOption extends StatelessWidget {
   const SheetOption({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.title,
     required this.subtitle,
     required this.onTap,
-  });
+  }) : assert(
+         (icon == null) != (leading == null),
+         'icon 과 leading 중 하나만 준다',
+       );
 
-  final IconData icon;
+  /// 선 아이콘(Lucide). [AppSizes.sheetOptionIcon] 크기, `brandPrimary` 색으로
+  /// 그린다. 제목(잉크색)과 색이 달라야 그림과 글자가 갈린다.
+  final IconData? icon;
+
+  /// [icon] 대신 두는 직접 그린 그림(식사 고르기 시트의 `MealIcon`). 크기와 색은
+  /// 넘기는 쪽이 정하고, 칸 가운데에 놓인다.
+  final Widget? leading;
+
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -158,20 +173,16 @@ class SheetOption extends StatelessWidget {
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 child: Row(
                   children: [
-                    Container(
-                      width: AppSizes.minTouch,
-                      height: AppSizes.minTouch,
-                      alignment: Alignment.center,
-                      // 채운 남색 타일 + 흰 아이콘. 옅은 면 위 옅은 타일보다 눈에
-                      // 잘 띈다(2026-12-16 사용자 결정, Figma 22절 C).
-                      decoration: BoxDecoration(
-                        color: AppColors.brandPrimary,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: AppSizes.iconNav,
-                        color: AppColors.textOnDark,
+                    SizedBox.square(
+                      dimension: AppSizes.sheetOptionIconCell,
+                      child: Center(
+                        child:
+                            leading ??
+                            Icon(
+                              icon,
+                              size: AppSizes.sheetOptionIcon,
+                              color: AppColors.brandPrimary,
+                            ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
