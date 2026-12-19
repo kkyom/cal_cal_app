@@ -796,11 +796,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
     final kcalLabel = '${targets.targetCalories.round()}';
 
-    // 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이. 머리는 일일 목표 칼로리
+    // 탄수화물 카드 오른쪽 끝 윗선에 세운 돋보기 불꽃이. 머리는 일일 목표 칼로리
     // 숫자 줄의 오른쪽 빈 곳까지 올라오므로, 숫자 줄은 그 폭만큼 비운다.
     const double peekEndInset = AppSpacing.sm;
     const double peekWidth =
-        AppSizes.reviewPeekHeight * FlameMascot.aspectRatio;
+        AppSizes.reviewMagnifierHeight * FlameMagnifier.aspectRatio;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
@@ -913,7 +913,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           TopEdgeOverlay(
             alignment: AlignmentDirectional.topEnd,
             padding: const EdgeInsetsDirectional.only(end: peekEndInset),
-            overlay: const FlamePeek(height: AppSizes.reviewPeekHeight),
+            overlay: const FlameMagnifier(
+              height: AppSizes.reviewMagnifierHeight,
+              onLightSurface: true,
+            ),
             child: _ReadOnlyMacroTile(
               label: '탄수화물',
               grams: targets.carbGrams,
