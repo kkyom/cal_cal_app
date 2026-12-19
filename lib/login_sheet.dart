@@ -39,7 +39,7 @@ class _LoginSheet extends StatefulWidget {
 }
 
 class _LoginSheetState extends State<_LoginSheet> {
-  /// 로그인 중인 수단. 그 버튼에만 스피너를 돌리고 나머지는 누름만 막는다.
+  /// 로그인 중인 수단. 그 버튼을 포함해 모든 버튼의 누름만 막는다(글자·색 그대로).
   SocialLoginProvider? _pending;
   String? _error;
 
@@ -65,7 +65,7 @@ class _LoginSheetState extends State<_LoginSheet> {
     AuthService.markSheetSignIn();
     try {
       // 카카오톡처럼 앱 밖으로 나갔다 돌아오는 흐름을 끊지 않는다.
-      // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 스피너를 해제한다.
+      // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 처리 중 상태를 푼다.
       await signIn(
         // 계정 창에서 돌아왔다. 남은 일(Firebase 로그인, 기록 불러오기)은 버튼
         // 스피너가 아니라 로딩 화면으로 기다린다.

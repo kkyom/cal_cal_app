@@ -773,7 +773,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final startW = _parseStartWeight();
 
     if (targets == null || gd == null || purpose == null || startW == null) {
-      // 정상 흐름에서는 닿지 않는 대비 자리다. 스피너 없이 비워 둔다.
+      // 4단계가 화면에 있을 때는 값이 다 차 있다. 앞 단계에서 PageView가
+      // 이 페이지를 미리 만들 때만 여기 온다(화면 밖이라 보이지 않는다).
       return const SizedBox.shrink();
     }
 
