@@ -399,13 +399,11 @@ class _CoachCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const mascotHeight = AppSizes.reportMascotHeight;
-    const mascotWidth = mascotHeight * FlameMascot.aspectRatio;
-    // 불꽃이 상자의 좌우 빈 폭을 잘라 몸통 왼쪽 끝을 아래 글자 줄에 맞추고, 머리
-    // 위 빈 자리를 조금 잘라 제목과 머리 사이가 벌어지지 않게 한다.
-    final sideInset = FlameMascot.bodySideInset(
-      FlameState.growing,
-      mascotHeight,
-    );
+    // 짚는 불꽃이(Figma 37절 나): 왼쪽 종이를 지시봉으로 짚는다. 상자 좌우 빈
+    // 폭을 잘라 가로대 왼쪽 끝을 아래 글자 줄에 맞추고 말풍선을 몸통 오른쪽에
+    // 붙인다. 머리 위 빈 자리는 조금 잘라 제목과 머리 사이가 벌어지지 않게 한다.
+    final leftInset = FlamePointer.leftInset(mascotHeight);
+    final rightInset = FlamePointer.rightInset(mascotHeight);
     const topCrop = AppSizes.reportMascotTopCrop;
     final lines = flameReportLines(report);
     return _ReportCard(
@@ -420,20 +418,18 @@ class _CoachCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               SizedBox(
-                width: mascotWidth - 2 * sideInset,
-                height:
-                    FlameMascot.floorY(FlameState.growing, mascotHeight) -
-                    topCrop,
+                width:
+                    mascotHeight * FlamePointer.aspectRatio -
+                    leftInset -
+                    rightInset,
+                height: FlamePointer.floorY(mascotHeight) - topCrop,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     Positioned(
-                      left: -sideInset,
+                      left: -leftInset,
                       top: -topCrop,
-                      child: const FlameMascot(
-                        state: FlameState.growing,
-                        height: mascotHeight,
-                      ),
+                      child: const FlamePointer(height: mascotHeight),
                     ),
                   ],
                 ),

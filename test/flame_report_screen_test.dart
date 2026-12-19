@@ -513,12 +513,35 @@ void main() {
           )
           .map((b) => (b.decoration as BoxDecoration).color);
       expect(surfaces, contains(AppColors.reportCoachSurface));
-      // 불꽃이는 높이 96 상자로 그린다.
+      // 한마디 카드는 짚는 불꽃이(높이 96, 밤색 바탕용) 하나다.
+      final pointer = find.byType(FlamePointer);
+      expect(pointer, findsOneWidget);
+      final widget = tester.widget<FlamePointer>(pointer);
+      expect(widget.height, AppSizes.reportMascotHeight);
+      expect(widget.onLightSurface, isFalse);
+      // 가로대 왼쪽 끝이 카드 제목의 왼쪽 선에 맞는다.
       expect(
-        tester
-            .widgetList<FlameMascot>(find.byType(FlameMascot))
-            .map((f) => f.height),
-        contains(AppSizes.reportMascotHeight),
+        tester.getRect(pointer).left +
+            FlamePointer.leftInset(AppSizes.reportMascotHeight),
+        moreOrLessEquals(tester.getRect(find.text('불꽃이 한마디')).left),
+      );
+      // 말풍선은 몸통 오른쪽 끝에서 xs만큼 떨어져 있다.
+      final bubble = tester.getRect(find.byType(LightBubble));
+      expect(
+        bubble.left,
+        moreOrLessEquals(
+          tester.getRect(pointer).right -
+              FlamePointer.rightInset(AppSizes.reportMascotHeight) +
+              AppSpacing.xs,
+        ),
+      );
+      // 말풍선 아래끝이 몸통 바닥과 같아 꼬리가 얼굴 쪽을 가리킨다.
+      expect(
+        bubble.bottom,
+        moreOrLessEquals(
+          tester.getRect(pointer).top +
+              FlamePointer.floorY(AppSizes.reportMascotHeight),
+        ),
       );
     });
 
