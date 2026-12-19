@@ -773,7 +773,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final startW = _parseStartWeight();
 
     if (targets == null || gd == null || purpose == null || startW == null) {
-      return const Center(child: CircularProgressIndicator());
+      // 정상 흐름에서는 닿지 않는 대비 자리다. 스피너 없이 비워 둔다.
+      return const SizedBox.shrink();
     }
 
     final isMaintain = purpose == OnboardingPurpose.maintain;
