@@ -55,7 +55,8 @@ abstract final class AppColors {
 
   // --- 브랜드 ---
 
-  /// `brand/primary`(= `navy/600`) 네이비. 주요 버튼·강조. 흰 글자 대비 6.37:1.
+  /// `brand/primary`(= `navy/600`) 네이비. 강조(아이콘·선택 표시·글자)와 보조 버튼·알약.
+  /// 채운 주 버튼 면에는 쓰지 않는다([flameNight]). 흰 글자 대비 6.37:1.
   static const Color brandPrimary = Color(0xFF525D8B);
 
   /// `brand/primary-tint` primary 10%. 알약 버튼 바탕.

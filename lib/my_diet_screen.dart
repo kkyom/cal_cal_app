@@ -212,7 +212,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
     );
   }
 
-  /// 빈 상태의 '음식 추가'(Figma 20절 B): 채운 남색 알약.
+  /// 빈 상태의 '음식 추가'(Figma 20절 B): 채운 알약. 색은 테마의
+  /// 채운 주 버튼과 같은 밤색이다.
   Widget _emptyAddButton({Key? key, required VoidCallback onPressed}) {
     return FilledButton.icon(
       key: key,

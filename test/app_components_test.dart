@@ -867,6 +867,19 @@ void main() {
       }
     });
 
+    testWidgets('스타일 없는 채운 버튼도 켜지면 밤색 면 + 흰 글자', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: FilledButton(onPressed: () {}, child: const Text('보내기')),
+          ),
+        ),
+      );
+      final m = materialOf(tester, '보내기');
+      expect(m.color, AppColors.flameNight);
+      expect(m.textStyle?.color, AppColors.textOnDark);
+    });
+
     testWidgets('처리 중인 주요 버튼은 눌리지 않아도 색을 유지한다', (tester) async {
       await tester.pumpWidget(
         _app(
