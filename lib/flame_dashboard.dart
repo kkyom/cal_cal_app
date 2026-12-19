@@ -89,6 +89,9 @@ class FlameDashboardCard extends StatelessWidget {
             ],
           ),
           Row(
+            // 불꽃이 몸통은 상자 아래쪽에 그려진다. 가운데로 맞추면 숫자가 몸통보다
+            // 위로 떠 보여서, 아래끝을 맞춰 숫자 가운데가 몸통 가운데에 오게 한다.
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               SizedBox(
                 width: AppSizes.flameBoxWidth,
@@ -123,6 +126,7 @@ class FlameDashboardCard extends StatelessWidget {
                   goalKcal: goalKcal,
                   fromIntakeKcal: reveal?.fromIntakeKcal,
                   progress: reveal?.kcalProgress ?? 1,
+                  leadingWidth: AppSizes.flameBoxWidth + AppSpacing.sm,
                 ),
               ),
             ],
@@ -416,6 +420,18 @@ bool kcalFitsOneLine({
   required double available,
 }) => intakeWidth + gap + goalWidth <= available;
 
+/// 한 줄짜리 칼로리 글자를 카드 가운데에 두려면 왼쪽을 얼마나 띄울지.
+/// [leading]은 이 칸 왼쪽에 놓인 것(불꽃이 상자 + 사이)의 폭이다. 글자가 길어
+/// 가운데에 두면 왼쪽 것과 겹칠 때는 띄우지 않고(0), 칸 오른쪽 끝도 넘지 않는다.
+double kcalLineCenterInset({
+  required double lineWidth,
+  required double available,
+  required double leading,
+}) {
+  final centered = (leading + available) / 2 - leading - lineWidth / 2;
+  return centered.clamp(0.0, math.max(0.0, available - lineWidth));
+}
+
 /// 먹은 kcal(32 굵게) + "/ 목표 kcal"(14). 한 줄이면 글자 기준선을 맞춘다.
 class KcalLine extends StatelessWidget {
   const KcalLine({
@@ -424,10 +440,15 @@ class KcalLine extends StatelessWidget {
     required this.goalKcal,
     this.fromIntakeKcal,
     this.progress = 1,
+    this.leadingWidth,
   });
 
   final double intakeKcal;
   final int goalKcal;
+
+  /// 이 줄 왼쪽에 놓인 것의 폭. 주면 한 줄일 때 글자를 그 폭까지 합친 전체
+  /// (카드 안쪽 폭)의 가운데에 둔다. 없으면 왼쪽에 붙인다.
+  final double? leadingWidth;
 
   /// 기록 직후 연출의 이전 값. [progress](곡선 전)만큼 [intakeKcal]로 센다.
   final double? fromIntakeKcal;
@@ -504,10 +525,19 @@ class KcalLine extends StatelessWidget {
           gap: _gap,
           available: constraints.maxWidth,
         )) {
+          final leading = leadingWidth;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
+              if (leading != null)
+                SizedBox(
+                  width: kcalLineCenterInset(
+                    lineWidth: intakeW + _gap + goalW,
+                    available: constraints.maxWidth,
+                    leading: leading,
+                  ),
+                ),
               intakeText,
               const SizedBox(width: _gap),
               goalText,

@@ -1099,6 +1099,26 @@ void main() {
       );
     });
 
+    test('kcal 줄 가운데: 들어가면 카드 가운데, 겹치면 왼쪽에 붙인다', () {
+      // 카드 안쪽 폭 314 = 왼쪽 것 84 + 칸 230. 가운데는 157.
+      final inset = kcalLineCenterInset(
+        lineWidth: 146,
+        available: 230,
+        leading: 84,
+      );
+      expect(84 + inset + 146 / 2, closeTo(157, 0.01));
+      // 글자가 길어 가운데에 두면 불꽃이 상자와 겹치는 경우.
+      expect(
+        kcalLineCenterInset(lineWidth: 200, available: 230, leading: 84),
+        0,
+      );
+      // 칸보다 긴 글자도 음수가 되지 않는다.
+      expect(
+        kcalLineCenterInset(lineWidth: 240, available: 230, leading: 84),
+        0,
+      );
+    });
+
     final roboto = _robotoBold();
     testWidgets(
       '360폭(숫자 칸 188): 쉼표가 든 4자리는 한 줄, 5자리부터는 목표만 아래 줄 — 먹은 칼로리 글자는 그대로',
