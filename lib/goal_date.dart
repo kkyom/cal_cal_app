@@ -87,3 +87,19 @@ Future<DateTime?> pickGoalDate(
 /// 목표일 표시 문자열(2028.08.05).
 String formatGoalDate(DateTime d) =>
     '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+
+/// 목표일과 오늘부터 남은 날 수(2028.08.05 (70일 뒤)). 오늘이면 "(오늘)",
+/// 지난 날이면 "(N일 지남)". 목표 점검과 목표 수정이 같은 표기를 쓴다.
+String formatGoalDateWithDays(DateTime d, {DateTime? today}) {
+  final from = NutritionCalculator.dateOnly(today ?? DateTime.now());
+  final days = NutritionCalculator.dateOnly(d).difference(from).inDays;
+  final String rest;
+  if (days > 0) {
+    rest = '$days일 뒤';
+  } else if (days == 0) {
+    rest = '오늘';
+  } else {
+    rest = '${-days}일 지남';
+  }
+  return '${formatGoalDate(d)} ($rest)';
+}

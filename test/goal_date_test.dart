@@ -124,11 +124,11 @@ void main() {
     ) async {
       _useNarrowView(tester);
       final h = await _open(tester, goalDate: _current);
-      expect(find.text(formatGoalDate(_current)), findsOneWidget);
+      expect(find.text(formatGoalDateWithDays(_current)), findsOneWidget);
       expect(find.text('2765'), findsOneWidget);
 
       await _pickDay(tester, 20);
-      expect(find.text(formatGoalDate(_picked)), findsOneWidget);
+      expect(find.text(formatGoalDateWithDays(_picked)), findsOneWidget);
       expect(find.text('저장 전'), findsOneWidget);
       // 200*4 + 100*4 + 50*9 = 1650. 저장 전 미리보기.
       expect(find.text('1650'), findsOneWidget);
@@ -194,9 +194,9 @@ void main() {
     testWidgets('목표일이 없으면 안내를 보이고 추천 목표일 달에서 창을 연다', (tester) async {
       _useNarrowView(tester);
       final h = await _open(tester, suggested: _current);
-      expect(find.text('목표일을 정해 주세요'), findsOneWidget);
+      expect(find.text('목표일을 정해주세요'), findsOneWidget);
       await _pickDay(tester, 20);
-      expect(find.text(formatGoalDate(_picked)), findsOneWidget);
+      expect(find.text(formatGoalDateWithDays(_picked)), findsOneWidget);
       await _save(tester);
       expect(h.result!.goalDate, _picked);
       expect(h.result!.goalDateChanged, isTrue);

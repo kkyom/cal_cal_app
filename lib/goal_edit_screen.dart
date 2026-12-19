@@ -228,8 +228,11 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
               if (widget.showGoalDate) ...[
                 AppPickerField(
                   label: '목표일',
-                  value: _goalDate == null ? null : formatGoalDate(_goalDate!),
-                  placeholder: '목표일을 정해 주세요',
+                  // 남은 날 수는 목표 점검과 같은 표기로 값 옆 괄호에 둔다.
+                  value: _goalDate == null
+                      ? null
+                      : formatGoalDateWithDays(_goalDate!),
+                  placeholder: '목표일을 정해주세요',
                   labelTrailing: _goalDateChanged ? '저장 전' : null,
                   helperText: _goalDateHelper,
                   onTap: _pickGoalDate,
