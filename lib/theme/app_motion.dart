@@ -86,6 +86,19 @@ abstract final class AppMotion {
   /// 단계 문구가 바뀔 때 이전 줄이 사라지고 새 줄이 나타나는 시간. Figma 변수 없음.
   static const Duration scanCopyFade = Duration(milliseconds: 200);
 
+  // --- 온보딩 목표 계산 연출(`lib/onboarding_calc_flame.dart` `OnboardingCalcFlame`) ---
+  // 신체 정보 '다음'을 누른 순간(0)부터 잰다. 신체 정보가 지난 계산 때와 다를
+  // 때만 보인다. 각도는 사진 분석 흔들기와 같은 [scanSwayDegrees]다.
+
+  /// 계산 연출을 보여 주는 시간. 끝나면 목표 점검으로 넘어간다. 동작 줄이기에서도
+  /// 같다(문구만 보인다). 2026-12-19 사용자 결정. Figma 변수 없음.
+  static const Duration goalCalc = Duration(milliseconds: 1000);
+
+  /// 돋보기 불꽃이가 몸통 바닥 가운데를 축으로 왼쪽·오른쪽으로 한 번 왕복하는
+  /// 시간. [goalCalc] 동안 딱 한 번 왕복하고 똑바로 선 채 끝난다. 사진 분석의
+  /// [scanSway](1.4초)는 1초 안에 왕복을 마치지 못해 따로 둔다. Figma 변수 없음.
+  static const Duration goalCalcSway = Duration(milliseconds: 1000);
+
   // --- 홈 식사 카드 누름·식사 메뉴·순서 바꾸기(`lib/home_meal_list.dart`) ---
   // 누름은 손가락이 닿은 것으로 정해진 순간(onTapDown)부터 잰다.
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cal_cal_app/onboarding_calc_flame.dart';
 import 'package:cal_cal_app/onboarding_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -130,5 +131,71 @@ void main() {
     expect(busy.style, same(AppButtonStyles.primaryCtaNightBusy));
     expect(find.byType(CircularProgressIndicator), findsNothing);
     saving.complete();
+  });
+
+  group('목표 계산 연출', () {
+    final calc = find.text(keepAll(OnboardingCalcFlame.message));
+
+    testWidgets('신체 정보 "다음": 1초 동안 계산 연출, 그동안 다시 눌러도 그대로', (
+      tester,
+    ) async {
+      _useNarrowView(tester);
+      await _pumpBodyStep(tester);
+      await _fillBody(tester);
+      await tester.tap(find.text('다음'));
+      await tester.pump();
+      // 연출 시간표는 연출이 처음 그려진 다음 프레임부터 잰다.
+      await tester.pump();
+
+      expect(calc, findsOneWidget);
+      expect(find.byType(FlameMagnifier), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('일일 목표 칼로리'), findsNothing);
+      // 누름은 막고 켜진 모양 그대로다.
+      final busy = _button(tester, '다음');
+      expect(busy.onPressed, isNull);
+      expect(busy.style, same(AppButtonStyles.primaryCtaBusy));
+      await tester.tap(find.text('다음'), warnIfMissed: false);
+      await tester.tap(find.byTooltip('이전'), warnIfMissed: false);
+
+      const frame = Duration(milliseconds: 16);
+      await tester.pump(AppMotion.goalCalc - frame);
+      expect(calc, findsOneWidget);
+      await tester.pump(frame * 2);
+      await tester.pump();
+      expect(calc, findsNothing);
+      expect(find.text('일일 목표 칼로리'), findsOneWidget);
+      expect(find.text('설정 4 / 4'), findsOneWidget);
+    });
+
+    testWidgets('고친 것 없이 돌아오면 건너뛰고, 고치면 다시 보인다', (tester) async {
+      _useNarrowView(tester);
+      await _pumpBodyStep(tester);
+      await _fillBody(tester);
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+      expect(find.text('일일 목표 칼로리'), findsOneWidget);
+
+      // 뒤로 갔다가 그대로 '다음': 연출 없이 넘어간다.
+      await tester.tap(find.byTooltip('이전'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다음'));
+      await tester.pump();
+      expect(calc, findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('일일 목표 칼로리'), findsOneWidget);
+
+      // 체중을 고치면 다시 보인다.
+      await tester.tap(find.byTooltip('이전'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('현재 체중'), '72');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다음'));
+      await tester.pump();
+      expect(calc, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('일일 목표 칼로리'), findsOneWidget);
+    });
   });
 }

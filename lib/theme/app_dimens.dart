@@ -117,6 +117,11 @@ abstract final class AppSizes {
   /// 스크롤 없이 거의 들어가는 크기. 빼꼼 불꽃이(80)보다 조금 크다.
   static const double scanAnalyzingMascotHeight = 88;
 
+  /// 온보딩 신체 정보 → 목표 점검 사이 계산 연출의 돋보기 불꽃이
+  /// ([OnboardingCalcFlame], 136×132 상자) 높이. 분석 중 카메라 불꽃이(88)와
+  /// 불꽃이 크기가 같도록 88 × 132/120으로 둔다.
+  static const double goalCalcMascotHeight = 96.8;
+
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
   /// 식사 카드 한 줄의 최소 높이와 왼쪽 아이콘 칸의 한 변. 칸은 바탕 없는
