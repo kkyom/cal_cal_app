@@ -280,14 +280,9 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
         // 결정). 키보드가 올라오면 Scaffold 가 본문만 키보드 위로 줄이고 이
         // 줄은 화면 맨 아래, 키보드 밑에 남는다. 버튼 둘(약 120)까지 키보드
         // 위로 올리면 작은 화면에서 고치는 칸이 보일 자리가 없다. 키보드 밑에
-        // 있는 동안은 그리지도, 읽기 도구에 알리지도 않는다: iOS 26 키보드는
-        // 반투명이라 밤색 "저장"이 키보드 너머로 비친다. 자리는 그대로 두어
-        // 본문 배치는 바뀌지 않는다.
-        bottomNavigationBar: Visibility(
-          visible: !keyboardOpen,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
+        // 있는 동안은 읽기 도구에서도 뺀다.
+        bottomNavigationBar: ExcludeSemantics(
+          excluding: keyboardOpen,
           child: _GoalEditActions(
             onSave: _save,
             onRestart: _restartGoalSetup,
