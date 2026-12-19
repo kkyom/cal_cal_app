@@ -31,7 +31,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 화면 배경 | 지정하지 않는다(`scaffoldBackgroundColor` = `AppColors.bgApp`) |
 | 카드·시트·대화창 면 | `AppColors.bgSurface` (`Card` 대신 `Container` + `BoxDecoration`) |
 | 목록 행·보조 카드 면 | `AppColors.bgSubtle` |
-| 입력창 | `AppTextField`(7절). 바탕은 `AppColors.bgSurface`(컴포넌트가 지정). `bgField`는 기존 화면 값을 옮긴 회색이다 |
+| 입력창 | `AppTextField`(7절). 이름을 칸 안 왼쪽에 두는 한 줄 칸은 `AppInlineTextField`(7절, 11절 "입력칸"). 바탕은 `AppColors.bgSurface`(컴포넌트가 지정). `bgField`는 기존 화면 값을 옮긴 회색이다 |
 | 선택된 항목 바탕 | `AppColors.bgSelected` |
 | 눌리고 있는 카드 면 | `AppColors.bgPressed`(Figma `bg/pressed` = `navy/200`, #DCE1EF). 식사 카드(`MealCard`)가 누르는 동안 흰 면에서 이 색으로 옮겨 간다. 화면 바탕(`bgApp`)과 갈려야 해서 `bgSelected`(바탕과 거의 같다)를 쓰지 않는다 |
 | 본문 글자 | `AppTextStyles.body` + `AppColors.textPrimary` (`Colors.black87` 대체) |
@@ -51,7 +51,8 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 서비스 이용 동의 창 "동의하고 계속하기" | `showConfirmDialog(..., night: true)` (`AppDialogActionVariant.primaryNight`: 대화창 주 동작에서 면만 `flameNight`. 웰컴 "로그인하기"와 색을 맞춘다. 이 창에만 쓴다) |
 | 그 밖의 채운 버튼 | `FilledButton`(스타일 지정 없음) |
 | 보조 버튼 | `OutlinedButton` 또는 `TextButton`(스타일 지정 없음) |
-| 주요 버튼 아래 큰 보조 버튼(높이 52) | `TextButton(style: AppButtonStyles.secondaryCta, ...)` (옅은 브랜드 면 + 남색 굵은 글자. 목표 수정 "처음부터 목표 다시 설정하기") |
+| 주요 버튼 아래 큰 보조 버튼(높이 52) | `TextButton(style: AppButtonStyles.secondaryCta, ...)` (옅은 브랜드 면 + 남색 굵은 글자. 사진 인식 "앨범에서 선택") |
+| 주요 버튼 아래 면 없는 글자 버튼(높이 48) | `TextButton(style: AppButtonStyles.tertiaryCta, ...)` (면 없이 남색 굵은 `small` 글자, 폭 가득. 보조 버튼보다 한 단계 약한 동작. 목표 수정 "처음부터 다시 설정") |
 | 연한 네이비 알약 버튼 | `TextButton(style: AppButtonStyles.pillTonal, ...)` |
 | 밝은 면 위 삭제 버튼·삭제 아이콘 | `TextButton.styleFrom(foregroundColor: AppColors.textDanger)` / `Icon(..., color: AppColors.textDanger)` |
 | 흰 글자를 얹는 삭제 버튼 면 | `AppColors.dangerFill`(`showConfirmDialog(destructive: true)`가 지정) |
@@ -59,14 +60,14 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 흰 아이콘만 얹는 밀어서 삭제 바탕 | `AppColors.statusOver` |
 | 찍은 사진을 전체 화면으로 크게 보는 바탕 | `AppColors.photoViewerBackdrop`(검정), 닫기 아이콘 `textOnDark`. 영양성분표 분석·음식 분석의 사진 크게 보기(`ScanPhotoPreview`)만 쓴다 |
 | 확인 창 버튼 | `showConfirmDialog`/`AppDialog`가 만든다. 취소는 왼쪽 중립 면(`bgNeutralButton`), 동작은 오른쪽 채운 면. 직접 `TextButton`으로 만들지 않는다 |
-| 옅은 브랜드 면(알약·선택·아이콘 바탕) | `AppColors.brandPrimaryTint` |
+| 옅은 브랜드 면(알약·선택·아이콘 바탕) | `AppColors.brandPrimaryTint` (목표 수정 '자동 계산' 꼬리표 면도 이것, 글자는 `brandPrimary`) |
 | 흐린 브랜드 테두리·아이콘 | `AppColors.brandPrimary45` |
 | 아직 못 누르는 버튼(조건 미충족) | `onPressed: null`만. 색은 테마가 정한다(`brandPrimary40` 면 + `textOnDark` 글자, 6절). 화면에서 `disabled*Color`를 쓰지 않는다. 예외: 온보딩 신체 정보 "다음"은 `AppButtonStyles.primaryCtaQuietDisabled`(꺼졌을 때 흰 면 `bgSurface` + 1px `borderDefault` + `textMuted` 글자, 켜지면 `primaryCta`. 2026-12-16 사용자 결정: 다 입력하기 전에는 덜 강조한다) |
 | 처리 중인 주요 버튼 | `onPressed: null` + `style: AppButtonStyles.primaryCtaBusy`. 글자·색 그대로, 스피너 없음(11절). 보조 버튼은 `secondaryCtaBusy` |
 | 처리 중 화면 덮개 | `AppColors.scrimLight` |
 | 흰 카드 위 불러오는 중 틀(스켈레톤) 막대 | `AppColors.skeletonFill`(Figma `v2/neutral-button`. 값은 `bgNeutralButton`과 같지만 버튼 면을 빌려 쓰지 않는다) |
 | 흰 카드 위 진행 막대의 빈 바탕 | `AppColors.barTrackLight`(Figma `v2/neutral-button`. 검색 화면 탄단지 비율 막대) |
-| 흰 카드 위 회색 꼬리표 바탕 | `AppColors.tagNeutral`(Figma `v2/neutral-button`. 마이 식단 '직접 입력' 꼬리표. 값은 `bgNeutralButton`과 같지만 누르는 면이 아니라 따로 둔다) |
+| 흰 카드 위 회색 꼬리표 바탕 | `AppColors.tagNeutral`(Figma `v2/neutral-button`. 마이 식단 '직접 입력' 꼬리표, 목표 수정 합계 카드의 '직접 입력' 꼬리표(같은 모양: `caption` `textSecondary`, 모서리 `AppRadius.xs`). 값은 `bgNeutralButton`과 같지만 누르는 면이 아니라 따로 둔다) |
 | 기록 메뉴·고정 메뉴가 펼쳐졌을 때의 화면 덮개 | `AppColors.scrimMenu`(`bgApp` 90%, 밝은 덮개). `RecordMenu`와 `showAnchoredMenu`(식사 메뉴, 마이 식단 추가 메뉴·카드 메뉴)만 쓴다 |
 | 불꽃이 안내가 화면을 덮는 막 | `AppColors.scrimGuide`(검정 54%, 대화창 뒤 덮개와 같은 값). `HomeGuideOverlay`만 쓴다 |
 | 달력 일요일 / 토요일 글자 | `AppColors.calendarSunday` / `AppColors.calendarSaturday` |
@@ -143,7 +144,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - 탭 영역 최소 `AppSizes.minTouch`(48). 공간이 없을 때만 `AppSizes.minTouchCompact`(44)까지. `GestureDetector`/`InkWell`의 자식이 작으면 `ConstrainedBox`로 48을 채운다.
 - 화면 하단 주요 버튼 높이 `AppSizes.primaryButtonHeight`(52) 이상. `AppButtonStyles.primaryCta`가 지킨다.
 - 입력 칸 높이 `AppSizes.inputHeight`(56), 대화창 버튼 높이 48, 토스트 최소 높이 `AppSizes.toastMinHeight`(52). 공용 컴포넌트가 지킨다.
-- 홈 대시보드: 머리줄 → 4 → 주간 줄 → 12 → 카드(시안 79:3248). 목표일 줄은 홈에 두지 않고 목표 수정 화면의 `AppPickerField`로 바꾼다(저장 전 미리보기, 저장 때 함께 반영).
+- 홈 대시보드: 머리줄 → 4 → 주간 줄 → 12 → 카드(시안 79:3248). 목표일 줄은 홈에 두지 않고 목표 수정 화면의 `AppInlinePickerField`로 바꾼다(저장 전 미리보기, 저장 때 함께 반영).
 - 하단 메뉴바는 높이 64 알약이다(칸 `AppSizes.tabBarItemMinHeight` 56 + 안쪽 여백 4씩, 글자를 키우면 늘어난다). 바 위 기록 버튼은 지름 `AppSizes.recordButton`(56)이고 설정 탭에서는 숨는다. 숨어도 그 자리(버튼 + 사이 12 = `AppTabBar.recordButtonSpace`, 68)는 메뉴바 높이에 남고, 설정 탭만 아래 여백에서 그만큼 뺀다(11절 "권한·메뉴"). 홈 머리줄에는 가운데 날짜 이동(이전/다음)과 오른쪽 끝 공지 벨(`NoticeBellIcon`, 7절)만 두고 설정·알림·달력은 메뉴바 탭으로 간다. 날짜가 화면 가운데에 오도록 왼쪽 끝에 벨과 같은 폭(`AppSizes.minTouch`)을 비워 둔다. 머리줄에 다른 아이콘 버튼을 더 넣지 않는다.
 - 대시보드 카드(`lib/flame_dashboard.dart`): 불꽃이 상자 `AppSizes.flameBoxWidth`×`flameBoxHeight`(72×66, 숫자와 간격 12), 상자 안 불꽃이 높이 `flameMascotHeight`(59.4), 말풍선 최소 폭 `bubbleMinWidth`(88)·꼬리 `bubbleTailWidth`×`bubbleTailHeight`(14×8), 매크로 막대 두께 `macroBarHeight`(10). 먹은 칼로리는 `hero`(32) 굵게 고정폭 숫자(`FontFeature.tabularFigures()`, 셀 때 옆 글자가 떨리지 않게. 멈춰 있을 때도), "/ 목표 kcal"은 `small`(14) 굵게 같은 줄에 두고, 한 줄에 안 들어갈 때만 목표를 다음 줄로 내린다. 먹은 칼로리 글자는 줄이지 않는다(칸보다 숫자만으로도 넓을 때만 `FittedBox`). 탄단지 줄도 같은 방식이다. 라벨 왼쪽·"g / 목표g %" 오른쪽을 한 줄에 두고, 모자라면 값 묶음을 다음 줄 오른쪽으로 내린다(그래도 넓으면 %·g 값이 띄어쓰기에서 더 접힌다). g 값은 말줄임하거나 글자를 줄이지 않는다.
 - 불꽃 표시: 주간 줄·캘린더 칸 `AppSizes.flameMark`(28)와 오늘 링 `flameMarkRing`(34, 2px `brandPrimary`), 주간 줄에서 보고 있는 날 원 `weekDaySelectedDisc`(40, `brandPrimaryTint` 채움. 오늘이면 링이 그 안에 들어간다), 머리줄·범례 `flameMarkSmall`(20). 주간 줄 한 칸 최소 높이 `weekDayCellMinHeight`(60, 칸 폭은 7등분이라 360폭에서 약 46).
@@ -161,7 +162,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - 사진 인식 화면(영양성분표 분석·음식 분석, Figma 21절 다듬은 안): 사진 위 `md`, 묶음 사이 `xl`, 묶음 안 `sm`, 붙은 것 `xs`. 사진 · 남은 횟수가 한 묶음이다. 인식이 잘 된 화면은 결과 면 윗선에 빼꼼 불꽃이(7절)를 걸고, 그 머리 자리 때문에 음식 분석의 남은 횟수 줄 → 요약 카드 사이는 `xl`이다. 사진의 크게 보기 원 `AppSizes.photoExpandBadge`(32). 분석 중에는 사진 · 남은 횟수 아래 `xl`에 `ScanAnalyzingFlame`(카메라 불꽃이 `scanAnalyzingMascotHeight` 88 → `sm` → 단계 문구 `bodyStrong` → `xxs` → 보조 줄 `small` `textSecondary`)을 가운데에 두고, 음식 분석은 그 아래 `sm`에 '취소'(`TextButton`)를 둔다. 영양성분표 입력은 제품명 / 기준량 · 열량 / 탄 · 단 · 지(레이블 앞 `legendDot`), 열량 칸은 도움말 줄 대신 빈 칸에 "자동 계산". 음식 분석 요약 카드의 탄단지 막대는 `compositionBarHeight`(12)에 조각 사이 `reportBarGap`(2), kcal 몫이고 범례는 점 + "탄수화물 77g"(이름을 줄이지 않는다. 2026-12-16 사용자 결정. 값만 굵게). 인식이 안 됐을 때(성분표 못 읽음·음식 없음·분석 실패)는 `ScanRetakeBar`만 두고 불꽃이는 두지 않는다(2026-12-16 사용자 결정: 안내 아래 빈 곳이 화면 밖으로 밀려 내려야 보였다). 음식을 못 찾음은 성분표 못 읽음과 같은 실패 안내(`ScanNoticeTone.error`)이고, 사용자가 음식을 다 지운 경우만 정보 안내다. 성분표를 못 읽고 "직접 입력하기"를 누른 뒤에는 못 읽었다는 안내를 지우고 입력칸만 둔다.
 - 온보딩 목표 점검(`lib/onboarding_screen.dart`): 일일 목표 칼로리는 목표 수정의 "총 목표 칼로리"와 같은 모양(이름 `body` `textSecondary` → `xxs` → 숫자 `hero` 굵게 `textStrong` + `kcal` `title` `textSecondary`, 기준선 맞춤). 그 아래 `md`에 탄수화물 카드가 오고, 카드 윗선 오른쪽 끝(`sm` 안쪽)에 빼꼼 불꽃이(`AppSizes.reviewPeekHeight` 64, 보이는 높이 약 40)를 건다. 머리는 숫자 줄 오른쪽 빈 곳까지 올라오므로 숫자 줄은 불꽃이 폭 + `sm`만큼 오른쪽을 비우고, 아주 큰 글자에서 넘으면 통째로 줄인다(`FittedBox`). 여러 줄 문구(기준 속도·단백질 설명·면책 문구)는 `keepAll`.
 - 강제 업데이트 화면(`lib/force_update_gate.dart`, Figma 27절 '불꽃이 가' 383:67, 2026-12-16 사용자 확정): 맨 위 그림 상자 `AppSizes.forceUpdateArtWidth`×`forceUpdateArtHeight`(218×72)의 가운데에 폰 아이콘(`system_update_rounded`, `forceUpdateIcon` 64, `brandPrimary`)을 두고, 왼쪽에 졸린 불꽃이(`beforeRecord`, 방석 위, `forceUpdateFlameSleepy` 42)·자라는 불꽃이(`growing`, `forceUpdateFlameGrowing` 60), 오른쪽에 완성한 불꽃이(`reached`, `forceUpdateFlameReached` 56)를 세운다. 셋 다 `fixedBodySize: true`·`onLightSurface: true`(Zzz·깃발 잉크색)다. 바닥은 상자 아래끝이고 폰 글리프 아래끝(24칸의 23)도 거기 맞춘다. 불꽃이 상자는 `FlameMascot.floorY`로 몸통(졸린 불꽃이는 방석) 아래끝을 그 바닥에 맞춘다. 몸통 가운데는 폰 가운데에서 −91·−47·+46이다. 320폭에서도 화면 안에 든다(`test/force_update_screen_test.dart`).
-- 목표 수정 구성 막대 `AppSizes.compositionBarHeight`(12), 범례 점 `legendDot`(8), 입력칸 라벨 앞 점 `labelDot`(10).
+- 목표 수정(`lib/goal_edit_screen.dart`, Figma 2.0 설정 5절 523:98·523:203, 2026-12-19 사용자 확정): 합계 카드(안쪽 `lg`, 모서리 `AppRadius.xl`: 머리줄 '하루 목표'(`body` `textSecondary`) + 오른쪽 꼬리표 → `xs` → 숫자 `hero` 굵게 + `kcal` → `xs` → 구성 막대 `AppSizes.compositionBarHeight`(12)) → `xl` → 목표일 줄(유지 목적은 없음) → `xl` → 탄수화물·단백질·지방 세 줄(칸 사이 `md`) → `xxl` → "저장"(`primaryCta`) → `xs` → "처음부터 다시 설정"(`tertiaryCta`). 줄은 모두 한 줄 칸(`AppInlineTextField`/`AppInlinePickerField`, 높이 56)이고 이름 앞 점은 `labelDot`(10)이다. 범례 줄('탄 1316kcal …')은 두지 않는다: 각 줄의 작은 글자가 그 줄 kcal을 말한다. 시안의 칸 사이 8·묶음 사이 20은 따르지 않고 11절 "입력칸"의 `md`·`xl`로 둔다. 13 mini 폭(375)·글자 1.25배에서 "저장"과 "처음부터 다시 설정"까지 첫 화면에 보인다(`test/goal_edit_layout_test.dart`).
 - 알려진 예외(본뜨지 않는다): `lib/calorie_dashboard.dart` 머리줄의 날짜 묶음 `FittedBox`(탭 대상이 아닌 날짜 글자만 큰 글자에서 줄인다).
 
 ## 5. 색의 의미
@@ -264,8 +265,9 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 대화창 겉모양 | `showDialog(builder: (ctx) => AppDialog(header:, title:, message:, content:, actions: [AppDialogAction(...)]))` | 입력창이 든 창, 반환값이 `bool`이 아닌 창. `header`는 제목 위 그림이다(알림 안내의 불꽃이·말풍선, `lib/reminder_permission_screen.dart`). 흰 대화창 위 말풍선은 대시보드 `FlameBubble`(남색 카드 전용 `navyRaised`)이 아니라 `bgBubbleLight` 면을 쓰고, 불꽃이는 흰 소품이 없는 상태(`started`/`growing`)를 `AppSizes.dialogMascotHeight`로 둔다. 버튼은 왼쪽 취소(`AppDialogActionVariant.neutral`)부터 넣는다. `onPressed: null`이면 비활성: 주 동작(`primary`)은 화면 버튼과 같은 옅은 남색, 취소·삭제는 회색(`bgNeutralButton` + `textDisabled`). 창 안에서 저장하는 동안은 `busy: true`: 글자·색 그대로 누름만 막는다(`primaryCtaBusy`와 같은 까닭, 스피너 없음). 처리 중에는 취소도 `busy`로 두고 `PopScope(canPop: false)`·`barrierDismissible: false`로 창이 닫히지 않게 한다. 실패는 창 안 입력칸 오류 문구로 보인다(설정 닉네임 수정) |
 | 스위치 | `AppSwitch(value:, onChanged:)` | 켜고 끄는 값(`lib/widgets/app_switch.dart`). 켜짐 `brandPrimary` 트랙, 꺼짐 `switchTrackOff` 트랙, 손잡이는 둘 다 흰색·같은 크기, 테두리 없음, 탭 영역 48. `onChanged: null`은 저장하는 중이라 모양을 그대로 둔다(11절 "버튼 상태"의 처리 중. 옅게 바꾸면 안 눌린 줄 알고 다시 누른다). `Switch`·`SwitchListTile`을 직접 쓰지 않는다 |
 | 요일 고르기 | `WeekdayPicker(selected:, onChanged:)` | 요일 7칸(`lib/widgets/weekday_picker.dart`). 앱의 한 주처럼 일요일부터 늘어놓는다. 값은 `DateTime.weekday`(1=월 … 7=일) 그대로이고 보이는 순서는 `weekdaysSundayFirst`가 정한다(알림 일정 글 `formatHabitSchedule`도 같은 순서). 칸은 폭을 똑같이 나누고 탭 영역 높이 `minTouchCompact`(44, 7칸이 360폭에 들어가야 해서), 원 지름 `weekdayDisc`(40, 칸이 좁으면 칸 폭까지). 고른 칸은 `brandPrimary` 면 + `textOnDark` 굵은 글자, 안 고른 칸은 `bgNeutralButton` 면 + `textSecondary` 글자, 테두리 없음. 읽기 도구에는 "일요일"과 선택 여부를 알린다 |
-| 고르기 칸(날짜 등) | `AppPickerField(label:, value:, placeholder:, helperText:, labelTrailing:, onTap:)` | `AppTextField`와 같은 레이블·56 칸·보조 안내 모양. 누르면 고르기 창을 열고 키보드는 뜨지 않는다. 목표 수정의 "목표일"(→ `pickGoalDate`, 일요일 시작 날짜 창. 값은 온보딩 목표 점검과 같은 "2027.03.01 (70일 뒤)"(`formatGoalDateWithDays`)이고 도움말은 날 수를 다시 말하지 않는다), 알림 시트의 "시간"(`icon: LucideIcons.clock`, 누르면 시·분 입력 창) |
+| 고르기 칸(날짜 등) | `AppPickerField(label:, value:, placeholder:, helperText:, labelTrailing:, onTap:)` | `AppTextField`와 같은 레이블·56 칸·보조 안내 모양. 누르면 고르기 창을 열고 키보드는 뜨지 않는다. 알림 시트의 "시간"(`icon: LucideIcons.clock`, 누르면 시·분 입력 창) |
 | 입력창 | `AppTextField(label:, suffix:, hint:, errorText:, helperText:, controller:, focusNode:, boxTopOverlay:, ...)` | 칸 위 고정 레이블, 칸 안 단위. `boxTopOverlay`는 칸 윗선 가운데에 거는 장식(빼꼼 불꽃이)이고 칸 크기·누르기에 영향이 없다. `keyboard_actions` 화면은 같은 `FocusNode`를 넘긴다. 긴 안내는 `hint`가 아니라 `helperText` |
+| 한 줄 칸(이름이 칸 안) | `AppInlineTextField(label:, leading:, meta:, suffix:, hint:, errorText:, controller:, focusNode:, ...)` / `AppInlinePickerField(label:, meta:, value:, placeholder:, icon:, onTap:)` | `lib/widgets/app_inline_field.dart`. 높이 56 칸 하나에 왼쪽 이름(`body` 굵게 `textStrong`, 앞에 `leading` 장식) + 작은 글자 `meta`(`small` `textSecondary`), 오른쪽 값(`title` 굵게 `textStrong`, 오른쪽 정렬) + 단위(`body` `textSecondary`) 또는 아이콘(`iconSm`, 기본 `LucideIcons.calendar`). 테두리·포커스·오류는 `AppTextField`와 같다(1px `borderDefault`, 포커스 `brandPrimary` 2px, 오류 `textDanger` 2px + 칸 아래 오류 줄). 줄 어디를 눌러도 입력에 포커스가 가고(고르기 칸은 `onTap`), `keyboard_actions` 화면은 같은 `FocusNode`를 넘긴다. 읽기 도구는 줄 하나를 한 덩어리로 읽는다(이름과 `meta`가 레이블, 입력값이 값, 단위가 힌트. 고르기 칸은 값 뒤에 `meta`). 왼쪽 묶음은 줄 폭의 65%까지만 쓰고 넘치면 `meta`부터 말줄임해, 큰 글자에서도 값 자리가 남는다. 칸 위 레이블 줄이 없어 긴 안내(`helperText`)·`labelTrailing`은 두지 않는다. 목표 수정의 목표일(`meta` = `formatGoalDaysLeft` "70일 뒤", 값 = `formatGoalDate` "2027.03.01", 누르면 `pickGoalDate`)과 탄수화물·단백질·지방(`meta` = 그 줄 g × 4 또는 9의 "1316kcal") |
 | 반폭 두 칸 | `AppTextFieldRow(children: [AppTextField(...), AppTextField(...)])` | 짝으로 읽어야 뜻이 되는 칸에만 쓴다(11절 "입력칸"). 한쪽 오류에도 다른 칸이 움직이지 않는다. 직접 `Row`를 쓰면 `crossAxisAlignment: CrossAxisAlignment.start` |
 | 불꽃이 | `FlameMascot(state: FlameState.x, height: h)` | 6상태(`beforeRecord`/`started`/`growing`/`reached`/`over`/`missedYesterday`). 폭은 높이의 136/120. 상태와 따로 손에 소품 하나를 들게 할 때는 `prop:`을 넘긴다(`FlameMascotProp.camera`: 카메라. 밝은 바탕 전용 잉크색 몸체, `growing` 몸통에 맞춤. 사진 인식 분석 중 화면(`ScanAnalyzingFlame`)에 쓴다. 실패 화면에는 두지 않는다. `FlameMascotProp.cameraOnDark`: 어두운 바탕용 흰 몸체 카메라(Figma 마스코트 24-1d), 구독 화면 머리 블록에 쓴다). 소품(Zzz·깃발·달력)은 남색 카드 위를 전제로 흰색이다. 밝은 바탕에 기록 전 불꽃이를 놓을 때는 `onLightSurface: true`로 Zzz를 잉크색으로 그린다(앱 시작 로딩 화면·런치 화면 그림·강제 업데이트 화면이 켜 둔다. 기록 전 모양은 강제 업데이트 화면의 졸린 불꽃이만 쓴다). 여러 불꽃이를 한 바닥에 세울 때는 `fixedBodySize: true`(몸통을 자라는 중 크기로 고정, Figma 25절)로 그리고, 상자를 `FlameMascot.floorY(state, height)`(몸통 아래끝, 기록 전은 방석 아래끝)만큼 올려 바닥을 맞춘다(강제 업데이트 화면). 넘음은 기울어 바닥이 한 줄이 아니라 맞추지 않는다. 상태는 `flameStateFor`(`lib/flame_status.dart`)로만 정한다(달성 ±100은 `achievementForDate` good과 같은 기준). 장식 그림이라 읽기 도구에서 빠진다. 목표 넘음은 세 모양(`FlameOverPose.squashed`/`tilted`/`puffed`) 중 앱을 켤 때 고른 `FlameOverPose.session`을 앱이 꺼질 때까지 쓴다. 테스트에서는 `overPose:`로 정하거나 `FlameOverPose.debugSession`으로 바꾼다. 넘음 그림에는 글자 소품("헐")을 넣지 않고 글자는 말풍선에만 둔다. 이 바꿔 쓰기는 큰 불꽃이에만 적용하고 `FlameMark`에는 쓰지 않는다(작은 크기에서는 안 3이 달성과 구분되지 않는다). 상태 사이 전환은 `FlameMascotMorphView(morph: FlameMascotMorph(from: FlameMascotLook.of(..), to: .., motion:), progress:, height:)`이다. 진행 0과 다 닿은 뒤는 정지 그림(`FlameMascotPainter`)을 그대로 그려 전환 전후 모양이 같다. 달성이 되는 전체 연출(`motion: grow`)만 깃발이 꽂히는 순간 불티(`FlameSparksPainter`, 상자 밖으로 넘쳐 그리고 레이아웃은 그대로)가 튄다 |
 | 불꽃 표시 | `FlameMark(kind: FlameMarkKind.x, size:)`, 오늘 링 `FlameMarkRing(kind:, isToday:)` | `big` 달성 / `small` 근접 / `ember` 벗어남·목표 스냅샷 없음 / `empty` 기록 없는 지난날 / `blank` 오늘·앞날 기록 전. 종류는 `flameMarkKindFor`로만 정한다. 바뀌는 중에는 `from:`·`progress:`(타일 색·불꽃 높이 보간), 링은 `pop:`으로 링 안쪽(30)을 넘지 않게 한 번 커진다 |
@@ -283,7 +285,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 
 공용 컴포넌트를 쓰지 않는 곳(정리 대상 아님): 검색창(`food_search_screen.dart`, 높이 `searchFieldHeight` 알약), 여러 줄 메모(검색 문의 시트는 `AppTextField`와 같은 면·테두리를 직접 그린다), 섭취량 조절기(`food_detail_screen.dart`), 시·분 입력, 날짜 선택·시간 입력·사진 출처 대화창.
 
-목표 수정 `_MacroField`는 `AppTextField`로 옮겼다(라벨 앞 색 점 `labelLeading`, 라벨 오른쪽 `labelTrailing`).
+목표 수정 `_MacroField`는 `AppInlineTextField`를 쓴다(이름 앞 색 점 `leading`, 그 줄 kcal `meta`).
 
 ## 8. 문구
 
@@ -349,7 +351,7 @@ flutter test
 - [ ] 색을 5절의 의미대로 썼고 탄단지는 바탕에 맞는 `macro*OnLight`/`macro*OnDark`다. `macroCarbOnLight`를 글자색으로 쓰지 않았다
 - [ ] 어두운 면 전용 토큰(`flameNight`·`navyRaised`·`macroTrack`·`textMacroLabel`·`macro*OnDark`)을 밝은 면에 쓰지 않았다(예외: 핵심 동작 `primaryCtaNight`(기록으로 이어지는 버튼·웰컴 "로그인하기"·설정 게스트 카드 로그인·"구독하기" 시트·온보딩 "완료")·동의 창 `primaryNight`·기록 공유 이미지·공유 꾸미기 불꽃이 칸 원·구독 화면 머리 블록과 고른 상품 테두리·구독 화면 기능 설명 구역의 한마디 예시 카드·공유 꾸미기 띠·리포트 예시 시상대 1등 단)
 - [ ] 테마가 처리하는 속성을 다시 지정하지 않았다(6절)
-- [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`다(7·8절)
+- [ ] 토스트 `showAppToast`, 확인 창 `showConfirmDialog`/`AppDialog`(버튼은 동작 이름), 입력창 `AppTextField`(이름이 칸 안인 한 줄 칸은 `AppInlineTextField`)다(7·8절)
 - [ ] 아직 못 누름은 `onPressed: null`만(색 지정 없음), 처리 중은 `primaryCtaBusy`만(글자 그대로, 스피너 없음)이다. 채운 버튼은 한 화면에 하나, 입력칸은 한 줄에 하나다(11절)
 - [ ] 9절 명령 1)~5)의 기대 결과를 확인했다
 
@@ -384,6 +386,7 @@ flutter test
 ### 입력칸
 
 - 한 줄에 하나씩 쌓는다(`Column` 안 `AppTextField`, 칸 사이 `AppSpacing.md`). 눈이 위에서 아래로만 움직이고, 한 칸의 오류 문구가 옆 칸을 밀지 않으며, 키보드 "다음" 순서가 보이는 순서와 같다. 예: 온보딩 신체 정보.
+- 이름을 칸 안 왼쪽에 두는 한 줄 칸(`AppInlineTextField`·`AppInlinePickerField`)은 이름이 짧은 낱말이고 칸 아래 긴 안내가 필요 없는 칸이 여럿 쌓여, 칸 위 레이블 줄이 주요 버튼을 화면 아래로 밀어낼 때 쓴다. 예: 목표 수정(목표일·탄수화물·단백질·지방, 칸 넷이 세로 430쯤에서 280쯤으로 준다). 한 줄에 하나씩 쌓는 것과 칸 사이 `md`는 같다. 한 화면 안에서는 한 모양으로 맞추고 `AppTextField`와 섞지 않는다.
 - `AppTextFieldRow`(나란히 두 칸 이상)는 짝으로 읽어야 뜻이 되는 칸에만 쓴다: 시·분, 영양성분표 스캔 결과처럼 짧은 숫자를 표와 대조하며 고치는 칸(`nutrition_label_scan_screen.dart`: 기준량 · 열량 한 줄, 탄 · 단 · 지 한 줄, 키보드 "다음"은 보이는 순서).
 - 키보드 위 완료 바(`keyboard_actions`, 높이 `kKeyboardActionsBarHeight`)는 화면 본문 위에 겹쳐 그려진다. `disableScroll: true`로 스크롤을 직접 맡는 화면은 입력칸에 포커스가 있는 동안 본문 아래를 그만큼 띄워(`AnimatedPadding`, 올릴 때 즉시·내릴 때 `AppMotion.keyboardBarDismiss`) 누른 칸이나 바의 위·아래 화살표로 옮겨 간 칸이 바에 가리지 않게 한다(직접 기록 시트·영양성분표 분석).
 - 입력칸이 든 대화창의 저장이 서버를 오래 기다려야 하면(닉네임 수정, 서버 함수 1~2초 + 콜드 스타트) 창에서 기다리지 않는다. 막을 수 있는 것(입력 중 중복 힌트로 '이미 사용 중'·확인 중)은 창에서 막고, 저장을 누르면 창이 새 값을 돌려주며 바로 닫힌다. 부른 화면이 새 값을 바로 보이고 저장은 뒤에서 한다(`NicknameUpdater`, `lib/nickname_update.dart`: 요청 순서대로 하나씩 저장해 마지막 요청이 최종값이 된다. 마지막 저장이 실패하면 저장된 값으로 되돌리고 토스트. 토스트 핸들은 기다리기 전에 `AppToaster.of`로 잡아 다른 탭·화면에서도 보인다). 보이는 값은 사용자 문서 캐시에 먼저 넣지 않는다(실시간 리스너가 스냅샷마다 캐시를 통째로 바꿔 옛 값으로 덮인다).
