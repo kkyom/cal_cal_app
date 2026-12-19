@@ -647,12 +647,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       // 검색창 포커스 시에도 하단 '기록 완료' 버튼이 제자리에 남도록 한다.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.chevronLeft),
-          iconSize: AppSizes.iconNav,
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: _discardAndLeave,
-        ),
+        leading: AppBackButton(onPressed: _discardAndLeave),
         title: Text(widget.mealName),
         centerTitle: true,
         actions: [_feedbackAction()],

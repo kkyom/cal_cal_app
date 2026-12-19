@@ -759,7 +759,7 @@ void main() {
       );
       expect(find.widgetWithText(AppPageTitle, '마이 식단'), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
-      expect(find.byIcon(Icons.arrow_back_ios), findsNothing);
+      expect(find.byIcon(LucideIcons.chevronLeft), findsNothing);
       expect(find.byType(BackButton), findsNothing);
       expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
       expect(find.text('음식 추가'), findsOneWidget);
@@ -778,12 +778,12 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
+      expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);
       expect(find.byType(AppPageTitle), findsNothing);
       // 식사를 담는 중에 연 화면이라 마이 식단에 더하는 버튼은 없다.
       expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
       expect(find.text('음식 추가'), findsNothing);
-      await tester.tap(find.byIcon(Icons.arrow_back_ios));
+      await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await tester.pumpAndSettle();
       expect(find.byType(MyDietScreen), findsNothing);
     });

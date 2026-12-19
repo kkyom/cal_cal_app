@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'ai_scan_failure.dart';
 import 'analytics_service.dart';
@@ -530,12 +529,6 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       // 하단 "다음" 버튼(bottomNavigationBar)은 키보드 밑에 남고 폼만 줄어든다.
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.chevronLeft),
-          iconSize: AppSizes.iconNav,
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
         title: const Text('영양성분표 분석'),
         centerTitle: true,
       ),
