@@ -223,12 +223,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(LucideIcons.chevronLeft),
-            iconSize: AppSizes.iconNav,
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: () => Navigator.pop(context),
-          ),
           title: Text(
             _food.name,
             maxLines: 1,

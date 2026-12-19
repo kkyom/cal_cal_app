@@ -359,9 +359,9 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xs,
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xl,
         ),
         child: Column(
@@ -369,26 +369,8 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
           children: [
             // 내용이 좁아도 시트는 화면 폭을 다 쓴다.
             const SizedBox(width: double.infinity),
-            Container(
-              width: AppSizes.sheetHandleWidth,
-              height: AppSizes.sheetHandleHeight,
-              decoration: BoxDecoration(
-                color: AppColors.borderChip,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.headline.copyWith(
-                  color: AppColors.textStrong,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
+            AppSheetHeader(title: title, centered: true),
+            const SizedBox(height: AppSpacing.xs),
             // 모양을 바꿔도 시트 높이가 변하지 않게 자리를 고정한다.
             SizedBox(
               height: AppSizes.sharePreviewHeight,

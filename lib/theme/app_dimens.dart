@@ -10,6 +10,10 @@ abstract final class AppSpacing {
 
   /// 화면 좌우 기본 여백.
   static const double screenHorizontal = 20;
+
+  /// 하단 시트의 좌우 여백. 머리(`AppSheetHeader`)와 본문이 같은 값을 써야 해서
+  /// 시트 바깥 여백은 이 토큰으로만 준다(화면 여백 `screenHorizontal`과 다르다).
+  static const double sheetHorizontal = xl;
 }
 
 /// 모서리 반경 토큰. `BorderRadius.circular(AppRadius.lg)` 처럼 쓴다.
