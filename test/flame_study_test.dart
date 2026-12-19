@@ -76,6 +76,7 @@ void main() {
         moreOrLessEquals(156 - 106 - 0.8 * 91.58 / 2),
       );
       expect(FlamePointer.floorY(120), 116);
+      expect(FlamePointer.eyeY(120), moreOrLessEquals(88.21));
     });
 
     testWidgets('여러 크기와 두 바탕을 예외 없이 그린다', (tester) async {

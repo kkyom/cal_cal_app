@@ -44,6 +44,10 @@ class FlamePointer extends StatelessWidget {
   /// 몸통 바닥이 상자 위에서 얼마나 내려와 있는지([FlameMascot.floorY]와 같은 뜻).
   static double floorY(double height) => _bodyBottom * height / _boxH;
 
+  /// 두 눈(안경 가운데)이 상자 위에서 얼마나 내려와 있는지. 말풍선 꼬리를 이
+  /// 높이에 맞춘다(불꽃이 리포트 한마디 카드).
+  static double eyeY(double height) => _glassesLeft.dy * height / _boxH;
+
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
