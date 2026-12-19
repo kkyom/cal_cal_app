@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/notice.dart';
 import 'package:cal_cal_app/notice_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -91,9 +92,22 @@ void main() {
     expect(find.text(keepAll('식사 아이콘이 새로워졌어요')), findsOneWidget);
     // 프로필 그림: 원 크기는 그대로, 불꽃이는 시안(36절) 크기로 원에 가득.
     expect(find.byType(FlameMascot), findsNWidgets(2));
+    final mascot = find.byType(FlameMascot).first;
+    expect(tester.getSize(mascot).height, AppSizes.noticeAvatarMascot);
+    // 몸통이 상자 바닥에 붙어 있으니 상자를 올려 몸통 가운데를 원 가운데에 둔다.
+    final circle = find
+        .ancestor(of: mascot, matching: find.byType(Container))
+        .first;
+    expect(tester.getSize(circle), const Size.square(AppSizes.noticeAvatar));
     expect(
-      tester.getSize(find.byType(FlameMascot).first).height,
-      AppSizes.noticeAvatarMascot,
+      tester.getCenter(mascot).dy,
+      moreOrLessEquals(
+        tester.getCenter(circle).dy -
+            FlameMascot.bodyCenterOffset(
+              FlameState.growing,
+              AppSizes.noticeAvatarMascot,
+            ),
+      ),
     );
     expect(seen.single, [_long, _short]);
     expect(tester.takeException(), isNull);
