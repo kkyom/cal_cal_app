@@ -48,7 +48,7 @@ void main() {
           dailyReminderEnabled: true,
           habitReminders: [_habit(1), _habit(2)],
         ),
-        '저녁 8시 리마인더 · 내 알림 2개',
+        '저녁 8시 리마인더\n내 알림 2개',
       );
     });
 

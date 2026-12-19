@@ -8,6 +8,7 @@ import 'package:cal_cal_app/home_tab.dart';
 import 'package:cal_cal_app/main_tab_shell.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/notification_permission.dart';
+import 'package:cal_cal_app/number_text.dart';
 import 'package:cal_cal_app/record_reveal.dart';
 import 'package:cal_cal_app/reminder_permission_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -151,7 +152,9 @@ Text _intakeText(WidgetTester tester, {bool skipOffstage = true}) =>
     tester.widget<Text>(_intakeFinder(skipOffstage: skipOffstage).first);
 
 double _intake(WidgetTester tester, {bool skipOffstage = true}) =>
-    double.parse(_intakeText(tester, skipOffstage: skipOffstage).data!);
+    double.parse(
+      _intakeText(tester, skipOffstage: skipOffstage).data!.replaceAll(',', ''),
+    );
 
 FlameCardReveal? _cardReveal(WidgetTester tester) =>
     tester.widget<FlameDashboardCard>(find.byType(FlameDashboardCard)).reveal;
@@ -172,7 +175,7 @@ void _expectStill(WidgetTester tester, RecordRevealValues v) {
   expect(find.byType(FlameMascotMorphView), findsNothing);
   final mascot = tester.widget<FlameMascot>(find.byType(FlameMascot));
   expect(mascot.state, v.state);
-  expect(_intakeText(tester).data, v.intakeKcal.toStringAsFixed(0));
+  expect(_intakeText(tester).data, kcalNumber(v.intakeKcal));
   expect(find.text(v.bubbleText), findsOneWidget);
   expect(tester.binding.transientCallbackCount, 0);
   expect(tester.binding.hasScheduledFrame, isFalse);
@@ -266,13 +269,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(_intake(tester), 900);
       // 읽기 도구는 처음부터 끝 값을 읽는다.
-      expect(_intakeText(tester).semanticsLabel, '1200');
+      expect(_intakeText(tester).semanticsLabel, '1,200');
 
       await tester.pump(const Duration(milliseconds: 400)); // 650: 세는 중
       final mid = _intake(tester);
       expect(mid, greaterThan(900));
       expect(mid, lessThan(1200));
-      expect(_intakeText(tester).semanticsLabel, '1200');
+      expect(_intakeText(tester).semanticsLabel, '1,200');
 
       // 탄·단·지는 60 간격으로 시작해, 지방(420 시작)은 탄수화물보다 덜 왔다.
       final reveal = _cardReveal(tester)!;
@@ -491,7 +494,7 @@ void main() {
       await tester.pumpWidget(_app(controller, to, visible: false));
       expect(controller.isRevealing, isFalse);
       expect(_cardReveal(tester), isNull);
-      expect(_intakeText(tester).data, '1950');
+      expect(_intakeText(tester).data, '1,950');
 
       await tester.pumpWidget(_app(controller, to));
       _expectStill(tester, to);

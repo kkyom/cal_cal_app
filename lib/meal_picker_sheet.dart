@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -102,7 +103,7 @@ class _MealPickerSheet extends StatelessWidget {
           title: meals[i].name,
           // 홈 식사 목록과 같은 표기: 음식이 없는 식사는 "- kcal".
           subtitle: meals[i].kcal > 0
-              ? '${meals[i].kcal.toStringAsFixed(0)} kcal'
+              ? '${kcalNumber(meals[i].kcal)} kcal'
               : '- kcal',
           onTap: () => Navigator.pop(context, meals[i].id),
         ),

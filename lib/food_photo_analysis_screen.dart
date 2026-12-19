@@ -12,6 +12,7 @@ import 'food_detail_screen.dart';
 import 'food_item.dart';
 import 'food_photo_analysis.dart';
 import 'models.dart';
+import 'number_text.dart';
 import 'nutrition_scan_quota.dart';
 import 'paywall_screen.dart';
 import 'responsive_content.dart';
@@ -580,10 +581,26 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
             onPressed: _submit,
             // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
             style: AppButtonStyles.primaryCtaNight,
-            child: Text(
-              widget.addToPendingList
-                  ? '기록에 추가하기 · ${_fmt(kcal)} kcal'
-                  : '${_selectedMeal.name}에 기록하기 · ${_fmt(kcal)} kcal',
+            // 동작 이름과 합계 kcal 은 가운데점 대신 간격과 굵기로 가른다.
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.addToPendingList
+                        ? '기록에 추가하기'
+                        : '${_selectedMeal.name}에 기록하기',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  '${kcalNumber(kcal)} kcal',
+                  maxLines: 1,
+                  style: const TextStyle(fontWeight: AppFontWeight.regular),
+                ),
+              ],
             ),
           ),
         ),
@@ -672,7 +689,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxs),
           Text.rich(
             _numberUnit(
-              _fmt(kcal),
+              kcalNumber(kcal),
               ' kcal',
               numberSize: AppFontSize.hero,
               unitSize: AppFontSize.headline,
@@ -747,7 +764,8 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-/// 분석 결과의 음식 한 줄(이름·양·탄단지·kcal·수정 버튼).
+/// 분석 결과의 음식 한 줄: 이름 / 양 + kcal / 탄단지(음식 카드 영양 줄, 검색
+/// 결과·마이 식단 카드와 같은 구조) + 수정 버튼.
 class _FoodResultTile extends StatelessWidget {
   const _FoodResultTile({required this.entry, required this.onEdit});
 
@@ -785,28 +803,18 @@ class _FoodResultTile extends StatelessWidget {
                         color: AppColors.textStrong,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      entry.amountLabel,
-                      style: AppTextStyles.small.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
+                    FoodServingKcalLine(
+                      serving: entry.amountLabel,
+                      kcal: kcalNumber(r.kcal),
+                      style: AppTextStyles.small,
                     ),
-                    Text(
-                      '탄 ${g(r.netCarb)}g · 단 ${g(r.protein)}g · 지 ${g(r.fat)}g',
-                      style: AppTextStyles.small.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
+                    FoodMacroLine(
+                      carb: g(r.netCarb),
+                      protein: g(r.protein),
+                      fat: g(r.fat),
+                      style: AppTextStyles.caption,
                     ),
                   ],
-                ),
-              ),
-              Text.rich(
-                _numberUnit(
-                  g(r.kcal),
-                  ' kcal',
-                  numberSize: AppFontSize.body,
-                  unitSize: AppFontSize.small,
                 ),
               ),
               IconButton(

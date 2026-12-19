@@ -19,6 +19,7 @@ import 'guest_upgrade.dart';
 import 'keyboard_dismiss.dart';
 import 'models.dart';
 import 'my_diet_screen.dart';
+import 'number_text.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'paywall_screen.dart';
@@ -975,7 +976,7 @@ class _NutritionSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '총 ${totalKcal.toStringAsFixed(0)} kcal',
+            '총 ${kcalNumber(totalKcal)} kcal',
             style: AppTextStyles.title.copyWith(
               color: AppColors.textStrong,
               fontWeight: AppFontWeight.bold,
@@ -1106,7 +1107,7 @@ class _RecordedFoodList extends StatelessWidget {
                 child: _FoodLines(
                   name: food.name,
                   serving: amountLabel,
-                  kcal: food.kcal.toStringAsFixed(0),
+                  kcal: kcalNumber(food.kcal),
                   carb: food.carb,
                   protein: food.protein,
                   fat: food.fat,

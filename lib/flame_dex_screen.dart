@@ -334,7 +334,7 @@ class _BadgeSheet extends StatelessWidget {
         return (badge.condition, null);
       case FlameBadgeGroup.recordDays:
         final left = badge.days! - recordedDays;
-        return (badge.condition, '지금 $recordedDays일 · $left일 남았어요');
+        return (badge.condition, '$left일 남았어요');
       case FlameBadgeGroup.secret:
         return ('"${badge.hint}"', '만나면 조건을 알 수 있어요');
     }

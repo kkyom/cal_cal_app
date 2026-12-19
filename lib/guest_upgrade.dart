@@ -140,7 +140,7 @@ Future<GuestUpgradeResult> runGuestUpgrade(
       message: '이 계정으로 예전에 가입한 이력이 있어요.\n\n'
           '그 계정에 기록이 있으면 기존 기록을 불러오고, '
           '지금 게스트로 쌓은 기록은 옮겨지지 않아요. '
-          '비어 있는 계정이면 지금 기록을 그대로 옮겨요.\n\n'
+          '비어있는 계정이면 지금 기록을 그대로 옮겨요.\n\n'
           '기존 계정으로 로그인할까요?',
       confirmLabel: '기존 계정으로 로그인',
       barrierDismissible: false,

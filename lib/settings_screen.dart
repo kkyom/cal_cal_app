@@ -23,8 +23,9 @@ import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 설정 첫 화면 알림 카드의 상태 요약 한 줄. 하루 기록 리마인더가 켜졌는지와
-/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 가운뎃점으로 잇는다.
+/// 설정 첫 화면 알림 카드의 상태 요약. 하루 기록 리마인더가 켜졌는지와
+/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 한 줄에 하나씩 둔다(가운데점으로
+/// 값을 가르지 않는다).
 String notificationSummary({
   required bool dailyReminderEnabled,
   required List<HabitReminder> habitReminders,
@@ -35,7 +36,7 @@ String notificationSummary({
     if (dailyReminderEnabled) '저녁 8시 리마인더',
     if (habitCount > 0) '내 알림 $habitCount개',
   ];
-  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join(' · ');
+  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join('\n');
 }
 
 /// 하단 메뉴바의 설정 탭. 위에서부터 계정 카드(게스트면 로그인 권유, 로그인이면
@@ -263,16 +264,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// 구독 줄. 누구에게나 혜택 요약을 보이고 구독 화면을 연다. 구독 중이면 오른쪽에
-  /// '구독 중'을 적고, 구독 화면은 혜택을 다시 보는 자리가 된다(결제는 막힌다).
-  /// App Store 구독 관리로 보내지 않는다. 가는 길은 구독 화면이 글로 알린다.
-  Widget _subscriptionRow() => SettingsRow(
-    icon: LucideIcons.crown,
-    title: '구독하기',
-    subtitle: '사진 무제한 · 리포트 · 꾸미기',
-    value: isProUser() ? '구독 중' : null,
-    onTap: () => openPaywall(context),
-  );
+  /// 구독 줄. 누구에게나 혜택 요약을 보이고 구독 화면을 연다. 구독 중이면 이름을
+  /// '내 구독'으로 바꾸고 오른쪽에 '구독 중'을 적는다. 구독 화면은 혜택을 다시 보는
+  /// 자리가 된다(결제는 막힌다). App Store 구독 관리로 보내지 않는다. 가는 길은
+  /// 구독 화면이 글로 알린다.
+  Widget _subscriptionRow() {
+    final pro = isProUser();
+    return SettingsRow(
+      icon: LucideIcons.crown,
+      title: pro ? '내 구독' : '구독하기',
+      subtitle: '사진 무제한 · 리포트 · 꾸미기',
+      value: pro ? '구독 중' : null,
+      onTap: () => openPaywall(context),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

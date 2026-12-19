@@ -162,7 +162,7 @@ void main() {
       expect(sun, lessThan(mon));
       expect(find.byTooltip('닫기'), findsNothing);
       // 처음에는 홈 날짜가 고른 날이다.
-      expect(find.text('1100 kcal', findRichText: true), findsOneWidget);
+      expect(find.text('1,100 kcal', findRichText: true), findsOneWidget);
       expect(tapped, isNull);
 
       // 홈에서 다른 달로 옮기면 그 달을 보여 주고 그 날을 고른다.
@@ -198,7 +198,7 @@ void main() {
       await tester.pump();
       expect(tapped, isEmpty);
       expect(selected.value, DateTime(2026, 11, 20), reason: '홈 날짜는 그대로');
-      final kcal = find.text('1820 kcal', findRichText: true);
+      final kcal = find.text('1,820 kcal', findRichText: true);
       expect(kcal, findsOneWidget);
       // 360폭·글자 1.3배에서도 월 이름 오른쪽, 이전 버튼 왼쪽에 들어간다.
       expect(tester.takeException(), isNull);
@@ -242,7 +242,7 @@ void main() {
         ),
       );
       final calendar = find.byType(AppMonthCalendar);
-      final kcal = find.text('1820 kcal', findRichText: true);
+      final kcal = find.text('1,820 kcal', findRichText: true);
       Rect navRect(IconData icon) => tester.getRect(find.byIcon(icon));
       final pickedHeight = tester.getSize(calendar).height;
       final prev = navRect(Icons.chevron_left);
