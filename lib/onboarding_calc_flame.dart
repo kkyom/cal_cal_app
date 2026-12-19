@@ -17,7 +17,7 @@ class OnboardingCalcFlame extends StatefulWidget {
   const OnboardingCalcFlame({super.key, required this.onDone});
 
   /// 불꽃이 아래 문구.
-  static const String message = '내 몸에 맞는 목표를 계산하고 있어요';
+  static const String message = '불꽃이가 목표를 계산하는 중…';
 
   /// 흔들리는 불꽃이(회전을 거는 [Transform]). 테스트에서 각도를 읽는다.
   @visibleForTesting
