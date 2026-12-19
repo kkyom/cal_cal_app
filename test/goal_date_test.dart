@@ -194,7 +194,7 @@ void main() {
     testWidgets('목표일이 없으면 안내를 보이고 추천 목표일 달에서 창을 연다', (tester) async {
       _useNarrowView(tester);
       final h = await _open(tester, suggested: _current);
-      expect(find.text('목표일을 정해 주세요'), findsOneWidget);
+      expect(find.text('목표일을 정해주세요'), findsOneWidget);
       await _pickDay(tester, 20);
       expect(find.text(formatGoalDate(_picked)), findsOneWidget);
       await _save(tester);

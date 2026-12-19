@@ -89,14 +89,14 @@ class _LoginSheetState extends State<_LoginSheet> {
       AuthService.clearSheetSignIn();
       removeLoading();
       if (!mounted) return;
-      setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해 주세요.');
+      setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해주세요.');
       debugPrint('로그인 타임아웃');
     } catch (e) {
       AuthService.clearSheetSignIn();
       removeLoading();
       if (!mounted) return;
       if (!AuthService.isCanceled(e)) {
-        setState(() => _error = '로그인하지 못했어요. 다시 시도해 주세요.');
+        setState(() => _error = '로그인하지 못했어요. 다시 시도해주세요.');
         debugPrint('로그인 실패: $e');
       }
     } finally {

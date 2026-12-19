@@ -86,7 +86,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(
-      find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해 주세요')),
+      find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해주세요')),
       findsWidgets,
     );
     // 키 칸의 오류 문구는 위 칸을 움직이지 않는다.

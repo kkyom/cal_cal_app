@@ -83,7 +83,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     } catch (e) {
       debugPrint('게스트 시작 실패: $e');
       if (!mounted) return;
-      setState(() => _error = '시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.');
+      setState(() => _error = '시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해주세요.');
     } finally {
       if (loading.isActive) navigator.removeRoute(loading);
       if (mounted) setState(() => _loading = false);

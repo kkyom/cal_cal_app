@@ -95,10 +95,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const double _maxHeightCm = 300;
   static const double _maxWeightKg = 350;
 
-  static const String _ageErrorText = '올바른 나이를 다시 입력해 주세요';
-  static const String _heightErrorText = '올바른 키를 다시 입력해 주세요';
-  static const String _weightErrorText = '올바른 체중을 다시 입력해 주세요';
-  static const String _genericErrorText = '올바른 값으로 다시 입력해 주세요';
+  static const String _ageErrorText = '올바른 나이를 다시 입력해주세요';
+  static const String _heightErrorText = '올바른 키를 다시 입력해주세요';
+  static const String _weightErrorText = '올바른 체중을 다시 입력해주세요';
+  static const String _genericErrorText = '올바른 값으로 다시 입력해주세요';
 
   final PageController _pageController = PageController(initialPage: 0);
   int _currentStep = 0;
@@ -305,7 +305,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       initialDate: NutritionCalculator.dateOnly(_reviewGoalDate ?? first),
       firstDate: first,
       lastDate: now.add(const Duration(days: 365 * 5)),
-      helpText: '목표 날짜 선택',
+      helpText: '목표일 바꾸기',
     );
     if (picked == null) return;
     if (!context.mounted) return;
@@ -405,7 +405,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (!mounted) return;
       setState(() => _submitting = false);
       _showToast(
-        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해 주세요',
+        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해주세요',
         kind: AppToastKind.error,
       );
     }
@@ -520,7 +520,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildPurposeStep() {
     return _OnboardingStep(
       title: '목표 설정',
-      description: '$appName을 사용하는 목표를 선택해 주세요',
+      description: '$appName을 사용하는 목표를 선택해주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -587,7 +587,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildActivityStep() {
     return _OnboardingStep(
       title: '평소 활동량',
-      description: '일상에서의 활동량을 선택해 주세요',
+      description: '일상에서의 활동량을 선택해주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -639,7 +639,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             value: OnboardingActivity.veryHigh,
             selected: _activity == OnboardingActivity.veryHigh,
             label: OnboardingActivity.veryHigh.label,
-            subtitle: '운동 관련 직업, 매일 강도높게 운동해요',
+            subtitle: '운동 관련 직업, 매일 강도 높게 운동해요',
             onTap: (v) {
               setState(() => _activity = v);
               _advanceAfterPick();
@@ -669,8 +669,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _OnboardingStep(
       title: '신체 정보',
       description: isMaintain
-          ? '성별, 나이, 키와 현재 체중을 입력해 주세요'
-          : '성별, 나이, 키와 현재·목표 체중을 입력해 주세요',
+          ? '성별, 나이, 키와 현재 체중을 입력해주세요'
+          : '성별, 나이, 키와 현재·목표 체중을 입력해주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

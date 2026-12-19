@@ -475,7 +475,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     final confirmed = await showConfirmDialog(
       context,
       title: '${withObjectParticle(meal.name)} 삭제할까요?',
-      message: foodCount == 0 ? null : '담아 둔 음식 $foodCount개도 함께 지워져요.',
+      message: foodCount == 0 ? null : '담아둔 음식 $foodCount개도 함께 지워져요.',
       confirmLabel: '삭제',
       destructive: true,
       barrierDismissible: false,
@@ -1358,7 +1358,7 @@ class _NoGoalCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            '내 몸에 맞는 하루 목표를 계산해 드려요',
+            '내 몸에 맞는 하루 목표를 계산해드려요',
             style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 14),

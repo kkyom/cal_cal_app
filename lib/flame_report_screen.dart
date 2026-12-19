@@ -881,7 +881,7 @@ class _DaysCard extends StatelessWidget {
           Text(keepAll('목표에서 300kcal 안쪽이면 목표 근처,'), style: _noteStyle),
           Text(keepAll('100kcal 안쪽이면 달성이에요'), style: _noteStyle),
         ] else
-          Text(keepAll('목표를 정한 뒤 기록한 날부터 나눠 볼 수 있어요'), style: _noteStyle),
+          Text(keepAll('목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요'), style: _noteStyle),
       ],
     );
   }

@@ -160,7 +160,7 @@ Future<FoodPhotoAnalysis> analyzeFoodPhoto(File file) async {
       throw FoodPhotoQuotaExceeded(
         e.message?.trim().isNotEmpty == true
             ? e.message!
-            : '오늘 무료 인식 횟수를 모두 사용했어요. 내일 다시 시도해 주세요.',
+            : '오늘 무료 인식 횟수를 모두 사용했어요. 내일 다시 시도해주세요.',
       );
     }
     rethrow;

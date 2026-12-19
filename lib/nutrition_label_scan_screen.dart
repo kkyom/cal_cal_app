@@ -814,7 +814,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         ScanNoticeTone.error,
       ),
       _ => (
-        '일부만 인식했어요. 비어 있는 값을 채우고 나머지도 확인해주세요.',
+        '일부만 인식했어요. 비어있는 값을 채우고 나머지도 확인해주세요.',
         ScanNoticeTone.warning,
       ),
     };
