@@ -55,7 +55,8 @@ abstract final class AppColors {
 
   // --- 브랜드 ---
 
-  /// `brand/primary`(= `navy/600`) 네이비. 주요 버튼·강조. 흰 글자 대비 6.37:1.
+  /// `brand/primary`(= `navy/600`) 네이비. 강조(아이콘·선택 표시·글자)와 보조 버튼·알약.
+  /// 채운 주 버튼 면에는 쓰지 않는다([flameNight]). 흰 글자 대비 6.37:1.
   static const Color brandPrimary = Color(0xFF525D8B);
 
   /// `brand/primary-tint` primary 10%. 알약 버튼 바탕.
@@ -158,6 +159,11 @@ abstract final class AppColors {
   /// 토큰([textOnDark], [textMacroLabel], [navyRaised], [macroTrack],
   /// `macro*OnDark`)만 쓴다.
   static const Color flameNight = Color(0xFF26335F);
+
+  /// 꺼진 주 버튼 바탕([flameNight] 40%). 채운 주 버튼(`AppButtonStyles.primaryCta`,
+  /// 맨 `FilledButton` 테마)과 확인 창 주 동작이 `onPressed: null`일 때의 면이다.
+  /// 글자는 [textOnDark].
+  static const Color flameNight40 = Color(0x6626335F);
 
   /// `flame/body` 불꽃이 몸통·Flame Mark 불꽃. 다른 용도로 쓰지 않는다.
   static const Color flameBody = Color(0xFFFFA93A);
@@ -477,9 +483,6 @@ abstract final class AppColors {
   /// 보조 버튼 테두리(브랜드 45%).
   static const Color brandPrimary45 = Color(0x73525D8B);
 
-  /// 비활성 주요 버튼 바탕(브랜드 40%).
-  static const Color brandPrimary40 = Color(0x66525D8B);
-
   /// 페이지 점의 비활성(브랜드 25%).
   static const Color brandPrimary25 = Color(0x40525D8B);
 
@@ -549,6 +552,11 @@ abstract final class AppColors {
   /// `v2/danger` 삭제·탈퇴처럼 되돌릴 수 없는 동작 버튼의 면(흰 글자 대비 4.55:1).
   /// [statusOver] 는 흰 글자 대비가 약 3:1 이라 버튼 면으로 쓰지 않는다.
   static const Color dangerFill = Color(0xFFD93A3F);
+
+  /// 홈 머리줄 공지 벨과 공지사항 피드의 '새 공지' 점(Figma 36절 502:2200).
+  /// 값은 [dangerFill]과 같지만 삭제 면이 아니라 안 읽음 표시라 따로 둔다.
+  /// 글자를 얹지 않는다.
+  static const Color noticeUnread = dangerFill;
 
   /// [bgInverse] 위 성공 아이콘(민트). Figma 는 `status/remain` 을 쓰지만
   /// "남은 칼로리" 뜻과 섞이지 않게 따로 둔다.

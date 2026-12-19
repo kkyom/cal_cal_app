@@ -26,7 +26,8 @@ class SocialLoginButton extends StatelessWidget {
   /// null이면 누를 수 없다(다른 버튼이 처리 중). 색은 그대로다.
   final VoidCallback? onPressed;
 
-  /// 이 버튼으로 로그인하는 중. 글자 대신 스피너를 보이고 누름을 막는다.
+  /// 이 버튼으로 로그인하는 중. 아이콘·글자·색은 그대로 두고 누름만 막는다
+  /// (스피너 없음, `docs/DESIGN_RULES.md` 11절 "기다림 표시").
   final bool busy;
 
   @override
@@ -52,32 +53,24 @@ class SocialLoginButton extends StatelessWidget {
           fontWeight: AppFontWeight.bold,
         ),
       ),
-      child: busy
-          ? SizedBox.square(
-              dimension: AppSizes.iconSm,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: look.foreground,
-              ),
-            )
-          : Row(
-              children: [
-                SizedBox.square(
-                  dimension: AppSizes.iconMd,
-                  child: Center(child: look.icon),
-                ),
-                Expanded(
-                  child: Text(
-                    look.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                // 왼쪽 아이콘 칸과 같은 폭을 비워 글자를 버튼 한가운데에 둔다.
-                const SizedBox(width: AppSizes.iconMd),
-              ],
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: AppSizes.iconMd,
+            child: Center(child: look.icon),
+          ),
+          Expanded(
+            child: Text(
+              look.label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
+          // 왼쪽 아이콘 칸과 같은 폭을 비워 글자를 버튼 한가운데에 둔다.
+          const SizedBox(width: AppSizes.iconMd),
+        ],
+      ),
     );
   }
 }

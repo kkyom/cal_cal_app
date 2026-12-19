@@ -4,6 +4,7 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'food_item.dart';
 import 'keyboard_actions_config.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -175,7 +176,9 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     );
   }
 
-  /// 숫자 아래 한 줄: "2개 · 1개 105g". 1개 용량이 없으면 개수 없이 용량만.
+  /// 숫자 아래 한 줄: "2개(1개 105g)", 1개면 음식 카드처럼 "1개(105g)". 숫자만
+  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 보통 굵기 회색이다. 1개 용량이
+  /// 없으면 개수 없이 용량만.
   Widget _buildServingLine() {
     final count = _servingCount;
     final raw = _food.rawServingSize.trim();
@@ -186,18 +189,20 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       if (raw.isEmpty) return const SizedBox.shrink();
       return Text('1개 용량 $raw', style: secondary);
     }
+    final countText = _formatAmount(count);
+    final one = countText == '1';
     return Text.rich(
       TextSpan(
         style: secondary,
         children: [
           TextSpan(
-            text: '${_formatAmount(count)}개',
+            text: countText,
             style: const TextStyle(
               fontWeight: AppFontWeight.bold,
               color: AppColors.textStrong,
             ),
           ),
-          if (raw.isNotEmpty) TextSpan(text: ' · 1개 $raw'),
+          TextSpan(text: raw.isEmpty ? '개' : '개(${one ? '' : '1개 '}$raw)'),
         ],
       ),
     );
@@ -218,12 +223,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(LucideIcons.chevronLeft),
-            iconSize: AppSizes.iconNav,
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: () => Navigator.pop(context),
-          ),
           title: Text(
             _food.name,
             maxLines: 1,
@@ -327,7 +326,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                           const SizedBox(height: AppSpacing.sm),
                           _NutrientRow(
                             label: '에너지',
-                            value: _formatNutrient(kcal),
+                            value: groupThousands(_formatNutrient(kcal)),
                             unit: 'kcal',
                             isHighlight: true,
                           ),
@@ -386,11 +385,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   height: AppSizes.primaryButtonHeight,
                   child: FilledButton(
                     onPressed: _addRecord,
-                    // 새로 담을 때(기록에 추가하기)는 기록으로 이어지는 핵심 동작이라
-                    // 밤색이다(2026-12-16 사용자 결정). 양 바꾸기는 남색 그대로.
-                    style: widget.editing
-                        ? AppButtonStyles.primaryCta
-                        : AppButtonStyles.primaryCtaNight,
+                    style: AppButtonStyles.primaryCta,
                     child: Text(widget.editing ? '양 바꾸기' : '기록에 추가하기'),
                   ),
                 ),

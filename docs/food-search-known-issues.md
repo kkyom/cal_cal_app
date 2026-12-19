@@ -204,7 +204,11 @@ node tool/food_dataset/search_snapshot.js diff /tmp/before.json /tmp/after.json
   않은 함수 4개가 함께 배포된다. 검색 배포는 `--only functions:searchFood`로 한다.
 - **데이터 자동 갱신 없음:** 식약처 DB에 새로 등록된 식품은 `tool/food_dataset/dump.js`를
   손으로 돌려야 검색된다(API 약 3,500회). 원재료 코드가 바뀌면 1개 무게 표도 고친다.
-- **안 쓰는 Firestore 컬렉션:** 예전 검색 캐시 `foodSearchCache`는 더 쓰지 않지만 지우지 않았다.
+- **안 쓰는 Firestore 컬렉션:** 예전 검색 캐시 `foodSearchCache`는 더 쓰지 않는다. 만료된
+  문서를 자동으로 지우던 TTL 정책(`expiresAt`)은 2026-12-19 색인 배포 때 지웠다
+  (`firestore.indexes.json`에 없는 설정이라 `--force`로 정리). 컬렉션에 남은 문서가 있으면
+  이제 저절로 지워지지 않으므로, 지우려면 콘솔에서 컬렉션을 통째로 지운다. 접근을 막는
+  규칙(`firestore.rules`)은 그대로 둔다.
 - **#28의 일회성 부작용:** #28 이전에 묶음의 대표가 아닌 행에 별을 눌러 둔 사용자는
   검색 결과에서 별이 꺼져 보인다. 다시 누르면 거의 같은 항목이 하나 더 저장된다.
 

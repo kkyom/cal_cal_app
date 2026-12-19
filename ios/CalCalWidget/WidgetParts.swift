@@ -107,7 +107,7 @@ struct SignedOutView: View {
         Image(systemName: "fork.knife")
           .font(.title3)
         Spacer(minLength: 0)
-        Text("먹든말든을 열어\n목표를 설정해 주세요")
+        Text("먹든말든을 열어\n목표를 설정해주세요")
           .font(.footnote.weight(.semibold))
       }
       .foregroundStyle(.white)

@@ -55,15 +55,15 @@ const Map<FlameState, List<String>> flameBubbleCopies = {
   ],
   FlameState.started: [
     '오, 불 붙었다!',
-    '불이 붙었어요. 천천히 채워 가요',
-    '좋은 시작이에요. 다음 끼니도 적어 봐요',
+    '불이 붙었어요. 천천히 채워가요',
+    '좋은 시작이에요. 다음 끼니도 적어봐요',
     '오늘 불꽃이 막 피어났어요',
   ],
   FlameState.growing: [
     '나 쑥쑥 크는 중이야',
     '불꽃이 잘 자라고 있어요',
     '기록할수록 불꽃이 커져요',
-    '지금처럼 천천히 채워 가요',
+    '지금처럼 천천히 채워가요',
   ],
   FlameState.reached: [
     '오늘 딱 좋아, 완성!',
@@ -88,7 +88,7 @@ const Map<FlameState, List<String>> flameBubbleCopies = {
   FlameState.missedYesterday: [
     '보고 싶었어, 다시 왔네?',
     '다시 만나서 반가워요',
-    '오늘 다시 불을 붙여 봐요',
+    '오늘 다시 불을 붙여봐요',
     '첫 끼부터 같이 시작해요',
   ],
 };

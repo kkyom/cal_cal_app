@@ -26,6 +26,11 @@ class AppConfigKeys {
   /// 켠다. 12월에 콘솔에서 켜고 3월에 끈다. 값을 못 받은 기기에서 여름에 눈이
   /// 내리지 않게 앱 기본값은 꺼짐이다.
   static const String shareWinterDecor = 'share_winter_decor';
+
+  /// 구독 화면의 출시 가격 안내(끝 날짜와 나중 가격, JSON 글자). 모양은
+  /// `PaywallLaunchPrice`(`paywall_launch_price.dart`)에 적었다. 값을 못 받은
+  /// 기기에서 지난 날짜의 안내가 뜨지 않게 앱 기본값은 빈 글자(안내 없음)다.
+  static const String paywallLaunchPrice = 'paywall_launch_price';
 }
 
 /// 앱의 Remote Config 준비를 한 곳에서 한다. `setDefaults`는 부를 때마다 기본값
@@ -43,6 +48,7 @@ class AppRemoteConfig {
     ForceUpdateKeys.storeUrlAndroid: '',
     ForceUpdateKeys.message: '',
     AppConfigKeys.shareWinterDecor: false,
+    AppConfigKeys.paywallLaunchPrice: '',
   };
 
   static Future<void>? _setup;

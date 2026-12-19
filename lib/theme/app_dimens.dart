@@ -10,6 +10,10 @@ abstract final class AppSpacing {
 
   /// 화면 좌우 기본 여백.
   static const double screenHorizontal = 20;
+
+  /// 하단 시트의 좌우 여백. 머리(`AppSheetHeader`)와 본문이 같은 값을 써야 해서
+  /// 시트 바깥 여백은 이 토큰으로만 준다(화면 여백 `screenHorizontal`과 다르다).
+  static const double sheetHorizontal = xl;
 }
 
 /// 모서리 반경 토큰. `BorderRadius.circular(AppRadius.lg)` 처럼 쓴다.
@@ -66,6 +70,12 @@ abstract final class AppSizes {
   /// 기록 방법 시트의 선택지 한 줄 최소 높이. Figma Sheet Option v2.
   static const double sheetOptionMinHeight = 76;
 
+  /// 시트 선택지(`SheetOption`) 왼쪽 아이콘 칸의 한 변과 그 안 아이콘 크기.
+  /// 홈 식사 카드와 같은 값이다: 타일 없이 칸 가운데에 그림만 둔다. Lucide
+  /// 아이콘은 28 상자 안에 그림이 23쯤 차서 식사 그림(22~23)과 크기가 맞는다.
+  static const double sheetOptionIconCell = mealIconTile;
+  static const double sheetOptionIcon = mealIcon;
+
   // --- 음식 검색 (Figma 19절) ---
 
   /// 검색창 높이(알약). 탭 영역 하한과 같다.
@@ -116,6 +126,11 @@ abstract final class AppSizes {
   /// 사진 · 남은 횟수 · 불꽃이 · 문구 두 줄 · 취소가 작은 폰(SE, 667)에서도
   /// 스크롤 없이 거의 들어가는 크기. 빼꼼 불꽃이(80)보다 조금 크다.
   static const double scanAnalyzingMascotHeight = 88;
+
+  /// 온보딩 신체 정보 → 목표 점검 사이 계산 연출의 돋보기 불꽃이
+  /// ([OnboardingCalcFlame], 136×132 상자) 높이. 분석 중 카메라 불꽃이(88)와
+  /// 불꽃이 크기가 같도록 88 × 132/120으로 둔다.
+  static const double goalCalcMascotHeight = 96.8;
 
   // --- 홈 식단 기록 (Figma 15절 A·E-A·M2) ---
 
@@ -212,6 +227,15 @@ abstract final class AppSizes {
   static const double flameBadge = 72;
   static const double flameBadgeLarge = 120;
   static const double flameBadgeRow = 40;
+
+  /// 공지사항 피드의 프로필 그림(`FlameBadgeTile`) 지름과 새 글 점 지름.
+  /// Figma 36절(502:2200).
+  static const double noticeAvatar = 40;
+  static const double noticeNewDot = 6;
+
+  /// 공지사항 프로필 그림 안 불꽃이 상자(136×120) 높이. 원 지름의 0.81배로,
+  /// 도감 뱃지(0.55배, 소품까지 원 안에 들게)보다 크다. Figma 36절(504:4533).
+  static const double noticeAvatarMascot = 32.4;
 
   /// 기록 탭 공유 이미지의 논리 폭과 두 모양의 높이(스토리용 9:16 / 게시물용
   /// 4:5). 이 크기를 3배로 찍어 1080px 이미지가 된다. Figma 14절(214:3567).
@@ -398,9 +422,13 @@ abstract final class AppSizes {
   /// 목표 수정 총 칼로리 카드의 탄단지 구성 막대 두께(끝은 두께의 반으로 둥글린다).
   static const double compositionBarHeight = 12;
 
-  /// 범례 점(8)과 입력칸 라벨 앞 점(10). 색을 짚는 그래픽이라 글자보다 작다.
+  /// 범례 점. 색을 짚는 그래픽이라 글자보다 작다.
   static const double legendDot = 8;
-  static const double labelDot = 10;
+
+  /// 목표 수정 탄단지 칸 이름 앞 색 막대(폭 × 높이). 온보딩 목표 점검의 탄단지
+  /// 줄 막대와 같은 크기다.
+  static const double macroLabelBarWidth = 8;
+  static const double macroLabelBarHeight = 20;
 
   /// 마이 식단 게스트 예시 카드 밑 세로 '⋮'의 점 지름과 점 사이 간격.
   /// 목록이 아래로 이어진다는 표시라 범례 점(8)보다 작다.

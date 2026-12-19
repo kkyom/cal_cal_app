@@ -593,7 +593,7 @@ const NUTRITION_SCAN_QUOTA_COLLECTION = "nutritionScanQuota";
 // lib/nutrition_scan_quota.dart의 kFreeDailyScanLimit과 같아야 한다. 이 값을 바꿔
 // 배포하면 이미 나가 있는 앱(옛 한도를 화면에 보여 주는)에도 바로 적용되므로,
 // 배포는 새 한도를 담은 앱 출시에 맞춘다.
-const FREE_DAILY_SCAN_LIMIT = 5;
+const FREE_DAILY_SCAN_LIMIT = 3;
 
 /** Asia/Seoul 기준 오늘 날짜(YYYY-MM-DD). 하루 한도 리셋 기준. */
 function todayInSeoul() {

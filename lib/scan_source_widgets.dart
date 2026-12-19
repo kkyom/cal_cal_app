@@ -14,7 +14,7 @@ import 'nutrition_scan_quota.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 왼쪽 글자 + 오른쪽 남색 칩 한 줄. 무료는 "오늘 남은 횟수" + "3 / 5회",
+/// 왼쪽 글자 + 오른쪽 남색 칩 한 줄. 무료는 "오늘 남은 횟수" + "2 / 3회",
 /// 구독 중은 "사진 인식" + "무제한"이다.
 ///
 /// 구독 중에도 줄 모양을 바꾸지 않는다. 음식 분석 결과의 빼꼼 불꽃이 머리가
@@ -189,7 +189,7 @@ class ScanQuotaExhaustedNotice extends StatelessWidget {
         if (subscribe != null) ...[
           FilledButton(
             onPressed: subscribe,
-            style: AppButtonStyles.primaryCtaNight,
+            style: AppButtonStyles.primaryCta,
             child: const Text('구독하기'),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -210,6 +210,17 @@ void closeSheetForPendingAdCharge(BuildContext sheetContext) {
   final toaster = AppToaster.of(sheetContext);
   Navigator.pop(sheetContext);
   toaster.show('광고 보고 충전하기는 준비 중이에요', kind: AppToastKind.info);
+}
+
+/// 처음 사진 선택을 취소했을 때 스캔 화면을 닫는다. 자기 화면이 아직 맨 위에
+/// 살아 있을 때만 닫는다.
+///
+/// 앨범을 내리자마자 뒤로 스와이프하면 선택 결과보다 화면이 먼저 닫힌다.
+/// 닫히는 애니메이션 동안 `mounted`는 아직 true라, 확인 없이 pop하면 이미
+/// 닫히는 화면을 건너뛰고 그 아래 화면(검색 화면, 루트면 검은 화면)을 닫는다.
+void popScanScreenIfCurrent(BuildContext context) {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  Navigator.pop(context);
 }
 
 /// 검색 화면 "사진으로 기록"에서 무엇을 찍는지.
@@ -249,9 +260,9 @@ Future<PhotoRecordChoice?> showPhotoRecordSheet(
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xs,
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xl,
         ),
         child: _PhotoRecordSheet(
@@ -379,7 +390,7 @@ class _PhotoRecordSheetState extends State<_PhotoRecordSheet> {
             ScanSourceOption(
               icon: LucideIcons.images,
               label: '앨범에서 선택',
-              description: '찍어 둔 사진에서 골라요',
+              description: '찍어둔 사진에서 골라요',
               onTap: () => _pick(ImageSource.gallery),
             ),
           ],

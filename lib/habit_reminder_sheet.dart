@@ -14,13 +14,13 @@ String formatReminderTime(int hour, int minute) {
 }
 
 /// 알림 카드의 일정 글. 요일은 일요일부터 늘어놓고(저장 값은 1=월 … 7=일 그대로)
-/// 쉼표로 잇는다: '일,수,금 오후 7:00'. 7일 다면 '매일 오전 9:00'.
+/// 쉼표와 띄어쓰기로 잇는다: '일, 수, 금 오후 7:00'. 7일 다면 '매일 오전 9:00'.
 String formatHabitSchedule(HabitReminder reminder) {
   final time = formatReminderTime(reminder.hour, reminder.minute);
   if (reminder.weekdays.toSet().length == 7) return '매일 $time';
   final days = sortWeekdaysSundayFirst(
     reminder.weekdays.toSet(),
-  ).map(weekdayShortLabel).join(',');
+  ).map(weekdayShortLabel).join(', ');
   return '$days $time';
 }
 
@@ -143,43 +143,19 @@ class _HabitReminderSheetState extends State<_HabitReminderSheet> {
       child: SingleChildScrollView(
         // 키보드가 올라오면 그만큼 올려 저장 버튼까지 스크롤로 닿게 한다.
         padding: EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xs,
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.md + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: AppSizes.sheetHandleWidth,
-                height: AppSizes.sheetHandleHeight,
-                decoration: BoxDecoration(
-                  color: AppColors.borderChip,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        _isEditing ? '알림 수정' : '알림 추가',
-                        style: AppTextStyles.headline.copyWith(
-                          color: AppColors.textStrong,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_isEditing)
-                    TextButton(
+            AppSheetHeader(
+              title: _isEditing ? '알림 수정' : '알림 추가',
+              trailing: _isEditing
+                  ? TextButton(
                       onPressed: _confirmDelete,
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.textDanger,
@@ -189,9 +165,8 @@ class _HabitReminderSheetState extends State<_HabitReminderSheet> {
                         ),
                       ),
                       child: const Text('삭제'),
-                    ),
-                ],
-              ),
+                    )
+                  : null,
             ),
             const SizedBox(height: AppSpacing.xs),
             AppTextField(

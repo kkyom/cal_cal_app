@@ -268,7 +268,7 @@ void main() {
       expect(tester.widget<TextField>(_field(0)).controller!.text, '엄마표 된장찌개');
       expect(_inSheet(find.text('기준량')), findsOneWidget);
       expect(_inSheet(find.text('먹은 양')), findsNothing);
-      // 기록이 아니라 남색 주 버튼이고, '마이 식단에도 저장' 스위치는 없다.
+      // 주 버튼이고, '마이 식단에도 저장' 스위치는 없다.
       final submit = find.ancestor(
         of: _inSheet(find.text('마이 식단에 저장')),
         matching: find.byType(FilledButton),
@@ -549,7 +549,11 @@ void main() {
       await tester.pump();
       expect(_inSheet(find.text('영양성분 (210g 기준)')), findsOneWidget);
       expect(_inSheet(find.text('514.5 kcal')), findsOneWidget);
-      expect(_inSheet(find.text('탄 42g · 단 0g · 지 0g')), findsOneWidget);
+      // 탄단지는 가운데점 없이 묶음마다 따로 둔다(음식 카드 영양 줄).
+      expect(_inSheet(find.byType(FoodMacroLine)), findsOneWidget);
+      for (final group in ['탄 42g', '단 0g', '지 0g']) {
+        expect(_inSheet(find.text(group)), findsOneWidget, reason: group);
+      }
 
       await tester.tap(_inSheet(find.text('저장')));
       await tester.pump();
@@ -672,10 +676,9 @@ void main() {
       expect(find.text(keepAll(message)), findsOneWidget);
       expect(login, findsOneWidget);
       expect(tester.getSize(login).height, AppSizes.primaryButtonHeight);
-      // 웰컴 '로그인하기'와 같은 밤색(핵심 동작).
       expect(
         tester.widget<FilledButton>(login).style,
-        same(AppButtonStyles.primaryCtaNight),
+        same(AppButtonStyles.primaryCta),
       );
 
       // 예시 카드는 눌리지 않는다(상세로 가지 않는다).

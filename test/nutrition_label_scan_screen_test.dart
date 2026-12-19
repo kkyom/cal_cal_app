@@ -104,7 +104,7 @@ void main() {
     testWidgets('입력 칸과 다음만 있고 다시 촬영 버튼은 없다', (tester) async {
       await _open(tester, recognize: (_) async => _fullReading);
 
-      expect(find.text('3 / 5회'), findsOneWidget);
+      expect(find.text('3 / 3회'), findsOneWidget);
       expect(find.text('그릭요거트 플레인'), findsOneWidget);
       expect(find.text('다음'), findsOneWidget);
       expect(_notice('인식된 값이 표와 같은지'), findsOneWidget);
@@ -112,16 +112,20 @@ void main() {
       expect(find.text('오류 신고'), findsNothing);
     });
 
-    testWidgets('기준 안내는 기준만 굵게 보인다', (tester) async {
+    testWidgets('기준 안내는 총 내용량과 기준을 두 줄로, 기준만 굵게 보인다', (tester) async {
       await _open(tester, recognize: (_) async => _fullReading);
 
-      final hint = tester.widget<Text>(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Text &&
-              (w.semanticsLabel ?? '') == '총 내용량 400g · 아래 수치는 100g 기준이에요',
-        ),
+      Finder line(String label) => find.byWidgetPredicate(
+        (w) => w is Text && (w.semanticsLabel ?? '') == label,
       );
+      // 가운데점으로 잇지 않고 총 내용량 줄 아래에 기준 줄을 둔다.
+      final top = tester.getRect(line('총 내용량 400g'));
+      final below = tester.getRect(line('아래 수치는 100g 기준이에요'));
+      expect(below.top, greaterThanOrEqualTo(top.bottom));
+      expect(below.left, top.left);
+      expect(find.textContaining('·'), findsNothing);
+
+      final hint = tester.widget<Text>(line('아래 수치는 100g 기준이에요'));
       final spans = (hint.textSpan! as TextSpan).children!.cast<TextSpan>();
       final bold = spans.where(
         (t) => t.style?.fontWeight == AppFontWeight.bold,
@@ -291,6 +295,61 @@ void main() {
 
       picking.complete(null);
       await tester.pump();
+    });
+  });
+
+  group('사진 선택 취소', () {
+    /// 아래 화면 위에 스캔 화면을 올린다. 스캔 화면이 닫히면 아래 화면이 보인다.
+    Future<void> openOverBase(
+      WidgetTester tester,
+      Future<XFile?> Function(ImageSource) pickImage,
+    ) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: AppTheme.light(),
+          home: const Scaffold(body: Text('아래 화면')),
+        ),
+      );
+      unawaited(
+        navigatorKey.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => NutritionLabelScanScreen(
+              pickImage: pickImage,
+              recognize: (_) async => _fullReading,
+              quotaStream: () => null,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+    }
+
+    testWidgets('처음 사진 선택을 취소하면 화면을 닫는다', (tester) async {
+      await openOverBase(tester, (_) async => null);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NutritionLabelScanScreen), findsNothing);
+      expect(find.text('아래 화면'), findsOneWidget);
+    });
+
+    testWidgets('사진 선택 중 뒤로 가서 닫히는 동안 취소가 와도 아래 화면은 남는다', (tester) async {
+      final picking = Completer<XFile?>();
+      await openOverBase(tester, (_) => picking.future);
+
+      // 앨범을 내리자마자 뒤로 스와이프한 것처럼, 선택 결과가 오기 전에 닫는다.
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      // 닫히는 애니메이션이 끝나기 전에 취소 결과가 온다.
+      picking.complete(null);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NutritionLabelScanScreen), findsNothing);
+      expect(find.text('아래 화면'), findsOneWidget);
     });
   });
 }

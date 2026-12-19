@@ -83,7 +83,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     } catch (e) {
       debugPrint('게스트 시작 실패: $e');
       if (!mounted) return;
-      setState(() => _error = '시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.');
+      setState(() => _error = '시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해주세요.');
     } finally {
       if (loading.isActive) navigator.removeRoute(loading);
       if (mounted) setState(() => _loading = false);
@@ -214,7 +214,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           const SizedBox(height: AppSpacing.sm),
         ],
         FilledButton(
-          style: AppButtonStyles.primaryCtaNight,
+          style: AppButtonStyles.primaryCta,
           onPressed: _loading ? null : _openLogin,
           child: const Text('로그인하기'),
         ),
@@ -224,15 +224,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               ? AppButtonStyles.secondaryCtaBusy
               : AppButtonStyles.secondaryCta,
           onPressed: _loading ? null : _start,
-          child: _loading
-              ? const SizedBox.square(
-                  dimension: AppSizes.iconSm,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: AppColors.brandPrimary,
-                  ),
-                )
-              : const Text('로그인 없이 사용하기'),
+          // 처리 중에도 글자·색은 그대로 두고 누름만 막는다(스피너 없음).
+          child: const Text('로그인 없이 사용하기'),
         ),
       ],
     );

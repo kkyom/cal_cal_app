@@ -20,6 +20,9 @@ import 'home_meal_list.dart';
 import 'home_tab.dart';
 import 'meal_picker_sheet.dart';
 import 'models.dart';
+import 'notice.dart';
+import 'notice_screen.dart';
+import 'number_text.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'onboarding_goal_calculator.dart';
@@ -166,9 +169,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   StreamSubscription<void>? _syncSub;
 
+  /// 앱으로 돌아올 때 새 공지를 다시 확인한다(간격은 [NoticeService]가 둔다).
+  late final AppLifecycleListener _noticeLifecycle;
+
   @override
   void initState() {
     super.initState();
+    _noticeLifecycle = AppLifecycleListener(
+      onResume: () => unawaited(NoticeService.refreshUnread()),
+    );
+    unawaited(NoticeService.refreshUnread());
     _scroll.addListener(_onScroll);
     _dateNotifier.addListener(_onSelectedDateChanged);
     widget.homeController?.attach(this);
@@ -210,6 +220,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   @override
   void dispose() {
+    _noticeLifecycle.dispose();
     _syncSub?.cancel();
     _dateNotifier.removeListener(_onSelectedDateChanged);
     widget.homeController?.detach(this);
@@ -465,7 +476,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     final confirmed = await showConfirmDialog(
       context,
       title: '${withObjectParticle(meal.name)} 삭제할까요?',
-      message: foodCount == 0 ? null : '담아 둔 음식 $foodCount개도 함께 지워져요.',
+      message: foodCount == 0 ? null : '담아둔 음식 $foodCount개도 함께 지워져요.',
       confirmLabel: '삭제',
       destructive: true,
       barrierDismissible: false,
@@ -1043,8 +1054,13 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                   0,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    // 오른쪽 공지 벨만큼 왼쪽을 비워 날짜를 가운데에 둔다.
+                    const SizedBox(width: AppSizes.minTouch),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
                     IconButton(
                       onPressed: _goToPreviousDay,
                       icon: const Icon(Icons.chevron_left),
@@ -1098,6 +1114,17 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                       icon: const Icon(Icons.chevron_right),
                       color: AppColors.textPrimary,
                       tooltip: '다음 날',
+                    ),
+                        ],
+                      ),
+                    ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: NoticeService.hasUnread,
+                      builder: (_, hasUnread, _) => IconButton(
+                        onPressed: () => openNoticeScreen(context),
+                        icon: NoticeBellIcon(hasUnread: hasUnread),
+                        tooltip: hasUnread ? '공지사항, 새 공지 있음' : '공지사항',
+                      ),
                     ),
                   ],
                 ),
@@ -1302,7 +1329,7 @@ class _NoGoalCard extends StatelessWidget {
               style: const TextStyle(color: AppColors.textOnDark),
               children: [
                 TextSpan(
-                  text: intakeKcal.toStringAsFixed(0),
+                  text: kcalNumber(intakeKcal),
                   style: const TextStyle(
                     fontSize: AppFontSize.hero,
                     fontWeight: AppFontWeight.bold,
@@ -1316,11 +1343,17 @@ class _NoGoalCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            '탄수화물 ${carbGram.toStringAsFixed(0)}g · '
-            '단백질 ${proteinGram.toStringAsFixed(0)}g · '
-            '지방 ${fatGram.toStringAsFixed(0)}g',
-            style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+          // 값은 가운데점 대신 간격으로 가른다. 넘치면 묶음째 다음 줄로 내려간다.
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final (name, gram) in [('탄수화물', carbGram), ('단백질', proteinGram), ('지방', fatGram)])
+                Text(
+                  '$name ${gram.toStringAsFixed(0)}g',
+                  softWrap: false,
+                  style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+                ),
+            ],
           ),
           const SizedBox(height: 18),
           Container(height: 1, color: AppColors.dividerOnDark),
@@ -1335,7 +1368,7 @@ class _NoGoalCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            '내 몸에 맞는 하루 목표를 계산해 드려요',
+            '내 몸에 맞는 하루 목표를 계산해드려요',
             style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 14),

@@ -73,11 +73,11 @@ void main() {
     test('요일은 일요일부터 늘어놓는다', () {
       expect(
         formatHabitSchedule(_reminder(weekdays: [3, 5, 7])),
-        '일,수,금 오후 7:00',
+        '일, 수, 금 오후 7:00',
       );
       expect(
         formatHabitSchedule(_reminder(weekdays: [6, 1, 7], hour: 9, minute: 5)),
-        '일,월,토 오전 9:05',
+        '일, 월, 토 오전 9:05',
       );
     });
 

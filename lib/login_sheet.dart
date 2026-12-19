@@ -39,7 +39,7 @@ class _LoginSheet extends StatefulWidget {
 }
 
 class _LoginSheetState extends State<_LoginSheet> {
-  /// 로그인 중인 수단. 그 버튼에만 스피너를 돌리고 나머지는 누름만 막는다.
+  /// 로그인 중인 수단. 그 버튼을 포함해 모든 버튼의 누름만 막는다(글자·색 그대로).
   SocialLoginProvider? _pending;
   String? _error;
 
@@ -65,7 +65,7 @@ class _LoginSheetState extends State<_LoginSheet> {
     AuthService.markSheetSignIn();
     try {
       // 카카오톡처럼 앱 밖으로 나갔다 돌아오는 흐름을 끊지 않는다.
-      // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 스피너를 해제한다.
+      // 취소 후 Future가 안 끝나는 경우에만 타임아웃으로 처리 중 상태를 푼다.
       await signIn(
         // 계정 창에서 돌아왔다. 남은 일(Firebase 로그인, 기록 불러오기)은 버튼
         // 스피너가 아니라 로딩 화면으로 기다린다.
@@ -89,14 +89,14 @@ class _LoginSheetState extends State<_LoginSheet> {
       AuthService.clearSheetSignIn();
       removeLoading();
       if (!mounted) return;
-      setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해 주세요.');
+      setState(() => _error = '로그인이 너무 오래 걸려요. 다시 시도해주세요.');
       debugPrint('로그인 타임아웃');
     } catch (e) {
       AuthService.clearSheetSignIn();
       removeLoading();
       if (!mounted) return;
       if (!AuthService.isCanceled(e)) {
-        setState(() => _error = '로그인하지 못했어요. 다시 시도해 주세요.');
+        setState(() => _error = '로그인하지 못했어요. 다시 시도해주세요.');
         debugPrint('로그인 실패: $e');
       }
     } finally {
@@ -135,37 +135,16 @@ class _LoginSheetState extends State<_LoginSheet> {
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenHorizontal,
+            AppSpacing.sheetHorizontal,
             AppSpacing.xs,
-            AppSpacing.screenHorizontal,
+            AppSpacing.sheetHorizontal,
             AppSpacing.md,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: AppSizes.sheetHandleWidth,
-                  height: AppSizes.sheetHandleHeight,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderChip,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Semantics(
-                header: true,
-                child: Text(
-                  keepAll(_title),
-                  semanticsLabel: _title,
-                  style: AppTextStyles.title.copyWith(
-                    fontWeight: AppFontWeight.heavy,
-                    color: AppColors.textStrong,
-                  ),
-                ),
-              ),
+              AppSheetHeader(title: keepAll(_title), semanticsLabel: _title),
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 keepAll(_message),

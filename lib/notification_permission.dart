@@ -147,7 +147,7 @@ class AppReturnWatcher {
 Future<bool> showNotificationSettingsGuide(BuildContext context) async {
   final open = await showConfirmDialog(
     context,
-    title: '알림이 꺼져 있어요',
+    title: '알림이 꺼져있어요',
     message: '기기 설정에서 $appName 알림을 허용하면 받을 수 있어요.',
     confirmLabel: '설정 열기',
   );

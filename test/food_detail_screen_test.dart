@@ -80,7 +80,7 @@ void main() {
     expect(result?.sourceLoggedAmount, 105);
   });
 
-  testWidgets('기록에 추가하기는 진한 밤색 주요 버튼이다', (tester) async {
+  testWidgets('기록에 추가하기는 밤색 주요 버튼이다', (tester) async {
     await _open(tester, FoodDetailScreen(food: _food()));
 
     final button = tester.widget<FilledButton>(
@@ -89,7 +89,7 @@ void main() {
         matching: find.byType(FilledButton),
       ),
     );
-    expect(button.style, same(AppButtonStyles.primaryCtaNight));
+    expect(button.style, same(AppButtonStyles.primaryCta));
     expect(
       tester.getSize(find.byWidget(button)).height,
       AppSizes.primaryButtonHeight,
@@ -112,17 +112,17 @@ void main() {
       FoodDetailScreen(food: _food(), initialInputAmount: 420),
     );
 
-    expect(find.text('2개 · 1개 210g'), findsOneWidget);
+    expect(find.text('2개(1개 210g)'), findsOneWidget);
     expect(find.text('420g 기준'), findsOneWidget);
     expect(find.text('600 kcal'), findsOneWidget);
 
     await tester.tap(find.byTooltip('줄이기'));
     await tester.pumpAndSettle();
-    expect(find.text('1개 · 1개 210g'), findsOneWidget);
+    expect(find.text('1개(210g)'), findsOneWidget);
     expect(find.text('210g 기준'), findsOneWidget);
   });
 
-  testWidgets('양 바꾸기는 남색 주요 버튼 그대로다', (tester) async {
+  testWidgets('양 바꾸기도 같은 밤색 주요 버튼이다', (tester) async {
     await _open(
       tester,
       FoodDetailScreen(food: _food(), initialInputAmount: 105, editing: true),

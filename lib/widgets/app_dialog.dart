@@ -12,8 +12,6 @@ import 'keep_all.dart';
 /// ```
 ///
 /// [destructive] 는 삭제·탈퇴처럼 되돌릴 수 없는 동작에만 켠다.
-/// [night] 는 동작 버튼 면을 웰컴 "로그인하기"와 같은 밤색으로 한다
-/// (웰컴에서 여는 서비스 이용 동의 창에만). [destructive] 와 함께 켜지 않는다.
 /// [body] 는 설명 아래에 붙는 추가 내용(예: 약관 링크).
 Future<bool> showConfirmDialog(
   BuildContext context, {
@@ -23,10 +21,8 @@ Future<bool> showConfirmDialog(
   required String confirmLabel,
   String cancelLabel = '취소',
   bool destructive = false,
-  bool night = false,
   bool barrierDismissible = true,
 }) async {
-  assert(!(destructive && night), 'destructive 와 night 는 함께 쓰지 않는다');
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -44,8 +40,6 @@ Future<bool> showConfirmDialog(
           label: confirmLabel,
           variant: destructive
               ? AppDialogActionVariant.danger
-              : night
-              ? AppDialogActionVariant.primaryNight
               : AppDialogActionVariant.primary,
           onPressed: () => Navigator.pop(ctx, true),
         ),
@@ -56,10 +50,9 @@ Future<bool> showConfirmDialog(
 }
 
 /// 버튼 모양. 취소는 [neutral], 일반 동작은 [primary], 되돌릴 수 없는 동작은 [danger].
-/// [primaryNight] 는 [primary] 에서 면만 대시보드 카드 밤색([AppColors.flameNight])이다.
-/// 웰컴 "로그인하기"(`AppButtonStyles.primaryCtaNight`)에서 이어지는 서비스 이용 동의
-/// 창에만 쓴다. 꺼짐은 [primary] 와 같은 옅은 남색이다.
-enum AppDialogActionVariant { primary, primaryNight, neutral, danger }
+/// [primary] 의 면은 화면 주 버튼(`AppButtonStyles.primaryCta`)과 같은 밤색
+/// ([AppColors.flameNight])이고, 꺼짐은 밤색 40%([AppColors.flameNight40])다.
+enum AppDialogActionVariant { primary, neutral, danger }
 
 /// 대화창 버튼 하나. 위젯이 아니라 값으로 받아야 문구 폭을 재서
 /// 가로/세로 배치를 고를 수 있다.
@@ -262,10 +255,6 @@ class _ActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color bg, Color fg) = switch (action.variant) {
       AppDialogActionVariant.primary => (
-        AppColors.brandPrimary,
-        AppColors.textOnDark,
-      ),
-      AppDialogActionVariant.primaryNight => (
         AppColors.flameNight,
         AppColors.textOnDark,
       ),
@@ -278,15 +267,14 @@ class _ActionButton extends StatelessWidget {
         AppColors.textOnDark,
       ),
     };
-    // 주 동작의 비활성은 화면 주요 버튼(테마)과 같은 옅은 남색이다. 회색으로 두면
+    // 주 동작의 비활성은 화면 주요 버튼(테마)과 같은 밤색 40%다. 회색으로 두면
     // 옆의 취소 버튼과 똑같아 보여 어느 쪽이 주 동작인지 사라진다.
     // 처리 중은 비활성이 아니다: 꺼진 색을 켜진 색과 같게 두어 모양을 유지한다.
     final (Color disabledBg, Color disabledFg) = action.busy
         ? (bg, fg)
         : switch (action.variant) {
-            AppDialogActionVariant.primary ||
-            AppDialogActionVariant.primaryNight => (
-              AppColors.brandPrimary40,
+            AppDialogActionVariant.primary => (
+              AppColors.flameNight40,
               AppColors.textOnDark,
             ),
             _ => (AppColors.bgNeutralButton, AppColors.textDisabled),

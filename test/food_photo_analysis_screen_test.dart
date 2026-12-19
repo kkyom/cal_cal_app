@@ -158,6 +158,18 @@ Finder _notice(String text) => find.byWidgetPredicate(
       description: 'ScanNotice containing "$text"',
     );
 
+/// 기록 버튼: 동작 이름과 합계 'n kcal'을 버튼 안에 따로 둔다(가운데점 없이 간격과
+/// 굵기로 가른다).
+void _expectRecordButton(String label, String kcal) {
+  final button = find.widgetWithText(FilledButton, label);
+  expect(button, findsOneWidget, reason: label);
+  expect(
+    find.descendant(of: button, matching: find.text(kcal)),
+    findsOneWidget,
+    reason: kcal,
+  );
+}
+
 void main() {
   setUpAll(() {
     _tmpDir = Directory.systemTemp.createTempSync('food_photo_test');
@@ -175,14 +187,14 @@ void main() {
       expect(find.text('음식 분석'), findsOneWidget);
       expect(find.text('인식된 음식 2개'), findsOneWidget);
       expect(find.text('김치찌개'), findsOneWidget);
-      expect(find.text('1인분 · 400g'), findsOneWidget);
+      expect(find.text('1인분(400g)'), findsOneWidget);
       expect(find.text('316 kcal'), findsOneWidget);
       expect(find.text('공기밥'), findsOneWidget);
       // 요약 카드의 탄단지는 비율 막대 아래 점 범례로 하나씩, 이름을 다 쓴다.
       expect(find.text('탄수화물 77g'), findsOneWidget);
       expect(find.text('단백질 28g'), findsOneWidget);
       expect(find.text('지방 21g'), findsOneWidget);
-      expect(find.text('점심에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('점심에 기록하기', '616 kcal');
     });
 
     testWidgets('사진 바로 아래 오늘 남은 횟수를 보여준다', (tester) async {
@@ -190,7 +202,7 @@ void main() {
       await _open(tester, h);
 
       expect(find.text('오늘 남은 횟수'), findsOneWidget);
-      expect(find.text('3 / 5회'), findsOneWidget);
+      expect(find.text('3 / 3회'), findsOneWidget);
       final photo = tester.getRect(find.byType(ScanPhotoPreview));
       final quota = tester.getRect(find.byType(ScanQuotaRow));
       expect(quota.top - photo.bottom, AppSpacing.sm);
@@ -202,7 +214,7 @@ void main() {
         '무료',
         const NutritionScanQuotaStatus(isSubscribed: false, remaining: 3),
         '오늘 남은 횟수',
-        '3 / 5회',
+        '3 / 3회',
       ),
       (
         '구독',
@@ -230,14 +242,14 @@ void main() {
       });
     }
 
-    testWidgets('기록 버튼은 기록으로 이어지는 핵심 동작이라 밤색이다', (tester) async {
+    testWidgets('기록 버튼은 밤색 주요 버튼이다', (tester) async {
       final h = _Harness(analyze: (_) async => _twoFoods);
       await _open(tester, h);
 
       final button = tester.widget<FilledButton>(
         find.ancestor(of: _submitButton(), matching: find.byType(FilledButton)),
       );
-      expect(button.style, same(AppButtonStyles.primaryCtaNight));
+      expect(button.style, same(AppButtonStyles.primaryCta));
     });
 
     testWidgets('결과 화면에는 다시 촬영 · 앨범 버튼이 없다', (tester) async {
@@ -273,13 +285,13 @@ void main() {
     testWidgets('아침 시간이면 아침을 기본으로 고른다', (tester) async {
       final h = _Harness(analyze: (_) async => _twoFoods, hour: 8);
       await _open(tester, h);
-      expect(find.text('아침에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('아침에 기록하기', '616 kcal');
     });
 
     testWidgets('저녁 시간이면 저녁을 기본으로 고른다', (tester) async {
       final h = _Harness(analyze: (_) async => _twoFoods, hour: 19);
       await _open(tester, h);
-      expect(find.text('저녁에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('저녁에 기록하기', '616 kcal');
     });
 
     testWidgets('식사 칩을 바꾸면 버튼 문구도 바뀐다', (tester) async {
@@ -288,7 +300,7 @@ void main() {
 
       await tester.tap(find.text('간식 1'));
       await tester.pump();
-      expect(find.text('간식 1에 기록하기 · 616 kcal'), findsOneWidget);
+      _expectRecordButton('간식 1에 기록하기', '616 kcal');
     });
 
     testWidgets('기록하면 고른 식사와 음식들을 돌려준다', (tester) async {
@@ -317,7 +329,7 @@ void main() {
 
       expect(find.text('김치찌개'), findsNothing);
       expect(find.text('인식된 음식 1개'), findsOneWidget);
-      expect(find.text('점심에 기록하기 · 300 kcal'), findsOneWidget);
+      _expectRecordButton('점심에 기록하기', '300 kcal');
     });
 
     testWidgets('음식을 모두 지우면 기록 버튼 없이 안내를 보여준다', (tester) async {
@@ -374,7 +386,7 @@ void main() {
       final notice = tester.widget<ScanNotice>(_notice('사진에서 음식을 찾지 못했어요'));
       expect(notice.tone, ScanNoticeTone.error);
       expect(notice.icon, isNull);
-      expect(find.text('3 / 5회'), findsOneWidget);
+      expect(find.text('3 / 3회'), findsOneWidget);
       // 실패 화면에는 불꽃이를 두지 않는다. 빼꼼 불꽃이는 결과에만.
       expect(find.byType(FlameMascot), findsNothing);
       expect(find.byType(FlamePeek), findsNothing);
@@ -542,7 +554,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('어느 식사에 기록할까요?'), findsNothing);
-      await tester.tap(find.text('기록에 추가하기 · 616 kcal'));
+      await tester.tap(find.text('기록에 추가하기'));
       await tester.pumpAndSettle();
 
       expect(h.results.single!.mealId, isEmpty);
@@ -557,6 +569,27 @@ void main() {
       await _open(tester, h);
       await tester.pumpAndSettle();
 
+      expect(h.popped, isTrue);
+      expect(h.results.single, isNull);
+    });
+
+    testWidgets('사진 선택 중 뒤로 가서 닫히는 동안 취소가 와도 아래 화면은 남는다', (tester) async {
+      final picking = Completer<XFile?>();
+      final h = _Harness(
+        analyze: (_) async => _twoFoods,
+        pickImage: (_) => picking.future,
+      );
+      await _open(tester, h);
+
+      // 앨범을 내리자마자 뒤로 스와이프한 것처럼, 선택 결과가 오기 전에 닫는다.
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      // 닫히는 애니메이션이 끝나기 전에 취소 결과가 온다.
+      picking.complete(null);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('open'), findsOneWidget);
       expect(h.popped, isTrue);
       expect(h.results.single, isNull);
     });

@@ -85,6 +85,13 @@ void main() {
         expect(find.text('- kcal'), findsNWidgets(3));
         // 오늘이면 날짜 안내를 붙이지 않는다.
         expect(find.textContaining('에 기록돼요'), findsNothing);
+        // 홈 식사 카드와 같은 그림을 식사마다 다르게 둔다.
+        expect(
+          tester
+              .widgetList<MealIcon>(find.byType(MealIcon))
+              .map((icon) => icon.kind),
+          [MealIconKind.breakfast, MealIconKind.lunch, MealIconKind.dinner],
+        );
 
         final option = tester.getRect(
           find.ancestor(of: find.text('저녁'), matching: find.byType(InkWell)),
@@ -162,7 +169,7 @@ void main() {
       expect(sun, lessThan(mon));
       expect(find.byTooltip('닫기'), findsNothing);
       // 처음에는 홈 날짜가 고른 날이다.
-      expect(find.text('1100 kcal', findRichText: true), findsOneWidget);
+      expect(find.text('1,100 kcal', findRichText: true), findsOneWidget);
       expect(tapped, isNull);
 
       // 홈에서 다른 달로 옮기면 그 달을 보여 주고 그 날을 고른다.
@@ -198,7 +205,7 @@ void main() {
       await tester.pump();
       expect(tapped, isEmpty);
       expect(selected.value, DateTime(2026, 11, 20), reason: '홈 날짜는 그대로');
-      final kcal = find.text('1820 kcal', findRichText: true);
+      final kcal = find.text('1,820 kcal', findRichText: true);
       expect(kcal, findsOneWidget);
       // 360폭·글자 1.3배에서도 월 이름 오른쪽, 이전 버튼 왼쪽에 들어간다.
       expect(tester.takeException(), isNull);
@@ -242,7 +249,7 @@ void main() {
         ),
       );
       final calendar = find.byType(AppMonthCalendar);
-      final kcal = find.text('1820 kcal', findRichText: true);
+      final kcal = find.text('1,820 kcal', findRichText: true);
       Rect navRect(IconData icon) => tester.getRect(find.byIcon(icon));
       final pickedHeight = tester.getSize(calendar).height;
       final prev = navRect(Icons.chevron_left);
@@ -759,7 +766,7 @@ void main() {
       );
       expect(find.widgetWithText(AppPageTitle, '마이 식단'), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
-      expect(find.byIcon(Icons.arrow_back_ios), findsNothing);
+      expect(find.byIcon(LucideIcons.chevronLeft), findsNothing);
       expect(find.byType(BackButton), findsNothing);
       expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
       expect(find.text('음식 추가'), findsOneWidget);
@@ -778,12 +785,12 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
+      expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);
       expect(find.byType(AppPageTitle), findsNothing);
       // 식사를 담는 중에 연 화면이라 마이 식단에 더하는 버튼은 없다.
       expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
       expect(find.text('음식 추가'), findsNothing);
-      await tester.tap(find.byIcon(Icons.arrow_back_ios));
+      await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await tester.pumpAndSettle();
       expect(find.byType(MyDietScreen), findsNothing);
     });
