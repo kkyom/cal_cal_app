@@ -398,15 +398,6 @@ class _MyDietScreenState extends State<MyDietScreen> {
       appBar: _inTab
           ? null
           : AppBar(
-              automaticallyImplyLeading: false,
-              leading: IconButton(
-                icon: const Icon(
-                  Icons.arrow_back_ios,
-                  color: AppColors.textPrimary,
-                  size: 20,
-                ),
-                onPressed: () => Navigator.pop(context),
-              ),
               title: const Text(
                 '마이 식단',
               ),

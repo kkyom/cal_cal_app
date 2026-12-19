@@ -382,11 +382,16 @@ class _BadgeSheet extends StatelessWidget {
   }
 }
 
-/// 도감 시트의 틀: 손잡이 아래에 가운데로 쌓는다. 글자를 키우면 시트 안에서
+/// 도감 시트의 틀: 맨 위 머리 아래에 가운데로 쌓는다. 글자를 키우면 시트 안에서
 /// 스크롤한다.
+///
+/// [title]이 있으면 공용 머리(`AppSheetHeader`, 가운데 정렬)를 둔다. 없으면 손잡이만
+/// 두고 [children] 맨 앞의 그림이 머리 자리를 차지한다(뱃지 시트: 큰 뱃지가 제목보다
+/// 먼저 보여야 해서 머리를 쓰지 않는 예외다).
 class _SheetFrame extends StatelessWidget {
-  const _SheetFrame({required this.children});
+  const _SheetFrame({this.title, required this.children});
 
+  final String? title;
   final List<Widget> children;
 
   @override
@@ -395,9 +400,9 @@ class _SheetFrame extends StatelessWidget {
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xs,
-          AppSpacing.xl,
+          AppSpacing.sheetHorizontal,
           AppSpacing.xl,
         ),
         child: Column(
@@ -405,15 +410,17 @@ class _SheetFrame extends StatelessWidget {
           children: [
             // 내용이 좁아도 시트는 화면 폭을 다 쓴다.
             const SizedBox(width: double.infinity),
-            Container(
-              width: AppSizes.sheetHandleWidth,
-              height: AppSizes.sheetHandleHeight,
-              decoration: BoxDecoration(
-                color: AppColors.borderChip,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+            if (title case final title?) ...[
+              AppSheetHeader(
+                title: keepAll(title),
+                semanticsLabel: title,
+                centered: true,
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.xs),
+            ] else ...[
+              const AppSheetHandle(),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             ...children,
           ],
         ),
@@ -452,17 +459,8 @@ class _NewFlamesSheet extends StatelessWidget {
     final count = entries.length;
     final title = count == 1 ? '새 불꽃이를 만났어요' : '새 불꽃이 $count개를 만났어요';
     return _SheetFrame(
+      title: title,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            keepAll(title),
-            semanticsLabel: title,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.headline.copyWith(color: AppColors.textStrong),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         if (count == 1) ..._one(entries.first) else ..._many(),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(

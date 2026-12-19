@@ -2,6 +2,7 @@
 library;
 
 export 'anchored_menu.dart';
+export 'app_back_button.dart';
 export 'app_dialog.dart';
 export 'app_inline_field.dart';
 export 'app_loading_screen.dart';
