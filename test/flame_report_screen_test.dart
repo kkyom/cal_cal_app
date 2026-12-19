@@ -514,14 +514,71 @@ void main() {
           )
           .map((b) => (b.decoration as BoxDecoration).color);
       expect(surfaces, contains(AppColors.reportCoachSurface));
-      // 불꽃이는 높이 96 상자로 그린다.
+      // 한마디 카드는 짚는 불꽃이(높이 96, 밤색 바탕용) 하나다.
+      final pointer = find.byType(FlamePointer);
+      expect(pointer, findsOneWidget);
+      final widget = tester.widget<FlamePointer>(pointer);
+      expect(widget.height, AppSizes.reportMascotHeight);
+      expect(widget.onLightSurface, isFalse);
+      // 가로대 왼쪽 끝이 카드 제목의 왼쪽 선에 맞는다.
       expect(
-        tester
-            .widgetList<FlameMascot>(find.byType(FlameMascot))
-            .map((f) => f.height),
-        contains(AppSizes.reportMascotHeight),
+        tester.getRect(pointer).left +
+            FlamePointer.leftInset(AppSizes.reportMascotHeight),
+        moreOrLessEquals(tester.getRect(find.text('불꽃이 한마디')).left),
+      );
+      // 말풍선은 몸통 오른쪽 끝에서 xs만큼 떨어져 있다.
+      final bubble = tester.getRect(find.byType(LightBubble));
+      expect(
+        bubble.left,
+        moreOrLessEquals(
+          tester.getRect(pointer).right -
+              FlamePointer.rightInset(AppSizes.reportMascotHeight) +
+              AppSpacing.xs,
+        ),
+      );
+      // 말풍선 세로 가운데(꼬리)가 안경 높이다.
+      expect(
+        bubble.center.dy,
+        moreOrLessEquals(
+          tester.getRect(pointer).top +
+              FlamePointer.eyeY(AppSizes.reportMascotHeight),
+        ),
       );
     });
+
+    for (final scale in [1.0, 1.25, 2.0]) {
+      testWidgets('320폭·글자 $scale배: 말풍선이 여러 줄이어도 꼬리는 안경 높이', (
+        tester,
+      ) async {
+        _useTallView(tester, 320);
+        for (final MapEntry(key: name, value: report) in cases.entries) {
+          await tester.pumpWidget(
+            _app(FlameReportScreen(report: report), scale),
+          );
+          expect(tester.takeException(), isNull, reason: name);
+          final pointer = tester.getRect(find.byType(FlamePointer));
+          final bubble = tester.getRect(find.byType(LightBubble));
+          expect(
+            bubble.center.dy,
+            moreOrLessEquals(
+              pointer.top + FlamePointer.eyeY(AppSizes.reportMascotHeight),
+            ),
+            reason: name,
+          );
+          // 말풍선은 제목 아래에서 시작하고 불꽃이와 겹치지 않는다.
+          final title = tester.getRect(find.text('불꽃이 한마디'));
+          expect(bubble.top, greaterThan(title.bottom), reason: name);
+          expect(
+            bubble.left,
+            greaterThanOrEqualTo(
+              pointer.right -
+                  FlamePointer.rightInset(AppSizes.reportMascotHeight),
+            ),
+            reason: name,
+          );
+        }
+      });
+    }
 
     testWidgets('지난달 0일: 첫 기준 안내와 불꽃이, 막대는 없다', (tester) async {
       _useTallNarrowView(tester);

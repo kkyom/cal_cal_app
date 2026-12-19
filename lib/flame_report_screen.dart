@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'flame_report.dart';
@@ -400,13 +400,11 @@ class _CoachCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const mascotHeight = AppSizes.reportMascotHeight;
-    const mascotWidth = mascotHeight * FlameMascot.aspectRatio;
-    // 불꽃이 상자의 좌우 빈 폭을 잘라 몸통 왼쪽 끝을 아래 글자 줄에 맞추고, 머리
-    // 위 빈 자리를 조금 잘라 제목과 머리 사이가 벌어지지 않게 한다.
-    final sideInset = FlameMascot.bodySideInset(
-      FlameState.growing,
-      mascotHeight,
-    );
+    // 짚는 불꽃이(Figma 37절 나): 왼쪽 종이를 지시봉으로 짚는다. 상자 좌우 빈
+    // 폭을 잘라 가로대 왼쪽 끝을 아래 글자 줄에 맞추고 말풍선을 몸통 오른쪽에
+    // 붙인다. 머리 위 빈 자리는 조금 잘라 제목과 머리 사이가 벌어지지 않게 한다.
+    final leftInset = FlamePointer.leftInset(mascotHeight);
+    final rightInset = FlamePointer.rightInset(mascotHeight);
     const topCrop = AppSizes.reportMascotTopCrop;
     final lines = flameReportLines(report);
     return _ReportCard(
@@ -414,35 +412,31 @@ class _CoachCard extends StatelessWidget {
       dark: true,
       ornament: const ReportSparks.coach(),
       children: [
-        // 말풍선을 아래에 맞춰야 꼬리가 불꽃이 눈높이를 가리킨다.
+        // 말풍선 꼬리(세로 가운데)가 불꽃이 눈높이를 가리키게 둔다.
         Semantics(
           container: true,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          child: _EyeLevelRow(
+            eyeY: FlamePointer.eyeY(mascotHeight) - topCrop,
+            gap: AppSpacing.xs,
             children: [
               SizedBox(
-                width: mascotWidth - 2 * sideInset,
-                height:
-                    FlameMascot.floorY(FlameState.growing, mascotHeight) -
-                    topCrop,
+                width:
+                    mascotHeight * FlamePointer.aspectRatio -
+                    leftInset -
+                    rightInset,
+                height: FlamePointer.floorY(mascotHeight) - topCrop,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     Positioned(
-                      left: -sideInset,
+                      left: -leftInset,
                       top: -topCrop,
-                      child: const FlameMascot(
-                        state: FlameState.growing,
-                        height: mascotHeight,
-                      ),
+                      child: const FlamePointer(height: mascotHeight),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: LightBubble(flameReportBubble(report), large: true),
-              ),
+              LightBubble(flameReportBubble(report), large: true),
             ],
           ),
         ),
@@ -487,6 +481,103 @@ class _CoachCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 불꽃이(첫 자식)와 말풍선(둘째 자식)을 [gap]을 두고 한 줄에 놓되, 말풍선의
+/// 세로 가운데(꼬리)를 불꽃이 위에서 [eyeY] 내려온 눈높이에 맞춘다. 말풍선이
+/// 높아 불꽃이 위로 넘치면 둘을 함께 그만큼 내리고, 불꽃이 아래로 넘치면 줄이
+/// 그만큼 높아진다. 말풍선은 남은 폭 안에서 글자만큼 차지한다.
+///
+/// 줄 맞춤(Row)으로는 말풍선 높이를 알기 전에 자리를 정할 수 없어서 따로 둔다.
+/// 아래 맞춤이면 말풍선이 두세 줄로 높아질 때 꼬리가 머리 쪽으로 올라간다.
+class _EyeLevelRow extends MultiChildRenderObjectWidget {
+  const _EyeLevelRow({
+    required this.eyeY,
+    required this.gap,
+    required super.children,
+  }) : assert(children.length == 2);
+
+  final double eyeY;
+  final double gap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEyeLevelRow(eyeY: eyeY, gap: gap);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderEyeLevelRow renderObject,
+  ) {
+    renderObject
+      ..eyeY = eyeY
+      ..gap = gap;
+  }
+}
+
+class _EyeLevelParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEyeLevelRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _EyeLevelParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _EyeLevelParentData> {
+  _RenderEyeLevelRow({required double eyeY, required double gap})
+    : _eyeY = eyeY,
+      _gap = gap;
+
+  double _eyeY;
+  set eyeY(double v) {
+    if (v == _eyeY) return;
+    _eyeY = v;
+    markNeedsLayout();
+  }
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EyeLevelParentData) {
+      child.parentData = _EyeLevelParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final flame = firstChild!;
+    final bubble = childAfter(flame)!;
+    flame.layout(constraints.loosen(), parentUsesSize: true);
+    final left = flame.size.width + _gap;
+    bubble.layout(
+      BoxConstraints(maxWidth: math.max(0, constraints.maxWidth - left)),
+      parentUsesSize: true,
+    );
+    final bubbleTop = _eyeY - bubble.size.height / 2;
+    final shift = math.max(0.0, -bubbleTop);
+    (flame.parentData! as _EyeLevelParentData).offset = Offset(0, shift);
+    (bubble.parentData! as _EyeLevelParentData).offset = Offset(
+      left,
+      bubbleTop + shift,
+    );
+    size = constraints.constrain(
+      Size(
+        constraints.maxWidth,
+        math.max(flame.size.height, bubbleTop + bubble.size.height) + shift,
+      ),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 // --- 2. 지난달과 비교 ---
