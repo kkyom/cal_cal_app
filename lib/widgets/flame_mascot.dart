@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 
 part 'flame_badge.dart';
 part 'flame_diner.dart';
+part 'flame_study.dart';
 part 'flame_tally.dart';
 
 /// 불꽃이 마스코트. Figma `불꽃이`(53:1592)의 136×120 상자 좌표를 그대로 옮겨
@@ -452,6 +453,10 @@ final Path _reachedMouth = parseSvgPath(
 final Path _startedMouth = parseSvgPath(
   'M58.09 103.39C59.32 104.62 60.72 104.62 61.95 103.39',
 );
+// 자라는 중 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
+const Offset _growingEyeLeft = Offset(49.52, 88.21);
+const Offset _growingEyeRight = Offset(70.3, 88.21);
+const double _growingEyeRadius = 4.44;
 final Path _growingMouth = parseSvgPath(
   'M55.82 98.72C58.59 101.25 61.35 101.25 64.12 98.72',
 );
@@ -581,8 +586,8 @@ void _drawFace(Canvas canvas, _Face face, _Pens p) {
       canvas.drawCircle(const Offset(67.73, 95.16), 3.33, ink);
       canvas.drawPath(_startedMouth, p.line(AppColors.flameInk, 2.33));
     case _Face.growing:
-      canvas.drawCircle(const Offset(49.52, 88.21), 4.44, ink);
-      canvas.drawCircle(const Offset(70.3, 88.21), 4.44, ink);
+      canvas.drawCircle(_growingEyeLeft, _growingEyeRadius, ink);
+      canvas.drawCircle(_growingEyeRight, _growingEyeRadius, ink);
       canvas.drawPath(_growingMouth, p.line(AppColors.flameInk, 3.11));
     case _Face.reached:
       final line = p.line(AppColors.flameInk, 3.89);
