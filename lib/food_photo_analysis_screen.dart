@@ -579,8 +579,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
           height: AppSizes.primaryButtonHeight,
           child: FilledButton(
             onPressed: _submit,
-            // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
-            style: AppButtonStyles.primaryCtaNight,
+            style: AppButtonStyles.primaryCta,
             // 동작 이름과 합계 kcal 은 가운데점 대신 간격과 굵기로 가른다.
             child: Row(
               mainAxisSize: MainAxisSize.min,

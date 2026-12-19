@@ -1106,15 +1106,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       onPressed: (_canProceed && !_submitting && !_calculating)
                           ? _goNext
                           : null,
-                      // 신체 정보 "다음"은 다 입력하기 전까지 흰 면으로 덜 강조하고,
-                      // 마지막 "완료"는 핵심 동작이라 밤색이다(2026-12-16 사용자
-                      // 결정). 저장 중·계산 연출 중에는 글자·색을 그대로 둔다
-                      // (스피너 없음).
+                      // 신체 정보 "다음"은 다 입력하기 전까지 흰 면으로 덜
+                      // 강조한다(2026-12-16 사용자 결정). 마지막 "완료"의 저장
+                      // 중과 "다음"의 계산 연출 중에는 누름만 막고 글자·색을
+                      // 그대로 둔다(스피너 없음).
                       style: _isLastStep
                           ? (_submitting
-                              ? AppButtonStyles.primaryCtaNightBusy
-                              : AppButtonStyles.primaryCtaNight)
-                          // 계산 연출 중에는 누름만 막고 켜진 모양 그대로 둔다.
+                              ? AppButtonStyles.primaryCtaBusy
+                              : AppButtonStyles.primaryCta)
                           : (_calculating
                               ? AppButtonStyles.primaryCtaBusy
                               : AppButtonStyles.primaryCtaQuietDisabled),

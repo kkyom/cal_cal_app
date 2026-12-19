@@ -368,7 +368,7 @@ void main() {
       expect(later.bottom, moreOrLessEquals(844 - 34 - AppSpacing.md));
     });
 
-    testWidgets('로그인하기 면은 대시보드 카드 밤색, 꺼지면 다른 주요 버튼처럼 옅은 남색', (tester) async {
+    testWidgets('로그인하기 면은 대시보드 카드 밤색, 꺼지면 다른 주요 버튼처럼 밤색 40%', (tester) async {
       Material face() => tester.widget<Material>(
         find
             .descendant(
@@ -389,13 +389,13 @@ void main() {
           Scaffold(
             body: FilledButton(
               onPressed: null,
-              style: AppButtonStyles.primaryCtaNight,
+              style: AppButtonStyles.primaryCta,
               child: const Text('로그인하기'),
             ),
           ),
         ),
       );
-      expect(face().color, AppColors.brandPrimary40);
+      expect(face().color, AppColors.flameNight40);
     });
 
     for (final (w, h, scale) in [

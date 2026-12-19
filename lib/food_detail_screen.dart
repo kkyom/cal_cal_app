@@ -385,11 +385,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   height: AppSizes.primaryButtonHeight,
                   child: FilledButton(
                     onPressed: _addRecord,
-                    // 새로 담을 때(기록에 추가하기)는 기록으로 이어지는 핵심 동작이라
-                    // 밤색이다(2026-12-16 사용자 결정). 양 바꾸기는 남색 그대로.
-                    style: widget.editing
-                        ? AppButtonStyles.primaryCta
-                        : AppButtonStyles.primaryCtaNight,
+                    style: AppButtonStyles.primaryCta,
                     child: Text(widget.editing ? '양 바꾸기' : '기록에 추가하기'),
                   ),
                 ),

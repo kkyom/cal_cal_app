@@ -29,7 +29,7 @@ String _fmt(double v) {
 const String _duplicateMessage = '마이 식단에 같은 음식이 이미 있어요';
 
 /// 마이 식단의 '직접 입력'(Figma 20절). 식사 기록과 같은 직접 기록 시트를
-/// 제목 '직접 입력', 양 라벨 '기준량', 남색 버튼 '마이 식단에 저장'으로 열고,
+/// 제목 '직접 입력', 양 라벨 '기준량', 버튼 '마이 식단에 저장'으로 열고,
 /// 저장하면 직접 입력한 음식([MyDietSource.manual])으로 넣고 토스트를 띄운다.
 /// 식사에는 담지 않는다. 같은 음식이 이미 있으면 시트에서 막는다.
 ///
@@ -46,7 +46,6 @@ Future<bool> showMyDietManualEntry(
       title: '직접 입력',
       amountLabel: '기준량',
       submitLabel: '마이 식단에 저장',
-      recordsMeal: false,
       initialName: initialName,
       validate: (record) =>
           FirestoreService.isInMyDiet(
@@ -213,7 +212,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
     );
   }
 
-  /// 빈 상태의 '음식 추가'(Figma 20절 B): 채운 남색 알약.
+  /// 빈 상태의 '음식 추가'(Figma 20절 B): 채운 알약. 색은 테마의
+  /// 채운 주 버튼과 같은 밤색이다.
   Widget _emptyAddButton({Key? key, required VoidCallback onPressed}) {
     return FilledButton.icon(
       key: key,
@@ -288,7 +288,6 @@ class _MyDietScreenState extends State<MyDietScreen> {
         title: '음식 수정',
         amountLabel: '기준량',
         submitLabel: '저장',
-        recordsMeal: false,
         initialFood: item.food,
         nutritionLocked: locked,
         validate: (record) =>
@@ -737,7 +736,7 @@ class _MyDietGuestLock extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         FilledButton(
-          style: AppButtonStyles.primaryCtaNight,
+          style: AppButtonStyles.primaryCta,
           onPressed: onLogin,
           child: const Text('로그인하기'),
         ),
