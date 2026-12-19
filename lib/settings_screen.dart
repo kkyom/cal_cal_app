@@ -264,16 +264,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// 구독 줄. 누구에게나 혜택 요약을 보이고 구독 화면을 연다. 구독 중이면 오른쪽에
-  /// '구독 중'을 적고, 구독 화면은 혜택을 다시 보는 자리가 된다(결제는 막힌다).
-  /// App Store 구독 관리로 보내지 않는다. 가는 길은 구독 화면이 글로 알린다.
-  Widget _subscriptionRow() => SettingsRow(
-    icon: LucideIcons.crown,
-    title: '구독하기',
-    subtitle: '사진 무제한 · 리포트 · 꾸미기',
-    value: isProUser() ? '구독 중' : null,
-    onTap: () => openPaywall(context),
-  );
+  /// 구독 줄. 누구에게나 혜택 요약을 보이고 구독 화면을 연다. 구독 중이면 이름을
+  /// '내 구독'으로 바꾸고 오른쪽에 '구독 중'을 적는다. 구독 화면은 혜택을 다시 보는
+  /// 자리가 된다(결제는 막힌다). App Store 구독 관리로 보내지 않는다. 가는 길은
+  /// 구독 화면이 글로 알린다.
+  Widget _subscriptionRow() {
+    final pro = isProUser();
+    return SettingsRow(
+      icon: LucideIcons.crown,
+      title: pro ? '내 구독' : '구독하기',
+      subtitle: '사진 무제한 · 리포트 · 꾸미기',
+      value: pro ? '구독 중' : null,
+      onTap: () => openPaywall(context),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
