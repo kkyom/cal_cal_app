@@ -194,7 +194,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       debugPrint('음식 사진 선택 실패: $e');
       if (!mounted) return;
       if (popIfCancelled && _imagePath == null) {
-        Navigator.pop(context);
+        popScanScreenIfCurrent(context);
         return;
       }
       setState(() => _error = '카메라·사진 접근 권한을 확인해주세요.');
@@ -203,7 +203,9 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
 
     if (!mounted) return;
     if (picked == null) {
-      if (popIfCancelled && _imagePath == null) Navigator.pop(context);
+      if (popIfCancelled && _imagePath == null) {
+        popScanScreenIfCurrent(context);
+      }
       return;
     }
 

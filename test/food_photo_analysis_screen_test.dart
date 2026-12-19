@@ -572,5 +572,26 @@ void main() {
       expect(h.popped, isTrue);
       expect(h.results.single, isNull);
     });
+
+    testWidgets('사진 선택 중 뒤로 가서 닫히는 동안 취소가 와도 아래 화면은 남는다', (tester) async {
+      final picking = Completer<XFile?>();
+      final h = _Harness(
+        analyze: (_) async => _twoFoods,
+        pickImage: (_) => picking.future,
+      );
+      await _open(tester, h);
+
+      // 앨범을 내리자마자 뒤로 스와이프한 것처럼, 선택 결과가 오기 전에 닫는다.
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      // 닫히는 애니메이션이 끝나기 전에 취소 결과가 온다.
+      picking.complete(null);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('open'), findsOneWidget);
+      expect(h.popped, isTrue);
+      expect(h.results.single, isNull);
+    });
   });
 }

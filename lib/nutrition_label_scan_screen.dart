@@ -227,14 +227,18 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         _busy = false;
         _error = '카메라·사진 접근 권한을 확인해주세요.';
       });
-      if (popIfCancelled && _imagePath == null) Navigator.pop(context);
+      if (popIfCancelled && _imagePath == null) {
+        popScanScreenIfCurrent(context);
+      }
       return;
     }
 
     if (!mounted) return;
     if (picked == null) {
       setState(() => _busy = false);
-      if (popIfCancelled && _imagePath == null) Navigator.pop(context);
+      if (popIfCancelled && _imagePath == null) {
+        popScanScreenIfCurrent(context);
+      }
       return;
     }
 
