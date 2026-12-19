@@ -11,8 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 목표 수정 화면의 한 줄 칸 배치(Figma 2.0 설정 5절 523:98, 2026-12-19).
-/// 레이블이 칸 안에 있고, 13 mini 폭·글자 1.25배에서도 '저장'이 첫 화면에
-/// 보인다.
+/// 레이블이 칸 안에 있고, '저장'·'처음부터 다시 설정'은 화면 아래에 고정된다.
 void main() {
   // 416*4 + 136*4 + 92*9 = 1664 + 544 + 828 = 3036
   const initial = GoalData(carb: 416, protein: 136, fat: 92);
@@ -137,7 +136,10 @@ void main() {
     expect(find.text('2,194 kcal'), findsOneWidget); // 1200 + 544 + 450
   });
 
-  testWidgets('13 mini 폭, 글자 1.25배에서 저장과 처음부터 다시 설정이 첫 화면 안에 있다', (
+  Finder saveButton() => find.widgetWithText(FilledButton, '저장');
+  Finder resetButton() => find.widgetWithText(TextButton, '처음부터 다시 설정');
+
+  testWidgets('13 mini 폭, 글자 1.25배에서 저장과 처음부터 다시 설정이 화면 아래에 고정된다', (
     tester,
   ) async {
     useMiniView(tester);
@@ -148,19 +150,77 @@ void main() {
     expect(tester.takeException(), isNull);
 
     final screen = tester.getRect(find.byType(Scaffold));
-    final save = tester.getRect(find.widgetWithText(FilledButton, '저장'));
-    expect(save.bottom, lessThanOrEqualTo(screen.bottom));
-    final reset = find.widgetWithText(TextButton, '처음부터 다시 설정');
-    expect(tester.getRect(reset).bottom, lessThanOrEqualTo(screen.bottom));
+    final save = tester.getRect(saveButton());
+    final reset = tester.getRect(resetButton());
+    // 위에서부터 저장 → xs → 처음부터 다시 설정 → 아래 여백 sm(안전 영역이 없을 때).
+    expect(reset.bottom, moreOrLessEquals(screen.bottom - AppSpacing.sm));
+    expect(reset.top - save.bottom, moreOrLessEquals(AppSpacing.xs));
+    expect(save.height, AppSizes.primaryButtonHeight);
+    expect(reset.height, AppSizes.primaryButtonHeight);
     // 버튼처럼 보이게 옅은 브랜드 면이 있는 보조 버튼이다(글자만 두지 않는다).
     expect(
-      tester.widget<TextButton>(reset).style,
+      tester.widget<TextButton>(resetButton()).style,
       same(AppButtonStyles.secondaryCta),
     );
-    expect(
-      tester.getSize(reset).height,
-      greaterThanOrEqualTo(AppSizes.primaryButtonHeight),
+
+    // 끝까지 내려도 버튼은 그 자리이고, 마지막 칸은 버튼 줄 위에서 끝난다.
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -600),
     );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(saveButton()), save);
+    expect(tester.getRect(resetButton()), reset);
+    expect(
+      tester.getRect(macroField('지방')).bottom,
+      lessThanOrEqualTo(save.top - AppSpacing.sm),
+    );
+  });
+
+  testWidgets('안전 영역이 있으면 버튼 줄 아래 여백은 안전 영역만큼이다', (tester) async {
+    useMiniView(tester);
+    tester.view.padding = const FakeViewPadding(bottom: 34 * 3);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(app(goalDate: DateTime.now()));
+    await tester.pumpAndSettle();
+
+    final screen = tester.getRect(find.byType(Scaffold));
+    expect(
+      tester.getRect(resetButton()).bottom,
+      moreOrLessEquals(screen.bottom - 34),
+    );
+  });
+
+  testWidgets('키보드가 올라오면 버튼 줄은 키보드 밑에 남고 읽기 도구에서도 빠진다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    useMiniView(tester);
+    await tester.pumpWidget(app(goalDate: DateTime.now()));
+    await tester.pumpAndSettle();
+    expect(find.semantics.byLabel('저장'), findsOneWidget);
+
+    const keyboard = 291.0;
+    await tester.tap(find.text('단백질'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(saveButton()).top,
+      greaterThanOrEqualTo(812 - keyboard),
+    );
+    expect(find.semantics.byLabel('저장'), findsNothing);
+    expect(find.semantics.byLabel('처음부터 다시 설정'), findsNothing);
+
+    // 키보드가 내려가면 다시 보이고 읽힌다.
+    tester.view.resetViewInsets();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(saveButton()).bottom,
+      lessThanOrEqualTo(812 - AppSpacing.sm),
+    );
+    expect(find.semantics.byLabel('저장'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('칸을 누르면 키보드 위 완료 바가 덮는 만큼 본문을 줄여 그 칸이 바 위에 보인다', (tester) async {

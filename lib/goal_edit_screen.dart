@@ -201,8 +201,72 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     });
   }
 
+  /// "저장": 바뀐 것이 없으면 null 로 닫는다. 결과를 돌려주면 호출부가 자동
+  /// 목표를 직접 입력(manual)으로 바꿔 저장해 버린다. 버튼을 끄지 않는 것은,
+  /// 손대지 않고 "저장"으로 나가려는 사람에게 눌리지 않는 버튼보다 닫히는 편이
+  /// 덜 헷갈려서다.
+  void _save() {
+    if (!_goalDateChanged && !_macrosEdited) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.pop(
+      context,
+      GoalEditResult(
+        goals: GoalData(carb: _carb, protein: _protein, fat: _fat),
+        goalDate: _goalDate,
+        goalDateChanged: _goalDateChanged,
+        macrosEdited: _macrosEdited,
+      ),
+    );
+  }
+
+  /// "처음부터 다시 설정": 확인 창을 거쳐 이 화면을 온보딩으로 바꾼다.
+  Future<void> _restartGoalSetup() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '목표 재설정',
+      message: '목표 설정을 처음부터 다시 해볼까요?',
+      confirmLabel: '다시 설정',
+      barrierDismissible: false,
+    );
+    if (!confirmed) return;
+    if (!mounted) return;
+
+    // GoalEdit만 온보딩으로 교체한다. AuthGate(루트)는 유지해야
+    // 이후 로그아웃 시 로그인 화면으로 돌아갈 수 있다.
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (onboardingContext) => OnboardingScreen(
+          onFinished: (result) async {
+            final goal = calculateGoalsFromOnboarding(result);
+            // 프로필·목표(자동 계산)·목표일·완료 플래그를 한 번의
+            // 쓰기로 저장하고 서버 반영까지 기다린다. 실패하면
+            // 예외가 OnboardingScreen 으로 전파돼 재시도 안내가 뜬다.
+            await FirestoreService.completeOnboarding(
+              profile: result,
+              carbGoal: goal.carb,
+              proteinGoal: goal.protein,
+              fatGoal: goal.fat,
+              goalDate: result.goalDate,
+            );
+
+            // 새 대시보드를 push하지 않고, AuthGate 아래 기존
+            // 대시보드까지 pop한다. 목표 변경은 Firestore 리스너로 반영된다.
+            if (!onboardingContext.mounted) return;
+            Navigator.of(
+              onboardingContext,
+            ).popUntil((route) => route.isFirst);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return KeyboardActions(
       disableScroll: true,
       config: buildKeyboardActionsConfig([
@@ -212,19 +276,18 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
       ]),
       child: Scaffold(
         appBar: AppBar(title: const Text('목표 수정')),
-        // 광고 비활성화로 배너 바 임시 제거
-        // bottomNavigationBar: SafeArea(
-        //   top: false,
-        //   child: Padding(
-        //     padding: const EdgeInsets.symmetric(vertical: 8),
-        //     child: SizedBox(
-        //       height: 50,
-        //       child: Center(child: AdBannerWidget(adUnitId: AdUnitIds.goalEdit)),
-        //     ),
-        //   ),
-        // ),
-        // 버튼을 화면 아래에 고정하지 않고 내용과 함께 스크롤한다. 고정하면
-        // 키보드·완료 바·토스트 위치를 따로 맞춰야 한다.
+        // "저장"·"처음부터 다시 설정"은 화면 아래에 고정한다(2026-12-19 사용자
+        // 결정). 키보드가 올라오면 Scaffold 가 본문만 키보드 위로 줄이고 이
+        // 줄은 화면 맨 아래, 키보드 밑에 남는다. 버튼 둘(약 120)까지 키보드
+        // 위로 올리면 작은 화면에서 고치는 칸이 보일 자리가 없다. 키보드 밑에
+        // 있는 동안은 읽기 도구에서도 뺀다.
+        bottomNavigationBar: ExcludeSemantics(
+          excluding: keyboardOpen,
+          child: _GoalEditActions(
+            onSave: _save,
+            onRestart: _restartGoalSetup,
+          ),
+        ),
         // 완료 바가 덮는 만큼 본문을 줄인다. 올라올 때는 바로, 내려갈 때만
         // 바가 사라지는 움직임에 맞춘다.
         body: AnimatedPadding(
@@ -310,88 +373,56 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                   onChanged: (_) => _onChanged(),
                   color: AppColors.macroFatOnLight,
                 ),
-
-                const SizedBox(height: AppSpacing.xxl),
-
-                FilledButton(
-                  onPressed: () {
-                    // 바뀐 것이 없으면 null 로 닫는다. 결과를 돌려주면 호출부가
-                    // 자동 목표를 직접 입력(manual)으로 바꿔 저장해 버린다.
-                    // 버튼을 끄지 않는 것은, 손대지 않고 "저장"으로 나가려는
-                    // 사람에게 눌리지 않는 버튼보다 닫히는 편이 덜 헷갈려서다.
-                    if (!_goalDateChanged && !_macrosEdited) {
-                      Navigator.pop(context);
-                      return;
-                    }
-                    Navigator.pop(
-                      context,
-                      GoalEditResult(
-                        goals: GoalData(
-                          carb: _carb,
-                          protein: _protein,
-                          fat: _fat,
-                        ),
-                        goalDate: _goalDate,
-                        goalDateChanged: _goalDateChanged,
-                        macrosEdited: _macrosEdited,
-                      ),
-                    );
-                  },
-                  style: AppButtonStyles.primaryCta,
-                  child: const Text('저장'),
-                ),
-
-                const SizedBox(height: AppSpacing.xs),
-
-                TextButton(
-                  onPressed: () async {
-                    final confirmed = await showConfirmDialog(
-                      context,
-                      title: '목표 재설정',
-                      message: '목표 설정을 처음부터 다시 해볼까요?',
-                      confirmLabel: '다시 설정',
-                      barrierDismissible: false,
-                    );
-                    if (!confirmed) return;
-                    if (!context.mounted) return;
-
-                    // GoalEdit만 온보딩으로 교체한다. AuthGate(루트)는 유지해야
-                    // 이후 로그아웃 시 로그인 화면으로 돌아갈 수 있다.
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (onboardingContext) => OnboardingScreen(
-                          onFinished: (result) async {
-                            final goal = calculateGoalsFromOnboarding(result);
-                            // 프로필·목표(자동 계산)·목표일·완료 플래그를 한 번의
-                            // 쓰기로 저장하고 서버 반영까지 기다린다. 실패하면
-                            // 예외가 OnboardingScreen 으로 전파돼 재시도 안내가 뜬다.
-                            await FirestoreService.completeOnboarding(
-                              profile: result,
-                              carbGoal: goal.carb,
-                              proteinGoal: goal.protein,
-                              fatGoal: goal.fat,
-                              goalDate: result.goalDate,
-                            );
-
-                            // 새 대시보드를 push하지 않고, AuthGate 아래 기존
-                            // 대시보드까지 pop한다. 목표 변경은 Firestore 리스너로 반영된다.
-                            if (!onboardingContext.mounted) return;
-                            Navigator.of(
-                              onboardingContext,
-                            ).popUntil((route) => route.isFirst);
-                          },
-                        ),
-                      ),
-                    );
-                  },
-                  style: AppButtonStyles.secondaryCta,
-                  child: const Text('처음부터 다시 설정'),
-                ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 목표 수정 아래 고정 줄: "저장"(`primaryCta`) 위, "처음부터 다시 설정"
+/// (`secondaryCta`) 아래, 사이 `xs`. 사진 인식의 `ScanRetakeBar`와 같은 쌓기다.
+/// 아래 여백은 온보딩 "다음/완료"처럼 안전 영역과 `sm` 중 큰 값이다.
+class _GoalEditActions extends StatelessWidget {
+  const _GoalEditActions({required this.onSave, required this.onRestart});
+
+  final VoidCallback onSave;
+  final VoidCallback onRestart;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(
+        AppSpacing.screenHorizontal,
+        AppSpacing.sm,
+        AppSpacing.screenHorizontal,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: AppSizes.primaryButtonHeight,
+            child: FilledButton(
+              onPressed: onSave,
+              style: AppButtonStyles.primaryCta,
+              child: const Text('저장'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            height: AppSizes.primaryButtonHeight,
+            child: TextButton(
+              onPressed: onRestart,
+              style: AppButtonStyles.secondaryCta,
+              child: const Text('처음부터 다시 설정'),
+            ),
+          ),
+        ],
       ),
     );
   }
