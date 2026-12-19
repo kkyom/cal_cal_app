@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'home_meal_list.dart';
 import 'models.dart';
 import 'number_text.dart';
 import 'theme/theme.dart';
@@ -99,7 +100,11 @@ class _MealPickerSheet extends StatelessWidget {
       for (var i = 0; i < meals.length; i++) ...[
         if (i > 0) const SizedBox(height: AppSpacing.xs),
         SheetOption(
-          icon: Icons.restaurant,
+          // 홈 식사 카드와 같은 그림. 줄마다 그림이 달라 이름을 읽기 전에 갈린다.
+          leading: MealIcon(
+            mealIconKindFor(meals[i]),
+            size: AppSizes.mealIcon,
+          ),
           title: meals[i].name,
           // 홈 식사 목록과 같은 표기: 음식이 없는 식사는 "- kcal".
           subtitle: meals[i].kcal > 0
