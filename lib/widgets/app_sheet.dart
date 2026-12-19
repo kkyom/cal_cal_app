@@ -142,11 +142,11 @@ class SheetOption extends StatelessWidget {
        );
 
   /// 선 아이콘(Lucide). [AppSizes.sheetOptionIcon] 크기, `brandPrimary` 색으로
-  /// 그린다. 제목(잉크색)과 색이 달라야 그림과 글자가 갈린다.
+  /// 그린다. 선 아이콘은 제목(잉크색)과 색이 달라야 그림과 글자가 갈린다.
   final IconData? icon;
 
   /// [icon] 대신 두는 직접 그린 그림(식사 고르기 시트의 `MealIcon`). 크기와 색은
-  /// 넘기는 쪽이 정하고, 칸 가운데에 놓인다.
+  /// 넘기는 쪽이 정하고, 칸 가운데에 놓인다. 그림 안의 두 색이 글자와 가른다.
   final Widget? leading;
 
   final String title;

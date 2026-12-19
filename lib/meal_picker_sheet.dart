@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'home_meal_list.dart';
+import 'home_meal_list.dart' show mealIconKindFor;
 import 'models.dart';
 import 'number_text.dart';
 import 'theme/theme.dart';
