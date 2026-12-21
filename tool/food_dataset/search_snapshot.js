@@ -23,6 +23,10 @@
  *
  * diff는 두 파일에 모두 있는 검색어 중 결과가 달라진 것이 있으면 종료 코드 1,
  * 없으면 0으로 끝난다. 한쪽에만 있는 검색어는 알려 주기만 한다.
+ * 달라진 검색어는 셋으로 나눠 보여 준다.
+ *   목록이 달라짐      순위, 식품코드, 이름이 달라졌다
+ *   브랜드만 달라짐    목록은 같고 브랜드(BRAND_DISPLAY)만 달라졌다. 행마다 전후 값을 보여 준다
+ *   다른 값도 달라짐   목록은 같고 무게, 영양값 같은 값이 달라졌다
  *
  * 흐름: 검색을 고치기 시작하기 전에 before를 저장하고, 고친 뒤 after를 저장한다.
  *   node tool/food_dataset/search_snapshot.js save /tmp/before.json
@@ -44,7 +48,8 @@ const CASES_PATH = path.join(
   "test",
   "food-search-cases.js"
 );
-const SNAPSHOT_VERSION = 1;
+// 2: 행마다 브랜드를 담고, 브랜드를 뺀 지문을 따로 둔다.
+const SNAPSHOT_VERSION = 2;
 
 function fail(message) {
   console.error(`✖ ${message}`);
@@ -112,6 +117,11 @@ function fingerprint(items) {
     .slice(0, 16);
 }
 
+/** 브랜드를 뺀 지문. 브랜드만 달라진 것과 다른 값도 달라진 것을 가른다. */
+function fingerprintWithoutBrand(items) {
+  return fingerprint(items.map(({ BRAND_DISPLAY, ...rest }) => rest));
+}
+
 function save(args) {
   const { positional, options } = parseArgs(args, ["queries", "module"]);
   if (positional.length !== 1) usage();
@@ -141,9 +151,11 @@ function save(args) {
       const items = search(query);
       results[query] = {
         fingerprint: fingerprint(items),
+        fingerprintWithoutBrand: fingerprintWithoutBrand(items),
         items: items.map((item) => ({
           code: String(item.FOOD_CD ?? ""),
           name: String(item.FOOD_NM_KR ?? ""),
+          brand: String(item.BRAND_DISPLAY ?? ""),
         })),
       };
     }
@@ -166,7 +178,10 @@ function readSnapshot(file) {
     fail(`결과 파일을 읽지 못했습니다: ${file} (${err.message})`);
   }
   if (snapshot?.version !== SNAPSHOT_VERSION || !snapshot.results) {
-    fail(`${file}은 이 도구가 만든 결과 파일이 아니거나 버전이 다릅니다`);
+    fail(
+      `${file}은 이 도구가 만든 결과 파일이 아니거나 버전이 다릅니다. ` +
+        "지금 도구로 다시 저장하세요"
+    );
   }
   return snapshot.results;
 }
@@ -221,6 +236,20 @@ function describeChange(before, after) {
   return { summary: summary.join(", "), lines };
 }
 
+/** 목록(순위·코드·이름)이 같은 검색어에서 브랜드가 달라진 행들. */
+function describeBrandChange(before, after) {
+  const lines = [];
+  after.items.forEach((item, i) => {
+    const was = before.items[i].brand;
+    if (was === item.brand) return;
+    lines.push(
+      `  ~ ${rankLabel(i + 1)}  ${item.code}  ${item.name}   ` +
+        `← 브랜드 "${was}" → "${item.brand}"`
+    );
+  });
+  return lines;
+}
+
 function sameItems(a, b) {
   return (
     a.items.length === b.items.length &&
@@ -241,11 +270,15 @@ function diff(args) {
   const shared = Object.keys(after).filter((q) => q in before);
 
   const changed = [];
+  const brandOnly = [];
   const valueOnly = [];
   for (const query of shared) {
     if (!sameItems(before[query], after[query])) changed.push(query);
     else if (before[query].fingerprint !== after[query].fingerprint) {
-      valueOnly.push(query);
+      const otherValuesSame =
+        before[query].fingerprintWithoutBrand ===
+        after[query].fingerprintWithoutBrand;
+      (otherValuesSame ? brandOnly : valueOnly).push(query);
     }
   }
 
@@ -254,9 +287,16 @@ function diff(args) {
     console.log(`\n== ${query}  (${summary})`);
     console.log(lines.join("\n"));
   }
+  let brandRows = 0;
+  for (const query of brandOnly) {
+    const lines = describeBrandChange(before[query], after[query]);
+    brandRows += lines.length;
+    console.log(`\n== ${query}  (브랜드만 바뀜 ${lines.length})`);
+    console.log(lines.join("\n"));
+  }
   if (valueOnly.length > 0) {
     console.log(
-      "\n식품코드·이름·순위는 같고 다른 값(브랜드, 무게, 영양값 등)만 달라진 " +
+      "\n식품코드·이름·순위는 같고 브랜드 밖의 값(무게, 영양값 등)이 달라진 " +
         `검색어 ${valueOnly.length}개:\n  ${valueOnly.join(", ")}`
     );
   }
@@ -267,10 +307,12 @@ function diff(args) {
     console.log(`\n뒤 파일에만 있는 검색어: ${onlyAfter.join(", ")}`);
   }
 
-  const differing = changed.length + valueOnly.length;
+  const differing = changed.length + brandOnly.length + valueOnly.length;
   console.log(
     `\n비교한 검색어 ${shared.length}개: 같음 ${shared.length - differing}개, ` +
-      `목록이 달라짐 ${changed.length}개, 값만 달라짐 ${valueOnly.length}개`
+      `목록이 달라짐 ${changed.length}개, ` +
+      `브랜드만 달라짐 ${brandOnly.length}개(${brandRows}행), ` +
+      `다른 값도 달라짐 ${valueOnly.length}개`
   );
   // process.exit을 부르면 파이프로 넘긴 출력(| less 등)이 다 나가기 전에 잘린다.
   process.exitCode = differing > 0 ? 1 : 0;
