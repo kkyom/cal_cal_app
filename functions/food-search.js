@@ -22,7 +22,7 @@ const {
 } = require("./raw-food-overrides");
 const { QUERY_VARIANT_GROUPS } = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
-const { brandDisplayNameOf } = require("./brand-overrides");
+const { resolveBrand } = require("./brand-overrides");
 const {
   stripForMatch,
   stripHanjaAnnotations,
@@ -245,8 +245,8 @@ function isGenericFoodRow(row) {
  * 묶음의 대표로 a가 b보다 나은가. 검색어마다 대표가 바뀌면 마이 식단의
  * 별이 검색어에 따라 켜졌다 꺼졌다 하므로(반올림으로 합친 행은 값이 조금
  * 다르다), 검색 순위는 보지 않고 행의 데이터만 본다.
- * ① 제조사 없는 음식·원재료 행 ② 브랜드를 보여 주는 행 ③ 빈칸이 적은 행
- * ④ 식품코드가 작은 행.
+ * ① 제조사 없는 음식·원재료 행 ② 브랜드 표 없이도 브랜드가 보이는 행(ownBrandOf)
+ * ③ 빈칸이 적은 행 ④ 식품코드가 작은 행.
  * ①이 먼저인 이유: 대표 항목은 순위 가점(GENERIC_FOOD_BONUS)을 받아 같은
  * 묶음의 가공식품보다 한참 위에 있다. 검색어에 따라 가공식품 행은 뽑힌
  * 후보에 들기도 하고 빠지기도 하는데, 대표 항목은 늘 들어 있다. 그래서
@@ -260,11 +260,29 @@ function isBetterRepresentative(a, b) {
   return String(a.item.FOOD_CD ?? "") < String(b.item.FOOD_CD ?? "");
 }
 
-function brandDisplayOf(row) {
-  return brandDisplayNameOf({
+function brandOf(row) {
+  return resolveBrand({
     foodName: foodNameOf(row),
     makerNm: makerNameOf(row),
+    foodCode: row?.FOOD_CD,
   });
+}
+
+/** 화면에 보일 브랜드(BRAND_DISPLAY). */
+function brandDisplayOf(row) {
+  return brandOf(row).brand;
+}
+
+/**
+ * 대표 행을 고를 때 보는 브랜드. 브랜드 표에 줄을 더해서 생긴 브랜드(상품
+ * 이름 키워드로 채운 것, 숨겨지던 제조사 이름을 예외 표로 살린 것)는 치지
+ * 않는다. 그것까지 치면 표에 줄을 더할 때마다 대표 행(식품코드)이 바뀌어
+ * 마이 식단의 별이 꺼지고, 위탁 회사 이름이 보이던 묶음의 브랜드가 바뀐다.
+ * 대표가 된 행의 브랜드는 그대로 다 보인다(brandDisplayOf).
+ */
+function ownBrandOf(row) {
+  const { brand, source } = brandOf(row);
+  return source === "maker" || source === "override-keyword" ? brand : "";
 }
 
 /**
@@ -799,7 +817,7 @@ function dedupeItems(items, pinnedCount = 0) {
     if (fiber && !group.fiber) group.fiber = fiber;
     const member = {
       item,
-      brand: brandDisplayOf(item),
+      brand: ownBrandOf(item),
       filled: filledFieldCount(item),
     };
     if (!group.rep) group.rep = member;

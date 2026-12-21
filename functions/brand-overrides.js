@@ -24,26 +24,138 @@ const CORPORATE_MARKERS = [
 ];
 
 /**
- * 위탁생산(OEM)이 흔한 음료·과자류는 같은 브랜드 제품도 생산 시점마다
- * MAKER_NM이 다른 공장/포장업체로 갈린다(예: "닥터유" 제품이 "오리온
- * 제3익산공장" / "삼양패키징" / "서울에프엔비" 등으로 제각각 표시).
- * MAKER_NM 기준 예외 테이블로는 감당이 안 되므로, 상품명 자체에 박혀있는
- * 브랜드 키워드를 최우선으로 매칭한다 — 제조원이 몇 개든 항상 같은
- * 브랜드로 통일된다.
+ * 상품 이름에 든 상표로 브랜드를 정하는 표.
  *
- * 정렬 규칙: 구체적인 하위 브랜드를 위에, 포괄적인 브랜드를 아래에 둔다
- * (먼저 매치된 항목이 채택됨).
+ * 가공식품 행의 제조사 칸에는 위탁 생산한 공장 이름이 적힌 경우가 많다
+ * ("오양 찐만두"의 제조사는 "(주)사조오양 임실공장"). 공장 이름은 숨기므로
+ * (FACTORY_SUFFIX_MARKERS) 그런 행은 브랜드가 빈다. 상품 이름에 상표가
+ * 있으면 이 표로 브랜드를 채운다.
+ *
+ * 줄의 모양: { keyword, brand, override? }
+ * - override가 없는 줄(채우는 줄)은 제조사로 브랜드를 정하지 못한 가공식품
+ *   (식품코드 P) 행에만 쓴다. 이미 브랜드가 보이는 행은 바꾸지 않는다.
+ *   원재료와 음식 행에는 쓰지 않는다("종가"가 원재료 "도토리, 가루,
+ *   종가시도토리"에 걸린다).
+ * - 채우는 줄의 keyword는 이름의 낱말 첫머리에서 시작해야 걸린다. 낱말은
+ *   한글·영문·숫자가 아닌 글자(공백, 괄호, 쉼표 등)로 나눈다. "오양"은
+ *   "오양 찐만두"와 "오양맛살"에 걸리고 "카카오양갱"에는 걸리지 않는다.
+ *   대소문자는 가리지 않는다.
+ * - 이름에서 낱말이 갈리는 자리는 keyword에도 띄어 적은 자리여야 한다.
+ *   "오양"은 "오!양파 뻥이요"에 걸리지 않는다. 띄어 쓴 이름과 붙여 쓴 이름이
+ *   둘 다 있으면 띄어 적는다. "The 미식"은 "The미식"과 "THE 미식"에 다 걸린다.
+ *   붙여 적은 "The미식"은 "THE 미식"에 걸리지 않는다.
+ * - override: true인 줄(덮어쓰는 줄)은 제조사보다 먼저 본다. 제조사 칸의
+ *   이름이 보여도 이 브랜드로 덮어쓰고, 식품코드도 가리지 않는다. 이름 어디에
+ *   있어도 걸린다(낱말 첫머리를 보지 않는다). 채우는 줄이 생기기 전부터 있던
+ *   "닥터유" 줄의 동작이다. 위탁 회사 이름이 브랜드처럼 보이는 행까지 통일할
+ *   때만 쓰고, 넣기 전에 바뀌는 행을 모두 확인한다.
+ *
+ * 줄을 더하는 기준(틀린 브랜드를 보여 주느니 비워 둔다):
+ * - 브랜드는 데이터 안의 근거로만 정한다. 그 키워드가 든 행의 제조사 칸이
+ *   한 회사(그 회사의 공장 포함)로 모일 때만 넣고, 기억으로만 아는 브랜드는
+ *   넣지 않는다. 회사가 여럿으로 갈리는 말("해태", "델몬트")과 일반 낱말
+ *   ("큰컵", "덴마크")은 넣지 않는다. 다른 이름의 첫머리에 걸리는 말도 넣지
+ *   않는다("남양"은 "남양주 쫄 떡볶이"에 걸린다).
+ * - brand는 그 회사의 다른 행이 지금 보이는 이름 그대로 적는다("해태제과"가
+ *   아니라 "해태제과식품"). 같은 회사가 행마다 다른 이름으로 보이지 않게
+ *   하려는 것이다.
+ * - 구체적인 하위 상표를 위에, 넓은 상표를 아래에 둔다(먼저 맞은 줄을 쓴다).
+ * - 줄을 더하거나 고친 뒤 tool/food_dataset/check.js를 돌린다. 키워드 길이,
+ *   앞 줄에 가려지는 줄, 쓰이지 않는 줄, 그 상표의 행 어디에도 제조사로 적혀
+ *   있지 않은 브랜드 이름을 잡는다.
  */
 const BRAND_KEYWORDS = [
-  { keyword: '닥터유', brand: '오리온' },
+  // 제조사 칸에 위탁 회사 이름("한국에스비식품")이 보이는 행도 오리온으로 맞춘다.
+  { keyword: '닥터유', brand: '오리온', override: true },
+
+  // 하림: "The미식"·"푸디버디"는 하림산업 공장에서 만든다.
+  { keyword: 'The 미식', brand: '하림' },
+  { keyword: '푸디버디', brand: '하림' },
+  { keyword: '하림', brand: '하림' },
+
+  // 대상, 대상웰라이프
+  { keyword: '뉴케어', brand: '대상웰라이프' },
+  { keyword: '이엔솔브', brand: '대상웰라이프' },
+  { keyword: '청정원', brand: '대상' },
+  // "종가육수"(한울바이오)처럼 다른 회사도 쓰는 말이다. 덮어쓰는 줄로
+  // 바꾸면 안 된다.
+  { keyword: '종가', brand: '대상' },
+
+  // 매일유업
+  { keyword: '셀렉스', brand: '매일유업' },
+  { keyword: '상하치즈', brand: '매일유업' },
+  { keyword: '상하목장', brand: '매일유업' },
+  { keyword: '메디웰', brand: '매일유업' },
+  { keyword: '바리스타룰스', brand: '매일유업' },
+  { keyword: '앱솔루트', brand: '매일유업' },
+  { keyword: '썬업', brand: '매일유업' },
+  { keyword: '매일두유', brand: '매일유업' },
+  { keyword: '매일우유', brand: '매일유업' },
+  { keyword: '아몬드 브리즈', brand: '매일유업' },
+
+  // 남양유업: "남양"은 "남양주"에 걸려서 상품 이름으로 적는다.
+  { keyword: '프렌치카페', brand: '남양유업' },
+  { keyword: '불가리스', brand: '남양유업' },
+  { keyword: '맛있는 두유GT', brand: '남양유업' },
+
+  // 빙그레: "더단백"은 "더 단백질 미숫가루"에 걸려서 음료 이름으로 적는다.
+  { keyword: '요플레', brand: '빙그레' },
+  { keyword: '아카페라', brand: '빙그레' },
+  { keyword: '더단백드링크', brand: '빙그레' },
+
+  // 해태: 회사가 셋(해태제과식품, 해태가루비, 해태아이스크림)이라 "해태"는
+  // 적지 않고 상품 이름으로 적는다.
+  { keyword: '자유시간', brand: '해태제과식품' },
+  { keyword: '고향만두', brand: '해태제과식품' },
+  { keyword: '생생감자칩', brand: '해태가루비' },
+
+  // 롯데웰푸드
+  { keyword: '파스퇴르', brand: '롯데웰푸드' },
+  { keyword: '빵빠레', brand: '롯데웰푸드' },
+
+  // 동원F&B
+  { keyword: '소와나무', brand: '동원F&B' },
+  { keyword: '바른어묵', brand: '동원F&B' },
+
+  // 그 밖의 회사
+  { keyword: '서울우유', brand: '서울우유' },
+  { keyword: '오양', brand: '사조오양' },
+  { keyword: '오뚜기', brand: '오뚜기' },
+  { keyword: '비비고', brand: '씨제이제일제당' },
+  { keyword: '맵탱', brand: '삼양식품' },
+  { keyword: '꼬북칩', brand: '오리온' },
+  { keyword: '마이쮸', brand: '크라운제과' },
+  { keyword: '첫맛', brand: '청우식품' },
+  { keyword: '존쿡 델리미트', brand: '에쓰푸드' },
+  { keyword: '베키아에누보', brand: '신세계푸드' },
+  { keyword: '젤리블리', brand: '엠디에스코리아' },
+  { keyword: '판다의', brand: '샐러드판다' },
+  { keyword: '마마쿡', brand: '마마쿡' },
 ];
 
 /**
- * 제조사명이 실제 브랜드명과 아예 다른 경우(지주회사/계열사명, 하위
- * 브랜드명 등)의 수동 매핑. 정규화된 키(공백 제거, 원문 그대로) → 실제
- * 노출할 브랜드명. 발견되는 대로 한 줄씩 추가한다.
+ * 제조사 이름을 다른 이름으로 바꿔 보여 주는 표. 제조사 칸의 글자에서
+ * 공백만 뗀 것이 키다("(주)", "주식회사"도 그대로 적는다). 공장 이름인지
+ * 보기 전에 찾으므로, 공장 표시(FACTORY_SUFFIX_MARKERS)에 걸려 숨겨지는
+ * 회사 이름을 살릴 때도 쓴다.
+ *
+ * 여기 적는 것은 공장이 아닌 회사 이름뿐이다. "○○ 공장" 행은 다른 회사의
+ * 상품을 위탁 생산한 것일 수 있어 적지 않는다.
+ *
+ * 이 표로 살린 이름은 화면에 보이지만, 합친 묶음의 대표 행을 고를 때는
+ * 브랜드로 치지 않는다(food-search.js의 ownBrandOf). 줄을 더해도 대표 행은
+ * 바뀌지 않는다.
  */
-const BRAND_OVERRIDES = {};
+const BRAND_OVERRIDES = {
+  // "음료"로 끝나서 숨겨지던 회사
+  '롯데칠성음료(주)': '롯데칠성음료',
+  '코카콜라음료(주)': '코카콜라음료',
+  '코카-콜라음료(주)': '코카콜라음료',
+  '코카콜라음료주식회사': '코카콜라음료',
+  // "에프앤비"가 들어 숨겨지던 회사. "(주)동원F&B" 행이 보이는 이름에 맞춘다.
+  '(주)동원에프앤비': '동원F&B',
+  '(주)동원에프앤비((주)동원F&B)': '동원F&B',
+};
 
 /**
  * 브랜드가 아니라 제조원(공장/위탁생산업체/물류)임을 나타내는 흔한 접미어.
@@ -67,16 +179,91 @@ function normalizeKey(name) {
     .replace(/\s+/g, '');
 }
 
+// 비교할 때 남기는 글자. 나머지(공백, 괄호, 쉼표, 한자 등)는 지우고, 그
+// 자리에서 낱말이 갈린다고 본다.
+const MATCH_CHAR = /[\p{Script=Hangul}\p{Script=Latin}0-9]/u;
+
 /**
- * food-dataset.js의 stripForMatch와 같은 정규화에서 한자 읽기 바꾸기만 뺀 것.
- * 브랜드 키워드는 한글이라 한자를 읽을 필요가 없다. 이 파일은 독립 모듈로
- * 유지하기 위해 자체 구현.
+ * 비교용 이름(norm)과 그 안에서 낱말이 시작하는 자리(starts).
+ * norm은 food-dataset.js의 stripForMatch와 같은 정규화에서 한자 읽기
+ * 바꾸기만 뺀 것이다. 브랜드 키워드는 한글·영문이라 한자를 읽을 필요가
+ * 없다. 이 파일은 독립 모듈로 유지하기 위해 자체 구현.
  */
+function splitWords(s) {
+  let norm = '';
+  const starts = new Set();
+  let atWordStart = true;
+  for (const ch of String(s ?? '').normalize('NFC').toLowerCase()) {
+    if (MATCH_CHAR.test(ch)) {
+      if (atWordStart) starts.add(norm.length);
+      norm += ch;
+      atWordStart = false;
+    } else {
+      atWordStart = true;
+    }
+  }
+  return { norm, starts };
+}
+
 function normalizeForMatch(s) {
-  return String(s ?? '')
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[^\p{Script=Hangul}\p{Script=Latin}0-9]/gu, '');
+  return splitWords(s).norm;
+}
+
+// 키워드는 한 번만 정규화해 둔다. 검색마다 수십 행의 브랜드를 정한다.
+// breaks는 키워드 안에서 낱말이 갈려도 되는 자리(띄어 적은 자리)다.
+const KEYWORD_ROWS = BRAND_KEYWORDS.map((row) => {
+  const { norm, starts } = splitWords(row.keyword);
+  starts.delete(0);
+  return { ...row, norm, breaks: starts };
+});
+const OVERRIDING_KEYWORDS = KEYWORD_ROWS.filter((row) => row.override);
+const FILLING_KEYWORDS = KEYWORD_ROWS.filter((row) => !row.override);
+
+/**
+ * 채우는 키워드가 이름에 걸리는가. 낱말 첫머리에서 시작해야 하고, 걸린
+ * 구간 안에서 이름의 낱말이 갈리는 자리는 키워드에도 띄어 적은 자리여야 한다.
+ */
+function matchesAtWordStart({ norm, starts }, { norm: needle, breaks }) {
+  if (!needle) return false;
+  for (
+    let at = norm.indexOf(needle);
+    at >= 0;
+    at = norm.indexOf(needle, at + 1)
+  ) {
+    if (!starts.has(at)) continue;
+    let crossesWord = false;
+    for (let k = 1; k < needle.length; k++) {
+      if (starts.has(at + k) && !breaks.has(k)) {
+        crossesWord = true;
+        break;
+      }
+    }
+    if (!crossesWord) return true;
+  }
+  return false;
+}
+
+/** 이름에 걸리는 덮어쓰는 줄. 이름 어디에 있어도 걸린다. */
+function findOverridingKeyword(words) {
+  if (!words.norm) return undefined;
+  return OVERRIDING_KEYWORDS.find((row) => words.norm.includes(row.norm));
+}
+
+/** 이름에 걸리는 채우는 줄. 표의 위에서부터 먼저 맞은 줄. */
+function findFillingKeyword(words) {
+  return FILLING_KEYWORDS.find((row) => matchesAtWordStart(words, row));
+}
+
+/**
+ * 상품 이름에 걸리는 키워드 줄({ keyword, brand, override? }). 없으면 null.
+ * 제조사와 식품코드는 보지 않는다. 표 점검(check.js)이 쓴다.
+ */
+function matchBrandKeyword(foodName) {
+  const words = splitWords(foodName);
+  const hit = findOverridingKeyword(words) ?? findFillingKeyword(words);
+  if (!hit) return null;
+  const { keyword, brand, override } = hit;
+  return override ? { keyword, brand, override } : { keyword, brand };
 }
 
 function stripCorporateSuffix(name) {
@@ -87,13 +274,9 @@ function stripCorporateSuffix(name) {
   return result.replace(/\s+/g, ' ').trim();
 }
 
-function findBrandKeyword(foodName) {
-  const nameNorm = normalizeForMatch(foodName);
-  if (!nameNorm) return '';
-  const hit = BRAND_KEYWORDS.find((row) =>
-    nameNorm.includes(normalizeForMatch(row.keyword))
-  );
-  return hit ? hit.brand : '';
+/** 가공식품 행인가. 식품코드 첫 글자가 P다(R 원재료, D 음식). */
+function isProcessedFoodCode(foodCode) {
+  return String(foodCode ?? '').startsWith('P');
 }
 
 function looksLikeFactoryName(name) {
@@ -101,33 +284,97 @@ function looksLikeFactoryName(name) {
 }
 
 /**
- * 상품명·제조사명으로부터 화면에 노출할 브랜드명을 계산.
- * 1) 상품명에 알려진 브랜드 키워드가 있으면 최우선 채택(제조원 무관하게 일관).
- * 2) 없으면 제조사명 예외 테이블 조회.
- * 3) 없으면 법인 표기만 제거.
- * 4) 그 결과가 의미 없는 값이거나 공장/OEM처럼 보이면 브랜드 미표시.
+ * 제조사 이름만으로 정한 브랜드({ brand, rescued }). 예외 표에 있으면 그
+ * 이름, 없으면 법인 표기만 뗀 이름이다. 비었거나 공장·위탁 생산 업체처럼
+ * 보이면 brand는 ''.
+ * rescued는 예외 표가 없었다면 숨겨졌을 이름인가다(공장 표시에 걸리는 회사
+ * 이름을 표로 살렸다).
  */
-function brandDisplayNameOf({ foodName, makerNm } = {}) {
-  const keywordBrand = findBrandKeyword(foodName);
-  if (keywordBrand) return keywordBrand;
-
+function brandFromMaker(makerNm) {
   const raw = String(makerNm ?? '').trim();
-  if (!raw) return '';
-
-  const overrideHit = BRAND_OVERRIDES[normalizeKey(raw)];
-  if (overrideHit) return overrideHit;
+  if (!raw) return { brand: '', rescued: false };
 
   const cleaned = stripCorporateSuffix(raw);
-  if (!cleaned || cleaned === '-' || cleaned.toLowerCase() === 'null') {
-    return '';
+  const plain =
+    !cleaned ||
+    cleaned === '-' ||
+    cleaned.toLowerCase() === 'null' ||
+    looksLikeFactoryName(cleaned)
+      ? ''
+      : cleaned;
+
+  // 예외 표는 자기 속성만 본다("constructor" 같은 제조사 이름이 물려받은
+  // 속성에 걸리지 않게).
+  const key = normalizeKey(raw);
+  if (Object.hasOwn(BRAND_OVERRIDES, key)) {
+    return { brand: BRAND_OVERRIDES[key], rescued: plain === '' };
   }
-  if (looksLikeFactoryName(cleaned)) return '';
-  return cleaned;
+  return { brand: plain, rescued: false };
+}
+
+/**
+ * 상품 이름과 제조사 이름으로 화면에 보일 브랜드를 정하고, 어디서 나왔는지
+ * (source)를 함께 돌려준다.
+ * 1) 'override-keyword': 이름에 덮어쓰는 키워드(override: true)가 있다.
+ * 2) 'maker': 제조사 이름(예외 표 → 법인 표기 떼기).
+ *    'maker-rescued': 공장 표시에 걸려 숨겨질 제조사 이름을 예외 표로 살렸다.
+ *    공장 이름이고 예외 표에도 없으면 3)으로 넘어간다.
+ * 3) 'fill-keyword': 제조사로 못 정한 가공식품 행이고 이름에 키워드가 있다.
+ * 4) 'none': 브랜드를 보여 주지 않는다(brand는 '').
+ * 키워드로 정했으면 그 줄의 keyword도 돌려준다.
+ *
+ * 'maker-rescued'와 'fill-keyword'는 표에 줄을 더해서 생긴 브랜드다. 화면에는
+ * 똑같이 보이지만, 합친 묶음의 대표 행을 고를 때는 치지 않는다
+ * (food-search.js의 ownBrandOf).
+ *
+ * foodCode(식품코드)는 가공식품인지 볼 때만 쓴다. 주지 않으면 3)은 하지 않는다.
+ */
+function resolveBrand({ foodName, makerNm, foodCode } = {}) {
+  // 이름 정규화는 키워드를 볼 때 한 번만 한다.
+  const words = splitWords(foodName);
+
+  const overriding = findOverridingKeyword(words);
+  if (overriding) {
+    return {
+      brand: overriding.brand,
+      source: 'override-keyword',
+      keyword: overriding.keyword,
+    };
+  }
+
+  const maker = brandFromMaker(makerNm);
+  if (maker.brand) {
+    return {
+      brand: maker.brand,
+      source: maker.rescued ? 'maker-rescued' : 'maker',
+    };
+  }
+
+  const filling = isProcessedFoodCode(foodCode)
+    ? findFillingKeyword(words)
+    : undefined;
+  if (filling) {
+    return {
+      brand: filling.brand,
+      source: 'fill-keyword',
+      keyword: filling.keyword,
+    };
+  }
+  return { brand: '', source: 'none' };
+}
+
+/** 화면에 보일 브랜드 이름. 보여 주지 않을 때는 ''. */
+function brandDisplayNameOf(row) {
+  return resolveBrand(row).brand;
 }
 
 module.exports = {
   BRAND_KEYWORDS,
   BRAND_OVERRIDES,
+  normalizeKey,
+  normalizeForMatch,
   stripCorporateSuffix,
+  matchBrandKeyword,
+  resolveBrand,
   brandDisplayNameOf,
 };
