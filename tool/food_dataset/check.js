@@ -411,6 +411,19 @@ for (const row of BRAND_KEYWORDS) {
       `${label}: override는 true로 적거나 아예 적지 않습니다. ${brandPath}를 고치세요`
     );
   }
+  if (row.where !== undefined && !["leading", "anywhere"].includes(row.where)) {
+    problems.push(
+      `${label}: where는 "leading"이나 "anywhere"만 됩니다. ${brandPath}를 고치세요`
+    );
+  }
+  // 이름 어디에 있어도 걸리는 줄은 우연한 일치가 많다("여에스더 단백질"의
+  // "더단백"). 처음부터 있던 닥터유 줄만 그렇게 둔다.
+  if (row.where === "anywhere" && row.keyword !== "닥터유") {
+    problems.push(
+      `${label}: where: "anywhere"는 새 줄에 쓰지 않습니다. 낱말 첫머리에서 ` +
+        `찾게 두거나 "leading"을 쓰세요. ${brandPath}를 고치세요`
+    );
+  }
   if (seenKeywords.has(norm)) {
     problems.push(`${label}이 두 번 적혀 있습니다. ${brandPath}를 고치세요`);
     continue;

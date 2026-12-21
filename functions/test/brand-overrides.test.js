@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const {
   BRAND_KEYWORDS,
   matchBrandKeyword,
+  plainMakerBrand,
   resolveBrand,
   brandDisplayNameOf,
   stripCorporateSuffix,
@@ -204,13 +205,47 @@ describe("브랜드: 덮어쓰는 키워드(override)", () => {
     );
   });
 
-  it("덮어쓰는 줄은 닥터유 하나뿐이다", () => {
+  it("더단백은 위탁 회사 이름이 보여도 빙그레", () => {
+    assert.deepEqual(
+      resolveBrand({
+        foodName: "더단백드링크 초코",
+        makerNm: "(주)자연과사람들",
+        foodCode: "P119-204020400-0894",
+      }),
+      { brand: "빙그레", source: "override-keyword", keyword: "더단백" }
+    );
+    assert.equal(brandOf("더단백 크런치바 초코", "(주)삼아인터내셔날"), "빙그레");
+    assert.equal(brandOf("더단백 워터 프로틴 청사과", "㈜삼양패키징"), "빙그레");
+  });
+
+  it("where: leading 줄은 이름이 그 상표로 시작할 때만 걸린다", () => {
+    // 다른 회사가 이름 중간에 쓰는 "더단백"은 그대로 둔다.
+    assert.equal(brandOf("tft 더단백 파우더 초코", "(주)희망그린식품"), "희망그린식품");
+    assert.equal(brandOf("끌레도르 더단백바 카라멜", "(주)동양아이스"), "동양아이스");
+    assert.equal(brandOf("혜성더단백한마카로니", "주식회사 혜성제과"), "혜성제과");
+    // 맨 앞이어도 낱말을 넘어 걸리지는 않는다.
+    assert.equal(brandOf("더 단백질 미숫가루", "삼진"), "삼진");
+    assert.equal(brandOf("더:단백 팝칩 군옥수수맛", "(주)제이앤이 아산공장"), "");
+  });
+
+  it("덮어쓰는 줄은 닥터유와 더단백뿐이다", () => {
     // 덮어쓰는 줄을 더하면 지금 보이는 브랜드가 바뀐다. 바뀌는 행을 모두
-    // 확인한 뒤에 이 목록을 고친다.
+    // 뽑아 확인을 받은 뒤에 이 목록을 고친다.
     assert.deepEqual(
       BRAND_KEYWORDS.filter((row) => row.override).map((row) => row.keyword),
-      ["닥터유"]
+      ["닥터유", "더단백"]
     );
+  });
+});
+
+describe("브랜드: 대표 행 고르기용 이름(plainMakerBrand)", () => {
+  it("브랜드 표를 쓰지 않고 제조사 이름만 본다", () => {
+    assert.equal(plainMakerBrand("(주)자연과사람들"), "자연과사람들");
+    // 예외 표로 살린 회사 이름도, 공장 이름도 치지 않는다.
+    assert.equal(plainMakerBrand("롯데칠성음료(주)"), "");
+    assert.equal(plainMakerBrand("(주)빙그레김해공장"), "");
+    assert.equal(plainMakerBrand(""), "");
+    assert.equal(plainMakerBrand(undefined), "");
   });
 });
 

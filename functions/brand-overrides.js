@@ -31,24 +31,31 @@ const CORPORATE_MARKERS = [
  * (FACTORY_SUFFIX_MARKERS) 그런 행은 브랜드가 빈다. 상품 이름에 상표가
  * 있으면 이 표로 브랜드를 채운다.
  *
- * 줄의 모양: { keyword, brand, override? }
+ * 줄의 모양: { keyword, brand, override?, where? }
  * - override가 없는 줄(채우는 줄)은 제조사로 브랜드를 정하지 못한 가공식품
  *   (식품코드 P) 행에만 쓴다. 이미 브랜드가 보이는 행은 바꾸지 않는다.
  *   원재료와 음식 행에는 쓰지 않는다("종가"가 원재료 "도토리, 가루,
  *   종가시도토리"에 걸린다).
- * - 채우는 줄의 keyword는 이름의 낱말 첫머리에서 시작해야 걸린다. 낱말은
- *   한글·영문·숫자가 아닌 글자(공백, 괄호, 쉼표 등)로 나눈다. "오양"은
- *   "오양 찐만두"와 "오양맛살"에 걸리고 "카카오양갱"에는 걸리지 않는다.
- *   대소문자는 가리지 않는다.
+ * - override: true인 줄(덮어쓰는 줄)은 제조사보다 먼저 본다. 제조사 칸의
+ *   이름이 보여도 이 브랜드로 덮어쓰고, 식품코드도 가리지 않는다. 위탁 회사
+ *   이름이 브랜드처럼 보이는 행("더단백드링크 초코"의 "자연과사람들")을 상표
+ *   회사로 맞출 때 쓴다. **이미 보이던 브랜드가 바뀌므로**, 넣기 전에
+ *   바뀌는 행을 모두 뽑아 확인을 받는다.
+ * - keyword는 이름의 낱말 첫머리에서 시작해야 걸린다. 낱말은 한글·영문·숫자가
+ *   아닌 글자(공백, 괄호, 쉼표 등)로 나눈다. "오양"은 "오양 찐만두"와
+ *   "오양맛살"에 걸리고 "카카오양갱"에는 걸리지 않는다. 대소문자는 가리지
+ *   않는다.
  * - 이름에서 낱말이 갈리는 자리는 keyword에도 띄어 적은 자리여야 한다.
  *   "오양"은 "오!양파 뻥이요"에 걸리지 않는다. 띄어 쓴 이름과 붙여 쓴 이름이
  *   둘 다 있으면 띄어 적는다. "The 미식"은 "The미식"과 "THE 미식"에 다 걸린다.
  *   붙여 적은 "The미식"은 "THE 미식"에 걸리지 않는다.
- * - override: true인 줄(덮어쓰는 줄)은 제조사보다 먼저 본다. 제조사 칸의
- *   이름이 보여도 이 브랜드로 덮어쓰고, 식품코드도 가리지 않는다. 이름 어디에
- *   있어도 걸린다(낱말 첫머리를 보지 않는다). 채우는 줄이 생기기 전부터 있던
- *   "닥터유" 줄의 동작이다. 위탁 회사 이름이 브랜드처럼 보이는 행까지 통일할
- *   때만 쓰고, 넣기 전에 바뀌는 행을 모두 확인한다.
+ * - where로 걸리는 자리를 바꾼다.
+ *   - where: 'leading'은 이름이 이 상표로 시작할 때만 걸린다. 다른 회사가
+ *     이름 중간에 쓰는 말일 때 쓴다("더단백 크런치바"에는 걸리고 "tft 더단백
+ *     파우더"에는 걸리지 않는다).
+ *   - where: 'anywhere'는 이름 어디에 있어도 걸린다(낱말 첫머리를 보지
+ *     않는다). 채우는 줄이 생기기 전부터 있던 "닥터유" 줄의 동작이고, 새
+ *     줄에는 쓰지 않는다.
  *
  * 줄을 더하는 기준(틀린 브랜드를 보여 주느니 비워 둔다):
  * - 브랜드는 데이터 안의 근거로만 정한다. 그 키워드가 든 행의 제조사 칸이
@@ -66,7 +73,11 @@ const CORPORATE_MARKERS = [
  */
 const BRAND_KEYWORDS = [
   // 제조사 칸에 위탁 회사 이름("한국에스비식품")이 보이는 행도 오리온으로 맞춘다.
-  { keyword: '닥터유', brand: '오리온', override: true },
+  { keyword: '닥터유', brand: '오리온', override: true, where: 'anywhere' },
+  // 빙그레의 단백질 상표다(음료, 크런치바, 팝칩). 위탁 회사 이름
+  // ("자연과사람들", "삼아인터내셔날")이 보이던 행도 빙그레로 맞춘다. 다른
+  // 회사가 이름 중간에 쓰는 말이라("tft 더단백 파우더") 이름 첫머리만 본다.
+  { keyword: '더단백', brand: '빙그레', override: true, where: 'leading' },
 
   // 하림: "The미식"·"푸디버디"는 하림산업 공장에서 만든다.
   { keyword: 'The 미식', brand: '하림' },
@@ -98,10 +109,9 @@ const BRAND_KEYWORDS = [
   { keyword: '불가리스', brand: '남양유업' },
   { keyword: '맛있는 두유GT', brand: '남양유업' },
 
-  // 빙그레: "더단백"은 "더 단백질 미숫가루"에 걸려서 음료 이름으로 적는다.
+  // 빙그레. "더단백"은 위의 덮어쓰는 줄에 있다.
   { keyword: '요플레', brand: '빙그레' },
   { keyword: '아카페라', brand: '빙그레' },
-  { keyword: '더단백드링크', brand: '빙그레' },
 
   // 해태: 회사가 셋(해태제과식품, 해태가루비, 해태아이스크림)이라 "해태"는
   // 적지 않고 상품 이름으로 적는다.
@@ -223,16 +233,20 @@ const OVERRIDING_KEYWORDS = KEYWORD_ROWS.filter((row) => row.override);
 const FILLING_KEYWORDS = KEYWORD_ROWS.filter((row) => !row.override);
 
 /**
- * 채우는 키워드가 이름에 걸리는가. 낱말 첫머리에서 시작해야 하고, 걸린
- * 구간 안에서 이름의 낱말이 갈리는 자리는 키워드에도 띄어 적은 자리여야 한다.
+ * 키워드 줄이 이름에 걸리는가. 낱말 첫머리에서 시작해야 하고, 걸린 구간
+ * 안에서 이름의 낱말이 갈리는 자리는 키워드에도 띄어 적은 자리여야 한다.
+ * where: 'leading'이면 이름의 맨 앞에서만, 'anywhere'면 이름 어디에 있어도
+ * 걸린다.
  */
-function matchesAtWordStart({ norm, starts }, { norm: needle, breaks }) {
+function matchesKeyword({ norm, starts }, { norm: needle, breaks, where }) {
   if (!needle) return false;
+  if (where === 'anywhere') return norm.includes(needle);
   for (
     let at = norm.indexOf(needle);
     at >= 0;
-    at = norm.indexOf(needle, at + 1)
+    at = where === 'leading' ? -1 : norm.indexOf(needle, at + 1)
   ) {
+    if (where === 'leading' && at !== 0) return false;
     if (!starts.has(at)) continue;
     let crossesWord = false;
     for (let k = 1; k < needle.length; k++) {
@@ -246,15 +260,14 @@ function matchesAtWordStart({ norm, starts }, { norm: needle, breaks }) {
   return false;
 }
 
-/** 이름에 걸리는 덮어쓰는 줄. 이름 어디에 있어도 걸린다. */
+/** 이름에 걸리는 덮어쓰는 줄. 표의 위에서부터 먼저 맞은 줄. */
 function findOverridingKeyword(words) {
-  if (!words.norm) return undefined;
-  return OVERRIDING_KEYWORDS.find((row) => words.norm.includes(row.norm));
+  return OVERRIDING_KEYWORDS.find((row) => matchesKeyword(words, row));
 }
 
 /** 이름에 걸리는 채우는 줄. 표의 위에서부터 먼저 맞은 줄. */
 function findFillingKeyword(words) {
-  return FILLING_KEYWORDS.find((row) => matchesAtWordStart(words, row));
+  return FILLING_KEYWORDS.find((row) => matchesKeyword(words, row));
 }
 
 /**
@@ -287,6 +300,20 @@ function looksLikeFactoryName(name) {
 }
 
 /**
+ * 브랜드 표(키워드, 예외 표)를 쓰지 않고 제조사 이름만으로 보이는 브랜드.
+ * 법인 표기만 뗀 이름이고, 비었거나 공장·위탁 생산 업체처럼 보이면 ''.
+ * 합친 묶음의 대표 행을 고를 때 쓴다(food-search.js의 ownBrandOf). 표에 줄을
+ * 더해도 이 값은 바뀌지 않으므로 대표 행도 바뀌지 않는다.
+ */
+function plainMakerBrand(makerNm) {
+  const cleaned = stripCorporateSuffix(String(makerNm ?? '').trim());
+  if (!cleaned || cleaned === '-' || cleaned.toLowerCase() === 'null') {
+    return '';
+  }
+  return looksLikeFactoryName(cleaned) ? '' : cleaned;
+}
+
+/**
  * 제조사 이름만으로 정한 브랜드({ brand, rescued }). 예외 표에 있으면 그
  * 이름, 없으면 법인 표기만 뗀 이름이다. 비었거나 공장·위탁 생산 업체처럼
  * 보이면 brand는 ''.
@@ -297,14 +324,7 @@ function brandFromMaker(makerNm) {
   const raw = String(makerNm ?? '').trim();
   if (!raw) return { brand: '', rescued: false };
 
-  const cleaned = stripCorporateSuffix(raw);
-  const plain =
-    !cleaned ||
-    cleaned === '-' ||
-    cleaned.toLowerCase() === 'null' ||
-    looksLikeFactoryName(cleaned)
-      ? ''
-      : cleaned;
+  const plain = plainMakerBrand(raw);
 
   // 예외 표는 자기 속성만 본다("constructor" 같은 제조사 이름이 물려받은
   // 속성에 걸리지 않게).
@@ -378,6 +398,7 @@ module.exports = {
   normalizeForMatch,
   stripCorporateSuffix,
   matchBrandKeyword,
+  plainMakerBrand,
   resolveBrand,
   brandDisplayNameOf,
 };
