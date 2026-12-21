@@ -59,9 +59,11 @@ const CORPORATE_MARKERS = [
  *     "HOKKAIDOCOCACOLABOTTLINGCO.,LTD").
  *   한 상표를 음료에서는 덮고 다른 식품에서는 빈칸만 채우려면 덮어쓰는 줄
  *   (scope: 'drinks')과 채우는 줄을 따로 적는다("셀렉스").
- * - except: [...]에 적은 말이 이름에 걸리면 그 줄을 쓰지 않는다. 걸리는 법은
- *   keyword와 같다. 같은 글자로 시작하는 다른 상품을 뺄 때 쓴다("조지아"는
- *   조지아산 주스 "조지아스내추럴석류주스"에 걸린다).
+ * - except: [...]에 적은 말이 이름에 걸리면 그 줄을 쓰지 않는다. 그 줄의
+ *   where와 상관없이 낱말 첫머리에서 찾고, 낱말을 넘지 않는다. 같은 글자로
+ *   시작하는 다른 상품을 뺄 때 쓴다("조지아"는 조지아산 주스
+ *   "조지아스내추럴석류주스"에 걸린다). 빼려는 상품만 걸리게 길게 적는다.
+ *   "조지아스"라고만 적으면 붙여 쓴 "조지아스위트아메리카노"까지 빠진다.
  * - where로 걸리는 자리를 바꾼다.
  *   - where: 'leading'은 이름이 이 상표로 시작할 때만 걸린다. 다른 회사가
  *     이름 중간에 쓰는 말일 때 쓴다("더단백 크런치바"에는 걸리고 "tft 더단백
@@ -107,7 +109,7 @@ const BRAND_KEYWORDS = [
     brand: '코카콜라음료',
     override: true,
     scope: 'drinks',
-    except: ['조지아스', '조지아 블렌드'],
+    except: ['조지아스 내추럴', '조지아 블렌드'],
   },
   { keyword: '미닛메이드', brand: '코카콜라음료', override: true, scope: 'drinks' },
   { keyword: '환타', brand: '코카콜라음료', override: true, scope: 'drinks' },
@@ -149,6 +151,8 @@ const BRAND_KEYWORDS = [
   // 해태에이치티비
   { keyword: '썬키스트', brand: '해태에이치티비', override: true, scope: 'drinks' },
   { keyword: '과일촌', brand: '해태에이치티비', override: true, scope: 'drinks' },
+  // 띄어 적지 않는다. "갈아만든 배"는 다른 회사도 쓰는 말이다(꽃샘식품
+  // "갈아만든 배", "갈아만든 배도라지").
   { keyword: '갈아만든배', brand: '해태에이치티비', override: true, scope: 'drinks' },
   // 정식품, 삼육식품
   { keyword: '베지밀', brand: '정식품', override: true, scope: 'drinks' },
@@ -243,6 +247,8 @@ const BRAND_OVERRIDES = {
   // 공장이 아니라 양념육을 만드는 회사다. 숨겨지면 재료 이름("상하치즈 담은
   // 닭주물럭")이 채우는 키워드에 걸려 매일유업으로 보인다.
   '(주)케이지에프앤비': '케이지에프앤비',
+  // 같은 회사가 "㈜정식품"으로도 적혀 있다. 한 이름으로 보이게 맞춘다.
+  '(주)정.식품': '정식품',
 };
 
 /**
@@ -348,7 +354,11 @@ function isDrinkCode(foodCode) {
   return /^P1[01]9-/.test(String(foodCode ?? ''));
 }
 
-/** 제조사 칸이 해외 회사인가. 이름이 있는데 한글이 한 글자도 없으면 그렇게 본다. */
+/**
+ * 제조사 칸이 해외 회사인가. 이름이 있는데 한글이 한 글자도 없으면 그렇게
+ * 본다. 한글로 적은 해외 회사나 국내 회사와 함께 적힌 해외 회사는 가리지
+ * 못한다(데이터에 그런 음료 행은 없다).
+ */
 function isForeignMaker(makerNm) {
   const name = String(makerNm ?? '').trim();
   return name !== '' && !/\p{Script=Hangul}/u.test(name);
@@ -381,6 +391,26 @@ function findFillingKeyword(words, foodCode, makerNm) {
   return FILLING_KEYWORDS.find((row) =>
     rowApplies(row, words, foodCode, makerNm)
   );
+}
+
+/**
+ * except 때문에 이 행에 쓰이지 않은 줄과 그 말([{ keyword, word }]).
+ * 표 점검(check.js)이 except가 실제로 쓰이는지 볼 때 쓴다.
+ */
+function exceptHits(foodName, foodCode, makerNm) {
+  const words = splitWords(foodName);
+  const hits = [];
+  for (const row of KEYWORD_ROWS) {
+    if (row.exceptions.length === 0) continue;
+    if (!inScope(row, foodCode, makerNm)) continue;
+    if (!matchesKeyword(words, row)) continue;
+    row.exceptions.forEach((exception, index) => {
+      if (matchesKeyword(words, exception)) {
+        hits.push({ keyword: row.keyword, word: row.except[index] });
+      }
+    });
+  }
+  return hits;
 }
 
 /**
@@ -515,6 +545,7 @@ module.exports = {
   normalizeForMatch,
   stripCorporateSuffix,
   isDrinkCode,
+  exceptHits,
   matchBrandKeyword,
   plainMakerBrand,
   resolveBrand,

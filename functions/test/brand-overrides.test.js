@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 
 const {
   BRAND_KEYWORDS,
+  exceptHits,
   matchBrandKeyword,
   plainMakerBrand,
   resolveBrand,
@@ -301,6 +302,18 @@ describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
     );
     // 제조사 칸이 비었으면 수입인지 알 수 없다. 채운다.
     assert.equal(brandOf("델몬트푸룬주스", "", drink), "롯데칠성음료");
+    // 표 점검용 함수도 같은 조건을 본다.
+    assert.equal(
+      matchBrandKeyword("환타오렌지향", drink, "COCA-COLAICHIMLIGIUZBEKISTONLTD"),
+      null
+    );
+  });
+
+  it("제조사 칸에 회사가 여럿 적힌 행도 상표 회사 하나로 덮는다", () => {
+    assert.equal(
+      brandOf("과일촌 아침에 포도블루베리", "퓨어플러스(주)/해태에이치티비주식회사", drink),
+      "해태에이치티비"
+    );
   });
 
   it("except에 적은 말이 걸리면 그 줄을 쓰지 않는다", () => {
@@ -308,8 +321,19 @@ describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
     assert.equal(brandOf("조지아스내추럴석류주스", "", drink), "");
     assert.equal(brandOf("조지아 블렌드", "(주)에이엠씨", drink), "에이엠씨");
     assert.equal(brandOf("조지아블렌드", "(주)에이엠씨", drink), "에이엠씨");
-    // except는 그 줄만 막는다.
+    // 빼려는 상품만 뺀다. 붙여 쓴 "조지아스위트…"는 "조지아스 내추럴"에
+    // 걸리지 않는다.
     assert.equal(brandOf("조지아 스위트 블랙", "해태에이치티비주식회사", drink), "코카콜라음료");
+    assert.equal(
+      brandOf("조지아스위트아메리카노", "해태에이치티비주식회사", drink),
+      "코카콜라음료"
+    );
+    assert.deepEqual(exceptHits("조지아스내추럴석류주스", drink, ""), [
+      { keyword: "조지아", word: "조지아스 내추럴" },
+    ]);
+    assert.deepEqual(exceptHits("조지아스위트아메리카노", drink, ""), []);
+    // 줄의 범위 밖이면 except가 한 일이 아니다.
+    assert.deepEqual(exceptHits("조지아스내추럴석류주스", "P101-000000000-0001", ""), []);
   });
 
   it("덮어쓰는 줄은 모두 닥터유, 더단백이거나 scope가 drinks다", () => {

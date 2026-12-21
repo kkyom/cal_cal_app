@@ -381,6 +381,7 @@ const {
   BRAND_OVERRIDES,
   normalizeKey,
   normalizeForMatch,
+  exceptHits,
   matchBrandKeyword,
   resolveBrand,
 } = require(path.resolve(
@@ -501,8 +502,8 @@ const keywordEvidence = new Set();
 const brandKeyOf = new Map(
   BRAND_KEYWORDS.map((row) => [row.keyword, normalizeKey(row.brand)])
 );
-// except에 적은 말마다, 그 말 때문에 그 줄이 걸리지 않은 행 수.
-const exceptRows = BRAND_KEYWORDS.filter((row) => Array.isArray(row.except));
+// except에 적은 말마다, 그 말 때문에 그 줄이 걸리지 않은 행 수. 실제 맞춤
+// 함수로 센다(낱말 첫머리, 줄의 범위).
 const exceptUsed = new Map();
 const makerKeys = new Set();
 let processedRows = 0;
@@ -532,18 +533,9 @@ for (let i = 0; i < loaded.rowCount; i++) {
   if (hit && makerKey.includes(brandKeyOf.get(hit.keyword))) {
     keywordEvidence.add(hit.keyword);
   }
-  if (exceptRows.length > 0) {
-    const nameNorm = normalizeForMatch(row.FOOD_NM_KR);
-    for (const exceptRow of exceptRows) {
-      if (!nameNorm.includes(normalizeForMatch(exceptRow.keyword))) continue;
-      if (resolved.keyword === exceptRow.keyword) continue;
-      for (const word of exceptRow.except) {
-        if (typeof word !== "string") continue;
-        if (!nameNorm.includes(normalizeForMatch(word))) continue;
-        const id = `${exceptRow.keyword}\u0000${word}`;
-        exceptUsed.set(id, (exceptUsed.get(id) ?? 0) + 1);
-      }
-    }
+  for (const blocked of exceptHits(row.FOOD_NM_KR, row.FOOD_CD, maker)) {
+    const id = `${blocked.keyword}\u0000${blocked.word}`;
+    exceptUsed.set(id, (exceptUsed.get(id) ?? 0) + 1);
   }
   if (String(row.FOOD_CD ?? "").startsWith("P")) {
     processedRows++;
@@ -556,8 +548,9 @@ for (const row of BRAND_KEYWORDS) {
   for (const word of Array.isArray(row.except) ? row.except : []) {
     if (!exceptUsed.has(`${row.keyword}\u0000${word}`)) {
       problems.push(
-        `BRAND_KEYWORDS의 "${row.keyword}" 줄: except의 "${word}"가 걸리는 ` +
-          `행이 데이터에 없습니다. 쓰이지 않는 말입니다. ${brandPath}를 고치세요`
+        `BRAND_KEYWORDS의 "${row.keyword}" 줄: except의 "${word}"가 빼는 ` +
+          `행이 데이터에 없습니다(줄의 범위 안에서 본다). 쓰이지 않는 말입니다. ` +
+          `${brandPath}를 고치세요`
       );
     }
   }
