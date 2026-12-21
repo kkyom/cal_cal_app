@@ -229,7 +229,7 @@ describe("브랜드: 덮어쓰는 키워드(override)", () => {
     assert.equal(brandOf("더:단백 팝칩 군옥수수맛", "(주)제이앤이 아산공장"), "");
   });
 
-  it("식품 종류를 가리지 않고 덮어쓰는 줄은 닥터유와 더단백뿐이다", () => {
+  it("식품 종류를 가리지 않고 덮어쓰는 줄은 정해 둔 것뿐이다", () => {
     // 덮어쓰는 줄을 더하면 지금 보이는 브랜드가 바뀐다. 바뀌는 행을 모두
     // 뽑아 확인을 받은 뒤에 이 목록을 고친다. 나머지 덮어쓰는 줄은 음료
     // 안으로 가둔다(scope: "drinks").
@@ -237,8 +237,95 @@ describe("브랜드: 덮어쓰는 키워드(override)", () => {
       BRAND_KEYWORDS.filter((row) => row.override && !row.scope).map(
         (row) => row.keyword
       ),
-      ["닥터유", "더단백"]
+      [
+        "닥터유",
+        "더단백",
+        "youus",
+        "유어스",
+        "heyroo",
+        "헤이루",
+        "delaffe",
+        "델라페",
+        "7-SELECT",
+        "세븐셀렉트",
+        "랩노쉬",
+        "닥터랩노쉬",
+        "스타벅스",
+        "얼티브",
+        "셀렉스",
+        "하이뮨",
+      ]
     );
+  });
+});
+
+describe("브랜드: 사용자가 정한 브랜드(basis: user)", () => {
+  const drink = "P109-201020000-2591";
+  const snack = "P101-106000100-0001";
+
+  it("편의점 자체 상표는 만든 회사 이름이 보여도 그 상표로 보인다", () => {
+    assert.equal(brandOf("유어스 틈새라면 왕컵", "(주)팔도", "P108-003000400-0869"), "유어스");
+    assert.equal(brandOf("YOUUS왕새우칩", "미찌푸드 주식회사", snack), "유어스");
+    assert.equal(brandOf("HEYROO커피우유", "매일유업(주)", "P119-204020400-0015"), "HEYROO");
+    assert.equal(brandOf("헤이루 떡볶이 매운맛", "(주)에스디푸드", "P123-217020300-0500"), "HEYROO");
+    assert.equal(brandOf("delaffe 아샷추", "농업회사법인(주)동서웰빙", drink), "delaffe");
+    assert.equal(brandOf("델라페 헤이즐넛향", "(주)쟈뎅", drink), "delaffe");
+    assert.equal(brandOf("7-SELECT 밀크초코", "(주)빙그레", "P119-204020400-0001"), "7-SELECT");
+    assert.equal(brandOf("세븐셀렉트 한입김치만두", "(주)사조오양 임실공장", "P123-302030100-0001"), "7-SELECT");
+    // 이름 맨 앞이 아니어도 낱말 첫머리면 걸린다.
+    assert.equal(brandOf("N 유어스 먹태쌀칩 청양마요맛", "상일제과주식회사", snack), "유어스");
+  });
+
+  it("이름에 다른 상표가 같이 있어도 편의점 상표가 먼저다", () => {
+    assert.equal(brandOf("youus 자연은 토마토", "웅진식품(주)", drink), "유어스");
+    assert.equal(brandOf("youus 초록매실", "우일음료", drink), "유어스");
+  });
+
+  it("랩노쉬와 스타벅스는 회사가 아니라 상표 이름으로 보인다", () => {
+    assert.equal(brandOf("랩노쉬 프로틴 드링크 바나나", "(주)삼양패키징 광혜원공장", drink), "랩노쉬");
+    assert.equal(brandOf("랩노쉬 저당 웨하스 초코딸기", "(주)삼아인터내셔날", snack), "랩노쉬");
+    assert.equal(brandOf("닥터랩노쉬 비타민 구미", "코스맥스엔비티(주)", snack), "랩노쉬");
+    assert.equal(brandOf("스타벅스더블샷아메리카노", "동서식품(주)", drink), "스타벅스");
+    assert.equal(brandOf("스타벅스콜드브루커피", "서울우유협동조합", drink), "스타벅스");
+    // 식품 종류와 수입 여부를 가리지 않는다.
+    assert.equal(brandOf("스타벅스 카페라테 (7kg)", "NESTLE UK LTD", drink), "스타벅스");
+    assert.equal(brandOf("스타벅스 너티 쿠키", "(주)금촌베이커리", snack), "스타벅스");
+  });
+
+  it("얼티브는 씨제이제일제당, 하늘보리는 웅진식품", () => {
+    assert.equal(brandOf("식물성 얼티브 바나나", "(주)자연과사람들", drink), "씨제이제일제당");
+    assert.equal(brandOf("얼티브 모나카 밤맛 저당", "(주)서주", "P102-301030000-0510"), "씨제이제일제당");
+    assert.equal(brandOf("WOONGJIN 하늘보리", "(주)상일", drink), "웅진식품");
+    assert.equal(brandOf("하늘보리", "(주)삼양패키징 광혜원공장", drink), "웅진식품");
+  });
+
+  it("셀렉스와 하이뮨은 음료가 아닌 행도 상표 회사로 덮는다", () => {
+    assert.equal(brandOf("셀렉스 프로핏 레몬", "노비스바이오(주)", "P109-802080200-1530"), "매일유업");
+    assert.equal(brandOf("셀렉스 프로틴 너츠바", "(주)힘내고", snack), "매일유업");
+    assert.equal(brandOf("하이뮨 포뮬러", "서강유업(주)", "P124-200020000-0687"), "일동후디스");
+    assert.equal(brandOf("하이뮨 액티브 프로틴 바 너티초코", "(주)삼아인터내셔날", snack), "일동후디스");
+    // 같은 글자로 시작하는 수입 주류는 except로 뺀다.
+    assert.equal(
+      brandOf("셀렉스티알 씬", "B&BBREWANDSPIRITS,SL", "P109-602060200-0033"),
+      "B&BBREWANDSPIRITS,SL"
+    );
+  });
+
+  it("썬키스트는 확인된 상품(피스타치오)만 광동제약으로 덮는다", () => {
+    assert.equal(brandOf("썬키스트 피스타치오 오리지널", "주식회사 서울에프엔비", drink), "광동제약");
+    // 상표 사용권이 해태에이치티비에서 광동제약으로 넘어가 두 회사 상품이
+    // 섞여 있다. 나머지는 제조사 칸대로 둔다.
+    assert.equal(brandOf("썬키스트 오렌지 소다", "오케이에프음료(주)", drink), "");
+    assert.equal(brandOf("썬키스트 매실", "건강한사람들 주식회사 2사업장", drink), "건강한사람들 2사업장");
+    assert.equal(brandOf("썬키스트레몬에이드", "해태에이치티비주식회사", drink), "해태에이치티비");
+  });
+
+  it("basis는 user만 쓰고, 덮어쓰는 줄에만 적는다", () => {
+    for (const row of BRAND_KEYWORDS) {
+      if (row.basis === undefined) continue;
+      assert.equal(row.basis, "user", row.keyword);
+      assert.equal(row.override, true, row.keyword);
+    }
   });
 });
 
@@ -257,7 +344,7 @@ describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
     );
     assert.equal(brandOf("미닛메이드 오렌지", "튤립인터내셔널(주)", drink), "코카콜라음료");
     assert.equal(brandOf("칸타타스위트아메리카노", "(주)금강비앤에프", drink), "롯데칠성음료");
-    assert.equal(brandOf("하이뮨프로틴밸런스", "주식회사 연두", drink), "일동후디스");
+    assert.equal(brandOf("비타500", "주식회사 대웅생명과학", drink), "광동제약");
     // 표에 띄어 적은 "킨 사이다"는 붙여 쓴 이름에도 걸린다.
     assert.equal(brandOf("킨사이다", "해태에이치티비주식회사", drink), "코카콜라음료");
   });
@@ -281,13 +368,17 @@ describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
   });
 
   it("같은 상표의 채우는 줄이 있으면 음료 밖에서는 빈칸만 채운다", () => {
-    const snack = "P103-102020500-0001";
-    assert.equal(brandOf("셀렉스 프로핏 레몬", "노비스바이오(주)", "P109-802080200-1530"), "매일유업");
-    // 과자 행: 보이는 이름은 그대로, 빈칸만 채운다.
-    assert.equal(brandOf("셀렉스 프로틴 너츠바", "힘내고", snack), "힘내고");
+    const iceCream = "P102-103010300-0001";
+    assert.equal(brandOf("상하목장 콩물두유 서리태", "주식회사 연두", "P109-500050200-0668"), "매일유업");
+    // 아이스크림 행: 보이는 이름은 그대로, 빈칸만 채운다.
+    assert.equal(brandOf("상하목장 아이스크림 밀크", "(주)어느빙과", iceCream), "어느빙과");
     assert.deepEqual(
-      resolveBrand({ foodName: "셀렉스 프로틴바", makerNm: "어느식품 제2공장", foodCode: snack }),
-      { brand: "매일유업", source: "fill-keyword", keyword: "셀렉스" }
+      resolveBrand({
+        foodName: "상하목장 아이스크림 밀크",
+        makerNm: "어느식품 제2공장",
+        foodCode: iceCream,
+      }),
+      { brand: "매일유업", source: "fill-keyword", keyword: "상하목장" }
     );
   });
 
@@ -336,12 +427,6 @@ describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
     assert.deepEqual(exceptHits("조지아스내추럴석류주스", "P101-000000000-0001", ""), []);
   });
 
-  it("덮어쓰는 줄은 모두 닥터유, 더단백이거나 scope가 drinks다", () => {
-    for (const row of BRAND_KEYWORDS) {
-      if (!row.override || ["닥터유", "더단백"].includes(row.keyword)) continue;
-      assert.equal(row.scope, "drinks", row.keyword);
-    }
-  });
 });
 
 describe("브랜드: 대표 행 고르기용 이름(plainMakerBrand)", () => {

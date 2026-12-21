@@ -433,6 +433,11 @@ for (const row of BRAND_KEYWORDS) {
         `찾게 두거나 "leading"을 쓰세요. ${brandPath}를 고치세요`
     );
   }
+  if (row.basis !== undefined && row.basis !== "user") {
+    problems.push(
+      `${label}: basis는 "user"만 됩니다. ${brandPath}를 고치세요`
+    );
+  }
   if (row.scope !== undefined && row.scope !== "drinks") {
     problems.push(
       `${label}: scope는 "drinks"만 됩니다. ${brandPath}를 고치세요`
@@ -564,7 +569,8 @@ for (const row of BRAND_KEYWORDS) {
   // 브랜드는 데이터 안의 근거로만 정한다. 그 상표의 상품 어디에도 제조사로
   // 적혀 있지 않은 이름이면 오타이거나("해태제과 식품"), 기억으로 적었거나,
   // 다른 회사 이름을 잘못 붙인 것이다.
-  if (!keywordEvidence.has(row.keyword)) {
+  // 사용자가 확인한 줄(basis: "user")은 데이터 근거를 요구하지 않는다.
+  if (row.basis !== "user" && !keywordEvidence.has(row.keyword)) {
     problems.push(
       `BRAND_KEYWORDS의 "${row.keyword}" 줄: 이 상표가 걸리는 상품 가운데 ` +
         `브랜드 이름("${row.brand}")이 제조사 칸에 든 행이 없습니다. 제조사 ` +

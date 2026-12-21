@@ -1212,7 +1212,7 @@ const FOOD_SEARCH_CASES = [
   },
   {
     query: "셀렉스",
-    title: "셀렉스 → 음료는 매일유업으로 덮고, 프로틴바는 만든 회사 그대로",
+    title: "셀렉스 → 음료도 프로틴바도 매일유업, 이름이 비슷한 수입 주류는 그대로",
     status: "pass",
     issue: "#141 (2-2)",
     expect: [
@@ -1224,25 +1224,174 @@ const FOOD_SEARCH_CASES = [
         fields: { BRAND_DISPLAY: "매일유업" },
       },
       {
-        // 과자 행. 채우는 줄은 이미 보이는 이름을 바꾸지 않는다.
+        // 과자 행. 제조사 칸은 "(주)힘내고"다. 식품 종류를 가리지 않고 덮는다.
         code: "P101-106000100-3585",
         name: "셀렉스 프로틴 너츠바",
         within: 20,
-        fields: { BRAND_DISPLAY: "힘내고" },
+        fields: { BRAND_DISPLAY: "매일유업" },
+      },
+      {
+        // 같은 글자로 시작하는 수입 주류. 셀렉스 줄의 except에 적었다.
+        code: "P109-602060200-0033",
+        name: "셀렉스티알 씬",
+        within: 20,
+        fields: { BRAND_DISPLAY: "B&BBREWANDSPIRITS,SL" },
       },
     ],
   },
   {
     query: "하이뮨",
-    title: "하이뮨 → 위탁 회사(연두) 음료 행에 일동후디스가 보임",
+    title: "하이뮨 → 위탁 회사 행(음료, 분말)에 일동후디스가 보임",
     status: "pass",
     issue: "#141 (2-2)",
     expect: [
       {
+        // 제조사 칸은 "주식회사 연두"다.
         code: "P109-801080100-1600",
         name: "하이뮨프로틴밸런스",
         within: 20,
         fields: { BRAND_DISPLAY: "일동후디스" },
+      },
+      {
+        // 음료가 아닌 행. 제조사 칸은 "서강유업(주)"다.
+        code: "P124-200020000-0687",
+        name: "하이뮨 포뮬러",
+        within: 20,
+        fields: { BRAND_DISPLAY: "일동후디스" },
+      },
+    ],
+  },
+  // 사용자가 정한 브랜드(2026-12-21). 데이터의 제조사 칸에는 나오지 않는
+  // 이름이다(편의점 자체 상표, 상표 이름으로 보이는 랩노쉬와 스타벅스).
+  {
+    query: "유어스",
+    title: "유어스 → 편의점 자체 상표는 만든 회사 대신 유어스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)팔도"다.
+        code: "P108-003000400-0211",
+        name: "유어스육칼",
+        within: 20,
+        fields: { BRAND_DISPLAY: "유어스" },
+      },
+    ],
+  },
+  {
+    query: "youus",
+    title: "youus → 이름에 다른 상표(초록매실)가 있어도 유어스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "웅진식품(주)"다.
+        code: "P109-303030300-1805",
+        name: "youus 초록매실",
+        within: 20,
+        fields: { BRAND_DISPLAY: "유어스" },
+      },
+    ],
+  },
+  {
+    query: "delaffe",
+    title: "delaffe → 편의점 자체 상표 delaffe가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-801080100-5800",
+        name: "delaffe 아샷추",
+        within: 20,
+        fields: { BRAND_DISPLAY: "delaffe" },
+      },
+    ],
+  },
+  {
+    query: "헤이루",
+    title: "헤이루 → 편의점 자체 상표 HEYROO가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P123-217020300-0500",
+        name: "헤이루 떡볶이 매운맛",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HEYROO" },
+      },
+    ],
+  },
+  {
+    query: "랩노쉬",
+    title: "랩노쉬 → 회사가 아니라 상표 이름 랩노쉬가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "자연그대로(주)"다.
+        code: "P109-802080200-0882",
+        name: "랩노쉬 헤이워터 데일리",
+        within: 20,
+        fields: { BRAND_DISPLAY: "랩노쉬" },
+      },
+    ],
+  },
+  {
+    query: "스타벅스",
+    title: "스타벅스 → 만든 회사가 달라도 스타벅스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)금촌베이커리"다.
+        code: "P101-103000100-1124",
+        name: "스타벅스 너티 쿠키",
+        within: 20,
+        fields: { BRAND_DISPLAY: "스타벅스" },
+      },
+    ],
+  },
+  {
+    query: "얼티브",
+    title: "얼티브 → 위탁 회사(자연과사람들) 행에 씨제이제일제당이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-801080100-2249",
+        name: "얼티브 프로틴 밤맛",
+        within: 20,
+        fields: { BRAND_DISPLAY: "씨제이제일제당" },
+      },
+    ],
+  },
+  {
+    query: "하늘보리",
+    title: "하늘보리 → 웅진식품이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-102010200-0496",
+        name: "하늘보리",
+        within: 1,
+        fields: { BRAND_DISPLAY: "웅진식품" },
+      },
+    ],
+  },
+  {
+    query: "썬키스트 오렌지 소다",
+    title: "썬키스트 오렌지 소다 → 상표 회사가 갈리는 썬키스트는 덮지 않음",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 상표 사용권이 해태에이치티비에서 광동제약으로 넘어가 두 회사 상품이
+        // 섞여 있다. 제조사 칸("오케이에프음료(주)")이 숨겨져 빈칸 그대로다.
+        code: "P109-401040100-0743",
+        name: "썬키스트 오렌지 소다",
+        within: 3,
+        fields: { BRAND_DISPLAY: "" },
       },
     ],
   },

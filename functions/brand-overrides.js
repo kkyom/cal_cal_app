@@ -31,7 +31,7 @@ const CORPORATE_MARKERS = [
  * (FACTORY_SUFFIX_MARKERS) 그런 행은 브랜드가 빈다. 상품 이름에 상표가
  * 있으면 이 표로 브랜드를 채운다.
  *
- * 줄의 모양: { keyword, brand, override?, scope?, except?, where? }
+ * 줄의 모양: { keyword, brand, override?, scope?, except?, where?, basis? }
  * - override가 없는 줄(채우는 줄)은 제조사로 브랜드를 정하지 못한 가공식품
  *   (식품코드 P) 행에만 쓴다. 이미 브랜드가 보이는 행은 바꾸지 않는다.
  *   원재료와 음식 행에는 쓰지 않는다("종가"가 원재료 "도토리, 가루,
@@ -58,7 +58,7 @@ const CORPORATE_MARKERS = [
  *     국내 상표 회사가 만들지도 팔지도 않았다("조지아 고호비 카페오레"의
  *     "HOKKAIDOCOCACOLABOTTLINGCO.,LTD").
  *   한 상표를 음료에서는 덮고 다른 식품에서는 빈칸만 채우려면 덮어쓰는 줄
- *   (scope: 'drinks')과 채우는 줄을 따로 적는다("셀렉스").
+ *   (scope: 'drinks')과 채우는 줄을 따로 적는다("상하목장").
  * - except: [...]에 적은 말이 이름에 걸리면 그 줄을 쓰지 않는다. 그 줄의
  *   where와 상관없이 낱말 첫머리에서 찾고, 낱말을 넘지 않는다. 같은 글자로
  *   시작하는 다른 상품을 뺄 때 쓴다("조지아"는 조지아산 주스
@@ -82,6 +82,11 @@ const CORPORATE_MARKERS = [
  *   것이다). 다만 그 상표의 행 가운데 제조사 칸에 상표 회사가 적힌 행이
  *   있어야 한다. 상표 회사가 식품 종류마다 다르면 맞는 종류로 범위를 가둔다
  *   ("델몬트"는 음료에서만 롯데칠성음료다).
+ * - 데이터에 근거가 없는 브랜드는 사용자가 확인한 것만 넣고 basis: 'user'로
+ *   적는다. 제조사 칸에 나오지 않는 이름이 그렇다: 회사가 아니라 상표 이름을
+ *   보이기로 한 것("랩노쉬", "스타벅스", 편의점 상표 "유어스"), 위탁 회사
+ *   행만 있는 상표("얼티브"는 씨제이제일제당). check.js는 이 표시가 없는
+ *   줄에만 데이터 근거를 요구한다.
  * - brand는 그 회사의 다른 행이 지금 보이는 이름 그대로 적는다("해태제과"가
  *   아니라 "해태제과식품"). 같은 회사가 행마다 다른 이름으로 보이지 않게
  *   하려는 것이다.
@@ -97,6 +102,33 @@ const BRAND_KEYWORDS = [
   // ("자연과사람들", "삼아인터내셔날")이 보이던 행도 빙그레로 맞춘다. 다른
   // 회사가 이름 중간에 쓰는 말이라("tft 더단백 파우더") 이름 첫머리만 본다.
   { keyword: '더단백', brand: '빙그레', override: true, where: 'leading' },
+
+  // 사용자가 정한 브랜드(2026-12-21). 식품 종류를 가리지 않고 덮는다.
+  // 편의점 자체 상표(GS25 유어스, CU HEYROO와 delaffe, 세븐일레븐 7-SELECT).
+  // 만든 회사가 상품마다 다르고("유어스 틈새라면"은 팔도, "HEYROO커피우유"는
+  // 매일유업) 사람들은 편의점 상표로 찾는다. 이름에 다른
+  // 상표가 같이 있어도("youus 자연은 토마토") 편의점 상표가 먼저다. 보이는
+  // 이름은 데이터에 더 많이 적힌 꼴로 맞췄다.
+  { keyword: 'youus', brand: '유어스', override: true, basis: 'user' },
+  { keyword: '유어스', brand: '유어스', override: true, basis: 'user' },
+  { keyword: 'heyroo', brand: 'HEYROO', override: true, basis: 'user' },
+  { keyword: '헤이루', brand: 'HEYROO', override: true, basis: 'user' },
+  { keyword: 'delaffe', brand: 'delaffe', override: true, basis: 'user' },
+  { keyword: '델라페', brand: 'delaffe', override: true, basis: 'user' },
+  { keyword: '7-SELECT', brand: '7-SELECT', override: true, basis: 'user' },
+  { keyword: '세븐셀렉트', brand: '7-SELECT', override: true, basis: 'user' },
+  // 회사(이그니스)가 아니라 상표 이름으로 보인다. "닥터랩노쉬"는 그 상표의
+  // 구미 상품이다.
+  { keyword: '랩노쉬', brand: '랩노쉬', override: true, basis: 'user' },
+  { keyword: '닥터랩노쉬', brand: '랩노쉬', override: true, basis: 'user' },
+  // 캔과 병은 동서식품, 컵은 서울우유, 가루 커피는 네슬레가 만든다. 회사로
+  // 가르지 않고 상표 이름으로 보인다.
+  { keyword: '스타벅스', brand: '스타벅스', override: true, basis: 'user' },
+  // 씨제이제일제당의 식물성 음료 상표다. 데이터에는 위탁 회사 행만 있다.
+  { keyword: '얼티브', brand: '씨제이제일제당', override: true, basis: 'user' },
+  // 음료와 과자, 분말을 모두 그 회사로 맞춘다. "셀렉스티알 씬"은 수입 주류다.
+  { keyword: '셀렉스', brand: '매일유업', override: true, except: ['셀렉스티알'] },
+  { keyword: '하이뮨', brand: '일동후디스', override: true },
 
   // 편의점에서 사는 음료(RTD). 같은 음료가 공장과 위탁 회사마다 따로 등록돼
   // 제조사 칸에 "해태에이치티비", "자연과사람들", "튤립인터내셔널" 같은 위탁
@@ -133,23 +165,38 @@ const BRAND_KEYWORDS = [
   { keyword: '자연은', brand: '웅진식품', override: true, scope: 'drinks' },
   { keyword: '아침햇살', brand: '웅진식품', override: true, scope: 'drinks' },
   { keyword: '초록매실', brand: '웅진식품', override: true, scope: 'drinks' },
-  // 광동제약, 일동후디스
+  // "하늘보리"는 제조사 칸에 웅진식품이 적힌 행이 없다(사용자 확인).
+  {
+    keyword: '하늘보리',
+    brand: '웅진식품',
+    override: true,
+    scope: 'drinks',
+    basis: 'user',
+  },
+  // 광동제약
   { keyword: '비타500', brand: '광동제약', override: true, scope: 'drinks' },
-  { keyword: '하이뮨', brand: '일동후디스', override: true, scope: 'drinks' },
+  // 썬키스트 음료의 상표 사용권은 2024년에 해태에이치티비에서 광동제약으로
+  // 넘어갔다. 데이터에 두 회사 상품이 섞여 있어 "썬키스트"로는 가를 수 없다.
+  // 사용자가 확인한 상품만 적는다.
+  {
+    keyword: '썬키스트 피스타치오',
+    brand: '광동제약',
+    override: true,
+    scope: 'drinks',
+    basis: 'user',
+  },
   // 남양유업
   { keyword: '테이크핏', brand: '남양유업', override: true, scope: 'drinks' },
   { keyword: '초코에몽', brand: '남양유업', override: true, scope: 'drinks' },
   { keyword: '프렌치카페', brand: '남양유업', override: true, scope: 'drinks' },
-  // 매일유업. 음료가 아닌 행은 아래 채우는 줄이 빈칸만 채운다.
-  { keyword: '셀렉스', brand: '매일유업', override: true, scope: 'drinks' },
+  // 매일유업. "셀렉스"는 위에 있다(식품 종류를 가리지 않는다).
   { keyword: '매일두유', brand: '매일유업', override: true, scope: 'drinks' },
   { keyword: '상하목장', brand: '매일유업', override: true, scope: 'drinks' },
   { keyword: '바리스타룰스', brand: '매일유업', override: true, scope: 'drinks' },
   { keyword: '마이카페라떼', brand: '매일유업', override: true, scope: 'drinks' },
   // 빙그레
   { keyword: '따옴', brand: '빙그레', override: true, scope: 'drinks' },
-  // 해태에이치티비
-  { keyword: '썬키스트', brand: '해태에이치티비', override: true, scope: 'drinks' },
+  // 해태에이치티비. "썬키스트"는 넣지 않는다(위의 광동제약 주석).
   { keyword: '과일촌', brand: '해태에이치티비', override: true, scope: 'drinks' },
   // 띄어 적지 않는다. "갈아만든 배"는 다른 회사도 쓰는 말이다(꽃샘식품
   // "갈아만든 배", "갈아만든 배도라지").
@@ -171,9 +218,8 @@ const BRAND_KEYWORDS = [
   // 바꾸면 안 된다.
   { keyword: '종가', brand: '대상' },
 
-  // 매일유업. 음료 행은 위의 덮어쓰는 줄이 먼저 정한다("바리스타룰스"는
-  // 음료뿐이라 거기에만 있다).
-  { keyword: '셀렉스', brand: '매일유업' },
+  // 매일유업. 음료 행은 위의 덮어쓰는 줄이 먼저 정한다("셀렉스"와
+  // "바리스타룰스"는 거기에만 있다).
   { keyword: '상하치즈', brand: '매일유업' },
   { keyword: '상하목장', brand: '매일유업' },
   { keyword: '메디웰', brand: '매일유업' },
