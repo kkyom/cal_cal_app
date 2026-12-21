@@ -31,7 +31,7 @@ const CORPORATE_MARKERS = [
  * (FACTORY_SUFFIX_MARKERS) 그런 행은 브랜드가 빈다. 상품 이름에 상표가
  * 있으면 이 표로 브랜드를 채운다.
  *
- * 줄의 모양: { keyword, brand, override?, where? }
+ * 줄의 모양: { keyword, brand, override?, scope?, except?, where? }
  * - override가 없는 줄(채우는 줄)은 제조사로 브랜드를 정하지 못한 가공식품
  *   (식품코드 P) 행에만 쓴다. 이미 브랜드가 보이는 행은 바꾸지 않는다.
  *   원재료와 음식 행에는 쓰지 않는다("종가"가 원재료 "도토리, 가루,
@@ -39,8 +39,9 @@ const CORPORATE_MARKERS = [
  * - override: true인 줄(덮어쓰는 줄)은 제조사보다 먼저 본다. 제조사 칸의
  *   이름이 보여도 이 브랜드로 덮어쓰고, 식품코드도 가리지 않는다. 위탁 회사
  *   이름이 브랜드처럼 보이는 행("더단백드링크 초코"의 "자연과사람들")을 상표
- *   회사로 맞출 때 쓴다. **이미 보이던 브랜드가 바뀌므로**, 넣기 전에
- *   바뀌는 행을 모두 뽑아 확인을 받는다.
+ *   회사로 맞출 때 쓴다. 사람들은 만든 공장이 아니라 상표 회사로 상품을
+ *   알아본다. **이미 보이던 브랜드가 바뀌므로**, 넣기 전에 바뀌는 행을 모두
+ *   뽑아 한 줄씩 확인한다.
  * - keyword는 이름의 낱말 첫머리에서 시작해야 걸린다. 낱말은 한글·영문·숫자가
  *   아닌 글자(공백, 괄호, 쉼표 등)로 나눈다. "오양"은 "오양 찐만두"와
  *   "오양맛살"에 걸리고 "카카오양갱"에는 걸리지 않는다. 대소문자는 가리지
@@ -49,6 +50,18 @@ const CORPORATE_MARKERS = [
  *   "오양"은 "오!양파 뻥이요"에 걸리지 않는다. 띄어 쓴 이름과 붙여 쓴 이름이
  *   둘 다 있으면 띄어 적는다. "The 미식"은 "The미식"과 "THE 미식"에 다 걸린다.
  *   붙여 적은 "The미식"은 "THE 미식"에 걸리지 않는다.
+ * - scope: 'drinks'인 줄은 국내에서 만든 음료에만 쓴다. 두 가지를 본다.
+ *   - 식품코드가 음료류(P109)나 유가공품(P119)이어야 한다. 음료 상표는 빵,
+ *     과자, 아이스크림 협업 상품에 많이 붙는다("연세우유 마롱생크림빵",
+ *     "비타500 젤리"). 그런 행은 만든 회사 이름이 맞으므로 덮지 않는다.
+ *   - 제조사 칸이 해외 회사(한글이 없는 이름)면 쓰지 않는다. 수입 상품은
+ *     국내 상표 회사가 만들지도 팔지도 않았다("조지아 고호비 카페오레"의
+ *     "HOKKAIDOCOCACOLABOTTLINGCO.,LTD").
+ *   한 상표를 음료에서는 덮고 다른 식품에서는 빈칸만 채우려면 덮어쓰는 줄
+ *   (scope: 'drinks')과 채우는 줄을 따로 적는다("셀렉스").
+ * - except: [...]에 적은 말이 이름에 걸리면 그 줄을 쓰지 않는다. 걸리는 법은
+ *   keyword와 같다. 같은 글자로 시작하는 다른 상품을 뺄 때 쓴다("조지아"는
+ *   조지아산 주스 "조지아스내추럴석류주스"에 걸린다).
  * - where로 걸리는 자리를 바꾼다.
  *   - where: 'leading'은 이름이 이 상표로 시작할 때만 걸린다. 다른 회사가
  *     이름 중간에 쓰는 말일 때 쓴다("더단백 크런치바"에는 걸리고 "tft 더단백
@@ -60,9 +73,13 @@ const CORPORATE_MARKERS = [
  * 줄을 더하는 기준(틀린 브랜드를 보여 주느니 비워 둔다):
  * - 브랜드는 데이터 안의 근거로만 정한다. 그 키워드가 든 행의 제조사 칸이
  *   한 회사(그 회사의 공장 포함)로 모일 때만 넣고, 기억으로만 아는 브랜드는
- *   넣지 않는다. 회사가 여럿으로 갈리는 말("해태", "델몬트")과 일반 낱말
- *   ("큰컵", "덴마크")은 넣지 않는다. 다른 이름의 첫머리에 걸리는 말도 넣지
- *   않는다("남양"은 "남양주 쫄 떡볶이"에 걸린다).
+ *   넣지 않는다. 회사가 여럿으로 갈리는 말("해태")과 일반 낱말("큰컵",
+ *   "덴마크")은 넣지 않는다. 다른 이름의 첫머리에 걸리는 말도 넣지 않는다
+ *   ("남양"은 "남양주 쫄 떡볶이"에 걸린다).
+ * - 덮어쓰는 줄은 제조사 칸이 위탁 회사 여럿으로 갈려도 넣는다(그래서 덮는
+ *   것이다). 다만 그 상표의 행 가운데 제조사 칸에 상표 회사가 적힌 행이
+ *   있어야 한다. 상표 회사가 식품 종류마다 다르면 맞는 종류로 범위를 가둔다
+ *   ("델몬트"는 음료에서만 롯데칠성음료다).
  * - brand는 그 회사의 다른 행이 지금 보이는 이름 그대로 적는다("해태제과"가
  *   아니라 "해태제과식품"). 같은 회사가 행마다 다른 이름으로 보이지 않게
  *   하려는 것이다.
@@ -79,6 +96,64 @@ const BRAND_KEYWORDS = [
   // 회사가 이름 중간에 쓰는 말이라("tft 더단백 파우더") 이름 첫머리만 본다.
   { keyword: '더단백', brand: '빙그레', override: true, where: 'leading' },
 
+  // 편의점에서 사는 음료(RTD). 같은 음료가 공장과 위탁 회사마다 따로 등록돼
+  // 제조사 칸에 "해태에이치티비", "자연과사람들", "튤립인터내셔널" 같은 위탁
+  // 회사 이름이 적혀 있다. 상표 회사로 맞춘다. 음료와 유가공품 행만 덮는다.
+  // 코카콜라음료
+  // "조지아스 내추럴"은 조지아산 주스다. "조지아 블렌드"는 다른 회사
+  // ("에이엠씨")의 커피 가루이고 코카콜라음료 상품이라는 근거가 없다.
+  {
+    keyword: '조지아',
+    brand: '코카콜라음료',
+    override: true,
+    scope: 'drinks',
+    except: ['조지아스', '조지아 블렌드'],
+  },
+  { keyword: '미닛메이드', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '환타', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '스프라이트', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '킨 사이다', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '파워에이드', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '토레타', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '씨그램', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  { keyword: '슈웹스', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  // 상표 주인은 아니지만 국내에서 만들어 파는 회사다(데이터에 그 이름으로 있다).
+  { keyword: '몬스터 에너지', brand: '코카콜라음료', override: true, scope: 'drinks' },
+  // 롯데칠성음료
+  { keyword: '칸타타', brand: '롯데칠성음료', override: true, scope: 'drinks' },
+  { keyword: '레쓰비', brand: '롯데칠성음료', override: true, scope: 'drinks' },
+  { keyword: '쌕쌕', brand: '롯데칠성음료', override: true, scope: 'drinks' },
+  { keyword: '델몬트', brand: '롯데칠성음료', override: true, scope: 'drinks' },
+  // 동아오츠카
+  { keyword: '데미소다', brand: '동아오츠카', override: true, scope: 'drinks' },
+  { keyword: '나랑드', brand: '동아오츠카', override: true, scope: 'drinks' },
+  // 웅진식품
+  { keyword: '자연은', brand: '웅진식품', override: true, scope: 'drinks' },
+  { keyword: '아침햇살', brand: '웅진식품', override: true, scope: 'drinks' },
+  { keyword: '초록매실', brand: '웅진식품', override: true, scope: 'drinks' },
+  // 광동제약, 일동후디스
+  { keyword: '비타500', brand: '광동제약', override: true, scope: 'drinks' },
+  { keyword: '하이뮨', brand: '일동후디스', override: true, scope: 'drinks' },
+  // 남양유업
+  { keyword: '테이크핏', brand: '남양유업', override: true, scope: 'drinks' },
+  { keyword: '초코에몽', brand: '남양유업', override: true, scope: 'drinks' },
+  { keyword: '프렌치카페', brand: '남양유업', override: true, scope: 'drinks' },
+  // 매일유업. 음료가 아닌 행은 아래 채우는 줄이 빈칸만 채운다.
+  { keyword: '셀렉스', brand: '매일유업', override: true, scope: 'drinks' },
+  { keyword: '매일두유', brand: '매일유업', override: true, scope: 'drinks' },
+  { keyword: '상하목장', brand: '매일유업', override: true, scope: 'drinks' },
+  { keyword: '바리스타룰스', brand: '매일유업', override: true, scope: 'drinks' },
+  { keyword: '마이카페라떼', brand: '매일유업', override: true, scope: 'drinks' },
+  // 빙그레
+  { keyword: '따옴', brand: '빙그레', override: true, scope: 'drinks' },
+  // 해태에이치티비
+  { keyword: '썬키스트', brand: '해태에이치티비', override: true, scope: 'drinks' },
+  { keyword: '과일촌', brand: '해태에이치티비', override: true, scope: 'drinks' },
+  { keyword: '갈아만든배', brand: '해태에이치티비', override: true, scope: 'drinks' },
+  // 정식품, 삼육식품
+  { keyword: '베지밀', brand: '정식품', override: true, scope: 'drinks' },
+  { keyword: '삼육두유', brand: '삼육식품', override: true, scope: 'drinks' },
+
   // 하림: "The미식"·"푸디버디"는 하림산업 공장에서 만든다.
   { keyword: 'The 미식', brand: '하림' },
   { keyword: '푸디버디', brand: '하림' },
@@ -92,12 +167,12 @@ const BRAND_KEYWORDS = [
   // 바꾸면 안 된다.
   { keyword: '종가', brand: '대상' },
 
-  // 매일유업
+  // 매일유업. 음료 행은 위의 덮어쓰는 줄이 먼저 정한다("바리스타룰스"는
+  // 음료뿐이라 거기에만 있다).
   { keyword: '셀렉스', brand: '매일유업' },
   { keyword: '상하치즈', brand: '매일유업' },
   { keyword: '상하목장', brand: '매일유업' },
   { keyword: '메디웰', brand: '매일유업' },
-  { keyword: '바리스타룰스', brand: '매일유업' },
   { keyword: '앱솔루트', brand: '매일유업' },
   { keyword: '썬업', brand: '매일유업' },
   { keyword: '매일두유', brand: '매일유업' },
@@ -105,7 +180,7 @@ const BRAND_KEYWORDS = [
   { keyword: '아몬드 브리즈', brand: '매일유업' },
 
   // 남양유업: "남양"은 "남양주"에 걸려서 상품 이름으로 적는다.
-  { keyword: '프렌치카페', brand: '남양유업' },
+  // "프렌치카페"는 음료뿐이라 위의 덮어쓰는 줄에만 있다.
   { keyword: '불가리스', brand: '남양유업' },
   { keyword: '맛있는 두유GT', brand: '남양유업' },
 
@@ -224,11 +299,19 @@ function normalizeForMatch(s) {
 
 // 키워드는 한 번만 정규화해 둔다. 검색마다 수십 행의 브랜드를 정한다.
 // breaks는 키워드 안에서 낱말이 갈려도 되는 자리(띄어 적은 자리)다.
-const KEYWORD_ROWS = BRAND_KEYWORDS.map((row) => {
-  const { norm, starts } = splitWords(row.keyword);
+function prepareKeyword(keyword) {
+  const { norm, starts } = splitWords(keyword);
   starts.delete(0);
-  return { ...row, norm, breaks: starts };
-});
+  return { norm, breaks: starts };
+}
+const KEYWORD_ROWS = BRAND_KEYWORDS.map((row) => ({
+  ...row,
+  ...prepareKeyword(row.keyword),
+  // 목록이 아니게 적은 except는 check.js가 잡는다. 여기서는 죽지 않게만 한다.
+  exceptions: (Array.isArray(row.except) ? row.except : []).map(
+    prepareKeyword
+  ),
+}));
 const OVERRIDING_KEYWORDS = KEYWORD_ROWS.filter((row) => row.override);
 const FILLING_KEYWORDS = KEYWORD_ROWS.filter((row) => !row.override);
 
@@ -260,23 +343,56 @@ function matchesKeyword({ norm, starts }, { norm: needle, breaks, where }) {
   return false;
 }
 
+/** 음료류(P109)나 유가공품(P119) 행인가. scope: 'drinks' 줄이 쓰는 범위다. */
+function isDrinkCode(foodCode) {
+  return /^P1[01]9-/.test(String(foodCode ?? ''));
+}
+
+/** 제조사 칸이 해외 회사인가. 이름이 있는데 한글이 한 글자도 없으면 그렇게 본다. */
+function isForeignMaker(makerNm) {
+  const name = String(makerNm ?? '').trim();
+  return name !== '' && !/\p{Script=Hangul}/u.test(name);
+}
+
+/** 이 줄을 이 행(식품코드, 제조사)에 써도 되는가. */
+function inScope(row, foodCode, makerNm) {
+  if (row.scope !== 'drinks') return true;
+  return isDrinkCode(foodCode) && !isForeignMaker(makerNm);
+}
+
+/** 이 줄이 이 행에 걸리는가. 범위 안이고, 키워드가 걸리고, except는 안 걸린다. */
+function rowApplies(row, words, foodCode, makerNm) {
+  return (
+    inScope(row, foodCode, makerNm) &&
+    matchesKeyword(words, row) &&
+    !row.exceptions.some((exception) => matchesKeyword(words, exception))
+  );
+}
+
 /** 이름에 걸리는 덮어쓰는 줄. 표의 위에서부터 먼저 맞은 줄. */
-function findOverridingKeyword(words) {
-  return OVERRIDING_KEYWORDS.find((row) => matchesKeyword(words, row));
+function findOverridingKeyword(words, foodCode, makerNm) {
+  return OVERRIDING_KEYWORDS.find((row) =>
+    rowApplies(row, words, foodCode, makerNm)
+  );
 }
 
 /** 이름에 걸리는 채우는 줄. 표의 위에서부터 먼저 맞은 줄. */
-function findFillingKeyword(words) {
-  return FILLING_KEYWORDS.find((row) => matchesKeyword(words, row));
+function findFillingKeyword(words, foodCode, makerNm) {
+  return FILLING_KEYWORDS.find((row) =>
+    rowApplies(row, words, foodCode, makerNm)
+  );
 }
 
 /**
  * 상품 이름에 걸리는 키워드 줄({ keyword, brand, override? }). 없으면 null.
- * 제조사와 식품코드는 보지 않는다. 표 점검(check.js)이 쓴다.
+ * 식품코드와 제조사는 줄의 범위(scope)를 볼 때만 쓴다. 제조사로 브랜드를
+ * 정하지는 않는다. 표 점검(check.js)이 쓴다.
  */
-function matchBrandKeyword(foodName) {
+function matchBrandKeyword(foodName, foodCode, makerNm) {
   const words = splitWords(foodName);
-  const hit = findOverridingKeyword(words) ?? findFillingKeyword(words);
+  const hit =
+    findOverridingKeyword(words, foodCode, makerNm) ??
+    findFillingKeyword(words, foodCode, makerNm);
   if (!hit) return null;
   const { keyword, brand, override } = hit;
   return override ? { keyword, brand, override } : { keyword, brand };
@@ -350,13 +466,14 @@ function brandFromMaker(makerNm) {
  * 똑같이 보이지만, 합친 묶음의 대표 행을 고를 때는 치지 않는다
  * (food-search.js의 ownBrandOf).
  *
- * foodCode(식품코드)는 가공식품인지 볼 때만 쓴다. 주지 않으면 3)은 하지 않는다.
+ * foodCode(식품코드)는 가공식품인지, 줄의 범위(scope) 안인지 볼 때 쓴다. 주지
+ * 않으면 3)과 scope가 있는 줄은 하지 않는다.
  */
 function resolveBrand({ foodName, makerNm, foodCode } = {}) {
   // 이름 정규화는 키워드를 볼 때 한 번만 한다.
   const words = splitWords(foodName);
 
-  const overriding = findOverridingKeyword(words);
+  const overriding = findOverridingKeyword(words, foodCode, makerNm);
   if (overriding) {
     return {
       brand: overriding.brand,
@@ -374,7 +491,7 @@ function resolveBrand({ foodName, makerNm, foodCode } = {}) {
   }
 
   const filling = isProcessedFoodCode(foodCode)
-    ? findFillingKeyword(words)
+    ? findFillingKeyword(words, foodCode, makerNm)
     : undefined;
   if (filling) {
     return {
@@ -397,6 +514,7 @@ module.exports = {
   normalizeKey,
   normalizeForMatch,
   stripCorporateSuffix,
+  isDrinkCode,
   matchBrandKeyword,
   plainMakerBrand,
   resolveBrand,

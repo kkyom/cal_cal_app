@@ -228,13 +228,95 @@ describe("브랜드: 덮어쓰는 키워드(override)", () => {
     assert.equal(brandOf("더:단백 팝칩 군옥수수맛", "(주)제이앤이 아산공장"), "");
   });
 
-  it("덮어쓰는 줄은 닥터유와 더단백뿐이다", () => {
+  it("식품 종류를 가리지 않고 덮어쓰는 줄은 닥터유와 더단백뿐이다", () => {
     // 덮어쓰는 줄을 더하면 지금 보이는 브랜드가 바뀐다. 바뀌는 행을 모두
-    // 뽑아 확인을 받은 뒤에 이 목록을 고친다.
+    // 뽑아 확인을 받은 뒤에 이 목록을 고친다. 나머지 덮어쓰는 줄은 음료
+    // 안으로 가둔다(scope: "drinks").
     assert.deepEqual(
-      BRAND_KEYWORDS.filter((row) => row.override).map((row) => row.keyword),
+      BRAND_KEYWORDS.filter((row) => row.override && !row.scope).map(
+        (row) => row.keyword
+      ),
       ["닥터유", "더단백"]
     );
+  });
+});
+
+describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
+  const drink = "P109-201020000-2591";
+  const dairy = "P119-204020400-0925";
+
+  it("음료 행은 위탁 회사 이름이 보여도 상표 회사로 덮는다", () => {
+    assert.deepEqual(
+      resolveBrand({
+        foodName: "조지아 오리지널",
+        makerNm: "(주)자연과사람들",
+        foodCode: drink,
+      }),
+      { brand: "코카콜라음료", source: "override-keyword", keyword: "조지아" }
+    );
+    assert.equal(brandOf("미닛메이드 오렌지", "튤립인터내셔널(주)", drink), "코카콜라음료");
+    assert.equal(brandOf("칸타타스위트아메리카노", "(주)금강비앤에프", drink), "롯데칠성음료");
+    assert.equal(brandOf("하이뮨프로틴밸런스", "주식회사 연두", drink), "일동후디스");
+    // 표에 띄어 적은 "킨 사이다"는 붙여 쓴 이름에도 걸린다.
+    assert.equal(brandOf("킨사이다", "해태에이치티비주식회사", drink), "코카콜라음료");
+  });
+
+  it("공장 이름이라 비던 음료 행도 채운다(유가공품 코드 포함)", () => {
+    assert.equal(brandOf("조지아 오리지널", "동원시스템즈㈜ 횡성공장", drink), "코카콜라음료");
+    assert.equal(brandOf("초코에몽 (TP)", "남양유업(주) 경주공장", dairy), "남양유업");
+  });
+
+  it("음료가 아닌 행은 덮지 않는다(협업 상품은 만든 회사가 맞다)", () => {
+    assert.equal(
+      brandOf("조지아 레드파프리카 스파이스", "GFCKULALLC", "P113-000000000-0001"),
+      "GFCKULALLC"
+    );
+    assert.equal(brandOf("비타500 젤리", "(주)어느제과", "P101-000000000-0001"), "어느제과");
+    // 식품코드가 없으면 범위 안인지 알 수 없으므로 덮지 않는다.
+    assert.equal(
+      brandDisplayNameOf({ foodName: "조지아 오리지널", makerNm: "(주)자연과사람들" }),
+      "자연과사람들"
+    );
+  });
+
+  it("같은 상표의 채우는 줄이 있으면 음료 밖에서는 빈칸만 채운다", () => {
+    const snack = "P103-102020500-0001";
+    assert.equal(brandOf("셀렉스 프로핏 레몬", "노비스바이오(주)", "P109-802080200-1530"), "매일유업");
+    // 과자 행: 보이는 이름은 그대로, 빈칸만 채운다.
+    assert.equal(brandOf("셀렉스 프로틴 너츠바", "힘내고", snack), "힘내고");
+    assert.deepEqual(
+      resolveBrand({ foodName: "셀렉스 프로틴바", makerNm: "어느식품 제2공장", foodCode: snack }),
+      { brand: "매일유업", source: "fill-keyword", keyword: "셀렉스" }
+    );
+  });
+
+  it("제조사 칸이 해외 회사인 수입 상품은 덮지 않는다", () => {
+    assert.equal(
+      brandOf("조지아 고호비 카페오레", "HOKKAIDOCOCACOLABOTTLINGCO.,LTD", drink),
+      "HOKKAIDOCOCACOLABOTTLING"
+    );
+    assert.equal(
+      brandOf("델몬트 파인애플-오렌지 쥬스", "DEL MONTE PHILIPPINES INC", drink),
+      "DEL MONTE PHILIPPINES"
+    );
+    // 제조사 칸이 비었으면 수입인지 알 수 없다. 채운다.
+    assert.equal(brandOf("델몬트푸룬주스", "", drink), "롯데칠성음료");
+  });
+
+  it("except에 적은 말이 걸리면 그 줄을 쓰지 않는다", () => {
+    // 조지아산 주스. 제조사 칸이 비어 있어 수입 조건으로는 못 거른다.
+    assert.equal(brandOf("조지아스내추럴석류주스", "", drink), "");
+    assert.equal(brandOf("조지아 블렌드", "(주)에이엠씨", drink), "에이엠씨");
+    assert.equal(brandOf("조지아블렌드", "(주)에이엠씨", drink), "에이엠씨");
+    // except는 그 줄만 막는다.
+    assert.equal(brandOf("조지아 스위트 블랙", "해태에이치티비주식회사", drink), "코카콜라음료");
+  });
+
+  it("덮어쓰는 줄은 모두 닥터유, 더단백이거나 scope가 drinks다", () => {
+    for (const row of BRAND_KEYWORDS) {
+      if (!row.override || ["닥터유", "더단백"].includes(row.keyword)) continue;
+      assert.equal(row.scope, "drinks", row.keyword);
+    }
   });
 });
 
@@ -250,7 +332,7 @@ describe("브랜드: 대표 행 고르기용 이름(plainMakerBrand)", () => {
 });
 
 describe("브랜드: matchBrandKeyword(표 점검용)", () => {
-  it("제조사와 식품코드를 보지 않고 이름에 걸리는 줄을 돌려준다", () => {
+  it("이름에 걸리는 줄을 돌려준다(제조사로 브랜드를 정하지 않는다)", () => {
     assert.deepEqual(matchBrandKeyword("오양 찐만두"), {
       keyword: "오양",
       brand: "사조오양",
@@ -260,6 +342,14 @@ describe("브랜드: matchBrandKeyword(표 점검용)", () => {
       brand: "오리온",
       override: true,
     });
+    // 범위(scope)가 있는 줄은 식품코드가 그 범위일 때만 걸린다.
+    assert.deepEqual(matchBrandKeyword("환타 오렌지", "P109-401040100-1175"), {
+      keyword: "환타",
+      brand: "코카콜라음료",
+      override: true,
+    });
+    assert.equal(matchBrandKeyword("환타 오렌지"), null);
+    assert.equal(matchBrandKeyword("환타 젤리", "P101-000000000-0001"), null);
     assert.equal(matchBrandKeyword("남양주 쫄 떡볶이"), null);
     assert.equal(matchBrandKeyword(""), null);
     assert.equal(matchBrandKeyword(undefined), null);
@@ -267,7 +357,13 @@ describe("브랜드: matchBrandKeyword(표 점검용)", () => {
 
   it("표의 줄마다 자기 키워드를 이름으로 넣으면 그 줄이 걸린다(가려지는 줄 없음)", () => {
     for (const row of BRAND_KEYWORDS) {
-      assert.equal(matchBrandKeyword(row.keyword)?.keyword, row.keyword);
+      // 줄의 범위에 드는 식품코드로 본다. 같은 상표의 덮어쓰는 줄과 채우는
+      // 줄은 범위가 달라 서로 가리지 않는다("셀렉스").
+      const code =
+        row.scope === "drinks" ? "P109-000000000-0000" : "P101-000000000-0000";
+      const hit = matchBrandKeyword(row.keyword, code);
+      assert.equal(hit?.keyword, row.keyword);
+      assert.equal(Boolean(hit?.override), Boolean(row.override), row.keyword);
     }
   });
 });
