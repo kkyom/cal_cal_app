@@ -296,13 +296,18 @@ void main() {
   });
 
   group('꾸미기(구독자)', () {
-    /// 졸린·완성한 불꽃이만 모았다(자라는 중은 모으지 않았어도 고를 수 있다).
+    /// 기본은 졸린·완성한 불꽃이만 모았다(자라는 중은 모으지 않았어도 고를 수
+    /// 있다).
     RecordShareDecor decor({
       RecordShareStyle initial = RecordShareStyle.standard,
       ValueChanged<RecordShareStyle>? onChanged,
       bool winter = false,
+      Set<FlameState> collected = const {
+        FlameState.beforeRecord,
+        FlameState.reached,
+      },
     }) => RecordShareDecor(
-      collected: const {FlameState.beforeRecord, FlameState.reached},
+      collected: collected,
       initial: initial,
       onChanged: onChanged,
       winter: winter,
@@ -357,7 +362,12 @@ void main() {
       testWidgets('360폭·글자 $scale배: 미리보기 왼쪽에 불꽃이 6칸, 오른쪽에 바탕색 6칸이 '
           '넘치지 않게 선다', (tester) async {
         final handle = tester.ensureSemantics();
-        await _open(tester, send: _send, decor: decor(), textScale: scale);
+        await _open(
+          tester,
+          send: _send,
+          decor: decor(collected: FlameState.values.toSet()),
+          textScale: scale,
+        );
         expect(tester.takeException(), isNull);
         expect(_pickerFlames, findsNWidgets(6));
 
@@ -413,16 +423,23 @@ void main() {
 
     testWidgets('넓은 시트(iPad 560): 칸 줄이 멀리 벌어지지 않고 미리보기 곁에 붙는다', (tester) async {
       final handle = tester.ensureSemantics();
-      await _open(tester, send: _send, decor: decor());
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(collected: FlameState.values.toSet()),
+      );
       tester.view.physicalSize = const Size(2048, 2732);
       tester.view.devicePixelRatio = 2;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       // BottomSheet 자체는 화면 폭이고, 폭 제한은 그 안 내용에 걸린다.
-      final content = find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byType(SingleChildScrollView),
-      );
+      // 시트 내용을 감싼 스크롤 뷰(불꽃이 칸 줄의 스크롤 뷰는 그 안에 있다).
+      final content = find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first;
       expect(tester.getRect(content).width, 560);
       final preview = tester.getRect(find.byType(RecordShareImage));
       expect(preview.width, AppSizes.shareImageWidth / 2);
@@ -476,43 +493,41 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('못 모은 불꽃이는 옅게 보이고 눌러도 바뀌지 않는다', (tester) async {
+    testWidgets('모은 불꽃이만 칸으로 놓고(자라는 중은 늘 있다) 못 모은 칸은 없다', (tester) async {
       final handle = tester.ensureSemantics();
-      final changes = <RecordShareStyle>[];
-      await _open(
-        tester,
-        send: _send,
-        decor: decor(onChanged: changes.add),
-      );
-      await tester.tap(_flameCell(FlameState.over), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(_previewStyle(tester).flame, FlameState.growing);
-      expect(changes, isEmpty);
+      await _open(tester, send: _send, decor: decor());
+      expect(_pickerFlames, findsNWidgets(3));
+      for (final state in [FlameState.started, FlameState.over]) {
+        expect(_flameCell(state), findsNothing, reason: state.name);
+      }
+      expect(_flameCell(FlameState.missedYesterday), findsNothing);
 
-      // 못 모은 칸만 25%로 옅게 그린다.
-      for (final state in FlameState.values) {
-        final faded = find.ancestor(
-          of: find.byWidgetPredicate(
-            (w) =>
-                w is FlameMascot &&
-                w.state == state &&
-                w.height == AppSizes.sharePickerMascotHeight,
-          ),
-          matching: find.byType(Opacity),
+      // 도감 순서(졸린 → 자라는 → 완성한)로 위에서 아래로, 칸 사이는 6이다.
+      final cells = [
+        for (final state in [
+          FlameState.beforeRecord,
+          FlameState.growing,
+          FlameState.reached,
+        ])
+          tester.getRect(_flameCell(state)),
+      ];
+      for (var i = 1; i < cells.length; i++) {
+        expect(
+          cells[i].top - cells[i - 1].bottom,
+          moreOrLessEquals(AppSizes.sharePickerFlameGap),
         );
-        final collected = decor().canPick(state);
-        expect(faded, collected ? findsNothing : findsOneWidget);
-        // 못 모은 칸은 밝은 원이라 소품을 잉크로 그린다.
-        final mascot = tester.widget<FlameMascot>(
-          find.byWidgetPredicate(
-            (w) =>
-                w is FlameMascot &&
-                w.state == state &&
-                w.height == AppSizes.sharePickerMascotHeight,
-          ),
-        );
+      }
+
+      // 옅게 그린 칸이 없고, 모두 밤색 원 위의 크기 고정 그림이다. 얼굴 선은
+      // 화면 최소 굵기 없이 시안 비율로 긋는다(작은 칸에서 얼굴이 진해지지 않게).
+      expect(
+        find.ancestor(of: _pickerFlames.first, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      for (final mascot in tester.widgetList<FlameMascot>(_pickerFlames)) {
         expect(mascot.fixedBodySize, isTrue);
-        expect(mascot.onLightSurface, !collected);
+        expect(mascot.proportionalLines, isTrue);
+        expect(mascot.onLightSurface, isFalse);
       }
       handle.dispose();
     });
@@ -658,8 +673,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('읽기 도구: 불꽃이 칸은 도감 이름, 바탕색 칸은 색 이름으로 읽히고 고른 칸·못 '
-        '모은 칸을 알린다', (tester) async {
+    testWidgets('읽기 도구: 불꽃이 칸은 도감 이름, 바탕색 칸은 색 이름으로 읽히고 고른 칸을 '
+        '알린다', (tester) async {
       final handle = tester.ensureSemantics();
       await _open(tester, send: _send, decor: decor());
       final growing = tester.getSemantics(_flameCell(FlameState.growing));
@@ -667,11 +682,9 @@ void main() {
       expect(growing.flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(growing.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
       expect(growing.hint, isEmpty);
-      final over = tester.getSemantics(_flameCell(FlameState.over));
-      expect(over.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
-      expect(over.flagsCollection.isSelected.toBoolOrNull(), isFalse);
-      // 못 모은 칸은 도감 칸과 같은 말로 왜 못 고르는지 알린다.
-      expect(over.hint, '아직 못 모았어요');
+      final reached = tester.getSemantics(_flameCell(FlameState.reached));
+      expect(reached.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
+      expect(reached.flagsCollection.isSelected.toBoolOrNull(), isFalse);
       final night = tester.getSemantics(_paletteCell(RecordSharePalette.night));
       expect(night.flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(night.flagsCollection.isEnabled.toBoolOrNull(), isTrue);

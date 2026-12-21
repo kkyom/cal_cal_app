@@ -321,6 +321,9 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                   _FlamePicker(
                     selected: _style.flame,
                     canPick: decor.canPick,
+                    // 잠긴 칸은 고를 수 있는 것을 보여 주는 맛보기라 여섯 칸을
+                    // 다 둔다. 구독자에게는 모은 불꽃이만 보인다.
+                    collectedOnly: !locked,
                     onChanged: onChanged == null
                         ? null
                         : (f) => onChanged(_style.copyWith(flame: f)),
@@ -564,18 +567,25 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
   ),
 );
 
-/// 불꽃이 고르기: 오늘의 불꽃이 여섯을 도감 순서대로 세로로 놓는다. 모은 것은
-/// 밤색 원(도감 뱃지와 같은 문법), 못 모은 것은 옅은 원에 옅게 그리고 누를 수
-/// 없다. 불꽃이는 공유 이미지와 같은 크기 고정 그림이다.
-class _FlamePicker extends StatelessWidget {
+/// 불꽃이 고르기: 오늘의 불꽃이를 도감 순서대로 세로로 놓는다. 모은 것은 밤색
+/// 원(도감 뱃지와 같은 문법)이다. 불꽃이는 공유 이미지와 같은 크기 고정 그림이다.
+///
+/// [collectedOnly]면 모은 것만 놓는다(구독자). 아니면 여섯을 다 놓고 못 모은 것은
+/// 옅은 원에 옅게 그려 누를 수 없게 한다(무료 사용자에게 보이는 잠긴 칸).
+///
+/// 칸 줄이 옆 자리 높이(미리보기 높이)보다 길면 위아래로 스크롤한다. 처음 열 때
+/// 고른 칸이 가운데 오도록 스크롤해 둔다.
+class _FlamePicker extends StatefulWidget {
   const _FlamePicker({
     required this.selected,
     required this.canPick,
+    required this.collectedOnly,
     required this.onChanged,
   });
 
   final FlameState selected;
   final bool Function(FlameState state) canPick;
+  final bool collectedOnly;
 
   /// null 이면 누를 수 없다(이미지를 만드는 중).
   final ValueChanged<FlameState>? onChanged;
@@ -586,20 +596,63 @@ class _FlamePicker extends StatelessWidget {
   ];
 
   @override
+  State<_FlamePicker> createState() => _FlamePickerState();
+}
+
+class _FlamePickerState extends State<_FlamePicker> {
+  final ScrollController _scroll = ScrollController();
+
+  List<FlameState> get _choices => [
+    for (final state in _FlamePicker._states)
+      if (!widget.collectedOnly || widget.canPick(state)) state,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+  }
+
+  /// 고른 칸을 칸 줄 가운데로 스크롤한다. 칸 줄이 자리에 다 들면 그대로다.
+  void _revealSelected() {
+    if (!mounted || !_scroll.hasClients) return;
+    final index = _choices.indexOf(widget.selected);
+    if (index < 0) return;
+    const pitch = AppSizes.sharePickerFlameTile + AppSizes.sharePickerFlameGap;
+    final position = _scroll.position;
+    final target =
+        index * pitch -
+        (position.viewportDimension - AppSizes.sharePickerFlameTile) / 2;
+    _scroll.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (i, state) in _states.indexed) ...[
-          if (i > 0) const SizedBox(height: AppSizes.sharePickerFlameGap),
-          _FlameOption(
-            state: state,
-            selected: state == selected,
-            collected: canPick(state),
-            onTap: onChanged == null ? null : () => onChanged!(state),
-          ),
+    final onChanged = widget.onChanged;
+    return SingleChildScrollView(
+      controller: _scroll,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, state) in _choices.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSizes.sharePickerFlameGap),
+            _FlameOption(
+              state: state,
+              selected: state == widget.selected,
+              collected: widget.canPick(state),
+              onTap: onChanged == null ? null : () => onChanged(state),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -634,8 +687,6 @@ class _FlameOption extends StatelessWidget {
       enabled: collected && onTap != null,
       inMutuallyExclusiveGroup: true,
       label: FlameBadge.ofState(state).name,
-      // 도감 칸과 같은 말로 왜 못 고르는지 알린다.
-      hint: collected ? null : '아직 못 모았어요',
       child: _PickerCell(
         size: AppSizes.sharePickerFlameTile,
         selected: selected,
