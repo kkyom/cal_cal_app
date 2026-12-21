@@ -655,6 +655,25 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('열 때 가운데쯤 칸을 골라 두었으면 그 칸이 창 가운데 온다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(
+          collected: FlameState.values.toSet(),
+          costumes: FlameCostume.values.toSet(),
+          initial: const RecordShareStyle(flame: FlameState.over),
+        ),
+      );
+      final window = tester.getRect(_flameWindow);
+      expect(
+        tester.getRect(_flameCell(FlameState.over)).center.dy,
+        moreOrLessEquals(window.center.dy),
+      );
+      handle.dispose();
+    });
+
     testWidgets('기억해 둔 차림을 못 모았으면 자라는 중으로 연다', (tester) async {
       await _open(
         tester,
@@ -939,6 +958,14 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(unlockLink(), findsOneWidget);
       expect(_pickerFlames, findsNWidgets(6));
+      // 잠긴 칸은 끌 수 없으니 스크롤 창 없이 여섯 칸이 미리보기 높이 안에 다
+      // 보인다.
+      final preview = tester.getRect(find.byType(RecordShareImage));
+      for (var i = 0; i < 6; i++) {
+        final flame = tester.getRect(_pickerFlames.at(i));
+        expect(flame.top, greaterThanOrEqualTo(preview.top - 0.01));
+        expect(flame.bottom, lessThanOrEqualTo(preview.bottom + 0.01));
+      }
       // 읽기 도구에는 칸 대신 안내 글자 버튼만 읽힌다.
       expect(_paletteCell(RecordSharePalette.night), findsNothing);
       expect(_flameCell(FlameState.growing), findsNothing);

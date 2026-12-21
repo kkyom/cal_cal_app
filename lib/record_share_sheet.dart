@@ -591,10 +591,11 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
 /// 놓고 못 모은 것은 옅은 원에 옅게 그려 누를 수 없게 한다(무료 사용자에게 보이는
 /// 잠긴 칸. 비밀의 불꽃이는 비밀이라 넣지 않는다).
 ///
-/// 칸 줄은 [AppSizes.sharePickerFlameWindow](5.5칸) 창 안에서 위아래로
+/// 구독자 칸 줄은 [AppSizes.sharePickerFlameWindow](5.5칸) 창 안에서 위아래로
 /// 스크롤한다. 여섯 칸부터는 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
 /// 알린다(Figma 41절 41-3 나, 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록
-/// 스크롤해 둔다.
+/// 스크롤해 둔다. 잠긴 칸은 누를 수도 끌 수도 없어 창을 두지 않는다(여섯 칸
+/// 318이 미리보기 높이 안에 다 든다).
 class _FlamePicker extends StatefulWidget {
   const _FlamePicker({
     required this.selected,
@@ -666,8 +667,10 @@ class _FlamePickerState extends State<_FlamePicker> {
   Widget build(BuildContext context) {
     final onChanged = widget.onChanged;
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        maxHeight: AppSizes.sharePickerFlameWindow,
+      constraints: BoxConstraints(
+        maxHeight: widget.collectedOnly
+            ? AppSizes.sharePickerFlameWindow
+            : double.infinity,
       ),
       child: SingleChildScrollView(
         controller: _scroll,
