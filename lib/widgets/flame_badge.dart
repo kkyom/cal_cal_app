@@ -71,6 +71,17 @@ class _FlameBadgePainter extends CustomPainter {
   /// 불꽃이 상자(136×120) 높이. 깃발·달력 소품까지 원 안에 든다.
   static const double _mascotHeight = 1.1;
 
+  /// 타일 가운데에서 불꽃이 상자를 올리는 정도(타일 반지름에 대한 비율). 세
+  /// 상태는 몸통이 작고 상자 바닥에 붙어 있어(졸린 불꽃이는 방석까지) 가운데에
+  /// 두면 낮아 보인다(2026-12-21 사용자 요청). 막 붙은 불꽃이는 자라는 불꽃이와
+  /// 높이를 맞춘다. 못 모은 실루엣도 같이 올려 모으기 전후 몸통 자리가 같다.
+  double get _lift => switch (state) {
+    FlameState.beforeRecord => 0.10,
+    FlameState.started => 0.10,
+    FlameState.missedYesterday => 0.15,
+    _ => 0,
+  };
+
   static const double _newDotRadius = 0.16;
   static const double _newDotOutline = 0.06;
 
@@ -89,7 +100,7 @@ class _FlameBadgePainter extends CustomPainter {
     final h = r * _mascotHeight;
     final w = h * FlameMascot.aspectRatio;
     canvas.save();
-    canvas.translate(c.dx - w / 2, c.dy - h / 2);
+    canvas.translate(c.dx - w / 2, c.dy - r * _lift - h / 2);
     FlameMascotPainter(
       state,
       overPose: FlameOverPose.tilted,
@@ -99,7 +110,7 @@ class _FlameBadgePainter extends CustomPainter {
 
   void _paintSilhouette(Canvas canvas, Offset c, double r) {
     final body = _bodyFor(state);
-    _inMascotBox(canvas, c, r * _mascotHeight, () {
+    _inMascotBox(canvas, c.translate(0, -r * _lift), r * _mascotHeight, () {
       canvas.drawPath(
         _scaledBody(body.scale, Offset(_bodyCenterX, body.bottom)),
         Paint()..color = AppColors.flameEmptyDot,
