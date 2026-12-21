@@ -1,5 +1,6 @@
 /**
  * 음식 검색 로직: 고정(대표 행) → 순위(rankFoodsByName) → 같은 식품 합치기(dedupeItems).
+ * 규칙 전체와 그 이유, 고칠 곳은 docs/food-search-rules.md에 있다.
  *
  * firebase 모듈을 불러오지 않는다. 그래서 node_modules 없이도 테스트
  * (test/food-search-eval.test.js)와 전후 비교 도구

@@ -8,51 +8,18 @@
 - 지연·타임아웃 대응의 경과는 [food-search-latency-log.md](food-search-latency-log.md)에 있다.
 - "서버"는 `functions/` 수정이라 배포만 하면 출시된 앱에 바로 반영된다.
   "앱"은 앱 업데이트가 나가야 반영된다.
-- 검색 로직은 `functions/food-search.js`에 있다(고정 → 순위 `rankFoodsByName` →
-  합치기 `dedupeItems`). `functions/index.js`에는 함수 등록과 요청 처리만 있다.
-- 맨 위에 고정할 대표 행은 `functions/raw-food-overrides.js`의 표로 정한다. 표기가
-  다른 말(돈까스/돈가스)은 `functions/query-variants.js`의 표로 묶는다. 두 표가
-  데이터와 맞는지는 `tool/food_dataset/check.js`가 확인한다.
+- 검색이 지금 어떻게 동작하는지(고정, 순위, 합치기, 표 파일의 역할)는
+  [food-search-rules.md](food-search-rules.md)에 있다.
 
 ## 고치기 전에: 평가 세트와 전후 비교
 
-검색 하나를 고치면 다른 검색어 결과가 함께 움직인다. 아래 둘로 확인한다.
+검색 하나를 고치면 다른 검색어 결과가 함께 움직인다. 평가 세트(`cd functions && npm test`),
+전후 비교(`tool/food_dataset/search_snapshot.js`), 표와 데이터 대조(`tool/food_dataset/check.js`)로
+확인한다. 쓰는 법은 [food-search-rules.md 8절](food-search-rules.md#8-바꾸는-법)에 있다.
 
-**평가 세트** — 정해 둔 검색어의 기대가 맞는지 본다. CI(`Cloud Functions check`)에서도 돈다.
-
-```bash
-cd functions && npm test
-```
-
-- 표는 `functions/test/food-search-cases.js`다. 검색어마다 "쌀밥(식품코드)이 3위 안"처럼
-  식품코드와 순위 범위로 기대를 적는다. 적는 법은 그 파일 머리 주석에 있다.
-- 줄마다 `status`가 있다.
-  - `pass`(가): 지금 통과한다. 이미 고친 동작과 기존 규칙이다. 깨지면 테스트가 실패한다.
-  - `fail`(나): 지금 실패한다. 이 문서 1~3절의 문제다. 실패하는 동안은 테스트가
-    통과하고, 고쳐져서 기대가 모두 맞으면 테스트가 실패하며 `pass`로 바꾸라고 알려 준다.
-  - `pending`(결정 대기): 정답이 정해지지 않아 판정하지 않는다(건너뜀으로 표시).
-    이 문서의 **결정할 것**이 정해지면 `expect`를 적고 `status`를 바꾼다.
+- 평가 세트 표(`functions/test/food-search-cases.js`)의 `fail` 줄은 이 문서 1~3절의
+  문제이고, `pending` 줄은 이 문서의 **결정할 것**이다.
 - 문제를 고치면 해당 줄을 `pass`로 바꾸고, 새 문제를 찾으면 `fail` 줄을 더한다.
-
-**전후 비교** — 기대를 적지 않은 검색어까지 상위 20개가 어떻게 달라졌는지 본다.
-
-```bash
-# 검색을 고치기 시작하기 전에 저장한다.
-node tool/food_dataset/search_snapshot.js save /tmp/before.json
-# 고친 뒤에 다시 저장하고 비교한다.
-node tool/food_dataset/search_snapshot.js save /tmp/after.json
-node tool/food_dataset/search_snapshot.js diff /tmp/before.json /tmp/after.json
-```
-
-- 검색어 목록은 `tool/food_dataset/search_queries.txt`이고, 평가 세트 표의 검색어가
-  자동으로 더해진다.
-- `diff`는 달라진 검색어만 순위 이동·새로 들어온 행·빠진 행으로 보여 준다. 식품코드와
-  이름은 같고 브랜드·무게·영양값만 달라진 검색어는 따로 알려 준다.
-- 이미 고친 뒤라면 `save --module <main 체크아웃>/functions/food-search.js`로 main의
-  코드와 데이터에서 before를 뽑는다. 워크트리에서는 `git switch main`이 되지 않는다
-  (main은 메인 체크아웃에 있다). 그 체크아웃에 `food-search.js`가 있어야 한다.
-- 검색어는 도구를 돌린 체크아웃의 목록과 표에서 가져온다. 한쪽 파일에만 있는
-  검색어는 비교하지 않고 이름만 알려 준다.
 
 ## 1. 기본 식재료·음식이 결과 위쪽에 안 나온다
 
