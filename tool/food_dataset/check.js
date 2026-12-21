@@ -374,10 +374,161 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
   }
 });
 
+// 브랜드 표(functions/brand-overrides.js). 줄을 잘못 적어도 오류 없이 브랜드만
+// 비거나 엉뚱한 줄이 걸리므로, 표의 모양과 실제 데이터에서의 쓰임을 본다.
+const {
+  BRAND_KEYWORDS,
+  BRAND_OVERRIDES,
+  normalizeKey,
+  normalizeForMatch,
+  matchBrandKeyword,
+  resolveBrand,
+} = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "brand-overrides.js"
+));
+const brandPath = "functions/brand-overrides.js";
+const seenKeywords = new Set();
+for (const row of BRAND_KEYWORDS) {
+  const label = `BRAND_KEYWORDS의 "${row.keyword}" 줄`;
+  const norm = normalizeForMatch(row.keyword);
+  // 한 글자 키워드는 다른 이름의 첫머리에 너무 쉽게 걸린다.
+  if (typeof row.keyword !== "string" || norm.length < 2) {
+    problems.push(
+      `${label}: 키워드는 한글·영문·숫자로 두 글자 이상이어야 합니다. ` +
+        `${brandPath}를 고치세요`
+    );
+    continue;
+  }
+  if (typeof row.brand !== "string" || row.brand.trim() === "") {
+    problems.push(`${label}에 브랜드가 없습니다. ${brandPath}를 고치세요`);
+  }
+  if (row.override !== undefined && row.override !== true) {
+    problems.push(
+      `${label}: override는 true로 적거나 아예 적지 않습니다. ${brandPath}를 고치세요`
+    );
+  }
+  if (seenKeywords.has(norm)) {
+    problems.push(`${label}이 두 번 적혀 있습니다. ${brandPath}를 고치세요`);
+    continue;
+  }
+  seenKeywords.add(norm);
+  // 먼저 맞은 줄을 쓴다. 키워드 자체를 이름으로 넣었을 때 다른 줄이 걸리면
+  // 이 줄은 그 줄에 가려진 것이다("오뚜기" 아래에 적은 "오뚜기 카레").
+  const hit = matchBrandKeyword(row.keyword);
+  if (hit?.keyword !== row.keyword) {
+    problems.push(
+      `${label}은 "${hit?.keyword}" 줄에 가려집니다. 구체적인 상표를 위에, ` +
+        `넓은 상표를 아래에 두세요. ${brandPath}를 고치세요`
+    );
+  }
+}
+for (const [key, brand] of Object.entries(BRAND_OVERRIDES)) {
+  // 제조사 이름에서 공백만 떼고 찾으므로, 공백이 든 키는 영영 쓰이지 않는다.
+  if (normalizeKey(key) !== key) {
+    problems.push(
+      `BRAND_OVERRIDES의 키 "${key}"에 공백이 있어 제조사 이름과 맞지 ` +
+        `않습니다. ${brandPath}를 고치세요`
+    );
+  }
+  if (typeof brand !== "string" || brand.trim() === "") {
+    problems.push(
+      `BRAND_OVERRIDES의 "${key}" 줄에 브랜드가 없습니다. ${brandPath}를 고치세요`
+    );
+  }
+}
+// 실제 데이터에서 줄마다 몇 행의 브랜드를 정하는지, 그 브랜드 이름의 근거가
+// 되는 행이 있는지 센다.
+const keywordDecided = new Map();
+const keywordEvidence = new Set();
+const brandKeyOf = new Map(
+  BRAND_KEYWORDS.map((row) => [row.keyword, normalizeKey(row.brand)])
+);
+const makerKeys = new Set();
+let processedRows = 0;
+let blankProcessedRows = 0;
+for (let i = 0; i < loaded.rowCount; i++) {
+  const row = dataset.foodAt(i);
+  const maker = String(row.MAKER_NM ?? "").trim();
+  const makerKey = normalizeKey(maker);
+  if (makerKey) makerKeys.add(makerKey);
+  const resolved = resolveBrand({
+    foodName: row.FOOD_NM_KR,
+    makerNm: maker,
+    foodCode: row.FOOD_CD,
+  });
+  if (resolved.keyword) {
+    keywordDecided.set(
+      resolved.keyword,
+      (keywordDecided.get(resolved.keyword) ?? 0) + 1
+    );
+  }
+  // 근거: 그 키워드가 걸리는 상품 가운데 제조사 칸에 그 브랜드 이름이 든 행.
+  const hit = makerKey ? matchBrandKeyword(row.FOOD_NM_KR) : null;
+  if (hit && makerKey.includes(brandKeyOf.get(hit.keyword))) {
+    keywordEvidence.add(hit.keyword);
+  }
+  if (String(row.FOOD_CD ?? "").startsWith("P")) {
+    processedRows++;
+    if (!resolved.brand) blankProcessedRows++;
+  }
+}
+for (const row of BRAND_KEYWORDS) {
+  // 데이터를 새로 받아 상품이 빠졌거나, 앞 줄에 가려졌거나, 제조사 칸에서
+  // 이미 브랜드가 나와 채울 행이 없는 줄이다.
+  if (!keywordDecided.has(row.keyword)) {
+    problems.push(
+      `BRAND_KEYWORDS의 "${row.keyword}" 줄로 브랜드가 정해지는 행이 ` +
+        `데이터에 없습니다. 쓰이지 않는 줄입니다. ${brandPath}를 고치세요`
+    );
+    continue;
+  }
+  // 브랜드는 데이터 안의 근거로만 정한다. 그 상표의 상품 어디에도 제조사로
+  // 적혀 있지 않은 이름이면 오타이거나("해태제과 식품"), 기억으로 적었거나,
+  // 다른 회사 이름을 잘못 붙인 것이다.
+  if (!keywordEvidence.has(row.keyword)) {
+    problems.push(
+      `BRAND_KEYWORDS의 "${row.keyword}" 줄: 이 상표가 걸리는 상품 가운데 ` +
+        `브랜드 이름("${row.brand}")이 제조사 칸에 든 행이 없습니다. 제조사 ` +
+        `칸에 적힌 이름으로 적으세요. ${brandPath}를 고치세요`
+    );
+  }
+}
+const makerKeyList = [...makerKeys];
+for (const [key, brand] of Object.entries(BRAND_OVERRIDES)) {
+  if (!makerKeys.has(key)) {
+    problems.push(
+      `BRAND_OVERRIDES의 "${key}" 줄과 같은 제조사 이름이 데이터에 없습니다. ` +
+        `${brandPath}를 고치세요`
+    );
+  }
+  // 보여 줄 이름도 데이터의 제조사 칸에 있는 이름이어야 한다.
+  if (typeof brand !== "string" || brand.trim() === "") continue;
+  const brandKey = normalizeKey(brand);
+  if (!makerKeyList.some((maker) => maker.includes(brandKey))) {
+    problems.push(
+      `BRAND_OVERRIDES의 "${key}" 줄에 적은 브랜드 이름("${brand}")이 ` +
+        `데이터의 어떤 제조사 이름에도 들어 있지 않습니다. 제조사 칸에 적힌 ` +
+        `이름으로 적으세요. ` +
+        `${brandPath}를 고치세요`
+    );
+  }
+}
+
 if (problems.length > 0) {
   for (const p of problems) console.error(`✖ ${p}`);
   process.exit(1);
 }
 console.log(
   `✔ 식품 데이터 ${loaded.rowCount.toLocaleString()}건 (생성 ${loaded.generatedAt ?? "알 수 없음"})`
+);
+// 브랜드 표를 고친 효과를 전후로 견줄 수 있게 남긴다.
+console.log(
+  `✔ 브랜드 표: 키워드 ${BRAND_KEYWORDS.length}줄, 제조사 예외 ` +
+    `${Object.keys(BRAND_OVERRIDES).length}줄. 브랜드가 비는 가공식품 ` +
+    `${blankProcessedRows.toLocaleString()}건 ` +
+    `(${((blankProcessedRows / processedRows) * 100).toFixed(2)}%)`
 );
