@@ -327,6 +327,30 @@ describe("브랜드: 사용자가 정한 브랜드(basis: user)", () => {
       assert.equal(row.override, true, row.keyword);
     }
   });
+
+  // basis: 'user' 줄은 check.js가 데이터 근거를 묻지 않는다. 사용자가 정하지
+  // 않은 줄에 이 표시가 붙으면 여기서 걸리게 목록을 고정한다.
+  it("basis: user 줄은 사용자가 정한 것뿐이다", () => {
+    assert.deepEqual(
+      BRAND_KEYWORDS.filter((row) => row.basis === "user").map((row) => row.keyword),
+      [
+        "youus",
+        "유어스",
+        "heyroo",
+        "헤이루",
+        "delaffe",
+        "델라페",
+        "7-SELECT",
+        "세븐셀렉트",
+        "랩노쉬",
+        "닥터랩노쉬",
+        "스타벅스",
+        "얼티브",
+        "하늘보리",
+        "썬키스트 피스타치오",
+      ],
+    );
+  });
 });
 
 describe("브랜드: 음료만 덮어쓰는 줄(scope: drinks)", () => {
