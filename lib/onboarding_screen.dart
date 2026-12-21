@@ -821,7 +821,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // 두 줄이 되면 "의료 조언이 아닙니다."가 통째로 둘째 줄에 오게 줄바꿈 없는
     // 띄어쓰기로 잇는다. 402폭에서 "아닙니다."만 혼자 남았다(2026-12-16).
     const disclaimer =
-        '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
+        '본 앱의 목표 칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
     final kcalLabel = kcalNumber(targets.targetCalories);
 
     // 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이. 머리는 일일 목표 칼로리
