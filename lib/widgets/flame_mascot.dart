@@ -27,10 +27,17 @@ class FlameMascot extends StatelessWidget {
     this.prop,
     this.fixedBodySize = false,
     this.proportionalLines = false,
+    this.costume,
   });
 
   final FlameState state;
   final double height;
+
+  /// 비밀의 불꽃이 차림. 주면 [state]·[overPose]·[prop]은 보지 않고, 자라는 중
+  /// 크기 고정 몸통([fixedBodySize]와 같은 크기·자리)에 차림을 그린다. 몸통
+  /// 자리를 맞출 때는 [FlameState.growing]으로 센다. [onLightSurface]면 흰 소품이
+  /// 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 41절 라).
+  final FlameCostume? costume;
 
   /// 상태와 상관없이 더 드는 소품. 비우면 상태 소품(쿠션·깃발·달력)만.
   final FlameMascotProp? prop;
@@ -108,6 +115,7 @@ class FlameMascot extends StatelessWidget {
           prop: prop,
           fixedBodySize: fixedBodySize,
           proportionalLines: proportionalLines,
+          costume: costume,
         ),
       ),
     );
@@ -765,6 +773,7 @@ class FlameMascotPainter extends CustomPainter {
     this.prop,
     this.fixedBodySize = false,
     this.proportionalLines = false,
+    this.costume,
   });
 
   /// 상태와 상관없이 더 그리는 소품.
@@ -783,6 +792,9 @@ class FlameMascotPainter extends CustomPainter {
 
   /// 선 최소 굵기 없이 그린다([FlameMascot.proportionalLines]).
   final bool proportionalLines;
+
+  /// 상태 그림 대신 그리는 차림([FlameMascot.costume]).
+  final FlameCostume? costume;
 
   /// 시안 상자 1 이 화면 [s]px 인 붓.
   _Pens _pens(double s) =>
@@ -891,6 +903,13 @@ class FlameMascotPainter extends CustomPainter {
     canvas.translate(size.width / 2 - _bodyCenterX * s, 0);
     canvas.scale(s);
 
+    final costume = this.costume;
+    if (costume != null) {
+      _drawCostume(canvas, costume, _pens(s), onLight: onLightSurface);
+      canvas.restore();
+      return;
+    }
+
     if (fixedBodySize) {
       _paintFixed(canvas, s);
       _paintProp(canvas, _pens(s));
@@ -947,7 +966,8 @@ class FlameMascotPainter extends CustomPainter {
       oldDelegate.onLightSurface != onLightSurface ||
       oldDelegate.prop != prop ||
       oldDelegate.fixedBodySize != fixedBodySize ||
-      oldDelegate.proportionalLines != proportionalLines;
+      oldDelegate.proportionalLines != proportionalLines ||
+      oldDelegate.costume != costume;
 }
 
 // --- 기록 직후 연출: 상태 사이 보간 ---

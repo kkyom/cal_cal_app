@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'flame_status.dart';
 import 'theme/theme.dart';
+import 'widgets/flame_mascot.dart' show FlameCostume;
 
 /// 공유 이미지 바탕색(Figma 20절 291:902). 순서는 미리보기 시트 고르기 칸의
 /// 위→아래다. 밤(기본)은 누구나 쓰고 나머지는 구독자가 고른다.
@@ -122,43 +123,61 @@ class RecordShareStyle {
   const RecordShareStyle({
     this.palette = RecordSharePalette.night,
     this.flame = FlameState.growing,
-  });
+    this.costume,
+  }) : assert(costume == null || flame == FlameState.growing);
 
   static const RecordShareStyle standard = RecordShareStyle();
 
   final RecordSharePalette palette;
 
   /// 오늘의 불꽃이 여섯 상태 중 하나. 공유 이미지는 크기 고정 그림
-  /// (`FlameMascot.fixedBodySize`)으로 그린다.
+  /// (`FlameMascot.fixedBodySize`)으로 그린다. [costume]이 있으면 자라는 중이다.
   final FlameState flame;
 
-  RecordShareStyle copyWith({RecordSharePalette? palette, FlameState? flame}) =>
+  /// 비밀의 불꽃이 차림(`FlameMascot.costume`). 차림은 자라는 중 몸통에 그린다.
+  final FlameCostume? costume;
+
+  /// 바탕색만 바꾼다.
+  RecordShareStyle withPalette(RecordSharePalette palette) =>
+      RecordShareStyle(palette: palette, flame: flame, costume: costume);
+
+  /// 불꽃이를 바꾼다: 오늘의 불꽃이 [flame], 또는 [costume]을 입은 불꽃이.
+  RecordShareStyle withFlame(FlameState flame, [FlameCostume? costume]) =>
       RecordShareStyle(
-        palette: palette ?? this.palette,
-        flame: flame ?? this.flame,
+        palette: palette,
+        flame: costume == null ? flame : FlameState.growing,
+        costume: costume,
       );
+
+  /// [other]의 불꽃이를 그대로 가져온다.
+  RecordShareStyle withFlameOf(RecordShareStyle other) =>
+      withFlame(other.flame, other.costume);
+
+  /// 같은 불꽃이인지(바탕색은 보지 않는다).
+  bool sameFlame(RecordShareStyle other) =>
+      other.flame == flame && other.costume == costume;
 
   @override
   bool operator ==(Object other) =>
-      other is RecordShareStyle &&
-      other.palette == palette &&
-      other.flame == flame;
+      other is RecordShareStyle && other.palette == palette && sameFlame(other);
 
   @override
-  int get hashCode => Object.hash(palette, flame);
+  int get hashCode => Object.hash(palette, flame, costume);
 
   @override
-  String toString() => 'RecordShareStyle(${palette.name}, ${flame.name})';
+  String toString() =>
+      'RecordShareStyle(${palette.name}, ${costume?.name ?? flame.name})';
 }
 
 /// 고른 꾸밈은 이 기기에만, 계정마다 따로 기억한다(서버에 올리지 않는다).
 @visibleForTesting
 String recordShareStylePrefKey(String uid) => 'recordShareStyle.$uid';
 
-/// 저장하는 글자: '바탕,불꽃이' 이름(예: 'pink,reached').
+/// 저장하는 글자: '바탕,불꽃이' 이름(예: 'pink,reached'). 차림을 입은 불꽃이는
+/// 상태 대신 차림 이름이다(예: 'night,santa'). 두 이름은 겹치지 않는다.
 @visibleForTesting
 String encodeRecordShareStyle(RecordShareStyle style) =>
-    '${style.palette.name},${style.flame.name}';
+    '${style.palette.name},${style.costume?.name ?? style.flame.name}';
 
 /// [encodeRecordShareStyle]로 저장한 글자를 읽는다. 모르는 이름(다음 버전에서
 /// 지운 색 등)은 그 칸만 기본값으로 둔다.
@@ -174,8 +193,18 @@ RecordShareStyle decodeRecordShareStyle(String? raw) {
     return fallback;
   }
 
+  final palette = byName(
+    RecordSharePalette.values,
+    0,
+    RecordSharePalette.night,
+  );
+  for (final costume in FlameCostume.values) {
+    if (parts.length > 1 && parts[1] == costume.name) {
+      return RecordShareStyle(palette: palette, costume: costume);
+    }
+  }
   return RecordShareStyle(
-    palette: byName(RecordSharePalette.values, 0, RecordSharePalette.night),
+    palette: palette,
     flame: byName(FlameState.values, 1, FlameState.growing),
   );
 }

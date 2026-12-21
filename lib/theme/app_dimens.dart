@@ -278,14 +278,18 @@ abstract final class AppSizes {
   /// [sharePickerFlameGap](6). 바탕색 칸: 누르는 칸은 `minTouchCompact`(44), 그 안
   /// 색 원 [sharePickerSwatch](36), 칸 사이 `AppSpacing.xs`(48 칸이면 여섯 줄이
   /// 328이라 미리보기 높이를 넘는다). 고른 칸은 누르는 칸 안쪽에
-  /// [sharePickerRing](2) 테를 두른다. 여섯 칸 세로 줄이 미리보기 높이(320) 안에
-  /// 든다(불꽃이 318, 바탕색 304). 칸 줄이 놓이는 옆 자리 폭은
+  /// [sharePickerRing](2) 테를 두른다. 바탕색 여섯 칸 세로 줄(304)은 미리보기
+  /// 높이(320) 안에 든다. 불꽃이 칸 줄은 모은 만큼 길어져
+  /// [sharePickerFlameWindow](5.5칸, 48×5.5 + 6×5) 창 안에서 스크롤한다: 여섯
+  /// 칸부터 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma 41절
+  /// 571:3985). 칸 줄이 놓이는 옆 자리 폭은
   /// [sharePickerSideWidth](66)를 넘지 않는다: 폭 360 화면에서 미리보기(180) 양옆에
   /// 남는 폭이라, 넓은 시트(iPad 560)에서도 칸이 미리보기 곁에 붙는다.
   static const double sharePickerFlameTile = 48;
   static const double sharePickerFlameDisc = 40;
   static const double sharePickerMascotHeight = 24;
   static const double sharePickerFlameGap = 6;
+  static const double sharePickerFlameWindow = 294;
   static const double sharePickerSwatch = 36;
   static const double sharePickerRing = 2;
   static const double sharePickerSideWidth = 66;
