@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'models.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -240,15 +241,13 @@ class _MealCardState extends State<MealCard>
         ),
         child: Row(
           children: [
-            Container(
-              width: AppSizes.mealIconTile,
-              height: AppSizes.mealIconTile,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.bgIconTile,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+            // 타일 없이 그림만 둔다(Figma 35절 가). 칸은 40 그대로라 글자가
+            // 시작하는 자리는 타일이 있던 때와 같다.
+            SizedBox.square(
+              dimension: AppSizes.mealIconTile,
+              child: Center(
+                child: MealIcon(mealIconKindFor(meal), size: AppSizes.mealIcon),
               ),
-              child: MealIcon(mealIconKindFor(meal)),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -284,7 +283,7 @@ class _MealCardState extends State<MealCard>
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: meal.kcal.toStringAsFixed(0),
+                      text: kcalNumber(meal.kcal),
                       style: AppTextStyles.body.copyWith(
                         color: AppColors.textStrong,
                         fontWeight: AppFontWeight.bold,

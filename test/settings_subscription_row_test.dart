@@ -79,7 +79,7 @@ void main() {
     expect(find.text('로그인하고 구독하기'), findsOneWidget);
   });
 
-  testWidgets('구독 중: 이름과 혜택 요약은 그대로고 오른쪽에 "구독 중"만 더한다', (tester) async {
+  testWidgets('구독 중: 이름은 "내 구독"으로 바뀌고 혜택 요약 옆 오른쪽에 "구독 중"을 더한다', (tester) async {
     debugPaywallAvailableOverride = true;
     debugProOverride.value = true;
     // 상품을 알든 모르든(손으로 켠 문서 등) 같은 글자다. 기간·날짜는 적지 않는다.
@@ -90,14 +90,15 @@ void main() {
         FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
       }
       await _pumpSettings(tester);
-      expect(_text('구독하기'), findsOneWidget, reason: '$productId');
+      expect(_text('내 구독'), findsOneWidget, reason: '$productId');
+      expect(_text('구독하기'), findsNothing, reason: '$productId');
       expect(_text('사진 무제한 · 리포트 · 꾸미기'), findsOneWidget);
       expect(find.text('구독 중'), findsOneWidget, reason: '$productId');
       expect(find.textContaining('개월 구독 중'), findsNothing);
       // 값은 줄 오른쪽에 붙는다.
       expect(
         tester.getRect(find.text('구독 중')).left,
-        greaterThan(tester.getRect(_text('구독하기')).right),
+        greaterThan(tester.getRect(_text('내 구독')).right),
       );
     }
   });
@@ -122,7 +123,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await _pumpSettings(tester);
 
-    await tester.tap(_text('구독하기'));
+    await tester.tap(_text('내 구독'));
     await tester.pumpAndSettle();
     expect(opened, isEmpty);
     expect(find.byType(PaywallScreen), findsOneWidget);

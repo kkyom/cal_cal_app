@@ -86,7 +86,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(
-      find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해 주세요')),
+      find.bySemanticsLabel(RegExp('올바른 키를 다시 입력해주세요')),
       findsWidgets,
     );
     // 키 칸의 오류 문구는 위 칸을 움직이지 않는다.
@@ -201,7 +201,7 @@ void main() {
 
     // 긴 동작 문구는 세로로 쌓이고 동작 버튼이 위로 온다.
     final confirm = tester.getRect(_button('동의하고 계속하기'));
-    // 동작 버튼 면은 웰컴 "로그인하기"와 같은 밤색이다.
+    // 동작 버튼 면은 화면 주요 버튼과 같은 밤색이다.
     final confirmFace = tester.widget<Material>(
       find
           .descendant(

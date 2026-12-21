@@ -84,12 +84,6 @@ class _MyDietSearchScreenState extends State<MyDietSearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.chevronLeft),
-          iconSize: AppSizes.iconNav,
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
         title: const Text('마이 식단에 추가'),
         centerTitle: true,
       ),

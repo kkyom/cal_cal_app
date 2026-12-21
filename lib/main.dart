@@ -316,7 +316,7 @@ class _BootstrapErrorScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                '내 정보를 불러오지 못했어요.\n네트워크 상태를 확인하고 다시 시도해 주세요.',
+                '내 정보를 불러오지 못했어요.\n네트워크 상태를 확인하고 다시 시도해주세요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: AppFontSize.body,

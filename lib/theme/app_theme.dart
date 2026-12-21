@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'app_colors.dart';
 import 'app_dimens.dart';
@@ -6,6 +7,12 @@ import 'app_typography.dart';
 
 /// 앱 [ThemeData]. `main.dart` 와 위젯 테스트가 같은 테마를 쓰도록 함수로 노출한다.
 abstract final class AppTheme {
+  /// 뒤로 아이콘 그림. 익명 함수가 아니라 정적 메서드로 두어야 한다: `light()`를
+  /// 부를 때마다 새 함수 객체가 생기면 테마끼리 `==`가 깨져 `MaterialApp`이 리빌드
+  /// 때마다 테마 전환 애니메이션을 돌린다(정적 메서드는 늘 같은 객체다).
+  static Widget _backButtonIcon(BuildContext _) =>
+      const Icon(LucideIcons.chevronLeft, size: AppSizes.iconNav);
+
   static ThemeData light() {
     // 색 구성은 예전과 같은 시드 파생 그대로 둔다. primary 를 brandPrimary 로 덮으면
     // 스위치·날짜 선택기·포커스 테두리처럼 기본 색에 기대던 위젯이 모두 달라진다.
@@ -39,18 +46,24 @@ abstract final class AppTheme {
           color: AppColors.textPrimary,
         ),
       ),
-      // 맨 FilledButton 이 시드 파생 색이 아니라 브랜드 네이비가 되게 한다.
-      // 색 구성 전체(primary)를 바꾸면 스위치·포커스 테두리까지 번지므로
-      // 버튼 테마에서만 지정한다.
+      // 뒤로 아이콘은 앱 전체에서 Lucide 꺾쇠 하나다. `BackButtonIcon`이 이 빌더를
+      // 읽으므로 `leading`을 지정하지 않은 AppBar의 기본 뒤로 버튼과 `AppBackButton`이
+      // 같은 그림이 된다(`actionsIconTheme`는 오른쪽 `actions`용이라 상관없다).
+      actionIconTheme: const ActionIconThemeData(
+        backButtonIconBuilder: _backButtonIcon,
+      ),
+      // 맨 FilledButton 이 시드 파생 색이 아니라 채운 주 버튼과 같은 밤색
+      // (flameNight)이 되게 한다. 색 구성 전체(primary)를 바꾸면 스위치·포커스
+      // 테두리까지 번지므로 버튼 테마에서만 지정한다.
       //
-      // 비활성("아직 못 누름")은 같은 버튼을 옅게: 옅은 남색 면 + 흰 글자.
+      // 비활성("아직 못 누름")은 같은 버튼을 옅게: 밤색 40% 면 + 흰 글자.
       // 버튼 색은 상태별로 위젯 style → 테마 → 기본값 순으로 찾으므로, 비활성
       // 색을 정하지 않은 style(예: primaryCta)도 여기 값을 쓴다.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brandPrimary,
+          backgroundColor: AppColors.flameNight,
           foregroundColor: AppColors.textOnDark,
-          disabledBackgroundColor: AppColors.brandPrimary40,
+          disabledBackgroundColor: AppColors.flameNight40,
           disabledForegroundColor: AppColors.textOnDark,
           minimumSize: buttonMinSize,
           textStyle: buttonText,
@@ -102,10 +115,15 @@ abstract final class AppTheme {
 
 /// 자주 쓰는 버튼 스타일 프리셋.
 abstract final class AppButtonStyles {
-  /// 화면 하단 주요 동작 버튼: 네이비 채움, 높이 52, 폭 가득.
+  /// 화면 하단 주요 동작 버튼: 대시보드 카드와 같은 밤색([AppColors.flameNight]) 면,
+  /// 흰 글자(대비 약 12:1), 높이 52, 폭 가득. 앱의 채운 주 버튼은 모두 이 색 하나다
+  /// (2026-12-19 사용자 결정, Figma 38절). 예외는 구독 화면의 주황
+  /// [primaryCtaFlame]과, 밤색 면 위에 올려 흰 면 + 밤색 글자로 두는 버튼(홈 카드
+  /// "내 목표 계산하기")뿐이다. 꺼졌을 때(`onPressed: null`)는 테마의 밤색 40%
+  /// ([AppColors.flameNight40]) 면 + 흰 글자다.
   /// `FilledButton(style: AppButtonStyles.primaryCta, ...)` 로 쓴다.
   static final ButtonStyle primaryCta = FilledButton.styleFrom(
-    backgroundColor: AppColors.brandPrimary,
+    backgroundColor: AppColors.flameNight,
     foregroundColor: AppColors.textOnDark,
     minimumSize: const Size.fromHeight(AppSizes.primaryButtonHeight),
     shape: RoundedRectangleBorder(
@@ -122,46 +140,20 @@ abstract final class AppButtonStyles {
   /// 먹혔나" 하고 다시 누르게 된다. 스피너는 두지 않는다(11절 "기다림 표시").
   /// `style: busy ? AppButtonStyles.primaryCtaBusy : AppButtonStyles.primaryCta`.
   static final ButtonStyle primaryCtaBusy = primaryCta.copyWith(
-    backgroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
-    foregroundColor: const WidgetStatePropertyAll(AppColors.textOnDark),
-  );
-
-  /// [primaryCta]와 모양은 같고 면만 대시보드 카드의 밤색([AppColors.flameNight])인
-  /// 주요 버튼. 웰컴 "로그인하기"(첫 화면에서 홈 카드 색을 미리 보여 주고, 주황
-  /// 불꽃이 그림 아래에서 버튼이 또렷하게 선다), 같은 로그인 동작인 설정 게스트
-  /// 카드 "로그인하고 기록 백업하기", 횟수 소진 시트 "구독하기", 그리고
-  /// 기록으로 이어지는 핵심 동작(2026-12-16 사용자 결정: 음식 상세 "기록에 추가하기",
-  /// 음식 분석 "○○에 기록하기"·"기록에 추가하기", 검색 "기록 완료", 직접 기록 시트
-  /// "기록에 추가하기"), 온보딩 마지막 "완료"(2026-12-16 사용자 결정)에 쓴다.
-  /// 단계 버튼("다음")·고치기("양 바꾸기")는 [primaryCta].
-  /// 흰 글자 대비 약 12:1.
-  /// 꺼졌을 때(`onPressed: null`)는 [primaryCta]처럼 테마의 옅은 남색이다.
-  ///
-  /// `primaryCta.merge(...)`로 만들지 않는다. `merge`는 비어 있는 칸만 채우므로
-  /// [primaryCta]의 면 색이 그대로 남는다.
-  static final ButtonStyle primaryCtaNight = primaryCta.copyWith(
-    backgroundColor: FilledButton.styleFrom(
-      backgroundColor: AppColors.flameNight,
-    ).backgroundColor,
-  );
-
-  /// [primaryCtaNight]의 처리 중 모양. [primaryCtaBusy]와 같은 까닭으로 면·글자
-  /// 색을 그대로 둔다(온보딩 마지막 "완료"가 저장을 기다리는 동안).
-  static final ButtonStyle primaryCtaNightBusy = primaryCta.copyWith(
     backgroundColor: const WidgetStatePropertyAll(AppColors.flameNight),
     foregroundColor: const WidgetStatePropertyAll(AppColors.textOnDark),
   );
 
-  /// [primaryCta]와 같고, 꺼졌을 때(`onPressed: null`)만 테마의 옅은 남색 대신
+  /// [primaryCta]와 같고, 꺼졌을 때(`onPressed: null`)만 테마의 밤색 40% 대신
   /// 흰 면([AppColors.bgSurface]) + 1px [AppColors.borderDefault] 테두리 +
   /// [AppColors.textMuted] 글자다. 입력을 다 채워야 넘어가는 단계 버튼에서, 아직
   /// 못 누르는 버튼이 채운 버튼처럼 눈에 띄지 않게 덜 강조한다(2026-12-16 사용자
-  /// 결정: 온보딩 신체 정보 "다음"). 다 채우면 [primaryCta]와 같은 남색이 된다.
+  /// 결정: 온보딩 신체 정보 "다음"). 다 채우면 [primaryCta]와 같은 밤색이 된다.
   static final ButtonStyle primaryCtaQuietDisabled = primaryCta.copyWith(
     backgroundColor: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.disabled)
           ? AppColors.bgSurface
-          : AppColors.brandPrimary,
+          : AppColors.flameNight,
     ),
     foregroundColor: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.disabled)
@@ -179,7 +171,7 @@ abstract final class AppButtonStyles {
   /// ([AppColors.paywallCta]) + 잉크 글자를 한 단계 크고 굵게 쓴다. 페이월은 시선을
   /// 끌어야 해서 밤색 대신 기록 버튼과 같은 주황 짝을 쓴다(2026-12-16 사용자 확정,
   /// Figma 32절 2차 안). 이 버튼에만 쓴다. 꺼졌을 때(가격을 불러오는 중·못 불러옴)는
-  /// 테마의 옅은 남색 대신 옅은 주황([AppColors.paywallCtaDisabled])이다.
+  /// 테마의 밤색 40% 대신 옅은 주황([AppColors.paywallCtaDisabled])이다.
   static final ButtonStyle primaryCtaFlame = primaryCta.copyWith(
     backgroundColor: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.disabled)

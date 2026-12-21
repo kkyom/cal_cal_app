@@ -21,7 +21,8 @@ enum MealIconKind {
 
 /// 홈 식사 카드의 아이콘. 남색([AppColors.textStrong])과 주황
 /// ([AppColors.mealIconAccent]) 두 색의 납작한 면 그림이다(Figma 26절 C,
-/// 375:1729). Lucide 선 아이콘이 아니라 직접 그린다.
+/// 375:1729). Lucide 선 아이콘이 아니라 직접 그린다. 식사 카드에서는 타일
+/// 없이 [AppSizes.mealIcon] 크기로 둔다(Figma 35절 가).
 ///
 /// 꾸밈 그림이라 읽기 도구에는 알리지 않는다. 식사 이름 글자가 뜻을 전한다.
 class MealIcon extends StatelessWidget {

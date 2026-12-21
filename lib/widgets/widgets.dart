@@ -2,7 +2,9 @@
 library;
 
 export 'anchored_menu.dart';
+export 'app_back_button.dart';
 export 'app_dialog.dart';
+export 'app_inline_field.dart';
 export 'app_loading_screen.dart';
 export 'app_page_title.dart';
 export 'app_picker_field.dart';
@@ -19,6 +21,7 @@ export 'keep_all.dart';
 export 'light_bubble.dart';
 export 'meal_icon.dart';
 export 'menu_pill.dart';
+export 'notice_bell_icon.dart';
 export 'paywall_art.dart';
 export 'record_menu.dart';
 export 'report_sparks.dart';

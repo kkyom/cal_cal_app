@@ -19,6 +19,7 @@ import 'guest_upgrade.dart';
 import 'keyboard_dismiss.dart';
 import 'models.dart';
 import 'my_diet_screen.dart';
+import 'number_text.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'paywall_screen.dart';
@@ -647,12 +648,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       // 검색창 포커스 시에도 하단 '기록 완료' 버튼이 제자리에 남도록 한다.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.chevronLeft),
-          iconSize: AppSizes.iconNav,
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: _discardAndLeave,
-        ),
+        leading: AppBackButton(onPressed: _discardAndLeave),
         title: Text(widget.mealName),
         centerTitle: true,
         actions: [_feedbackAction()],
@@ -759,8 +755,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
                       height: AppSizes.primaryButtonHeight,
                       child: FilledButton(
                         onPressed: _completeAndLeave,
-                        // 기록으로 이어지는 핵심 동작은 밤색(primaryCtaNight).
-                        style: AppButtonStyles.primaryCtaNight,
+                        style: AppButtonStyles.primaryCta,
                         child: const Text('기록 완료'),
                       ),
                     ),
@@ -980,7 +975,7 @@ class _NutritionSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '총 ${totalKcal.toStringAsFixed(0)} kcal',
+            '총 ${kcalNumber(totalKcal)} kcal',
             style: AppTextStyles.title.copyWith(
               color: AppColors.textStrong,
               fontWeight: AppFontWeight.bold,
@@ -1111,7 +1106,7 @@ class _RecordedFoodList extends StatelessWidget {
                 child: _FoodLines(
                   name: food.name,
                   serving: amountLabel,
-                  kcal: food.kcal.toStringAsFixed(0),
+                  kcal: kcalNumber(food.kcal),
                   carb: food.carb,
                   protein: food.protein,
                   fat: food.fat,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'home_meal_list.dart' show mealIconKindFor;
 import 'models.dart';
+import 'number_text.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -49,43 +51,23 @@ class _MealPickerSheet extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
+            AppSpacing.sheetHorizontal,
             AppSpacing.xs,
-            AppSpacing.xl,
+            AppSpacing.sheetHorizontal,
             AppSpacing.md,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderChip,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
+              AppSheetHeader(
+                title: '어느 식사에 기록할까요?',
+                trailing: IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, size: AppSizes.iconNav),
+                  color: AppColors.textSecondary,
+                  tooltip: '닫기',
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '어느 식사에 기록할까요?',
-                      style: AppTextStyles.headline.copyWith(
-                        color: AppColors.textStrong,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: AppSizes.iconNav),
-                    color: AppColors.textSecondary,
-                    tooltip: '닫기',
-                  ),
-                ],
               ),
               if (notice != null)
                 Padding(
@@ -118,11 +100,15 @@ class _MealPickerSheet extends StatelessWidget {
       for (var i = 0; i < meals.length; i++) ...[
         if (i > 0) const SizedBox(height: AppSpacing.xs),
         SheetOption(
-          icon: Icons.restaurant,
+          // 홈 식사 카드와 같은 그림. 줄마다 그림이 달라 이름을 읽기 전에 갈린다.
+          leading: MealIcon(
+            mealIconKindFor(meals[i]),
+            size: AppSizes.mealIcon,
+          ),
           title: meals[i].name,
           // 홈 식사 목록과 같은 표기: 음식이 없는 식사는 "- kcal".
           subtitle: meals[i].kcal > 0
-              ? '${meals[i].kcal.toStringAsFixed(0)} kcal'
+              ? '${kcalNumber(meals[i].kcal)} kcal'
               : '- kcal',
           onTap: () => Navigator.pop(context, meals[i].id),
         ),

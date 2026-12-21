@@ -20,6 +20,9 @@ import 'home_meal_list.dart';
 import 'home_tab.dart';
 import 'meal_picker_sheet.dart';
 import 'models.dart';
+import 'notice.dart';
+import 'notice_screen.dart';
+import 'number_text.dart';
 import 'nutrition_label_scan_screen.dart';
 import 'nutrition_scan_quota.dart';
 import 'onboarding_goal_calculator.dart';
@@ -166,9 +169,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   StreamSubscription<void>? _syncSub;
 
+  /// 앱으로 돌아올 때 새 공지를 다시 확인한다(간격은 [NoticeService]가 둔다).
+  late final AppLifecycleListener _noticeLifecycle;
+
   @override
   void initState() {
     super.initState();
+    _noticeLifecycle = AppLifecycleListener(
+      onResume: () => unawaited(NoticeService.refreshUnread()),
+    );
+    unawaited(NoticeService.refreshUnread());
     _scroll.addListener(_onScroll);
     _dateNotifier.addListener(_onSelectedDateChanged);
     widget.homeController?.attach(this);
@@ -210,6 +220,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
 
   @override
   void dispose() {
+    _noticeLifecycle.dispose();
     _syncSub?.cancel();
     _dateNotifier.removeListener(_onSelectedDateChanged);
     widget.homeController?.detach(this);
@@ -465,7 +476,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     final confirmed = await showConfirmDialog(
       context,
       title: '${withObjectParticle(meal.name)} 삭제할까요?',
-      message: foodCount == 0 ? null : '담아 둔 음식 $foodCount개도 함께 지워져요.',
+      message: foodCount == 0 ? null : '담아둔 음식 $foodCount개도 함께 지워져요.',
       confirmLabel: '삭제',
       destructive: true,
       barrierDismissible: false,
@@ -780,6 +791,9 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   Future<void> openGoalSetup() => _openGoalSetup();
 
   @override
+  Future<void> openGoalEdit() => _hasGoal ? _openGoalEdit() : _openGoalSetup();
+
+  @override
   void scrollToTop({bool animate = true}) {
     if (!_scroll.hasClients) return;
     if (!animate) {
@@ -1040,8 +1054,13 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                   0,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    // 오른쪽 공지 벨만큼 왼쪽을 비워 날짜를 가운데에 둔다.
+                    const SizedBox(width: AppSizes.minTouch),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
                     IconButton(
                       onPressed: _goToPreviousDay,
                       icon: const Icon(Icons.chevron_left),
@@ -1095,6 +1114,17 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                       icon: const Icon(Icons.chevron_right),
                       color: AppColors.textPrimary,
                       tooltip: '다음 날',
+                    ),
+                        ],
+                      ),
+                    ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: NoticeService.hasUnread,
+                      builder: (_, hasUnread, _) => IconButton(
+                        onPressed: () => openNoticeScreen(context),
+                        icon: NoticeBellIcon(hasUnread: hasUnread),
+                        tooltip: hasUnread ? '공지사항, 새 공지 있음' : '공지사항',
+                      ),
                     ),
                   ],
                 ),
@@ -1299,7 +1329,7 @@ class _NoGoalCard extends StatelessWidget {
               style: const TextStyle(color: AppColors.textOnDark),
               children: [
                 TextSpan(
-                  text: intakeKcal.toStringAsFixed(0),
+                  text: kcalNumber(intakeKcal),
                   style: const TextStyle(
                     fontSize: AppFontSize.hero,
                     fontWeight: AppFontWeight.bold,
@@ -1313,11 +1343,17 @@ class _NoGoalCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            '탄수화물 ${carbGram.toStringAsFixed(0)}g · '
-            '단백질 ${proteinGram.toStringAsFixed(0)}g · '
-            '지방 ${fatGram.toStringAsFixed(0)}g',
-            style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+          // 값은 가운데점 대신 간격으로 가른다. 넘치면 묶음째 다음 줄로 내려간다.
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final (name, gram) in [('탄수화물', carbGram), ('단백질', proteinGram), ('지방', fatGram)])
+                Text(
+                  '$name ${gram.toStringAsFixed(0)}g',
+                  softWrap: false,
+                  style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+                ),
+            ],
           ),
           const SizedBox(height: 18),
           Container(height: 1, color: AppColors.dividerOnDark),
@@ -1332,7 +1368,7 @@ class _NoGoalCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            '내 몸에 맞는 하루 목표를 계산해 드려요',
+            '내 몸에 맞는 하루 목표를 계산해드려요',
             style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.small),
           ),
           const SizedBox(height: 14),
@@ -1421,8 +1457,8 @@ class _BackupBanner extends StatelessWidget {
 // --- 사진 AI 기록 안내 배너 ---
 /// 처음 쓰는 사람에게 사진 AI 기록을 알려주는 배너. 닫거나 한 번 쓰면
 /// 사라지고, 그 뒤로는 하단 메뉴바 위 기록 버튼으로 같은 기능을 연다.
-/// 흰 면에 바로 아래 식사 카드와 같은 옅은 타일을 두고, 그 안에 분석 중
-/// 화면에서 불꽃이가 드는 카메라([FlameCameraIcon])를 그린다(Figma 29절 B).
+/// 흰 면에 바로 아래 식사 카드처럼 타일 없이, 분석 중 화면에서 불꽃이가
+/// 드는 카메라([FlameCameraIcon])를 크게 그린다(Figma 29절 B · 35절 가).
 class _PhotoAiBanner extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDismiss;
@@ -1446,17 +1482,12 @@ class _PhotoAiBanner extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: AppSizes.mealIconTile,
-                height: AppSizes.mealIconTile,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.bgIconTile,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: const FlameCameraIcon(),
+              const SizedBox.square(
+                dimension: AppSizes.mealIconTile,
+                child: Center(child: FlameCameraIcon()),
               ),
-              const SizedBox(width: 14),
+              // 식사 카드와 같은 간격이라 글자 시작 자리가 아래 카드와 맞는다.
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

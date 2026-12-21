@@ -7,7 +7,9 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'app_date_picker.dart';
 import 'app_identity.dart';
 import 'keyboard_actions_config.dart';
+import 'number_text.dart';
 import 'nutrition_calculator.dart';
+import 'onboarding_calc_flame.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -95,16 +97,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const double _maxHeightCm = 300;
   static const double _maxWeightKg = 350;
 
-  static const String _ageErrorText = '올바른 나이를 다시 입력해 주세요';
-  static const String _heightErrorText = '올바른 키를 다시 입력해 주세요';
-  static const String _weightErrorText = '올바른 체중을 다시 입력해 주세요';
-  static const String _genericErrorText = '올바른 값으로 다시 입력해 주세요';
+  static const String _ageErrorText = '올바른 나이를 다시 입력해주세요';
+  static const String _heightErrorText = '올바른 키를 다시 입력해주세요';
+  static const String _weightErrorText = '올바른 체중을 다시 입력해주세요';
+  static const String _genericErrorText = '올바른 값으로 다시 입력해주세요';
 
   final PageController _pageController = PageController(initialPage: 0);
   int _currentStep = 0;
 
   /// 마지막 단계에서 완료를 눌러 저장이 진행 중인 동안 true.
   bool _submitting = false;
+
+  /// 신체 정보 '다음'을 누른 뒤 목표 계산 연출([OnboardingCalcFlame])을
+  /// 보이는 동안 true. 그동안 '다음'·뒤로 가기는 반응하지 않는다.
+  bool _calculating = false;
+
+  /// 지난번 계산 연출을 보인 때의 입력값([_calcInputs]). 목표 점검에서 뒤로
+  /// 갔다가 고친 것 없이 다시 오면 연출을 건너뛴다.
+  Object? _lastCalcInputs;
 
   OnboardingPurpose? _purpose;
   OnboardingGender? _gender;
@@ -156,6 +166,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool get _canGoBack => _currentStep > 0;
 
   bool get _isMaintain => _purpose == OnboardingPurpose.maintain;
+
+  /// 목표 계산에 들어가는 앞 세 단계의 입력값(목적·활동량·신체 정보). 레코드라
+  /// 값이 같으면 같다.
+  Object get _calcInputs => (
+    _purpose,
+    _activity,
+    _gender,
+    _parseAge(),
+    _parseHeight(),
+    _parseStartWeight(),
+    _parseGoalWeight(),
+  );
 
   bool get _ageValid {
     final v = _parseAge();
@@ -239,7 +261,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _goBack() {
-    if (!_canGoBack) return;
+    if (!_canGoBack || _calculating) return;
     FocusScope.of(context).unfocus();
     _pageController.animateToPage(
       _currentStep - 1,
@@ -305,7 +327,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       initialDate: NutritionCalculator.dateOnly(_reviewGoalDate ?? first),
       firstDate: first,
       lastDate: now.add(const Duration(days: 365 * 5)),
-      helpText: '목표 날짜 선택',
+      helpText: '목표일 바꾸기',
     );
     if (picked == null) return;
     if (!context.mounted) return;
@@ -313,6 +335,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _goNext() {
+    if (_calculating) return;
     FocusScope.of(context).unfocus();
 
     if (_isLastStep) {
@@ -332,6 +355,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _showToast(_weightErrorText, kind: AppToastKind.error);
         return;
       }
+      final inputs = _calcInputs;
+      final recalculated = inputs != _lastCalcInputs;
       setState(() {
         _reviewGoalDate = NutritionCalculator.recommendedGoalDate(
           today: DateTime.now(),
@@ -339,7 +364,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           goalWeightKg: goalW,
           purpose: purpose,
         );
+        // 입력이 지난번과 다를 때만 계산 연출을 보이고, 끝나면 목표 점검으로
+        // 바로 옮긴다(_finishCalc).
+        if (recalculated) {
+          _calculating = true;
+          _lastCalcInputs = inputs;
+        }
       });
+      if (recalculated) return;
     }
 
     _pageController.animateToPage(
@@ -347,6 +379,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       duration: const Duration(milliseconds: 380),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  /// 계산 연출이 끝나면 목표 점검을 미끄러지지 않고 바로 보인다(연출 화면이
+  /// 신체 정보를 덮고 있어 그 사이 신체 정보가 다시 보이지 않게).
+  void _finishCalc() {
+    if (!mounted) return;
+    _pageController.jumpToPage(_bodyStep + 1);
+    setState(() => _calculating = false);
   }
 
   Future<void> _finishOnboarding() async {
@@ -405,7 +445,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (!mounted) return;
       setState(() => _submitting = false);
       _showToast(
-        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해 주세요',
+        '저장에 실패했어요. 네트워크 상태를 확인하고 다시 시도해주세요',
         kind: AppToastKind.error,
       );
     }
@@ -448,7 +488,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ? IconButton(
                         iconSize: 20,
                         splashRadius: 20,
-                        onPressed: _goBack,
+                        onPressed: _calculating ? null : _goBack,
                         icon: const Icon(
                           Icons.arrow_back_ios_new_rounded,
                           color: AppColors.brandPrimary,
@@ -520,7 +560,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildPurposeStep() {
     return _OnboardingStep(
       title: '목표 설정',
-      description: '$appName을 사용하는 목표를 선택해 주세요',
+      description: '$appName을 사용하는 목표를 선택해주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -587,7 +627,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildActivityStep() {
     return _OnboardingStep(
       title: '평소 활동량',
-      description: '일상에서의 활동량을 선택해 주세요',
+      description: '일상에서의 활동량을 선택해주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -639,7 +679,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             value: OnboardingActivity.veryHigh,
             selected: _activity == OnboardingActivity.veryHigh,
             label: OnboardingActivity.veryHigh.label,
-            subtitle: '운동 관련 직업, 매일 강도높게 운동해요',
+            subtitle: '운동 관련 직업, 매일 강도 높게 운동해요',
             onTap: (v) {
               setState(() => _activity = v);
               _advanceAfterPick();
@@ -669,8 +709,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _OnboardingStep(
       title: '신체 정보',
       description: isMaintain
-          ? '성별, 나이, 키와 현재 체중을 입력해 주세요'
-          : '성별, 나이, 키와 현재·목표 체중을 입력해 주세요',
+          ? '성별, 나이, 키와 현재 체중을 입력해주세요'
+          : '성별, 나이, 키와 현재·목표 체중을 입력해주세요',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -773,7 +813,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final startW = _parseStartWeight();
 
     if (targets == null || gd == null || purpose == null || startW == null) {
-      return const Center(child: CircularProgressIndicator());
+      // 4단계가 화면에 있을 때는 값이 다 차 있다. 앞 단계에서 PageView가
+      // 이 페이지를 미리 만들 때만 여기 온다(화면 밖이라 보이지 않는다).
+      return const SizedBox.shrink();
     }
 
     final isMaintain = purpose == OnboardingPurpose.maintain;
@@ -792,7 +834,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // 띄어쓰기로 잇는다. 402폭에서 "아닙니다."만 혼자 남았다(2026-12-16).
     const disclaimer =
         '본 앱의 목표·칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.';
-    final kcalLabel = '${targets.targetCalories.round()}';
+    final kcalLabel = kcalNumber(targets.targetCalories);
 
     // 탄수화물 카드 오른쪽 끝 윗선에 걸친 빼꼼 불꽃이. 머리는 일일 목표 칼로리
     // 숫자 줄의 오른쪽 빈 곳까지 올라오므로, 숫자 줄은 그 폭만큼 비운다.
@@ -998,15 +1040,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 _buildProgress(),
                 Expanded(
-                  child: PageView(
-                    controller: _pageController,
-                    physics: const NeverScrollableScrollPhysics(),
-                    onPageChanged: (i) => setState(() => _currentStep = i),
+                  child: Stack(
                     children: [
-                      _buildPurposeStep(),
-                      _buildActivityStep(),
-                      _buildBodyStep(),
-                      _buildReviewStep(),
+                      // 계산 연출 동안 밑의 입력칸은 누름·읽기 도구에서 뺀다.
+                      ExcludeSemantics(
+                        excluding: _calculating,
+                        child: AbsorbPointer(
+                          absorbing: _calculating,
+                          child: PageView(
+                            controller: _pageController,
+                            physics: const NeverScrollableScrollPhysics(),
+                            onPageChanged: (i) =>
+                                setState(() => _currentStep = i),
+                            children: [
+                              _buildPurposeStep(),
+                              _buildActivityStep(),
+                              _buildBodyStep(),
+                              _buildReviewStep(),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // 화면 바탕과 같은 면으로 신체 정보를 덮는다. 키보드가 열린
+                      // 채 '다음'을 누르면 키보드가 다 내려간 뒤에 띄운다: 이 칸은
+                      // 키보드만큼 줄어 있다가 커지므로, 먼저 띄우면 가운데의
+                      // 불꽃이가 키보드를 따라 아래로 미끄러진다. 연출 시간(1.5초)은
+                      // 연출이 처음 보인 때부터 잰다.
+                      if (_calculating && !keyboardOpen)
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: AppColors.bgApp,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xl,
+                                ),
+                                child: OnboardingCalcFlame(
+                                  onDone: _finishCalc,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -1028,15 +1103,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     width: double.infinity,
                     height: AppSizes.primaryButtonHeight,
                     child: FilledButton(
-                      onPressed: (_canProceed && !_submitting) ? _goNext : null,
-                      // 신체 정보 "다음"은 다 입력하기 전까지 흰 면으로 덜 강조하고,
-                      // 마지막 "완료"는 핵심 동작이라 밤색이다(2026-12-16 사용자
-                      // 결정). 저장 중에는 글자·색을 그대로 둔다(스피너 없음).
+                      onPressed: (_canProceed && !_submitting && !_calculating)
+                          ? _goNext
+                          : null,
+                      // 신체 정보 "다음"은 다 입력하기 전까지 흰 면으로 덜
+                      // 강조한다(2026-12-16 사용자 결정). 마지막 "완료"의 저장
+                      // 중과 "다음"의 계산 연출 중에는 누름만 막고 글자·색을
+                      // 그대로 둔다(스피너 없음).
                       style: _isLastStep
                           ? (_submitting
-                              ? AppButtonStyles.primaryCtaNightBusy
-                              : AppButtonStyles.primaryCtaNight)
-                          : AppButtonStyles.primaryCtaQuietDisabled,
+                              ? AppButtonStyles.primaryCtaBusy
+                              : AppButtonStyles.primaryCta)
+                          : (_calculating
+                              ? AppButtonStyles.primaryCtaBusy
+                              : AppButtonStyles.primaryCtaQuietDisabled),
                       child: Text(
                         buttonText,
                         style: const TextStyle(

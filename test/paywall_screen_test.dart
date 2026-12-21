@@ -7,6 +7,7 @@ import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/main.dart';
 import 'package:cal_cal_app/paywall_features.dart';
+import 'package:cal_cal_app/paywall_launch_price.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_share_style.dart';
@@ -157,6 +158,7 @@ Future<_Host> _open(
   bool Function()? isSubscribed,
   bool settle = true,
   TransitionBuilder? builder,
+  PaywallLaunchPrice? launch,
 }) async {
   _usePhoneView(tester);
   final host = _Host();
@@ -177,6 +179,7 @@ Future<_Host> _open(
                     login: login,
                     isSubscribed: isSubscribed,
                     winterDecor: () async => false,
+                    launchPrice: () async => launch,
                   ),
                 );
                 host.closed = true;
@@ -229,7 +232,10 @@ Finder _toast(String message) =>
     find.descendant(of: find.byType(AppToastBar), matching: find.text(message));
 
 void main() {
-  tearDown(() => debugPaywallAvailableOverride = null);
+  tearDown(() {
+    debugPaywallAvailableOverride = null;
+    debugPaywallNow = null;
+  });
 
   group('페이월 글자 계산', () {
     test('원화 가격은 "9,900원", 다른 통화는 스토어 글자 그대로다', () {
@@ -272,7 +278,7 @@ void main() {
     test('혜택 설명의 무료 횟수는 무료 한도 상수를 따른다', () {
       expect(
         paywallBenefitCopy(PaywallBenefit.unlimitedScan).description,
-        '하루 5회 제한 없이 마음껏 찍어요',
+        '하루 3회 제한 없이 마음껏 찍어요',
       );
       expect(
         paywallBenefitCopy(PaywallBenefit.shareDecor).description,
@@ -386,7 +392,8 @@ void main() {
       expect(find.text('월 1,650원'), findsOneWidget);
       expect(find.text('매달 결제'), findsOneWidget);
       expect(find.text('31% 아껴요'), findsOneWidget);
-      expect(find.text('출시 기념가'), findsOneWidget);
+      // 끝나는 날짜가 없는 할인 표현이라 뺐다(2026-12-19).
+      expect(find.text('출시 기념가'), findsNothing);
       expect(_label('6개월마다 9,900원 · 언제든 해지할 수 있어요'), findsOneWidget);
       expect(
         tester.getSemantics(find.bySemanticsLabel(RegExp('^6개월, 9,900원'))),
@@ -1065,8 +1072,9 @@ void main() {
     /// 높이 [height]인 화면에 띄우고, 1개월 카드 끝과 아래 고정 바 위쪽을 잰다.
     Future<({double cardBottom, double barTop})> measure(
       WidgetTester tester,
-      double height,
-    ) async {
+      double height, {
+      PaywallLaunchPrice? launch,
+    }) async {
       tester.view.physicalSize = Size(402 * 3, height * 3);
       tester.view.devicePixelRatio = 3;
       tester.view.padding = const FakeViewPadding(top: 62 * 3, bottom: 34 * 3);
@@ -1082,6 +1090,7 @@ void main() {
             key: ValueKey(height),
             purchases: _FakePurchases(),
             isGuest: () => false,
+            launchPrice: () async => launch,
           ),
         ),
       );
@@ -1101,9 +1110,12 @@ void main() {
     }
 
     /// 넉넉한 화면에서 잰, 좁히지 않은 카드 끝과 아래 바 높이.
-    Future<({double natural, double bar})> baseline(WidgetTester tester) async {
+    Future<({double natural, double bar})> baseline(
+      WidgetTester tester, {
+      PaywallLaunchPrice? launch,
+    }) async {
       const tall = 2000.0;
-      final m = await measure(tester, tall);
+      final m = await measure(tester, tall, launch: launch);
       return (natural: m.cardBottom, bar: tall - m.barTop);
     }
 
@@ -1115,11 +1127,30 @@ void main() {
 
     for (final over in [1.0, 20.0, 32.0]) {
       testWidgets('카드가 $over만큼 걸리면 그만큼 좁혀 바 위에 sm을 남긴다', (tester) async {
-        expect(paywallMaxTighten, 32);
+        expect(paywallMaxTighten(), 32);
         final base = await baseline(tester);
         // 좁히지 않으면 카드 끝 + sm 이 바 위쪽을 over 만큼 넘는 높이.
         final height = base.natural + AppSpacing.sm + base.bar - over;
         final m = await measure(tester, height);
+        expect(m.cardBottom, closeTo(m.barTop - AppSpacing.sm, 0.5));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final over in [1.0, 20.0]) {
+      testWidgets('출시 가격 안내가 보이면 최대 20까지, $over 걸린 만큼 좁힌다', (tester) async {
+        expect(paywallMaxTighten(launchPrice: true), 20);
+        final launch = PaywallLaunchPrice(
+          lastDay: DateTime.utc(2099, 1, 31),
+          laterPrices: const {
+            SubscriptionPlan.sixMonths: 14900,
+            SubscriptionPlan.monthly: 3900,
+          },
+        );
+        final base = await baseline(tester, launch: launch);
+        final height = base.natural + AppSpacing.sm + base.bar - over;
+        final m = await measure(tester, height, launch: launch);
+        expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
         expect(m.cardBottom, closeTo(m.barTop - AppSpacing.sm, 0.5));
         expect(tester.takeException(), isNull);
       });
@@ -1172,6 +1203,322 @@ void main() {
       expect(m.cardBottom, closeTo(base.natural, 0.5));
       expect(m.cardBottom, greaterThan(m.barTop));
     });
+  });
+
+  group('출시 가격 안내', () {
+    setUp(FirestoreService.debugReset);
+    tearDown(FirestoreService.debugReset);
+
+    PaywallLaunchPrice launchOf({
+      DateTime? lastDay,
+      int six = 14900,
+      int monthly = 3900,
+    }) => PaywallLaunchPrice(
+      lastDay: lastDay ?? DateTime.utc(2099, 1, 31),
+      laterPrices: {
+        SubscriptionPlan.sixMonths: six,
+        SubscriptionPlan.monthly: monthly,
+      },
+    );
+
+    const sentence = '1월 31일까지 구독하면 이 가격 그대로';
+    const renewalLine =
+        '1월 31일까지 구독하면 구독을 유지하는 동안 지금 가격으로 갱신돼요. '
+        '해지한 뒤 다시 구독하면 그때의 가격이 적용돼요.';
+
+    void expectNoNotice() {
+      expect(find.text(kPaywallLaunchPriceTag), findsNothing);
+      expect(_label(sentence), findsNothing);
+      expect(find.textContaining('2월부터'), findsNothing);
+      expect(_label(renewalLine), findsNothing);
+    }
+
+    /// 혜택 카드의 첫 줄·둘째 줄과 카드 자체.
+    ({Rect card, Rect first, Rect second}) benefitRects(WidgetTester tester) {
+      final first = find
+          .ancestor(of: _label('사진 인식 무제한'), matching: find.byType(Row))
+          .first;
+      final second = find
+          .ancestor(of: _label('불꽃이 리포트'), matching: find.byType(Row))
+          .first;
+      final card = find
+          .ancestor(of: first, matching: find.byType(Container))
+          .first;
+      return (
+        card: tester.getRect(card),
+        first: tester.getRect(first),
+        second: tester.getRect(second),
+      );
+    }
+
+    /// 간격을 좁히지 않는 넉넉한 화면에 띄운다.
+    Future<void> pumpTall(
+      WidgetTester tester, {
+      PaywallLaunchPrice? launch,
+      double width = 393,
+      double scale = 1,
+    }) async {
+      tester.view.physicalSize = Size(width * 3, 2000 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: PaywallScreen(
+            purchases: _FakePurchases(),
+            isGuest: () => false,
+            winterDecor: () async => false,
+            launchPrice: () async => launch,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('값이 없으면 안내가 없고 고지는 원래 네 줄이다', (tester) async {
+      await _open(tester, _FakePurchases());
+
+      expectNoNotice();
+      for (final item in paywallRenewalNoticeItems) {
+        expect(_label(item), findsOneWidget);
+      }
+    });
+
+    testWidgets('기간 안이면 상품 카드 위에 안내 한 줄, 가격 아래에 나중 가격을 보인다', (tester) async {
+      await _open(tester, _FakePurchases(), launch: launchOf());
+
+      final tag = find.widgetWithText(PaywallTag, kPaywallLaunchPriceTag);
+      expect(tag, findsOneWidget);
+      // 꼬리표는 월 상품에 붙던 꼬리표와 같은 남색이다(주황 아님).
+      final tagWidget = tester.widget<PaywallTag>(tag);
+      expect(tagWidget.face, AppColors.brandPrimaryTint);
+      expect(tagWidget.ink, AppColors.brandPrimary);
+      expect(find.text('출시 기념가'), findsNothing);
+
+      final notice = tester.getRect(_label(sentence));
+      final six = tester.getRect(
+        find.bySemanticsLabel(RegExp('^6개월, 9,900원')),
+      );
+      expect(notice.top, greaterThan(benefitRects(tester).card.bottom));
+      expect(notice.bottom, lessThan(six.top));
+
+      // 나중 가격은 가격 아래, 오른쪽 끝을 맞춘다. 앱 하한 13 글자다.
+      for (final (price, later) in [
+        ('9,900원', '2월부터 14,900원'),
+        ('2,400원', '2월부터 3,900원'),
+      ]) {
+        final priceRect = tester.getRect(find.text(price));
+        final laterRect = tester.getRect(find.text(later));
+        expect(laterRect.top, greaterThanOrEqualTo(priceRect.bottom));
+        expect(laterRect.right, closeTo(priceRect.right, 0.5));
+        expect(
+          tester.widget<Text>(find.text(later)).style?.fontSize,
+          AppFontSize.caption,
+        );
+      }
+
+      // 읽기 도구는 가격 바로 뒤에 나중 가격을 읽는다.
+      expect(
+        find.bySemanticsLabel('6개월, 9,900원, 2월부터 14,900원, 월 1,650원, 31% 아껴요'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('1개월, 2,400원, 2월부터 3,900원, 매달 결제'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('$kPaywallLaunchPriceTag\n$sentence'),
+        findsOneWidget,
+      );
+
+      // 고지에는 갱신 문장 바로 뒤에 출시 가격 문장이 더해진다.
+      final renewal = tester.getRect(_label(renewalLine));
+      expect(
+        renewal.top,
+        greaterThan(tester.getRect(_label(paywallRenewalNoticeItems[0])).top),
+      );
+      expect(
+        renewal.top,
+        lessThan(tester.getRect(_label(paywallRenewalNoticeItems[1])).top),
+      );
+    });
+
+    testWidgets('안내가 보이는 동안만 혜택 카드 여백을 줄인다', (tester) async {
+      await pumpTall(tester);
+      final plain = benefitRects(tester);
+      expect(plain.first.top - plain.card.top, AppSpacing.md);
+      expect(plain.second.top - plain.first.bottom, AppSpacing.md);
+
+      await pumpTall(tester, launch: launchOf());
+      final compact = benefitRects(tester);
+      expect(compact.first.top - compact.card.top, 14);
+      expect(compact.second.top - compact.first.bottom, AppSpacing.xs);
+    });
+
+    testWidgets('기간이 지났으면 안내·나중 가격·고지 문장·줄인 여백이 모두 없다', (tester) async {
+      await _open(
+        tester,
+        _FakePurchases(),
+        launch: launchOf(lastDay: DateTime.utc(2020, 1, 31)),
+      );
+
+      expectNoNotice();
+      final rects = benefitRects(tester);
+      expect(
+        rects.second.top - rects.first.bottom,
+        greaterThan(AppSpacing.xs),
+      );
+    });
+
+    testWidgets('띄워 둔 채 한국 시간 2월 1일 0시가 되면 사라진다', (tester) async {
+      // 한국 시간 1월 31일 밤 11시.
+      var now = DateTime.utc(2027, 1, 31, 14);
+      debugPaywallNow = () => now;
+      await _open(
+        tester,
+        _FakePurchases(),
+        launch: launchOf(lastDay: DateTime.utc(2027, 1, 31)),
+      );
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+      expect(find.text('2월부터 14,900원'), findsOneWidget);
+
+      now = DateTime.utc(2027, 1, 31, 15);
+      await tester.pump(const Duration(hours: 1));
+      await tester.pumpAndSettle();
+      expectNoNotice();
+    });
+
+    testWidgets('띄워 둔 채 잠갔다가 2월 1일에 앱으로 돌아오면 사라진다', (tester) async {
+      var now = DateTime.utc(2027, 1, 31, 14, 30);
+      debugPaywallNow = () => now;
+      await _open(
+        tester,
+        _FakePurchases(),
+        launch: launchOf(lastDay: DateTime.utc(2027, 1, 31)),
+      );
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+
+      // 잠긴 동안 타이머가 돌지 못했다(시간을 흘리지 않고 시각만 옮긴다).
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      now = DateTime.utc(2027, 1, 31, 23);
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expectNoNotice();
+    });
+
+    testWidgets('타이머가 조금 일찍 돌아도 끝나는 순간에 다시 따져 사라진다', (tester) async {
+      var now = DateTime.utc(2027, 1, 31, 14);
+      debugPaywallNow = () => now;
+      await _open(
+        tester,
+        _FakePurchases(),
+        launch: launchOf(lastDay: DateTime.utc(2027, 1, 31)),
+      );
+
+      // 한 시간 타이머가 돌 때 시계는 아직 1초 전이다.
+      now = DateTime.utc(2027, 1, 31, 14, 59, 59);
+      await tester.pump(const Duration(hours: 1));
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+
+      now = DateTime.utc(2027, 1, 31, 15);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expectNoNotice();
+    });
+
+    testWidgets('나중 가격이 지금 가격보다 높지 않으면 그 카드의 나중 가격 줄만 숨긴다', (tester) async {
+      await _open(tester, _FakePurchases(), launch: launchOf(six: 9900));
+
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+      expect(find.text('2월부터 9,900원'), findsNothing);
+      expect(find.text('2월부터 3,900원'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^6개월, 9,900원, 월 ')), findsOneWidget);
+    });
+
+    testWidgets('구독 중이면 안내를 보이지 않는다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProSixMonthsProductId},
+      );
+      await _open(
+        tester,
+        _FakePurchases(),
+        isSubscribed: () => true,
+        launch: launchOf(),
+      );
+
+      expect(find.text(kPaywallCurrentPlanTag), findsOneWidget);
+      expectNoNotice();
+    });
+
+    testWidgets('통화가 원화가 아니면 안내 전체를 숨긴다', (tester) async {
+      const usd = {
+        SubscriptionPlan.sixMonths: SubscriptionProduct(
+          plan: SubscriptionPlan.sixMonths,
+          priceLabel: r'$9.99',
+          rawPrice: 9.99,
+          currencyCode: 'USD',
+          currencySymbol: r'$',
+        ),
+        SubscriptionPlan.monthly: SubscriptionProduct(
+          plan: SubscriptionPlan.monthly,
+          priceLabel: r'$2.99',
+          rawPrice: 2.99,
+          currencyCode: 'USD',
+          currencySymbol: r'$',
+        ),
+      };
+      await _open(tester, _FakePurchases(products: usd), launch: launchOf());
+
+      expect(find.text(r'$9.99'), findsOneWidget);
+      expectNoNotice();
+    });
+
+    testWidgets('가격을 받기 전에는 안내가 없고, 받으면 보인다', (tester) async {
+      final purchases = _FakePurchases()
+        ..productsGate = Completer<Map<SubscriptionPlan, SubscriptionProduct>>();
+      await _open(tester, purchases, settle: false, launch: launchOf());
+      expectNoNotice();
+
+      purchases.productsGate!.complete(_both);
+      await tester.pumpAndSettle();
+      expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+      expect(find.text('2월부터 14,900원'), findsOneWidget);
+    });
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.3, 2.0]) {
+        testWidgets('$width폭·글자 $scale배에서도 넘치지 않는다', (tester) async {
+          await pumpTall(
+            tester,
+            launch: launchOf(),
+            width: width,
+            scale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+          expect(find.text('2월부터 14,900원'), findsOneWidget);
+        });
+      }
+    }
   });
 
   group('구독 중인 사용자', () {

@@ -8,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'app_info_screen.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
-import 'goal_edit_screen.dart';
 import 'guest_upgrade.dart';
 import 'keyboard_dismiss.dart';
 import 'legal_document.dart';
@@ -23,8 +22,9 @@ import 'support_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 설정 첫 화면 알림 카드의 상태 요약 한 줄. 하루 기록 리마인더가 켜졌는지와
-/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 가운뎃점으로 잇는다.
+/// 설정 첫 화면 알림 카드의 상태 요약. 하루 기록 리마인더가 켜졌는지와
+/// 켜진 내 알림(요일이 하나라도 있는 것) 수를 한 줄에 하나씩 둔다(가운데점으로
+/// 값을 가르지 않는다).
 String notificationSummary({
   required bool dailyReminderEnabled,
   required List<HabitReminder> habitReminders,
@@ -35,7 +35,7 @@ String notificationSummary({
     if (dailyReminderEnabled) '저녁 8시 리마인더',
     if (habitCount > 0) '내 알림 $habitCount개',
   ];
-  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join(' · ');
+  return parts.isEmpty ? '알림이 모두 꺼져있어요' : parts.join('\n');
 }
 
 /// 하단 메뉴바의 설정 탭. 위에서부터 계정 카드(게스트면 로그인 권유, 로그인이면
@@ -43,11 +43,16 @@ String notificationSummary({
 /// 문의·약관·앱 정보), 맨 아래 계정 관리 글자 버튼(로그아웃·회원 탈퇴, 게스트는
 /// 기록 삭제)을 둔다.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.onReplayGuide});
+  const SettingsScreen({super.key, this.onReplayGuide, this.onEditGoal});
 
   /// "불꽃이 안내 다시 보기"를 눌렀을 때. 셸이 홈으로 옮겨 안내를 띄운다. 비우면
   /// 그 줄을 보이지 않는다.
   final VoidCallback? onReplayGuide;
+
+  /// "목표 수정"을 눌렀을 때. 셸이 홈에 시켜 홈 카드의 "목표 수정"과 같은 화면을
+  /// 연다(목표일 칸 포함, 저장하면 홈 카드에도 바로 반영). 비우면 그 줄을 보이지
+  /// 않는다.
+  final Future<void> Function()? onEditGoal;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -181,28 +186,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {});
   }
 
-  /// 목표 수정: 대시보드와 동일한 GoalEditScreen을 재사용해 탄단지 목표를 수정한다.
-  Future<void> _openGoalEdit() async {
-    final result = await Navigator.of(context).push<GoalData>(
-      MaterialPageRoute(
-        builder: (_) => GoalEditScreen(
-          initial: GoalData(
-            carb: FirestoreService.loadCarbGoal(),
-            protein: FirestoreService.loadProteinGoal(),
-            fat: FirestoreService.loadFatGoal(),
-          ),
-        ),
-      ),
-    );
-    if (result == null) return;
-    FirestoreService.saveGoals(
-      carb: result.carb,
-      protein: result.protein,
-      fat: result.fat,
-      source: GoalsSource.manual,
-    );
-  }
-
   /// 알림 설정에서 돌아오면 알림 카드 요약을 바로 맞춘다.
   Future<void> _openNotificationSettings() async {
     await Navigator.of(context).push(
@@ -263,16 +246,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// 구독 줄. 누구에게나 혜택 요약을 보이고 구독 화면을 연다. 구독 중이면 오른쪽에
-  /// '구독 중'을 적고, 구독 화면은 혜택을 다시 보는 자리가 된다(결제는 막힌다).
-  /// App Store 구독 관리로 보내지 않는다. 가는 길은 구독 화면이 글로 알린다.
-  Widget _subscriptionRow() => SettingsRow(
-    icon: LucideIcons.crown,
-    title: '구독하기',
-    subtitle: '사진 무제한 · 리포트 · 꾸미기',
-    value: isProUser() ? '구독 중' : null,
-    onTap: () => openPaywall(context),
-  );
+  /// 구독 줄. 누구에게나 혜택 요약을 보이고 구독 화면을 연다. 구독 중이면 이름을
+  /// '내 구독'으로 바꾸고 오른쪽에 '구독 중'을 적는다. 구독 화면은 혜택을 다시 보는
+  /// 자리가 된다(결제는 막힌다). App Store 구독 관리로 보내지 않는다. 가는 길은
+  /// 구독 화면이 글로 알린다.
+  Widget _subscriptionRow() {
+    final pro = isProUser();
+    return SettingsRow(
+      icon: LucideIcons.crown,
+      title: pro ? '내 구독' : '구독하기',
+      subtitle: '사진 무제한 · 리포트 · 꾸미기',
+      value: pro ? '구독 중' : null,
+      onTap: () => openPaywall(context),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -325,11 +312,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: AppSpacing.sm),
               SettingsGroup(
                 children: [
-                  SettingsRow(
-                    icon: LucideIcons.target,
-                    title: '목표 수정',
-                    onTap: _openGoalEdit,
-                  ),
+                  if (widget.onEditGoal != null)
+                    SettingsRow(
+                      icon: LucideIcons.target,
+                      title: '목표 수정',
+                      onTap: widget.onEditGoal,
+                    ),
                   if (onReplayGuide != null)
                     SettingsRow(
                       icon: LucideIcons.flame,
@@ -493,11 +481,10 @@ class _GuestAccountCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           // 스타일 없는 FilledButton 은 머티리얼 기본 알약 모양이라 앱의 다른 주요
-          // 버튼(모서리 AppRadius.lg)과 따로 논다. 웰컴 "로그인하기"와 같은 로그인
-          // 동작이라 같은 밤색 주 버튼을 쓴다(2026-12-16 사용자 결정).
+          // 버튼(모서리 AppRadius.lg)과 따로 논다. 그래서 primaryCta를 쓴다.
           FilledButton(
             onPressed: onLogin,
-            style: AppButtonStyles.primaryCtaNight,
+            style: AppButtonStyles.primaryCta,
             child: Text(
               keepAll(_action),
               semanticsLabel: _action,

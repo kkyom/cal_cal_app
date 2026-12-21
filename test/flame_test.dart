@@ -6,6 +6,7 @@ import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/flame_dashboard.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/goal_edit_screen.dart';
+import 'package:cal_cal_app/number_text.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -1098,9 +1099,29 @@ void main() {
       );
     });
 
+    test('kcal 줄 가운데: 들어가면 카드 가운데, 겹치면 왼쪽에 붙인다', () {
+      // 카드 안쪽 폭 314 = 왼쪽 것 84 + 칸 230. 가운데는 157.
+      final inset = kcalLineCenterInset(
+        lineWidth: 146,
+        available: 230,
+        leading: 84,
+      );
+      expect(84 + inset + 146 / 2, closeTo(157, 0.01));
+      // 글자가 길어 가운데에 두면 불꽃이 상자와 겹치는 경우.
+      expect(
+        kcalLineCenterInset(lineWidth: 200, available: 230, leading: 84),
+        0,
+      );
+      // 칸보다 긴 글자도 음수가 되지 않는다.
+      expect(
+        kcalLineCenterInset(lineWidth: 240, available: 230, leading: 84),
+        0,
+      );
+    });
+
     final roboto = _robotoBold();
     testWidgets(
-      '360폭(숫자 칸 188): 5자리는 한 줄, 6자리는 목표만 아래 줄 — 먹은 칼로리 글자는 그대로',
+      '360폭(숫자 칸 188): 쉼표가 든 4자리는 한 줄, 5자리부터는 목표만 아래 줄 — 먹은 칼로리 글자는 그대로',
       (tester) async {
         _useNarrowView(tester);
         final loader = FontLoader('RobotoTest')
@@ -1118,20 +1139,21 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           return (
-            tester.getRect(find.text(intake.toStringAsFixed(0))),
-            tester.getRect(find.text('/ $goal kcal')),
+            tester.getRect(find.text(kcalNumber(intake))),
+            tester.getRect(find.text('/ ${kcalNumber(goal)} kcal')),
           );
         }
 
-        final (i5, g5) = await layout(10240, 12000);
-        expect(g5.top, lessThan(i5.bottom), reason: '5자리는 한 줄');
+        // 하루 먹은 양·목표는 4자리까지가 보통이다("9,240 / 9,999 kcal").
+        final (i5, g5) = await layout(9240, 9999);
+        expect(g5.top, lessThan(i5.bottom), reason: '4자리는 한 줄');
         expect(g5.left, greaterThan(i5.right));
 
-        final (i6, g6) = await layout(100240, 120000);
+        final (i6, g6) = await layout(10240, 12000);
         expect(
           g6.top,
           greaterThanOrEqualTo(i6.bottom - 0.5),
-          reason: '6자리는 두 줄',
+          reason: '5자리는 두 줄',
         );
         expect(g6.left, closeTo(i6.left, 0.5));
         // 먹은 칼로리 글자 크기는 줄이지 않는다.
@@ -1294,9 +1316,9 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('2765'), findsOneWidget);
-        expect(find.byType(AppTextField), findsNWidgets(3));
-        expect(find.text('1g당 9kcal'), findsOneWidget);
+        expect(find.text('2,765 kcal'), findsOneWidget);
+        expect(find.byType(AppInlineTextField), findsNWidgets(3));
+        expect(find.text('657 kcal'), findsOneWidget); // 지방 73g * 9
         // 흰 면 위 탄수화물 색은 그래픽에만: 글자색으로 쓰인 곳이 없다.
         for (final t in tester.widgetList<Text>(find.byType(Text))) {
           expect(t.style?.color, isNot(AppColors.macroCarbOnLight));
@@ -1304,7 +1326,7 @@ void main() {
 
         await tester.enterText(find.byType(TextField).at(2), '100');
         await tester.pump();
-        expect(find.text('3008'), findsOneWidget); // 329*4 + 198*4 + 100*9
+        expect(find.text('3,008 kcal'), findsOneWidget); // 329*4 + 198*4 + 100*9
 
         await tester.ensureVisible(find.text('저장'));
         await tester.tap(find.text('저장'));
