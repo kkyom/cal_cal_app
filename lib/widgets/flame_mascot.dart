@@ -26,6 +26,7 @@ class FlameMascot extends StatelessWidget {
     this.onLightSurface = false,
     this.prop,
     this.fixedBodySize = false,
+    this.proportionalLines = false,
   });
 
   final FlameState state;
@@ -54,6 +55,12 @@ class FlameMascot extends StatelessWidget {
   /// 두므로 오른쪽 소품은 위젯 상자 밖으로 나간다(상자 높이 120 기준: 달력 4.2,
   /// 깃발 1.35). 위젯은 자르지 않으니 놓는 쪽이 그만큼 자리를 둔다.
   final bool fixedBodySize;
+
+  /// 선(얼굴·소품 테두리)을 화면 최소 굵기(1.6px) 없이 시안 비율 그대로 긋는다.
+  /// 작게 그리면 하한에 걸린 선만 굵어져 얼굴이 진해 보인다(높이 24면 입 선이
+  /// 시안의 2.6배). 큰 그림을 줄여 보이는 자리 옆에 같은 그림을 작게 놓을 때
+  /// 켠다(공유 이미지 꾸미기의 불꽃이 고르기 칸).
+  final bool proportionalLines;
 
   /// 소품(쿠션·Zzz·깃발·달력)을 뺀 몸통의 세로 가운데가 상자 세로 가운데보다
   /// 얼마나 아래에 있는지(높이 [height]로 그렸을 때). 몸통은 상자 바닥에 붙어
@@ -100,6 +107,7 @@ class FlameMascot extends StatelessWidget {
           onLightSurface: onLightSurface,
           prop: prop,
           fixedBodySize: fixedBodySize,
+          proportionalLines: proportionalLines,
         ),
       ),
     );
@@ -496,14 +504,20 @@ final Path _flagOutline = parseSvgPath(
 
 /// 화면 배율에 맞춘 붓. 정지 그림과 전환 그림이 같은 굵기·색으로 그리게 한다.
 class _Pens {
-  _Pens(this.scale) : ink = _fill(AppColors.flameInk);
+  _Pens(this.scale, {this.minStroke = defaultMinStroke})
+    : ink = _fill(AppColors.flameInk);
+
+  /// 화면에서 너무 가늘어지지 않도록 두는 선의 최소 굵기(px).
+  static const double defaultMinStroke = 1.6;
 
   /// 시안 상자 1 이 화면에서 차지하는 픽셀.
   final double scale;
   final Paint ink;
 
-  // 화면에서 너무 가늘어지지 않도록 선은 최소 1.6px.
-  double stroke(double w) => math.max(w, 1.6 / scale);
+  /// 선의 최소 굵기(px). 0 이면 시안 비율 그대로다.
+  final double minStroke;
+
+  double stroke(double w) => math.max(w, minStroke / scale);
 
   static Paint _fill(Color c) => Paint()
     ..color = c
@@ -750,6 +764,7 @@ class FlameMascotPainter extends CustomPainter {
     this.onLightSurface = false,
     this.prop,
     this.fixedBodySize = false,
+    this.proportionalLines = false,
   });
 
   /// 상태와 상관없이 더 그리는 소품.
@@ -765,6 +780,13 @@ class FlameMascotPainter extends CustomPainter {
 
   /// 몸통을 자라는 중 크기로 고정한다([FlameMascot.fixedBodySize]).
   final bool fixedBodySize;
+
+  /// 선 최소 굵기 없이 그린다([FlameMascot.proportionalLines]).
+  final bool proportionalLines;
+
+  /// 시안 상자 1 이 화면 [s]px 인 붓.
+  _Pens _pens(double s) =>
+      _Pens(s, minStroke: proportionalLines ? 0 : _Pens.defaultMinStroke);
 
   // 넘음 세 모양. 시안에서 "헐" 글자 소품과 놀람 선은 빼고 몸통·얼굴만 옮겼다.
   void _paintOver(Canvas canvas, Paint body, _Pens pens) {
@@ -804,7 +826,7 @@ class FlameMascotPainter extends CustomPainter {
   /// 크기 고정 그림(Figma 25절 361:951). 시안 층 순서대로 소품을 먼저, 몸통·얼굴을
   /// 위에 그린다(둘은 겹치지 않는다). [s]는 시안 상자 1 의 화면 픽셀이다.
   void _paintFixed(Canvas canvas, double s) {
-    final props = _Pens(s);
+    final props = _pens(s);
     switch (state) {
       case FlameState.beforeRecord:
         canvas.save();
@@ -830,7 +852,7 @@ class FlameMascotPainter extends CustomPainter {
         // 테두리는 키운 뒤 두께가 1.5 가 되게 줄여 넘긴다.
         _drawCalendar(
           canvas,
-          _Pens(s * _fixedCalendarScale),
+          _pens(s * _fixedCalendarScale),
           onLight: onLightSurface,
           outline: _lightPaperOutline / _fixedCalendarScale,
         );
@@ -846,7 +868,7 @@ class FlameMascotPainter extends CustomPainter {
     canvas.save();
     _scaleAbout(canvas, Offset(_bodyCenterX, body.bottom), k);
     // 화면에서 잰 최소 선 굵기가 줄인 뒤에도 맞도록 붓도 같은 배율로 만든다.
-    final pens = _Pens(s * k);
+    final pens = _pens(s * k);
     final fill = pens.fill(AppColors.flameBody);
     if (state == FlameState.over) {
       _drawTiltedBody(canvas, fill, _fixedTiltedScaleX, _fixedTiltedScaleY);
@@ -871,12 +893,12 @@ class FlameMascotPainter extends CustomPainter {
 
     if (fixedBodySize) {
       _paintFixed(canvas, s);
-      _paintProp(canvas, _Pens(s));
+      _paintProp(canvas, _pens(s));
       canvas.restore();
       return;
     }
 
-    final pens = _Pens(s);
+    final pens = _pens(s);
     final body = _bodyFor(state);
 
     if (state == FlameState.beforeRecord) _drawCushion(canvas, pens);
@@ -924,7 +946,8 @@ class FlameMascotPainter extends CustomPainter {
       oldDelegate.overPose != overPose ||
       oldDelegate.onLightSurface != onLightSurface ||
       oldDelegate.prop != prop ||
-      oldDelegate.fixedBodySize != fixedBodySize;
+      oldDelegate.fixedBodySize != fixedBodySize ||
+      oldDelegate.proportionalLines != proportionalLines;
 }
 
 // --- 기록 직후 연출: 상태 사이 보간 ---

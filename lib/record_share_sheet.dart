@@ -623,6 +623,8 @@ class _FlameOption extends StatelessWidget {
       state: state,
       height: AppSizes.sharePickerMascotHeight,
       fixedBodySize: true,
+      // 공유 이미지(줄여 보이는 미리보기)와 같은 얼굴 굵기로 그린다.
+      proportionalLines: true,
       // 못 모은 칸은 밝은 원이라 흰 소품이 보이지 않는다.
       onLightSurface: !collected,
     );
