@@ -435,6 +435,23 @@ void main() {
       expect(find.bySemanticsLabel(santa.condition), findsOneWidget);
       expect(find.bySemanticsLabel('2026년 12월 14일에 만났어요'), findsOneWidget);
     });
+
+    testWidgets('비밀의 불꽃이 둘만 차림을 입고 나머지 뱃지는 상태 그림이다', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final santa = FlameBadge.ofSecret(FlameSecret.santa);
+      final snow = FlameBadge.ofSecret(FlameSecret.snow);
+      await tester.pumpWidget(
+        _app(FlameDexScreen(dex: _dex(earned: {santa.id, snow.id}))),
+      );
+      final tiles = tester
+          .widgetList<FlameBadgeTile>(find.byType(FlameBadgeTile))
+          .toList();
+      expect(tiles.where((t) => t.costume == FlameCostume.santa), hasLength(1));
+      expect(tiles.where((t) => t.costume == FlameCostume.snow), hasLength(1));
+      expect(tiles.where((t) => t.costume == null), hasLength(12));
+    });
   });
 
   group('새 불꽃이 시트', () {

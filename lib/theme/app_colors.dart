@@ -301,6 +301,15 @@ abstract final class AppColors {
   /// `flame/prop` 불꽃이 소품(깃발·놀람 선·zzz·달력). 흰색.
   static const Color flameProp = Color(0xFFFFFFFF);
 
+  /// 차려입은 불꽃이(도감 비밀의 불꽃이)의 빨간 소품: 산타 모자·코, 목도리. 값은
+  /// `dangerFill`과 같지만 위험을 뜻하지 않아 따로 둔다. 불꽃이 그림 안에서만
+  /// 쓴다. Figma 변수 없음(시안 39·40절 값 #D93A3F).
+  static const Color flameCostumeRed = Color(0xFFD93A3F);
+
+  /// 차려입은 불꽃이의 볼터치. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
+  /// (시안 39·40절 값 #FF7A59).
+  static const Color flameBlush = Color(0xFFFF7A59);
+
   /// `flame/cushion` "기록 전" 불꽃이가 앉은 쿠션. 웰컴 그림 '불꽃이 식당'의
   /// 식탁보·접시 안쪽·감자튀김·닭다리 윤기처럼 가장 옅은 남색 면에도 쓴다.
   static const Color flameCushion = Color(0xFFD9E0F5);

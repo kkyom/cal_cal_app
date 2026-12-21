@@ -288,11 +288,19 @@ class _BadgeCell extends StatelessWidget {
   }
 }
 
+/// 비밀의 불꽃이의 차림. 비밀이 아닌 뱃지는 null 이라 상태 그림을 그린다.
+FlameCostume? _costumeOf(FlameBadge badge) => switch (badge.secret) {
+  FlameSecret.santa => FlameCostume.santa,
+  FlameSecret.snow => FlameCostume.snow,
+  null => null,
+};
+
 Widget _tile(FlameDexEntry e, double size, {bool showNew = true}) =>
     FlameBadgeTile(
       size: size,
       earned: e.earned,
       state: e.badge.state,
+      costume: _costumeOf(e.badge),
       hidden: e.badge.group == FlameBadgeGroup.secret,
       progress: e.progress,
       isNew: showNew && e.isNew,
