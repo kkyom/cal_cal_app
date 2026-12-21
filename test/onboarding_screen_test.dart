@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cal_cal_app/onboarding_calc_flame.dart';
 import 'package:cal_cal_app/onboarding_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 온보딩 신체 정보 "다음"·목표 점검 "완료" 버튼과 목표 점검 화면(2026-12-16).
@@ -124,6 +126,89 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     saving.complete();
   });
+
+  testWidgets('목표 점검: 목표일은 목표 수정과 같은 한 줄 칸이고, 누르면 날짜 창이 열린다', (tester) async {
+    _useNarrowView(tester);
+    await _pumpBodyStep(tester);
+    await _fillBody(tester);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+
+    final field = find.byType(AppInlinePickerField);
+    expect(field, findsOneWidget);
+    final picker = tester.widget<AppInlinePickerField>(field);
+    expect(picker.label, '목표일');
+    // 날짜(2027.03.01)는 오른쪽 값, 남은 날 수(70일 뒤)는 이름 옆 작은 글자.
+    expect(picker.value, matches(RegExp(r'^\d{4}\.\d{2}\.\d{2}$')));
+    expect(picker.meta, matches(RegExp(r'^\d+일 뒤$')));
+    expect(tester.getSize(field).height, AppSizes.inputHeight);
+    expect(find.text('기간 변경'), findsNothing);
+    expect(find.textContaining('소요'), findsNothing);
+
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.text('목표일 바꾸기'), findsOneWidget);
+  });
+
+  // 시스템 글꼴이 있으면 그것으로 잰다. 없으면(리눅스 CI 등) 건너뛴다.
+  final korean = [
+    '/System/Library/Fonts/AppleSDGothicNeo.ttc',
+    '/System/Library/Fonts/Supplemental/AppleGothic.ttf',
+  ].map(File.new).where((f) => f.existsSync()).firstOrNull;
+  testWidgets(
+    '목표 점검: 아이폰 17 Pro에서 탄단지 비율 카드까지 "완료" 위에 다 보인다(한글 글꼴)',
+    skip: korean == null,
+    (tester) async {
+      // 402×874, 위 안전 영역 62, 아래 34.
+      const ratio = 3.0;
+      tester.view.devicePixelRatio = ratio;
+      tester.view.physicalSize = const Size(402, 874) * ratio;
+      tester.view.padding = const FakeViewPadding(
+        top: 62 * ratio,
+        bottom: 34 * ratio,
+      );
+      addTearDown(tester.view.reset);
+      final loader = FontLoader(
+        'KoreanTest',
+      )..addFont(Future.value(ByteData.sublistView(korean!.readAsBytesSync())));
+      await loader.load();
+
+      final theme = AppTheme.light();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'KoreanTest'),
+          ),
+          builder: (context, child) => DefaultTextStyle.merge(
+            style: const TextStyle(fontFamily: 'KoreanTest'),
+            child: child!,
+          ),
+          home: const OnboardingScreen(),
+        ),
+      );
+      await tester.tap(find.text('다이어트'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('보통'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      await _fillBody(tester);
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+
+      // 단백질 상한에 걸려 설명이 두 줄인, 카드가 가장 높은 경우다.
+      const capped = '단백질은 체중 1kg당 2.2g을 넘지 않도록';
+      final note = find.byWidgetPredicate(
+        (w) => w is Text && keepAllPlain(w.data ?? '').startsWith(capped),
+      );
+      expect(note, findsOneWidget);
+      final card = tester.getRect(
+        find.ancestor(of: note, matching: find.byType(Container)).first,
+      );
+      final done = tester.getRect(find.widgetWithText(FilledButton, '완료'));
+      expect(card.bottom, lessThanOrEqualTo(done.top));
+    },
+  );
 
   group('목표 계산 연출', () {
     final calc = find.text(keepAll(OnboardingCalcFlame.message));

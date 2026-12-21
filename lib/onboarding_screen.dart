@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 
-import 'app_date_picker.dart';
 import 'app_identity.dart';
+import 'goal_date.dart';
 import 'keyboard_actions_config.dart';
 import 'number_text.dart';
 import 'nutrition_calculator.dart';
@@ -319,18 +319,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  /// 목표 수정 화면의 목표일 칸과 같은 날짜 창을 연다.
   Future<void> _pickReviewGoalDate() async {
-    final now = DateTime.now();
-    final first = NutritionCalculator.dateOnly(now);
-    final picked = await showAppDatePicker(
-      context: context,
-      initialDate: NutritionCalculator.dateOnly(_reviewGoalDate ?? first),
-      firstDate: first,
-      lastDate: now.add(const Duration(days: 365 * 5)),
-      helpText: '목표일 바꾸기',
-    );
+    final picked = await pickGoalDate(context, current: _reviewGoalDate);
     if (picked == null) return;
-    if (!context.mounted) return;
+    if (!mounted) return;
     setState(() => _reviewGoalDate = picked);
   }
 
@@ -819,11 +812,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     final isMaintain = purpose == OnboardingPurpose.maintain;
-    final today = NutritionCalculator.dateOnly(DateTime.now());
-    final goalDay = NutritionCalculator.dateOnly(gd);
-    final rawDays = goalDay.difference(today).inDays;
-    final totalDays = rawDays < 1 ? 1 : rawDays;
-
     final ratioLabel = NutritionCalculator.macroRatioLabel(purpose);
     final proteinPerKg = targets.proteinGrams / startW;
     final paceLabel = NutritionCalculator.recommendedPaceLabel(purpose);
@@ -865,40 +853,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(height: 18),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Text(
-                    '총 $totalDays일 소요',
-                    style: const TextStyle(
-                      fontSize: AppFontSize.title,
-                      fontWeight: AppFontWeight.heavy,
-                      color: AppColors.brandPrimary,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _pickReviewGoalDate,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.brandPrimary,
-                    textStyle: const TextStyle(
-                      fontWeight: AppFontWeight.bold,
-                      fontSize: AppFontSize.body,
-                    ),
-                  ),
-                  child: const Text('기간 변경'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '목표일: ${gd.year}.${gd.month.toString().padLeft(2, '0')}.${gd.day.toString().padLeft(2, '0')}',
-              style: TextStyle(
-                fontSize: AppFontSize.body,
-                color: Colors.black.withValues(alpha: 0.5),
-              ),
+            const SizedBox(height: AppSpacing.md),
+            // 목표 수정 화면의 목표일 칸과 같은 한 줄 칸: 남은 날 수는 이름 옆
+            // 작은 글자, 날짜는 오른쪽 값이고 칸을 누르면 날짜 창이 열린다.
+            AppInlinePickerField(
+              label: '목표일',
+              meta: formatGoalDaysLeft(gd),
+              value: formatGoalDate(gd),
+              onTap: _pickReviewGoalDate,
             ),
             const SizedBox(height: AppSpacing.xl),
           ] else
