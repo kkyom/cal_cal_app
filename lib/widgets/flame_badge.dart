@@ -236,7 +236,7 @@ class _FlameBadgePainter extends CustomPainter {
 }
 
 /// 시안 상자(136×120) 좌표계에 차림 불꽃이를 그린다. [onLight]면 밝은 바탕용으로
-/// 흰 소품이 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 41절 라,
+/// 흰 소품이 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 42절 라,
 /// 569:1893·569:1931).
 void _drawCostume(
   Canvas canvas,

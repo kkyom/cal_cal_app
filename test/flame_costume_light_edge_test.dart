@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 공유 이미지의 차림 불꽃이(Figma 41절 라). 밝은 바탕에서는 흰 소품이 바탕에
+/// 공유 이미지의 차림 불꽃이(Figma 42절 라). 밝은 바탕에서는 흰 소품이 바탕에
 /// 닿는 바깥 가장자리에만 잉크 선(시안 1.5)을 두르고, 몸통 위에는 선이 없다.
 /// 검사 칸은 불꽃이 시안 상자(136×120, 몸통 가운데 x 60) 좌표로 적는다.
 
