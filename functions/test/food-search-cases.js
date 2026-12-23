@@ -1087,35 +1087,392 @@ const FOOD_SEARCH_CASES = [
       },
     ],
   },
-  // 브랜드 표에 줄을 더해도 합친 묶음의 대표 행(식품코드)은 그대로다. 예외
-  // 표로 살린 회사(코카콜라음료)의 행이 묶음에 있어도, 전부터 브랜드가 보이던
-  // 위탁 회사 행이 대표로 남는다. 대표가 바뀌면 마이 식단의 별이 꺼진다.
-  // 이 묶음을 상표 회사 이름으로 보일지는 known-issues 2-2의 결정할 것이다.
+  // 덮어쓰는 키워드. 제조사 칸에 위탁 회사 이름이 보이는 행도 상표 회사로
+  // 맞춘다. 대표 행(식품코드)은 덮기 전과 같다.
   {
-    query: "조지아 오리지널",
-    title: "조지아 오리지널 → 예외 표에 회사를 더해도 대표 행은 그대로",
+    query: "더단백",
+    title: "더단백 → 위탁 회사 이름이 보이던 행도 빙그레, 다른 회사 상품은 그대로",
     status: "pass",
-    issue: "#138 (2-2)",
+    issue: "#141 (2-2)",
     expect: [
       {
+        // 제조사 칸은 "(주)자연과사람들"이다.
+        code: "P119-204020400-0894",
+        name: "더단백드링크 초코",
+        within: 20,
+        fields: { BRAND_DISPLAY: "빙그레" },
+      },
+      {
+        // 음료가 아닌 과자도 빙그레 상표다. 제조사 칸은 "(주)삼아인터내셔날".
+        code: "P103-102020500-0375",
+        name: "더단백 크런치바 초코",
+        within: 20,
+        fields: { BRAND_DISPLAY: "빙그레" },
+      },
+      {
+        // 이름이 비슷한 다른 회사 상품. 낱말을 넘어 걸리지 않는다.
+        code: "P116-705070200-2943",
+        name: "더 단백질 미숫가루",
+        within: 20,
+        fields: { BRAND_DISPLAY: "삼진" },
+      },
+    ],
+  },
+  // 편의점 음료(RTD). 제조사 칸에 위탁 회사 이름이 보이던 행을 상표 회사로
+  // 덮는다(scope: "drinks"). 음료가 아닌 협업 상품과 수입 상품은 그대로다.
+  // 브랜드 표에 줄을 더해도 합친 묶음의 대표 행(식품코드)은 그대로다. 대표가
+  // 바뀌면 마이 식단의 별이 꺼진다.
+  {
+    query: "조지아 오리지널",
+    title: "조지아 오리지널 → 위탁 회사 행도 코카콜라음료, 대표 행은 그대로",
+    status: "pass",
+    issue: "#138 · #141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)자연과사람들"이다. 대표 행은 덮기 전과 같다.
         code: "P109-201020000-2591",
         name: "조지아 오리지널",
         within: 1,
-        fields: { BRAND_DISPLAY: "자연과사람들" },
+        fields: { BRAND_DISPLAY: "코카콜라음료" },
       },
     ],
   },
   {
     query: "킨 사이다",
-    title: "킨 사이다 → 예외 표에 회사를 더해도 대표 행은 그대로",
+    title: "킨 사이다 → 위탁 회사 행도 코카콜라음료, 대표 행은 그대로",
     status: "pass",
-    issue: "#138 (2-2)",
+    issue: "#138 · #141 (2-2)",
     expect: [
       {
+        // 제조사 칸은 "해태에이치티비주식회사"다.
         code: "P109-401040100-2393",
         name: "킨 사이다",
         within: 2,
-        fields: { BRAND_DISPLAY: "해태에이치티비" },
+        fields: { BRAND_DISPLAY: "코카콜라음료" },
+      },
+    ],
+  },
+  {
+    query: "조지아",
+    title: "조지아 → 수입 상품과 다른 회사 상품은 덮지 않음",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 일본에서 들여온 상품. 제조사 칸이 해외 회사면 덮지 않는다.
+        code: "P109-201020000-2284",
+        name: "조지아 더 라떼",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HOKKAIDOCOCACOLABOTTLING" },
+      },
+      {
+        // 다른 회사의 커피 가루. 조지아 줄의 except에 적었다.
+        code: "P109-203020000-0107",
+        name: "조지아 블렌드",
+        within: 20,
+        fields: { BRAND_DISPLAY: "에이엠씨" },
+      },
+    ],
+  },
+  {
+    query: "미닛메이드",
+    title: "미닛메이드 → 위탁 회사(튤립인터내셔널) 행에 코카콜라음료가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-303030300-1618",
+        name: "미닛메이드 망고",
+        within: 20,
+        fields: { BRAND_DISPLAY: "코카콜라음료" },
+      },
+    ],
+  },
+  {
+    query: "비타500",
+    title: "비타500 → 음료는 광동제약, 협업 젤리는 만든 회사 그대로",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "주식회사 대웅생명과학"이다.
+        code: "P109-801080100-0632",
+        name: "비타500",
+        within: 20,
+        fields: { BRAND_DISPLAY: "광동제약" },
+      },
+      {
+        // 음료가 아닌 행(과자류)은 덮지 않는다.
+        code: "P101-205000200-0438",
+        name: "비타500젤리",
+        within: 20,
+        fields: { BRAND_DISPLAY: "청우식품" },
+      },
+    ],
+  },
+  {
+    query: "셀렉스",
+    title: "셀렉스 → 음료도 프로틴바도 매일유업, 이름이 비슷한 수입 주류는 그대로",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "노비스바이오(주)"다.
+        code: "P109-802080200-1530",
+        name: "셀렉스 프로핏 레몬",
+        within: 20,
+        fields: { BRAND_DISPLAY: "매일유업" },
+      },
+      {
+        // 과자 행. 제조사 칸은 "(주)힘내고"다. 식품 종류를 가리지 않고 덮는다.
+        code: "P101-106000100-3585",
+        name: "셀렉스 프로틴 너츠바",
+        within: 20,
+        fields: { BRAND_DISPLAY: "매일유업" },
+      },
+      {
+        // 같은 글자로 시작하는 수입 주류. 셀렉스 줄의 except에 적었다.
+        code: "P109-602060200-0033",
+        name: "셀렉스티알 씬",
+        within: 20,
+        fields: { BRAND_DISPLAY: "B&BBREWANDSPIRITS,SL" },
+      },
+    ],
+  },
+  {
+    query: "하이뮨",
+    title: "하이뮨 → 위탁 회사 행(음료, 분말)에 일동후디스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "주식회사 연두"다.
+        code: "P109-801080100-1600",
+        name: "하이뮨프로틴밸런스",
+        within: 20,
+        fields: { BRAND_DISPLAY: "일동후디스" },
+      },
+      {
+        // 음료가 아닌 행. 제조사 칸은 "서강유업(주)"다.
+        code: "P124-200020000-0687",
+        name: "하이뮨 포뮬러",
+        within: 20,
+        fields: { BRAND_DISPLAY: "일동후디스" },
+      },
+    ],
+  },
+  // 사용자가 정한 브랜드(2026-12-21). 가공식품 행의 제조사 칸에는 나오지
+  // 않는 이름이다(편의점 자체 상표, 상표 이름으로 보이는 랩노쉬와 스타벅스).
+  {
+    query: "유어스",
+    title: "유어스 → 편의점 자체 상표는 만든 회사 대신 유어스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)팔도"다.
+        code: "P108-003000400-0211",
+        name: "유어스육칼",
+        within: 20,
+        fields: { BRAND_DISPLAY: "유어스" },
+      },
+    ],
+  },
+  {
+    query: "youus",
+    title: "youus → 이름에 다른 상표(초록매실)가 있어도 유어스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "웅진식품(주)"다.
+        code: "P109-303030300-1805",
+        name: "youus 초록매실",
+        within: 20,
+        fields: { BRAND_DISPLAY: "유어스" },
+      },
+    ],
+  },
+  {
+    query: "delaffe",
+    title: "delaffe → 편의점 자체 상표 delaffe가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-801080100-5800",
+        name: "delaffe 아샷추",
+        within: 20,
+        fields: { BRAND_DISPLAY: "delaffe" },
+      },
+    ],
+  },
+  {
+    query: "헤이루",
+    title: "헤이루 → 편의점 자체 상표 HEYROO가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P123-217020300-0500",
+        name: "헤이루 떡볶이 매운맛",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HEYROO" },
+      },
+    ],
+  },
+  {
+    query: "랩노쉬",
+    title: "랩노쉬 → 회사가 아니라 상표 이름 랩노쉬가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "자연그대로(주)"다.
+        code: "P109-802080200-0882",
+        name: "랩노쉬 헤이워터 데일리",
+        within: 20,
+        fields: { BRAND_DISPLAY: "랩노쉬" },
+      },
+    ],
+  },
+  {
+    query: "스타벅스",
+    title: "스타벅스 → 만든 회사가 달라도 스타벅스가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)금촌베이커리"다.
+        code: "P101-103000100-1124",
+        name: "스타벅스 너티 쿠키",
+        within: 20,
+        fields: { BRAND_DISPLAY: "스타벅스" },
+      },
+    ],
+  },
+  {
+    query: "얼티브",
+    title: "얼티브 → 위탁 회사(자연과사람들) 행에 씨제이제일제당이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-801080100-2249",
+        name: "얼티브 프로틴 밤맛",
+        within: 20,
+        fields: { BRAND_DISPLAY: "씨제이제일제당" },
+      },
+    ],
+  },
+  {
+    query: "하늘보리",
+    title: "하늘보리 → 웅진식품이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        code: "P109-102010200-0496",
+        name: "하늘보리",
+        within: 1,
+        fields: { BRAND_DISPLAY: "웅진식품" },
+      },
+    ],
+  },
+  {
+    query: "썬키스트 오렌지 소다",
+    title: "썬키스트 오렌지 소다 → 음료는 지금 상표 회사인 광동제약이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 위탁 회사 "오케이에프음료(주)"다.
+        code: "P109-401040100-0743",
+        name: "썬키스트 오렌지 소다",
+        within: 3,
+        fields: { BRAND_DISPLAY: "광동제약" },
+      },
+    ],
+  },
+  {
+    query: "썬키스트",
+    title: "썬키스트 → 음료가 아닌 썬키스트(사탕)는 덮지 않음",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "해태제과식품(주) 광주공장"이다. 공장 이름이라 빈칸이다.
+        code: "P101-203000200-0608",
+        name: "썬키스트",
+        within: 20,
+        fields: { BRAND_DISPLAY: "" },
+      },
+    ],
+  },
+  {
+    query: "커클랜드 아몬드",
+    title: "커클랜드 아몬드 → 해외 공장 이름 대신 커클랜드가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "KERRY INC"다.
+        code: "P103-102020500-2193",
+        name: "커클랜드 시그니춰 밀크초콜릿 아몬드",
+        within: 20,
+        fields: { BRAND_DISPLAY: "커클랜드" },
+      },
+    ],
+  },
+  {
+    query: "노브랜드",
+    title: "노브랜드 → 마트 자체 상표는 만든 회사 대신 노브랜드가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "㈜시아스쿡"이다.
+        code: "P123-201020300-5235",
+        name: "노브랜드 제육덮밥",
+        within: 20,
+        fields: { BRAND_DISPLAY: "노브랜드" },
+      },
+    ],
+  },
+  {
+    query: "득템",
+    title: "득템 → 이름에 상표가 없는 CU 득템 상품에 HEYROO가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "삼양식품(주)원주공장"이다. 득템이 이름 끝에 붙어 있다.
+        code: "P108-003000400-0422",
+        name: "라면득템",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HEYROO" },
+      },
+      {
+        // 제조사 칸은 "만전식품(주)"다.
+        code: "P120-401040000-0264",
+        name: "김득템",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HEYROO" },
+      },
+    ],
+  },
+  {
+    query: "PBICK",
+    title: "PBICK → CU의 새 자체 상표 PBICK이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)동해식품"이다.
+        code: "P117-502050200-0350",
+        name: "PBICK 간장닭강정",
+        within: 20,
+        fields: { BRAND_DISPLAY: "PBICK" },
       },
     ],
   },

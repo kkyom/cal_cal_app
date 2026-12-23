@@ -381,6 +381,7 @@ const {
   BRAND_OVERRIDES,
   normalizeKey,
   normalizeForMatch,
+  exceptHits,
   matchBrandKeyword,
   resolveBrand,
 } = require(path.resolve(
@@ -391,7 +392,15 @@ const {
   "brand-overrides.js"
 ));
 const brandPath = "functions/brand-overrides.js";
+// 같은 상표를 덮어쓰는 줄과 채우는 줄로 따로 적을 수 있다("셀렉스"). 그래서
+// 줄은 (덮어쓰는 줄인지, 키워드)로 가린다.
+const keywordRowId = (keyword, override) =>
+  `${override ? "덮어쓰는" : "채우는"} ${normalizeForMatch(keyword)}`;
+// 줄의 범위(scope)에 드는 시험용 식품코드.
+const probeCodeOf = (row) =>
+  row.scope === "drinks" ? "P109-000000000-0000" : "P101-000000000-0000";
 const seenKeywords = new Set();
+const brandOfKeyword = new Map();
 for (const row of BRAND_KEYWORDS) {
   const label = `BRAND_KEYWORDS의 "${row.keyword}" 줄`;
   const norm = normalizeForMatch(row.keyword);
@@ -411,15 +420,68 @@ for (const row of BRAND_KEYWORDS) {
       `${label}: override는 true로 적거나 아예 적지 않습니다. ${brandPath}를 고치세요`
     );
   }
-  if (seenKeywords.has(norm)) {
+  if (row.where !== undefined && !["leading", "anywhere"].includes(row.where)) {
+    problems.push(
+      `${label}: where는 "leading"이나 "anywhere"만 됩니다. ${brandPath}를 고치세요`
+    );
+  }
+  // 이름 어디에 있어도 걸리는 줄은 우연한 일치가 많다("여에스더 단백질"의
+  // "더단백"). 처음부터 있던 닥터유 줄과, 이름 끝에 붙여 쓰는 득템 줄
+  // ("라면득템")만 그렇게 둔다. 줄을 더하려면 걸리는 행을 모두 훑은 뒤에
+  // 이 목록을 고친다.
+  if (row.where === "anywhere" && !["닥터유", "득템"].includes(row.keyword)) {
+    problems.push(
+      `${label}: where: "anywhere"는 새 줄에 쓰지 않습니다. 낱말 첫머리에서 ` +
+        `찾게 두거나 "leading"을 쓰세요. ${brandPath}를 고치세요`
+    );
+  }
+  if (row.basis !== undefined && row.basis !== "user") {
+    problems.push(
+      `${label}: basis는 "user"만 됩니다. ${brandPath}를 고치세요`
+    );
+  }
+  if (row.scope !== undefined && row.scope !== "drinks") {
+    problems.push(
+      `${label}: scope는 "drinks"만 됩니다. ${brandPath}를 고치세요`
+    );
+  }
+  if (
+    row.except !== undefined &&
+    !(
+      Array.isArray(row.except) &&
+      row.except.length > 0 &&
+      row.except.every(
+        (word) => typeof word === "string" && normalizeForMatch(word).length >= 2
+      )
+    )
+  ) {
+    problems.push(
+      `${label}: except는 두 글자 이상인 말의 목록이어야 합니다. ${brandPath}를 고치세요`
+    );
+  }
+  const rowId = keywordRowId(row.keyword, row.override);
+  if (seenKeywords.has(rowId)) {
     problems.push(`${label}이 두 번 적혀 있습니다. ${brandPath}를 고치세요`);
     continue;
   }
-  seenKeywords.add(norm);
+  seenKeywords.add(rowId);
+  // 덮어쓰는 줄과 채우는 줄로 나눠 적은 상표는 브랜드가 같아야 한다.
+  if (brandOfKeyword.has(norm) && brandOfKeyword.get(norm) !== row.brand) {
+    problems.push(
+      `${label}: 같은 키워드의 다른 줄과 브랜드가 다릅니다` +
+        `("${brandOfKeyword.get(norm)}"와 "${row.brand}"). ${brandPath}를 고치세요`
+    );
+  }
+  brandOfKeyword.set(norm, row.brand);
   // 먼저 맞은 줄을 쓴다. 키워드 자체를 이름으로 넣었을 때 다른 줄이 걸리면
   // 이 줄은 그 줄에 가려진 것이다("오뚜기" 아래에 적은 "오뚜기 카레").
-  const hit = matchBrandKeyword(row.keyword);
-  if (hit?.keyword !== row.keyword) {
+  // 덮어쓰는 줄은 채우는 줄보다 먼저 보므로, 범위(scope) 없는 덮어쓰는 줄과
+  // 같은 키워드의 채우는 줄도 여기서 잡힌다.
+  const hit = matchBrandKeyword(row.keyword, probeCodeOf(row));
+  if (
+    hit?.keyword !== row.keyword ||
+    Boolean(hit?.override) !== Boolean(row.override)
+  ) {
     problems.push(
       `${label}은 "${hit?.keyword}" 줄에 가려집니다. 구체적인 상표를 위에, ` +
         `넓은 상표를 아래에 두세요. ${brandPath}를 고치세요`
@@ -447,6 +509,9 @@ const keywordEvidence = new Set();
 const brandKeyOf = new Map(
   BRAND_KEYWORDS.map((row) => [row.keyword, normalizeKey(row.brand)])
 );
+// except에 적은 말마다, 그 말 때문에 그 줄이 걸리지 않은 행 수. 실제 맞춤
+// 함수로 센다(낱말 첫머리, 줄의 범위).
+const exceptUsed = new Map();
 const makerKeys = new Set();
 let processedRows = 0;
 let blankProcessedRows = 0;
@@ -461,15 +526,23 @@ for (let i = 0; i < loaded.rowCount; i++) {
     foodCode: row.FOOD_CD,
   });
   if (resolved.keyword) {
-    keywordDecided.set(
+    const rowId = keywordRowId(
       resolved.keyword,
-      (keywordDecided.get(resolved.keyword) ?? 0) + 1
+      resolved.source === "override-keyword"
     );
+    keywordDecided.set(rowId, (keywordDecided.get(rowId) ?? 0) + 1);
   }
   // 근거: 그 키워드가 걸리는 상품 가운데 제조사 칸에 그 브랜드 이름이 든 행.
-  const hit = makerKey ? matchBrandKeyword(row.FOOD_NM_KR) : null;
+  // 덮어쓰는 줄과 채우는 줄로 나눠 적은 상표는 근거를 같이 쓴다.
+  const hit = makerKey
+    ? matchBrandKeyword(row.FOOD_NM_KR, row.FOOD_CD, maker)
+    : null;
   if (hit && makerKey.includes(brandKeyOf.get(hit.keyword))) {
     keywordEvidence.add(hit.keyword);
+  }
+  for (const blocked of exceptHits(row.FOOD_NM_KR, row.FOOD_CD, maker)) {
+    const id = `${blocked.keyword}\u0000${blocked.word}`;
+    exceptUsed.set(id, (exceptUsed.get(id) ?? 0) + 1);
   }
   if (String(row.FOOD_CD ?? "").startsWith("P")) {
     processedRows++;
@@ -479,9 +552,18 @@ for (let i = 0; i < loaded.rowCount; i++) {
 for (const row of BRAND_KEYWORDS) {
   // 데이터를 새로 받아 상품이 빠졌거나, 앞 줄에 가려졌거나, 제조사 칸에서
   // 이미 브랜드가 나와 채울 행이 없는 줄이다.
-  if (!keywordDecided.has(row.keyword)) {
+  for (const word of Array.isArray(row.except) ? row.except : []) {
+    if (!exceptUsed.has(`${row.keyword}\u0000${word}`)) {
+      problems.push(
+        `BRAND_KEYWORDS의 "${row.keyword}" 줄: except의 "${word}"가 빼는 ` +
+          `행이 데이터에 없습니다(줄의 범위 안에서 본다). 쓰이지 않는 말입니다. ` +
+          `${brandPath}를 고치세요`
+      );
+    }
+  }
+  if (!keywordDecided.has(keywordRowId(row.keyword, row.override))) {
     problems.push(
-      `BRAND_KEYWORDS의 "${row.keyword}" 줄로 브랜드가 정해지는 행이 ` +
+      `BRAND_KEYWORDS의 ${row.override ? "덮어쓰는" : "채우는"} "${row.keyword}" 줄로 브랜드가 정해지는 행이 ` +
         `데이터에 없습니다. 쓰이지 않는 줄입니다. ${brandPath}를 고치세요`
     );
     continue;
@@ -489,7 +571,8 @@ for (const row of BRAND_KEYWORDS) {
   // 브랜드는 데이터 안의 근거로만 정한다. 그 상표의 상품 어디에도 제조사로
   // 적혀 있지 않은 이름이면 오타이거나("해태제과 식품"), 기억으로 적었거나,
   // 다른 회사 이름을 잘못 붙인 것이다.
-  if (!keywordEvidence.has(row.keyword)) {
+  // 사용자가 확인한 줄(basis: "user")은 데이터 근거를 요구하지 않는다.
+  if (row.basis !== "user" && !keywordEvidence.has(row.keyword)) {
     problems.push(
       `BRAND_KEYWORDS의 "${row.keyword}" 줄: 이 상표가 걸리는 상품 가운데 ` +
         `브랜드 이름("${row.brand}")이 제조사 칸에 든 행이 없습니다. 제조사 ` +

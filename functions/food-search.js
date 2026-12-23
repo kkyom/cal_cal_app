@@ -22,7 +22,7 @@ const {
 } = require("./raw-food-overrides");
 const { QUERY_VARIANT_GROUPS } = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
-const { resolveBrand } = require("./brand-overrides");
+const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
 const {
   stripForMatch,
   stripHanjaAnnotations,
@@ -274,15 +274,14 @@ function brandDisplayOf(row) {
 }
 
 /**
- * 대표 행을 고를 때 보는 브랜드. 브랜드 표에 줄을 더해서 생긴 브랜드(상품
- * 이름 키워드로 채운 것, 숨겨지던 제조사 이름을 예외 표로 살린 것)는 치지
- * 않는다. 그것까지 치면 표에 줄을 더할 때마다 대표 행(식품코드)이 바뀌어
- * 마이 식단의 별이 꺼지고, 위탁 회사 이름이 보이던 묶음의 브랜드가 바뀐다.
- * 대표가 된 행의 브랜드는 그대로 다 보인다(brandDisplayOf).
+ * 대표 행을 고를 때 보는 브랜드. 브랜드 표(상품 이름 키워드, 제조사 예외
+ * 표)를 쓰지 않고 제조사 이름만으로 보이는 이름이다. 표로 정한 브랜드까지
+ * 치면 표에 줄을 더할 때마다 대표 행(식품코드)이 바뀌어 마이 식단의 별이
+ * 꺼진다. 대표가 된 행의 브랜드는 표로 정한 것까지 그대로 다 보인다
+ * (brandDisplayOf).
  */
 function ownBrandOf(row) {
-  const { brand, source } = brandOf(row);
-  return source === "maker" || source === "override-keyword" ? brand : "";
+  return plainMakerBrand(makerNameOf(row));
 }
 
 /**
