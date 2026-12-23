@@ -17,8 +17,11 @@ enum FlameCostume {
 /// - 못 모음: 회색 타일에 불꽃이 실루엣, 둘레에 조건에 가까운 만큼([progress])
 ///   차오르는 테. [hidden]이면 실루엣 대신 물음표다(비밀의 불꽃이).
 ///
-/// [state]를 비우면 소품 없는 '자라는 중' 모양을 쓴다. 그림이 아직 없는 뱃지의
-/// 자리 채움이다. 넘음은 앱을 켤 때마다 바뀌는 모양이 아니라 한 모양으로 고정한다
+/// - [recordDays]를 주면 기록한 날 뱃지다: 그 단계의 모닥불을 그리고 날 수를
+///   아래에 걸친 띠에 적는다(못 모았을 때도 띠는 회색으로 보인다). 띠는 타일
+///   아래로 [size]의 4%쯤 넘친다.
+///
+/// [state]를 비우면 소품 없는 '자라는 중' 모양을 쓴다. 넘음은 앱을 켤 때마다 바뀌는 모양이 아니라 한 모양으로 고정한다
 /// (도감에서는 늘 같은 뱃지로 보여야 한다). 장식이라 읽기 도구에서 빠진다.
 class FlameBadgeTile extends StatelessWidget {
   const FlameBadgeTile({
@@ -27,6 +30,7 @@ class FlameBadgeTile extends StatelessWidget {
     required this.earned,
     this.state,
     this.costume,
+    this.recordDays,
     this.hidden = false,
     this.progress = 0,
     this.isNew = false,
@@ -38,6 +42,9 @@ class FlameBadgeTile extends StatelessWidget {
 
   /// 모은 뱃지에 [state] 그림 대신 그리는 차림. 못 모은 뱃지에서는 보지 않는다.
   final FlameCostume? costume;
+
+  /// 기록한 날 뱃지의 날 수. 주면 [state]와 [costume]은 보지 않는다.
+  final int? recordDays;
   final bool hidden;
 
   /// 조건에 가까운 정도(0~1). 못 모은 뱃지의 테로만 보인다.
@@ -55,6 +62,8 @@ class FlameBadgeTile extends StatelessWidget {
           earned: earned,
           state: state ?? FlameState.growing,
           costume: costume,
+          recordDays: recordDays,
+          fontFamily: DefaultTextStyle.of(context).style.fontFamily,
           hidden: hidden,
           progress: progress.clamp(0.0, 1.0),
           isNew: isNew,
@@ -69,6 +78,8 @@ class _FlameBadgePainter extends CustomPainter {
     required this.earned,
     required this.state,
     required this.costume,
+    required this.recordDays,
+    required this.fontFamily,
     required this.hidden,
     required this.progress,
     required this.isNew,
@@ -77,6 +88,10 @@ class _FlameBadgePainter extends CustomPainter {
   final bool earned;
   final FlameState state;
   final FlameCostume? costume;
+  final int? recordDays;
+
+  /// 숫자 띠의 글꼴. 화면 글자와 같은 것을 받는다.
+  final String? fontFamily;
   final bool hidden;
   final double progress;
   final bool isNew;
@@ -139,9 +154,37 @@ class _FlameBadgePainter extends CustomPainter {
     });
   }
 
+  /// 기록한 날 뱃지의 모닥불. 못 모은 뱃지는 실루엣만 그린다.
+  void _paintRecordDay(Canvas canvas, Offset c, double r, int days) {
+    final h = r * _mascotHeight;
+    _inMascotBox(canvas, c, h, () {
+      _drawRecordDay(canvas, _RecordDayStage.of(days), _Pens(h / _boxH));
+    });
+  }
+
+  /// 숫자 띠. 못 모은 뱃지도 테까지 포함한 반지름 [r]로 재서 모으기 전후 크기와
+  /// 자리가 같다.
+  void _paintDayBand(Canvas canvas, Offset c, double r, int days) {
+    final h = r * _mascotHeight;
+    _inMascotBox(canvas, c, h, () {
+      _drawDayBand(
+        canvas,
+        _Pens(h / _boxH),
+        days: days,
+        earned: earned,
+        fontFamily: fontFamily,
+      );
+    });
+  }
+
   void _paintSilhouette(Canvas canvas, Offset c, double r) {
-    final body = _bodyFor(state);
-    _inMascotBox(canvas, c.translate(0, -r * _lift), r * _mascotHeight, () {
+    final days = recordDays;
+    final stage = days == null ? null : _RecordDayStage.of(days);
+    final body = stage == null
+        ? _bodyFor(state)
+        : (scale: stage.bodyScale, bottom: stage.bodyBottom);
+    final lift = stage == null ? _lift : 0;
+    _inMascotBox(canvas, c.translate(0, -r * lift), r * _mascotHeight, () {
       canvas.drawPath(
         _scaledBody(body.scale, Offset(_bodyCenterX, body.bottom)),
         Paint()..color = AppColors.flameEmptyDot,
@@ -183,7 +226,9 @@ class _FlameBadgePainter extends CustomPainter {
     if (earned) {
       canvas.drawCircle(c, r, Paint()..color = AppColors.flameNight);
       final costume = this.costume;
-      if (costume != null) {
+      if (recordDays case final days?) {
+        _paintRecordDay(canvas, c, r, days);
+      } else if (costume != null) {
         _paintCostume(canvas, c, r, costume);
       } else {
         _paintMascot(canvas, c, r);
@@ -214,6 +259,7 @@ class _FlameBadgePainter extends CustomPainter {
         _paintSilhouette(canvas, c, tile);
       }
     }
+    if (recordDays case final days?) _paintDayBand(canvas, c, r, days);
     if (isNew) {
       // 타일 오른쪽 위 가장자리. 바탕색 테로 타일과 떼어 놓는다.
       final at = c + Offset(r, -r) * math.sqrt1_2;
@@ -235,6 +281,8 @@ class _FlameBadgePainter extends CustomPainter {
       oldDelegate.earned != earned ||
       oldDelegate.state != state ||
       oldDelegate.costume != costume ||
+      oldDelegate.recordDays != recordDays ||
+      oldDelegate.fontFamily != fontFamily ||
       oldDelegate.hidden != hidden ||
       oldDelegate.progress != progress ||
       oldDelegate.isNew != isNew;
