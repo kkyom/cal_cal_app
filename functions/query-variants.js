@@ -127,6 +127,10 @@ const BRAND_VARIANT_GROUPS = [
   ["homeplus", "홈 플러스"],
   ["simplus", "심플러스"],
   ["커클랜드", "kirkland"],
+  // 자체 상표가 아닌 상표. "altive"는 "솔티브 정 Saltive Tab"에도 들어 있어
+  // 첫 말로 두지 않는다.
+  ["스타벅스", "starbucks"],
+  ["얼티브", "altive"],
 ];
 
 module.exports = { QUERY_VARIANT_GROUPS, BRAND_VARIANT_GROUPS };
