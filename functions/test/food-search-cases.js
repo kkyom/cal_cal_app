@@ -1909,6 +1909,76 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  {
+    query: "스타벅스 카페 라떼",
+    title: "스타벅스 카페 라떼 → 'STARBUCKS'로 적힌 상품이 나오고 스타벅스로 보임",
+    status: "pass",
+    issue: "#148 (2-2)",
+    expect: [
+      {
+        code: "P109-201020000-0049",
+        name: "STARBUCKS 카페 라떼",
+        within: 5,
+        fields: { BRAND_DISPLAY: "스타벅스" },
+      },
+    ],
+  },
+  {
+    query: "starbucks 쿠키",
+    title: "starbucks 쿠키 → '스타벅스'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#148 (2-2)",
+    expect: [
+      {
+        code: "P101-103000100-1124",
+        name: "스타벅스 너티 쿠키",
+        within: 10,
+        fields: { BRAND_DISPLAY: "스타벅스" },
+      },
+    ],
+  },
+  {
+    query: "얼티브 바나나맛",
+    title: "얼티브 바나나맛 → 'Altive'로 적힌 상품이 나오고 씨제이제일제당으로 보임",
+    status: "pass",
+    issue: "#148 (2-2)",
+    expect: [
+      {
+        code: "P109-801080100-3573",
+        name: "Altive Protein 바나나맛",
+        within: 3,
+        fields: { BRAND_DISPLAY: "씨제이제일제당" },
+      },
+    ],
+  },
+  {
+    query: "altive 모나카",
+    title: "altive 모나카 → '얼티브'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#148 (2-2)",
+    expect: [
+      {
+        code: "P102-301030000-0510",
+        name: "얼티브 모나카 밤맛 저당",
+        within: 10,
+        fields: { BRAND_DISPLAY: "씨제이제일제당" },
+      },
+    ],
+  },
+  {
+    query: "altive tab",
+    title: "altive tab → 글자만 겹치는 '솔티브 정 Saltive Tab'은 안 나옴",
+    status: "pass",
+    issue: "#148 (2-2)",
+    expect: [
+      {
+        absent: [
+          { code: "P109-802080200-3898", name: "솔티브 정 Saltive Tab" },
+        ],
+      },
+    ],
+  },
+
   // ───────── 나. 지금 실패하는 것: 아직 못 고친 문제 ─────────
 
   // 2-2. 브랜드가 비어 보이는 행. 제조사 칸이 "해태제과식품(주) 청주공장"이고

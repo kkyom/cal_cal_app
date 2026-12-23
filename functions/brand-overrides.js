@@ -140,8 +140,10 @@ const BRAND_KEYWORDS = [
   // 캔과 병은 동서식품, 컵은 서울우유, 가루 커피는 네슬레가 만든다. 회사로
   // 가르지 않고 상표 이름으로 보인다.
   { keyword: '스타벅스', brand: '스타벅스', override: true, basis: 'user' },
+  { keyword: 'starbucks', brand: '스타벅스', override: true, basis: 'user' },
   // 씨제이제일제당의 식물성 음료 상표다. 데이터에는 위탁 회사 행만 있다.
   { keyword: '얼티브', brand: '씨제이제일제당', override: true, basis: 'user' },
+  { keyword: 'altive', brand: '씨제이제일제당', override: true, basis: 'user' },
   // 음료와 과자, 분말을 모두 그 회사로 맞춘다. "셀렉스티알 씬"은 수입 주류다.
   { keyword: '셀렉스', brand: '매일유업', override: true, except: ['셀렉스티알'] },
   { keyword: '하이뮨', brand: '일동후디스', override: true },

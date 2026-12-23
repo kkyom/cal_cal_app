@@ -260,7 +260,9 @@ describe("브랜드: 덮어쓰는 키워드(override)", () => {
         "랩노쉬",
         "닥터랩노쉬",
         "스타벅스",
+        "starbucks",
         "얼티브",
+        "altive",
         "셀렉스",
         "하이뮨",
         "득템",
@@ -350,11 +352,17 @@ describe("브랜드: 사용자가 정한 브랜드(basis: user)", () => {
     // 식품 종류와 수입 여부를 가리지 않는다.
     assert.equal(brandOf("스타벅스 카페라테 (7kg)", "NESTLE UK LTD", drink), "스타벅스");
     assert.equal(brandOf("스타벅스 너티 쿠키", "(주)금촌베이커리", snack), "스타벅스");
+    // 이름이 영문으로 적힌 행도 같다.
+    assert.equal(brandOf("STARBUCKS 카페 라떼", "서울우유협동조합", drink), "스타벅스");
+    assert.equal(brandOf("Starbucks Select 카페 라떼", "(주)삼양패키징 광혜원공장", drink), "스타벅스");
   });
 
   it("얼티브는 씨제이제일제당, 하늘보리는 웅진식품", () => {
     assert.equal(brandOf("식물성 얼티브 바나나", "(주)자연과사람들", drink), "씨제이제일제당");
     assert.equal(brandOf("얼티브 모나카 밤맛 저당", "(주)서주", "P102-301030000-0510"), "씨제이제일제당");
+    assert.equal(brandOf("Altive Protein 바나나맛", "(주)자연과사람들", drink), "씨제이제일제당");
+    // 낱말 중간에 든 글자는 상표가 아니다.
+    assert.equal(brandOf("솔티브 정 Saltive Tab", "주식회사 뉴밀", drink), "뉴밀");
     assert.equal(brandOf("WOONGJIN 하늘보리", "(주)상일", drink), "웅진식품");
     assert.equal(brandOf("하늘보리", "(주)삼양패키징 광혜원공장", drink), "웅진식품");
   });
@@ -416,7 +424,9 @@ describe("브랜드: 사용자가 정한 브랜드(basis: user)", () => {
         "랩노쉬",
         "닥터랩노쉬",
         "스타벅스",
+        "starbucks",
         "얼티브",
+        "altive",
         "하늘보리",
         "썬키스트",
         "득템",

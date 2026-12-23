@@ -365,6 +365,14 @@ simplus
 커클랜드
 kirkland
 커클랜드 치즈
+starbucks
+스타벅스 카페라떼
+starbucks 카페라떼
+스타벅스 콜드브루
+얼티브
+altive
+얼티브 프로틴
+altive protein
 
 # 상표와 글자가 겹치지만 상표가 아닌 말(결과가 달라지면 안 된다)
 커피 빅바나
@@ -378,7 +386,6 @@ choice latte
 브랜드
 곰곰
 gomgom
-스타벅스
-starbucks
-얼티브
-altive
+솔티브
+콜드브루
+카페라떼
