@@ -459,11 +459,17 @@ void main() {
         await tester.pump();
         expect(_bubble(tester), copies()[0]);
 
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-        await tester.pump();
-        tester.binding.handleAppLifecycleStateChanged(
+        // 기기가 보내는 순서 그대로(셸의 AppLifecycleListener 가 순서를 확인한다).
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
           AppLifecycleState.resumed,
-        );
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
         await tester.pump();
         expect(_bubble(tester), copies()[0]);
       });

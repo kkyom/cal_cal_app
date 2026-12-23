@@ -133,6 +133,7 @@ class MainTabShell extends StatefulWidget {
     this.markHomeGuideSeen,
     this.reopenPaywall,
     this.readDex,
+    this.meetSanta,
   });
 
   final MainTabBuilder tabBuilder;
@@ -163,6 +164,10 @@ class MainTabShell extends StatefulWidget {
   /// [readFlameDex]). 알리지 않은 새 불꽃이가 있으면 시트를 올린다. null 을
   /// 돌려주면 아무것도 하지 않는다. 테스트에서 바꿔 넣는다.
   final FlameDexSnapshot? Function()? readDex;
+
+  /// 켜 둔 앱에서 산타 불꽃이를 만나는 일(기본 [meetSantaFlame]). 테스트에서
+  /// 바꿔 넣는다.
+  final Future<bool> Function()? meetSanta;
 
   @override
   State<MainTabShell> createState() => MainTabShellState();
@@ -217,6 +222,10 @@ class MainTabShellState extends State<MainTabShell> {
   /// 기록이 바뀔 때마다 불꽃이 도감 장부를 맞춘다([_syncFlameDex]).
   StreamSubscription<void>? _dexSub;
 
+  /// 켜 둔 채 달을 넘긴 앱을 다시 열기만 해도 산타 불꽃이(12월에 앱을 열기)를
+  /// 만난다([_meetSanta]).
+  late final AppLifecycleListener _dexResume;
+
   /// 홈 밖 탭의 스크롤. 탭마다 [PrimaryScrollController]로 내려 주어, 탭 화면의
   /// 세로 목록(controller 를 지정하지 않은 것)이 저절로 이것을 쓴다. 같은 탭을
   /// 다시 누르면 맨 위로 올린다. 홈은 자기 컨트롤러를 [HomeTabActions]로 올린다.
@@ -242,8 +251,11 @@ class MainTabShellState extends State<MainTabShell> {
     // 돌아올 때 미리 깨워 둔다.
     FoodSearchWarmup.attach();
     // 앱을 켠 지금의 상태(기록 전·쉬다 돌아옴)와, 그 뒤 기록이 바뀔 때마다.
-    _syncFlameDex();
-    _dexSub = FirestoreService.changes.listen((_) => _syncFlameDex());
+    _syncFlameDex(opened: true);
+    _dexSub = FirestoreService.changes.listen(
+      (_) => _syncFlameDex(opened: false),
+    );
+    _dexResume = AppLifecycleListener(onResume: _meetSanta);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       // 구독 화면에서 로그인해 계정이 바뀌었으면 구독 화면부터 다시 연다. 안내는
@@ -269,6 +281,7 @@ class MainTabShellState extends State<MainTabShell> {
     FoodSearchWarmup.detach();
     _widgetSub?.cancel();
     _dexSub?.cancel();
+    _dexResume.dispose();
     _date.dispose();
     for (final c in _tabScrolls.values) {
       c.dispose();
@@ -279,9 +292,11 @@ class MainTabShellState extends State<MainTabShell> {
   /// 새로 조건을 채운 도감 뱃지를 장부에 적는다. 지나가는 상태(첫 기록 직후의
   /// '막 붙은 불꽃이' 등)를 놓치지 않으려고 도감을 열 때가 아니라 여기서 한다.
   /// 내 정보를 읽기 전에는 장부가 없는 계정으로 보여 소급이 잘못 돌므로 건너뛴다.
-  void _syncFlameDex() {
-    if (FirestoreService.isReady) syncFlameDex();
+  void _syncFlameDex({required bool opened}) {
+    if (FirestoreService.isLoaded) syncFlameDex(opened: opened);
   }
+
+  Future<bool> _meetSanta() => (widget.meetSanta ?? meetSantaFlame)();
 
   void _selectTab(MainTab tab) {
     if (tab == _tab) return;
@@ -293,7 +308,11 @@ class MainTabShellState extends State<MainTabShell> {
     });
     // 기록 탭이 그려진 다음에 올린다(탭이 바뀌기 전 화면 위에 뜨지 않게).
     if (tab == MainTab.calendar) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _tellNewFlames());
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        unawaited(_tellNewFlames());
+        // 앱을 보는 채로 12월을 맞았으면 여기서 만나고 바로 알린다.
+        if (await _meetSanta()) unawaited(_tellNewFlames());
+      });
     }
   }
 
