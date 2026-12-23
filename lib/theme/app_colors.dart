@@ -315,9 +315,38 @@ abstract final class AppColors {
   /// (시안 39절 값 #FFD24A).
   static const Color flameCostumeGold = Color(0xFFFFD24A);
 
-  /// 차려입은 불꽃이의 볼터치. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
+  /// 차려입은 불꽃이와 기록한 날 뱃지의 볼터치. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
   /// (시안 39·40절 값 #FF7A59).
   static const Color flameBlush = Color(0xFFFF7A59);
+
+  // --- 도감 '기록한 날' 뱃지(Figma 43절, 변수 없음) ---
+  // 모닥불과 숫자 띠의 색. 불꽃이 그림 안(`flame_record_day.dart`)에서만 쓴다.
+
+  /// 장작 껍질: 뒤·위에 놓인 장작, 잔가지. Deep 은 더 뒤의 장작과 나뭇결, Grain 은
+  /// 그 위의 나뭇결이다.
+  static const Color flameBark = Color(0xFFB0733F);
+  static const Color flameBarkDeep = Color(0xFF9C6435);
+  static const Color flameBarkGrain = Color(0xFF85522A);
+
+  /// 맨 앞 장작·꼬치와 나이테, 그 위의 나뭇결.
+  static const Color flameWood = Color(0xFFD29A63);
+  static const Color flameWoodGrain = Color(0xFFBE8751);
+
+  /// 장작의 잘린 면, 마시멜로의 구워진 윗면.
+  static const Color flameWoodCut = Color(0xFFF6DDB6);
+  static const Color flameToast = Color(0xFFE8B878);
+
+  /// 화덕의 돌은 [flameScene](뒤)과 [flameCushion](앞)이다.
+  ///
+  /// 숫자 띠의 면(30일 구릿빛, 100일 금색. 60일 은빛은 [flameCushion], 365일은
+  /// [flameProp]에 금색 테)과 그 위 숫자. 금색은 불티에도 쓴다. 숫자 대비는 모두
+  /// 4.5:1을 넘는다.
+  static const Color flameBandBronze = Color(0xFFE08A5B);
+  static const Color flameBandGold = Color(0xFFFFD24A);
+  static const Color onFlameBandBronze = Color(0xFF5C220F);
+  static const Color onFlameBandSilver = Color(0xFF3D4C94);
+  static const Color onFlameBandGold = Color(0xFF7A4A00);
+  static const Color onFlameBandYear = Color(0xFFA66000);
 
   /// `flame/cushion` "기록 전" 불꽃이가 앉은 쿠션. 웰컴 그림 '불꽃이 식당'의
   /// 식탁보·접시 안쪽·감자튀김·닭다리 윤기처럼 가장 옅은 남색 면에도 쓴다.

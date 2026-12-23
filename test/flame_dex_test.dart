@@ -451,6 +451,11 @@ void main() {
       expect(tiles.where((t) => t.costume == FlameCostume.santa), hasLength(1));
       expect(tiles.where((t) => t.costume == FlameCostume.snow), hasLength(1));
       expect(tiles.where((t) => t.costume == null), hasLength(12));
+      expect(
+        tiles.map((t) => t.recordDays).nonNulls,
+        flameRecordDayMilestones,
+        reason: '기록한 날 뱃지는 날 수를 받아 띠에 적는다',
+      );
     });
   });
 

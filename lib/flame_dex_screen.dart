@@ -294,6 +294,7 @@ Widget _tile(FlameDexEntry e, double size, {bool showNew = true}) =>
       earned: e.earned,
       state: e.badge.state,
       costume: e.badge.costume,
+      recordDays: e.badge.days,
       hidden: e.badge.group == FlameBadgeGroup.secret,
       progress: e.progress,
       isNew: showNew && e.isNew,
