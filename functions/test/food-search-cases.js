@@ -1477,6 +1477,438 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  // 상표의 한글·영문 표기(BRAND_VARIANT_GROUPS). 어느 표기로 쳐도 다른 표기로
+  // 적힌 상품이 나온다. 결과와 순서가 같은지는 food-search-eval.test.js가 본다.
+  {
+    query: "유어스",
+    title: "유어스 → 'youus'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P109-102010200-2461",
+        name: "youus 아망추",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "youus",
+    title: "youus → '유어스'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P108-003000400-0211",
+        name: "유어스육칼",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "헤이루",
+    title: "헤이루 → 'HEYROO'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P119-204020400-0013",
+        name: "HEYROO딸기우유",
+        within: 20,
+      },
+    ],
+  },
+  {
+    query: "heyroo",
+    title: "heyroo → '헤이루'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P102-104010400-0311",
+        name: "헤이루 연유팥빙수",
+        within: 20,
+      },
+    ],
+  },
+  {
+    query: "헤이루 우유",
+    title: "헤이루 우유 → 다른 말과 함께 쳐도 'HEYROO' 상품이 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P119-204020400-0013",
+        name: "HEYROO딸기우유",
+        within: 3,
+      },
+      {
+        code: "P119-204020400-0015",
+        name: "HEYROO커피우유",
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "피빅",
+    title: "피빅 → 'PBICK' 상품이 나오고, 글자만 겹치는 이름은 안 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P119-101010100-0164",
+        name: "PBICK 우유",
+        within: 3,
+      },
+      {
+        absent: [
+          { code: "D220-748000000-1467", name: "커피_빅바나 디카페인 바닐라 라떼 아이스(ICED)" },
+          { code: "D220-748000000-1468", name: "커피_빅바나 디카페인 크리미 라떼 아이스(ICED)" },
+          { code: "D220-748000000-1469", name: "커피_빅바나 바닐라 라떼 아이스(ICED)" },
+          { code: "D220-748000000-1470", name: "커피_빅바나 크리미 라떼 아이스(ICED)" },
+          { code: "D220-748000000-1471", name: "커피_빅바나 클래식밀크커피 아이스(ICED)" },
+          { code: "D220-748080000-0001", name: "커피_빅포즈 아메리카노" },
+          { code: "D220-748110000-0034", name: "커피_빅바나 디카페인 카페 라떼 아이스(ICED)" },
+          { code: "D220-748110000-0035", name: "커피_빅바나 카페 라떼 아이스(ICED)" },
+          { code: "P101-205000200-2860", name: "유피 빅 와플 샌드위치 모양 젤리" },
+          { code: "P101-416000400-0413", name: "크리스피빅도그" },
+        ],
+      },
+    ],
+  },
+  {
+    query: "PBICK",
+    title: "PBICK → '피빅'으로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P123-226020200-1714",
+        name: "피빅 쿠스쿠스샐러드",
+        within: 20,
+      },
+    ],
+  },
+  // "피빅"만 치면 PBICK 상품으로 20개가 차서 엉뚱한 행이 밀려난다. 그 행의
+  // 다른 말을 함께 쳐서 정말 걸리지 않는지 본다.
+  {
+    query: "피빅 도그",
+    title: "피빅 도그 → '크리스피빅도그'가 걸리지 않음",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      { absent: [{ code: "P101-416000400-0413", name: "크리스피빅도그" }] },
+    ],
+  },
+  {
+    query: "PBICK 도그",
+    title: "PBICK 도그 → '크리스피빅도그'가 걸리지 않음",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      { absent: [{ code: "P101-416000400-0413", name: "크리스피빅도그" }] },
+    ],
+  },
+  {
+    query: "PBICK(피빅)참치김밥",
+    title: "PBICK(피빅)참치김밥 → 두 표기가 함께 적힌 이름을 그대로 쳐도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P123-203020200-3779",
+        name: "PBICK(피빅)참치김밥",
+        within: 1,
+      },
+    ],
+  },
+  {
+    query: "델라페",
+    title: "델라페 → 'delaffe'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P109-801080100-5800",
+        name: "delaffe 아샷추",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "delaffe",
+    title: "delaffe → '델라페'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P109-201020000-0082",
+        name: "델라페 헤이즐넛향",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "세븐셀렉트",
+    title: "세븐셀렉트 → '7-SELECT'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P102-101010100-0903",
+        name: "7-SELECT 밀크초코",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "7-SELECT",
+    title: "7-SELECT → '세븐셀렉트'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P119-204020400-0875",
+        name: "세븐셀렉트 말차라떼",
+        within: 20,
+      },
+    ],
+  },
+  {
+    query: "세븐 셀렉트 커피",
+    title: "세븐 셀렉트 커피 → 상표를 띄어 써도 '7-SELECT' 상품이 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P119-204020400-0572",
+        name: "7-SELECT 커피우유",
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "리얼프라이스",
+    title: "리얼프라이스 → 'REAL price'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-423000400-0118",
+        name: "REAL price 모닝롤",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "real price",
+    title: "real price → '리얼프라이스'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P113-203020300-0056",
+        name: "리얼프라이스 케찹",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "노브랜드",
+    title: "노브랜드 → 'No Brand'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P123-208020400-0138",
+        name: "No Brand 부대찌개",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "no brand",
+    title: "no brand → '노브랜드'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-205000200-1709",
+        name: "노브랜드 제로젤리",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "온리프라이스",
+    title: "온리프라이스 → 'OnlyPrice'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-101000100-0014",
+        name: "OnlyPrice메이플팝콘",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "onlyprice",
+    title: "onlyprice → '온리프라이스'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-106000100-1349",
+        name: "온리프라이스바나나콘",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "초이스엘",
+    title: "초이스엘 → 'CHOICE L'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P108-001000300-0002",
+        name: "CHOICE L 소면",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "choice l",
+    title: "choice l → '초이스엘'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-203000200-0881",
+        name: "초이스엘흑사탕",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "요리하다 쫄면",
+    title: "요리하다 쫄면 → 'Yorihada'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P108-012000200-0002",
+        name: "Yorihada 나드리쫄면",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "yorihada",
+    title: "yorihada → '요리하다'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P108-008000200-0093",
+        name: "요리하다 물냉면",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "홈플러스",
+    title: "홈플러스 → 'Homeplus'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P103-201010400-0001",
+        name: "Homeplus핫초코",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "homeplus",
+    title: "homeplus → '홈플러스'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-103000400-2741",
+        name: "홈플러스카스타드",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "심플러스",
+    title: "심플러스 → 'simplus'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-106000100-0055",
+        name: "simplus콘칩",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "simplus 머핀",
+    title: "simplus 머핀 → '심플러스'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P123-222020300-0100",
+        name: "심플러스 잉글리시머핀",
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "kirkland",
+    title: "kirkland → '커클랜드'로 적힌 상품도 나옴",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P120-113060000-0120",
+        name: "커클랜드 시그니춰 참치",
+        within: 10,
+      },
+    ],
+  },
+  {
+    query: "크리스피빅도그",
+    title: "크리스피빅도그 → '피빅'을 상표로 읽지 않고 그 상품을 찾음",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "P101-416000400-0413",
+        name: "크리스피빅도그",
+        within: 1,
+      },
+    ],
+  },
+  {
+    query: "커피 빅바나",
+    title: "커피 빅바나 → '피빅'을 상표로 읽지 않고 그 메뉴를 찾음",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      {
+        code: "D220-748110000-0035",
+        name: "커피_빅바나 카페 라떼 아이스(ICED)",
+        within: 3,
+      },
+    ],
+  },
+
   // ───────── 나. 지금 실패하는 것: 아직 못 고친 문제 ─────────
 
   // 2-2. 브랜드가 비어 보이는 행. 제조사 칸이 "해태제과식품(주) 청주공장"이고
