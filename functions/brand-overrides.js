@@ -123,12 +123,6 @@ const BRAND_KEYWORDS = [
   // 상표대로 보인다.
   { keyword: 'PBICK', brand: 'PBICK', override: true, basis: 'user' },
   { keyword: '피빅', brand: 'PBICK', override: true, basis: 'user' },
-  // CU의 초저가 상품이다. 2021년에 "HEYROO 득템"으로 나와 HEYROO로 보인다
-  // (사용자 결정, 2026-12-23). 이름에 PBICK이 적힌 행은 위 줄이 먼저 잡는다.
-  // 이름에 상표가 없는 행은 PBICK으로 바뀐 뒤의 상품이어도 HEYROO로 보인다.
-  // "라면득템", "김득템"처럼 이름 끝에 붙여 써서 이름 어디에 있어도 걸리게
-  // 한다.
-  { keyword: '득템', brand: 'HEYROO', override: true, where: 'anywhere', basis: 'user' },
   // 마트 자체 상표(2026-12-23). 이마트 노브랜드와 피코크, 롯데마트
   // 온리프라이스, 코스트코 커클랜드. 편의점 상표와 같은 이유다. 커클랜드는
   // 거의 수입 상품이고 제조사 칸에 해외 공장 이름이 적혀 있다.
@@ -227,6 +221,14 @@ const BRAND_KEYWORDS = [
   // 정식품, 삼육식품
   { keyword: '베지밀', brand: '정식품', override: true, scope: 'drinks' },
   { keyword: '삼육두유', brand: '삼육식품', override: true, scope: 'drinks' },
+
+  // CU의 초저가 상품이다. 2021년에 "HEYROO 득템"으로 나와 HEYROO로 보인다
+  // (사용자 결정, 2026-12-23). 이름에 상표가 없는 행은 PBICK으로 바뀐 뒤의
+  // 상품이어도 HEYROO로 보인다. "라면득템", "김득템"처럼 이름 끝에 붙여 써서
+  // 이름 어디에 있어도 걸리게 한다. 가장 넓게 걸리는 줄이라 덮어쓰는 줄의
+  // 맨 아래에 둔다. 이름에 다른 상표("PBICK")가 적힌 행은 위 줄이 먼저
+  // 잡는다.
+  { keyword: '득템', brand: 'HEYROO', override: true, where: 'anywhere', basis: 'user' },
 
   // 하림: "The미식"·"푸디버디"는 하림산업 공장에서 만든다.
   { keyword: 'The 미식', brand: '하림' },
