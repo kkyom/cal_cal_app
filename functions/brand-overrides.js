@@ -118,6 +118,20 @@ const BRAND_KEYWORDS = [
   { keyword: '델라페', brand: 'delaffe', override: true, basis: 'user' },
   { keyword: '7-SELECT', brand: '7-SELECT', override: true, basis: 'user' },
   { keyword: '세븐셀렉트', brand: '7-SELECT', override: true, basis: 'user' },
+  // CU는 2025년에 자체 상표 이름을 HEYROO에서 PBICK으로 바꿨다. 이름에 적힌
+  // 상표대로 보인다.
+  { keyword: 'PBICK', brand: 'PBICK', override: true, basis: 'user' },
+  { keyword: '피빅', brand: 'PBICK', override: true, basis: 'user' },
+  // 마트 자체 상표(2026-12-23). 이마트 노브랜드와 피코크, 롯데마트
+  // 온리프라이스, 코스트코 커클랜드. 편의점 상표와 같은 이유다. 커클랜드는
+  // 거의 수입 상품이고 제조사 칸에 해외 공장 이름이 적혀 있다.
+  { keyword: '노브랜드', brand: '노브랜드', override: true, basis: 'user' },
+  { keyword: 'no brand', brand: '노브랜드', override: true, basis: 'user' },
+  { keyword: '피코크', brand: '피코크', override: true, basis: 'user' },
+  { keyword: '온리프라이스', brand: '온리프라이스', override: true, basis: 'user' },
+  { keyword: 'only price', brand: '온리프라이스', override: true, basis: 'user' },
+  { keyword: '커클랜드', brand: '커클랜드', override: true, basis: 'user' },
+  { keyword: 'kirkland', brand: '커클랜드', override: true, basis: 'user' },
   // 회사(이그니스)가 아니라 상표 이름으로 보인다. "닥터랩노쉬"는 그 상표의
   // 구미 상품이다.
   { keyword: '랩노쉬', brand: '랩노쉬', override: true, basis: 'user' },
@@ -177,10 +191,11 @@ const BRAND_KEYWORDS = [
   // 광동제약
   { keyword: '비타500', brand: '광동제약', override: true, scope: 'drinks' },
   // 썬키스트 음료의 상표 사용권은 2024년에 해태에이치티비에서 광동제약으로
-  // 넘어갔다. 데이터에 두 회사 상품이 섞여 있어 "썬키스트"로는 가를 수 없다.
-  // 사용자가 확인한 상품만 적는다.
+  // 넘어갔다. 지금 상표 회사인 광동제약으로 맞춘다(사용자 결정, 2026-12-23).
+  // 제조사 칸에 해태에이치티비가 적힌 옛 행도 광동제약으로 보인다. 음료가
+  // 아닌 썬키스트(사탕, 젤리)는 다른 회사 상품이라 덮지 않는다.
   {
-    keyword: '썬키스트 피스타치오',
+    keyword: '썬키스트',
     brand: '광동제약',
     override: true,
     scope: 'drinks',
@@ -197,7 +212,7 @@ const BRAND_KEYWORDS = [
   { keyword: '마이카페라떼', brand: '매일유업', override: true, scope: 'drinks' },
   // 빙그레
   { keyword: '따옴', brand: '빙그레', override: true, scope: 'drinks' },
-  // 해태에이치티비. "썬키스트"는 넣지 않는다(위의 광동제약 주석).
+  // 해태에이치티비. "썬키스트"는 광동제약 줄에 있다.
   { keyword: '과일촌', brand: '해태에이치티비', override: true, scope: 'drinks' },
   // 띄어 적지 않는다. "갈아만든 배"는 다른 회사도 쓰는 말이다(꽃샘식품
   // "갈아만든 배", "갈아만든 배도라지").

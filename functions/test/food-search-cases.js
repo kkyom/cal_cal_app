@@ -1381,17 +1381,76 @@ const FOOD_SEARCH_CASES = [
   },
   {
     query: "썬키스트 오렌지 소다",
-    title: "썬키스트 오렌지 소다 → 상표 회사가 갈리는 썬키스트는 덮지 않음",
+    title: "썬키스트 오렌지 소다 → 음료는 지금 상표 회사인 광동제약이 보임",
     status: "pass",
     issue: "#141 (2-2)",
     expect: [
       {
-        // 상표 사용권이 해태에이치티비에서 광동제약으로 넘어가 두 회사 상품이
-        // 섞여 있다. 제조사 칸("오케이에프음료(주)")이 숨겨져 빈칸 그대로다.
+        // 제조사 칸은 위탁 회사 "오케이에프음료(주)"다.
         code: "P109-401040100-0743",
         name: "썬키스트 오렌지 소다",
         within: 3,
+        fields: { BRAND_DISPLAY: "광동제약" },
+      },
+    ],
+  },
+  {
+    query: "썬키스트",
+    title: "썬키스트 → 음료가 아닌 썬키스트(사탕)는 덮지 않음",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "해태제과식품(주) 광주공장"이다. 공장 이름이라 빈칸이다.
+        code: "P101-203000200-0608",
+        name: "썬키스트",
+        within: 20,
         fields: { BRAND_DISPLAY: "" },
+      },
+    ],
+  },
+  {
+    query: "커클랜드 아몬드",
+    title: "커클랜드 아몬드 → 해외 공장 이름 대신 커클랜드가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "KERRY INC"다.
+        code: "P103-102020500-2193",
+        name: "커클랜드 시그니춰 밀크초콜릿 아몬드",
+        within: 20,
+        fields: { BRAND_DISPLAY: "커클랜드" },
+      },
+    ],
+  },
+  {
+    query: "노브랜드",
+    title: "노브랜드 → 마트 자체 상표는 만든 회사 대신 노브랜드가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "㈜시아스쿡"이다.
+        code: "P123-201020300-5235",
+        name: "노브랜드 제육덮밥",
+        within: 20,
+        fields: { BRAND_DISPLAY: "노브랜드" },
+      },
+    ],
+  },
+  {
+    query: "PBICK",
+    title: "PBICK → CU의 새 자체 상표 PBICK이 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "(주)동해식품"이다.
+        code: "P117-502050200-0350",
+        name: "PBICK 간장닭강정",
+        within: 20,
+        fields: { BRAND_DISPLAY: "PBICK" },
       },
     ],
   },
