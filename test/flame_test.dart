@@ -104,7 +104,9 @@ FlameDashboardCard _card({
   int goal = 2765,
   FlameOverPose? overPose,
   List<MacroProgress> macros = _defaultMacros,
+  FlameCardReveal? reveal,
 }) => FlameDashboardCard(
+  reveal: reveal,
   headerLabel: '오늘 먹은 칼로리',
   overPose: overPose,
   state: state,
@@ -1099,24 +1101,21 @@ void main() {
       );
     });
 
-    test('kcal 줄 가운데: 들어가면 카드 가운데, 겹치면 왼쪽에 붙인다', () {
+    test('먹은 칼로리 숫자를 카드 가운데에 두고, 목표가 넘칠 때만 당긴다', () {
       // 카드 안쪽 폭 314 = 왼쪽 것 84 + 칸 230. 가운데는 157.
-      final inset = kcalLineCenterInset(
-        lineWidth: 146,
+      double inset(double number, double line) => kcalNumberCenterInset(
+        numberWidth: number,
+        lineWidth: line,
         available: 230,
         leading: 84,
       );
-      expect(84 + inset + 146 / 2, closeTo(157, 0.01));
-      // 글자가 길어 가운데에 두면 불꽃이 상자와 겹치는 경우.
-      expect(
-        kcalLineCenterInset(lineWidth: 200, available: 230, leading: 84),
-        0,
-      );
+      expect(84 + inset(94, 178) + 94 / 2, closeTo(157, 0.01));
+      // 가운데에 두면 목표가 오른쪽 끝을 넘는 경우: 줄 끝이 칸 끝에 닿는다.
+      expect(inset(94, 212), closeTo(18, 0.01));
+      // 숫자가 길어 가운데에 두면 불꽃이 상자와 겹치는 경우.
+      expect(inset(160, 220), 0);
       // 칸보다 긴 글자도 음수가 되지 않는다.
-      expect(
-        kcalLineCenterInset(lineWidth: 240, available: 230, leading: 84),
-        0,
-      );
+      expect(inset(160, 240), 0);
     });
 
     final roboto = _robotoBold();
@@ -1155,13 +1154,125 @@ void main() {
           greaterThanOrEqualTo(i6.bottom - 0.5),
           reason: '5자리는 두 줄',
         );
-        expect(g6.left, closeTo(i6.left, 0.5));
+        expect(g6.center.dx, closeTo(i6.center.dx, 0.5));
         // 먹은 칼로리 글자 크기는 줄이지 않는다.
         expect(i6.height, closeTo(i5.height, 0.5));
       },
       // Flutter SDK 의 Roboto 글꼴을 찾지 못하면 건너뛴다.
       skip: roboto == null,
     );
+
+    group('먹은 칼로리 숫자 가운데', () {
+      // 카드 가운데에서 숫자 가운데까지의 거리, 숫자, "/ 목표 kcal", 카드 안쪽.
+      Future<({double offset, Rect number, Rect goal, Rect inner})> layout(
+        WidgetTester tester,
+        double intake, {
+        double width = 402,
+        double textScale = 1,
+        double? from,
+        double t = 0,
+      }) async {
+        tester.view.physicalSize = Size(width * 3, 2622);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        final loader = FontLoader('RobotoTest')
+          ..addFont(
+            Future.value(ByteData.sublistView(roboto!.readAsBytesSync())),
+          );
+        await loader.load();
+        await tester.pumpWidget(
+          _app(
+            _screen(
+              _card(
+                intake: intake,
+                goal: 2100,
+                reveal: from == null
+                    ? null
+                    : FlameCardReveal(
+                        fromIntakeKcal: from,
+                        kcalProgress: t,
+                        fromMacroGrams: const [0, 0, 0],
+                        macroProgress: const [1, 1, 1],
+                      ),
+              ),
+            ),
+            textScale: textScale,
+            fontFamily: 'RobotoTest',
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final number = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(KcalLine),
+                matching: find.byType(Text),
+              )
+              .first,
+        );
+        final card = tester.getRect(find.byType(FlameDashboardCard));
+        return (
+          offset: number.center.dx - card.center.dx,
+          number: number,
+          goal: tester.getRect(find.text('/ 2,100 kcal')),
+          inner: card.deflate(AppSpacing.xl),
+        );
+      }
+
+      testWidgets('402폭: 자릿수가 달라도 카드 가운데에 있다', (tester) async {
+        for (final intake in const [0.0, 85.0, 850.0, 1840.0, 12840.0]) {
+          final r = await layout(tester, intake);
+          expect(r.offset, closeTo(0, 0.5), reason: '$intake');
+          expect(r.goal.left, greaterThan(r.number.right), reason: '한 줄');
+        }
+      }, skip: roboto == null);
+
+      testWidgets('목표가 오른쪽 끝을 넘으면 카드 안쪽 끝까지만 당긴다', (tester) async {
+        final r = await layout(tester, 10240, textScale: 1.25);
+        expect(r.goal.left, greaterThan(r.number.right), reason: '한 줄');
+        expect(r.offset, lessThan(-1));
+        expect(r.goal.right, closeTo(r.inner.right, 0.5));
+      }, skip: roboto == null);
+
+      testWidgets('두 줄이면 숫자는 카드 가운데, 목표는 그 아래 가운데', (tester) async {
+        final r = await layout(tester, 1840, width: 375, textScale: 1.25);
+        expect(r.goal.top, greaterThanOrEqualTo(r.number.bottom - 0.5));
+        expect(r.offset, closeTo(0, 0.5));
+        expect(r.goal.center.dx, closeTo(r.number.center.dx, 0.5));
+      }, skip: roboto == null);
+
+      testWidgets('세는 중에도, 한 줄과 두 줄이 바뀌어도 가운데에 있다', (tester) async {
+        // 402폭은 줄곧 한 줄, 375폭·1.25배는 850만 한 줄이고 1,840은 두 줄이다.
+        for (final (width, scale) in const [(402.0, 1.0), (375.0, 1.25)]) {
+          for (final (from, to) in const [(850.0, 1840.0), (1840.0, 850.0)]) {
+            final reason = '$width폭 $scale배 $from→$to';
+            for (final still in [from, to]) {
+              final r = await layout(
+                tester,
+                still,
+                width: width,
+                textScale: scale,
+              );
+              expect(r.offset, closeTo(0, 0.5), reason: '$reason 멈춤');
+            }
+            for (final t in const [0.0, 0.1, 0.3, 0.6, 0.99, 1.0]) {
+              final r = await layout(
+                tester,
+                to,
+                width: width,
+                textScale: scale,
+                from: from,
+                t: t,
+              );
+              expect(r.offset, closeTo(0, 0.5), reason: '$reason $t');
+            }
+          }
+        }
+        // 줄이 바뀌지 않으면 목표도 멈춘 화면의 자리에서 출발한다.
+        final still = await layout(tester, 850);
+        final start = await layout(tester, 1840, from: 850);
+        expect(start.goal.left, closeTo(still.goal.left, 0.5));
+      }, skip: roboto == null);
+    });
   });
 
   group('주간 줄', () {

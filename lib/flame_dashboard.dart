@@ -420,15 +420,17 @@ bool kcalFitsOneLine({
   required double available,
 }) => intakeWidth + gap + goalWidth <= available;
 
-/// 한 줄짜리 칼로리 글자를 카드 가운데에 두려면 왼쪽을 얼마나 띄울지.
-/// [leading]은 이 칸 왼쪽에 놓인 것(불꽃이 상자 + 사이)의 폭이다. 글자가 길어
-/// 가운데에 두면 왼쪽 것과 겹칠 때는 띄우지 않고(0), 칸 오른쪽 끝도 넘지 않는다.
-double kcalLineCenterInset({
+/// 먹은 칼로리 숫자를 카드 가운데에 두려면 왼쪽을 얼마나 띄울지. "/ 목표 kcal"은
+/// 가운데를 잡을 때 세지 않고 숫자 오른쪽에 붙는다([lineWidth]는 둘을 합친 폭).
+/// [leading]은 이 칸 왼쪽에 놓인 것(불꽃이 상자 + 사이)의 폭이다. 목표가 칸
+/// 오른쪽 끝을 넘으면 넘는 만큼만 왼쪽으로 당기고, 왼쪽 것과는 겹치지 않는다.
+double kcalNumberCenterInset({
+  required double numberWidth,
   required double lineWidth,
   required double available,
   required double leading,
 }) {
-  final centered = (leading + available) / 2 - leading - lineWidth / 2;
+  final centered = (leading + available) / 2 - leading - numberWidth / 2;
   return centered.clamp(0.0, math.max(0.0, available - lineWidth));
 }
 
@@ -446,8 +448,9 @@ class KcalLine extends StatelessWidget {
   final double intakeKcal;
   final int goalKcal;
 
-  /// 이 줄 왼쪽에 놓인 것의 폭. 주면 한 줄일 때 글자를 그 폭까지 합친 전체
-  /// (카드 안쪽 폭)의 가운데에 둔다. 없으면 왼쪽에 붙인다.
+  /// 이 줄 왼쪽에 놓인 것의 폭. 주면 먹은 칼로리 숫자를 그 폭까지 합친 전체
+  /// (카드 안쪽 폭)의 가운데에 둔다. 두 줄이면 목표는 숫자 가운데 아래에 온다.
+  /// 없으면 왼쪽에 붙인다.
   final double? leadingWidth;
 
   /// 기록 직후 연출의 이전 값. [progress](곡선 전)만큼 [intakeKcal]로 센다.
@@ -519,21 +522,26 @@ class KcalLine extends StatelessWidget {
           style: _intakeStyle,
         );
         final goalText = Text(goal, maxLines: 1, style: _goalStyle);
+        final leading = leadingWidth;
+        // 세는 중에도 지금 보이는 숫자의 폭으로 가운데를 잡아, 자릿수나 줄 수가
+        // 바뀔 때 숫자가 옆으로 튀지 않게 한다. 한 줄에서 목표에 밀려 왼쪽으로
+        // 당겨진 만큼만 움직일 수 있다.
+        final shownW = moving ? measure(intake, _intakeStyle) : intakeW;
         if (kcalFitsOneLine(
           intakeWidth: intakeW,
           goalWidth: goalW,
           gap: _gap,
           available: constraints.maxWidth,
         )) {
-          final leading = leadingWidth;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
               if (leading != null)
                 SizedBox(
-                  width: kcalLineCenterInset(
-                    lineWidth: intakeW + _gap + goalW,
+                  width: kcalNumberCenterInset(
+                    numberWidth: shownW,
+                    lineWidth: shownW + _gap + goalW,
                     available: constraints.maxWidth,
                     leading: leading,
                   ),
@@ -544,6 +552,21 @@ class KcalLine extends StatelessWidget {
             ],
           );
         }
+        final numberW = math.min(shownW, constraints.maxWidth);
+        final numberInset = leading == null
+            ? 0.0
+            : kcalNumberCenterInset(
+                numberWidth: numberW,
+                lineWidth: numberW,
+                available: constraints.maxWidth,
+                leading: leading,
+              );
+        final double goalInset = leading == null
+            ? 0.0
+            : (numberInset + (numberW - goalW) / 2).clamp(
+                0.0,
+                math.max(0.0, constraints.maxWidth - goalW),
+              );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -555,8 +578,22 @@ class KcalLine extends StatelessWidget {
                 child: intakeText,
               )
             else
-              intakeText,
-            goalText,
+              Row(
+                children: [
+                  SizedBox(width: numberInset),
+                  intakeText,
+                ],
+              ),
+            // 목표만으로도 칸을 넘으면 칸 폭 안에서 자른다.
+            if (goalW > constraints.maxWidth)
+              goalText
+            else
+              Row(
+                children: [
+                  SizedBox(width: goalInset),
+                  goalText,
+                ],
+              ),
           ],
         );
       },
