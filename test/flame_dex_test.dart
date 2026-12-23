@@ -172,22 +172,19 @@ void main() {
   });
 
   group('비밀의 불꽃이', () {
-    test('산타: 12월 24일이나 25일에 기록, 그해 12월 안에만', () {
-      final eve = {_d(2026, 12, 24)};
-      expect(_progress(_d(2026, 12, 24), eve)[_id(FlameSecret.santa)], 1);
-      expect(_progress(_d(2026, 12, 31), eve)[_id(FlameSecret.santa)], 1);
-      // 12월이 지나면 닫힌다.
-      expect(_progress(_d(2027, 1, 1), eve)[_id(FlameSecret.santa)], 0);
-      // 다른 날 기록은 아니다.
-      expect(
-        _progress(_d(2026, 12, 31), {_d(2026, 12, 26)})[_id(FlameSecret.santa)],
-        0,
-      );
-      // 작년 크리스마스는 올해 12월에 세지 않는다.
-      expect(
-        _progress(_d(2027, 12, 26), {_d(2026, 12, 25)})[_id(FlameSecret.santa)],
-        0,
-      );
+    test('산타: 12월에 앱을 열면, 기록이 없어도', () {
+      for (final day in [1, 23, 31]) {
+        expect(
+          _progress(_d(2026, 12, day), const {})[_id(FlameSecret.santa)],
+          1,
+          reason: '12월 $day일',
+        );
+      }
+      // 12월이 아니면 지난 12월 기록이 있어도 닫혀 있다.
+      final december = {_d(2026, 12, 25)};
+      for (final today in [_d(2026, 11, 30), _d(2027, 1, 1)]) {
+        expect(_progress(today, december)[_id(FlameSecret.santa)], 0);
+      }
     });
 
     test('눈: 겨울에 7일 연속, 해를 넘겨도 이어진다', () {
@@ -220,10 +217,18 @@ void main() {
     });
 
     test('소급(anySeason)은 지난 철의 기록도 본다', () {
-      final days = {_d(2025, 12, 25), ..._run(_d(2026, 1, 5), 7)};
+      // 앱을 연 날은 남지 않아, 12월에 기록한 날이 있으면 연 것으로 본다.
+      final days = {_d(2025, 12, 3), ..._run(_d(2026, 1, 5), 7)};
       final p = _progress(_d(2026, 6, 1), days, anySeason: true);
       expect(p[_id(FlameSecret.santa)], 1);
       expect(p[_id(FlameSecret.snow)], 1);
+      final noDecember = _run(_d(2026, 1, 5), 7);
+      expect(
+        _progress(_d(2026, 6, 1), noDecember, anySeason: true)[_id(
+          FlameSecret.santa,
+        )],
+        0,
+      );
     });
   });
 
@@ -332,6 +337,15 @@ void main() {
       _record(_d(2026, 10, 20), goal: null);
       final dex = syncFlameDex(now: _d(2026, 10, 20));
       expect(dex.earnedCount, 0);
+    });
+
+    test('기록이 하나도 없어도 12월에 켜면 산타를 적고, 해가 바뀌어도 남는다', () {
+      final dex = syncFlameDex(now: _d(2026, 12, 1));
+      FlameDexEntry santa(FlameDexSnapshot dex) =>
+          dex.entries.firstWhere((e) => e.badge.secret == FlameSecret.santa);
+      expect(santa(dex).earnedOn, _d(2026, 12, 1));
+      expect(dex.earnedCount, 1);
+      expect(santa(syncFlameDex(now: _d(2027, 2, 1))).earned, isTrue);
     });
 
     test('장부가 없던 계정은 처음 한 번 지난 철까지 소급한다', () {
@@ -571,7 +585,7 @@ void main() {
 
     final today = _d(2026, 10, 20);
 
-    Widget shell() => MainTabShell(
+    Widget shell({VoidCallback? syncDex}) => MainTabShell(
       tabBuilder: (context, tab, scope) =>
           Scaffold(body: Center(child: Text('가짜 ${tab.name}'))),
       widgetActions: const Stream.empty(),
@@ -580,7 +594,25 @@ void main() {
           const NutritionScanQuotaStatus(isSubscribed: false, remaining: 2),
       shouldShowHomeGuide: () => false,
       readDex: () => readFlameDex(now: today),
+      syncDex: syncDex,
     );
+
+    testWidgets('앱을 켤 때와 백그라운드에서 돌아올 때 장부를 맞춘다', (tester) async {
+      var synced = 0;
+      await tester.pumpWidget(_app(shell(syncDex: () => synced++)));
+      expect(synced, 1);
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect(synced, 2);
+    });
 
     Finder barItem(String label) => find.descendant(
       of: find.byType(AppTabBar),

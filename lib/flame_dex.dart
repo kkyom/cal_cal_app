@@ -16,9 +16,9 @@ enum FlameBadgeGroup {
   secret,
 }
 
-/// 비밀의 불꽃이. 조건은 기록한 날로만 판정한다(달성 여부·음식 종류는 보지 않는다).
+/// 비밀의 불꽃이. 달성 여부·음식 종류는 보지 않는다.
 enum FlameSecret {
-  /// 12월 24일이나 25일에 기록. 그해 12월 안에만 모을 수 있다.
+  /// 12월에 앱을 열기. 기록하지 않아도 된다.
   santa,
 
   /// 겨울(12~2월)에 [snowRunDays]일 연속 기록. 그 겨울 안에만 모을 수 있다.
@@ -103,7 +103,7 @@ class FlameBadge {
     },
     FlameBadgeGroup.recordDays => '기록한 날이 $days일이 되면 만나요',
     FlameBadgeGroup.secret => switch (secret!) {
-      FlameSecret.santa => '12월 24일이나 25일에 기록하면 만나요',
+      FlameSecret.santa => '12월에 앱을 열면 만나요',
       FlameSecret.snow => '겨울에 $snowRunDays일 연속으로 기록하면 만나요',
     },
   };
@@ -117,7 +117,7 @@ class FlameBadge {
 
   /// 비밀의 불꽃이를 못 모았을 때 조건 대신 보이는 불꽃이의 한마디.
   String? get hint => switch (secret) {
-    FlameSecret.santa => '크리스마스에도 나 보러 올 거지?',
+    FlameSecret.santa => '12월에도 나 보러 올 거지?',
     FlameSecret.snow => '눈은 며칠 내려야 쌓이지',
     null => null,
   };
@@ -183,9 +183,11 @@ Set<FlameState> flameStatesMet({
 
 /// 뱃지마다 조건에 얼마나 가까운지(0~1). 1이면 조건을 채웠다.
 ///
-/// 비밀의 불꽃이는 그 철 안에서만 센다: 산타는 [today]가 든 해의 12월, 눈은
-/// [today]가 든 겨울(12월 1일부터). 철이 아니면 0이다. [anySeason]이면 지난
-/// 철까지 모두 본다(도감을 처음 여는 계정의 지난 기록 소급용).
+/// 비밀의 불꽃이는 그 철 안에서만 센다. 산타는 [today]가 12월이면 기록이 없어도
+/// 채운 것이고(앱을 연 날이 [today]다), 눈은 [today]가 든 겨울(12월 1일부터)의
+/// 기록을 센다. 철이 아니면 0이다. [anySeason]이면 지난 철까지 모두 본다(도감을
+/// 처음 여는 계정의 지난 기록 소급용). 앱을 연 날은 남기지 않으므로, 지난
+/// 12월은 기록한 날이 있으면 연 것으로 본다.
 Map<String, double> flameDexProgress({
   required DateTime today,
   required Set<DateTime> recordedDays,
@@ -197,15 +199,9 @@ Map<String, double> flameDexProgress({
   double secret(FlameSecret s) {
     switch (s) {
       case FlameSecret.santa:
-        final years = anySeason
-            ? days.map((d) => d.year).toSet()
-            : {if (now.month == 12) now.year};
-        final hit = years.any(
-          (y) =>
-              days.contains(DateTime(y, 12, 24)) ||
-              days.contains(DateTime(y, 12, 25)),
-        );
-        return hit ? 1 : 0;
+        final met =
+            now.month == 12 || (anySeason && days.any((d) => d.month == 12));
+        return met ? 1 : 0;
       case FlameSecret.snow:
         var pool = days.where(_isWinter);
         if (!anySeason) {
@@ -368,8 +364,8 @@ FlameDexSnapshot readFlameDex({DateTime? now}) {
   );
 }
 
-/// 새로 조건을 채운 뱃지를 장부에 적는다. 앱을 켰을 때와 기록이 바뀔 때마다
-/// 부른다. 이미 적힌 것은 건드리지 않아 여러 번 불러도 같다.
+/// 새로 조건을 채운 뱃지를 장부에 적는다. 앱을 켰을 때, 백그라운드에서 돌아왔을
+/// 때, 기록이 바뀔 때마다 부른다. 이미 적힌 것은 건드리지 않아 여러 번 불러도 같다.
 ///
 /// 장부가 아예 없는 계정(도감이 생기기 전부터 쓰던 사람)은 처음 한 번 지난 철의
 /// 비밀의 불꽃이까지 지난 기록으로 채워 준다.
