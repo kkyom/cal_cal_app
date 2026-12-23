@@ -250,6 +250,7 @@ describe("브랜드: 덮어쓰는 키워드(override)", () => {
         "세븐셀렉트",
         "PBICK",
         "피빅",
+        "득템",
         "노브랜드",
         "no brand",
         "피코크",
@@ -292,6 +293,25 @@ describe("브랜드: 사용자가 정한 브랜드(basis: user)", () => {
     // 낱말 첫머리가 아니면 걸리지 않는다.
     assert.equal(brandOf("유피 빅 와플 샌드위치 모양 젤리", "PT YUPI INDO JELLY GUM", snack), "PT YUPI INDO JELLY GUM");
     assert.equal(brandOf("크리스피빅도그", "리코푸드서비스(주)", snack), "리코푸드서비스");
+  });
+
+  it("CU 득템은 이름 어디에 있어도 HEYROO, 이름에 PBICK이 있으면 PBICK", () => {
+    assert.equal(brandOf("라면득템", "삼양식품(주)원주공장", "P108-003000400-0422"), "HEYROO");
+    assert.equal(brandOf("김득템", "만전식품(주)", "P120-401040000-0264"), "HEYROO");
+    assert.equal(brandOf("득템!피자고구마", "(주)조흥", "P101-415000400-0770"), "HEYROO");
+    assert.equal(
+      brandOf("감자칩 득템 오리지널", "KILANG MAKANAN MAMEE SDN.BHD", "P101-104000100-1210"),
+      "HEYROO"
+    );
+    assert.equal(brandOf("HEYROO두부득템", "에스앤푸드주식회사", "P106-001000100-0342"), "HEYROO");
+    assert.equal(brandOf("PBICK 불닭먹태구이 득템", "선홍수산식품", "P120-301030100-0348"), "PBICK");
+  });
+
+  it("이름 어디에 있어도 걸리는 줄은 닥터유와 득템뿐이다", () => {
+    assert.deepEqual(
+      BRAND_KEYWORDS.filter((row) => row.where === "anywhere").map((row) => row.keyword),
+      ["닥터유", "득템"]
+    );
   });
 
   it("마트 자체 상표는 만든 회사 이름이 보여도 그 상표로 보인다", () => {
@@ -383,6 +403,7 @@ describe("브랜드: 사용자가 정한 브랜드(basis: user)", () => {
         "세븐셀렉트",
         "PBICK",
         "피빅",
+        "득템",
         "노브랜드",
         "no brand",
         "피코크",

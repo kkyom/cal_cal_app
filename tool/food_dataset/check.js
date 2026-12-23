@@ -426,8 +426,10 @@ for (const row of BRAND_KEYWORDS) {
     );
   }
   // 이름 어디에 있어도 걸리는 줄은 우연한 일치가 많다("여에스더 단백질"의
-  // "더단백"). 처음부터 있던 닥터유 줄만 그렇게 둔다.
-  if (row.where === "anywhere" && row.keyword !== "닥터유") {
+  // "더단백"). 처음부터 있던 닥터유 줄과, 이름 끝에 붙여 쓰는 득템 줄
+  // ("라면득템")만 그렇게 둔다. 줄을 더하려면 걸리는 행을 모두 훑은 뒤에
+  // 이 목록을 고친다.
+  if (row.where === "anywhere" && !["닥터유", "득템"].includes(row.keyword)) {
     problems.push(
       `${label}: where: "anywhere"는 새 줄에 쓰지 않습니다. 낱말 첫머리에서 ` +
         `찾게 두거나 "leading"을 쓰세요. ${brandPath}를 고치세요`

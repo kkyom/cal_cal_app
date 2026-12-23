@@ -1440,6 +1440,28 @@ const FOOD_SEARCH_CASES = [
     ],
   },
   {
+    query: "득템",
+    title: "득템 → 이름에 상표가 없는 CU 득템 상품에 HEYROO가 보임",
+    status: "pass",
+    issue: "#141 (2-2)",
+    expect: [
+      {
+        // 제조사 칸은 "삼양식품(주)원주공장"이다. 득템이 이름 끝에 붙어 있다.
+        code: "P108-003000400-0422",
+        name: "라면득템",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HEYROO" },
+      },
+      {
+        // 제조사 칸은 "만전식품(주)"다.
+        code: "P120-401040000-0264",
+        name: "김득템",
+        within: 20,
+        fields: { BRAND_DISPLAY: "HEYROO" },
+      },
+    ],
+  },
+  {
     query: "PBICK",
     title: "PBICK → CU의 새 자체 상표 PBICK이 보임",
     status: "pass",
