@@ -232,15 +232,20 @@ const double _flameBodyBottom = 116 / 120;
 /// 그림의 오른쪽 끝(상자 높이에 대한 비율, 위젯 좌표. 4배로 그려 잰 값). 몸통
 /// 오른쪽(104.75)이 기본이고, 기록 전은 방석 윗모서리(110.75), 넘음은 기운 몸통
 /// (102), 어제 없음은 달력(140.25)이다. Zzz·깃발은 꼬리보다 높이 있어 보지 않는다.
-/// 차림을 입은 불꽃이는 자라는 중이라 몸통 오른쪽이다: 산타 수염·눈 맞은
-/// 불꽃이 목도리는 그 높이에서 몸통 안에 들고, 방울·눈송이는 꼬리보다 높다.
-double _flameSideRight(FlameState state) => switch (state) {
-  FlameState.beforeRecord => 110.75 / 120,
-  FlameState.over => 102 / 120,
-  FlameState.missedYesterday => 140.25 / 120,
-  FlameState.started ||
-  FlameState.growing ||
-  FlameState.reached => 104.75 / 120,
+/// 차림을 입은 불꽃이는 자라는 중 몸통이다. 산타는 옆에 놓인 선물 상자(128)가
+/// 말풍선 몸통 높이까지 내려와 그 오른쪽이고, 눈 맞은 불꽃이는 목도리가 몸통 안에
+/// 들고 눈송이가 꼬리보다 높아 몸통 오른쪽 그대로다.
+double _flameSideRight(RecordShareStyle style) => switch (style.costume) {
+  FlameCostume.santa => 128 / 120,
+  FlameCostume.snow => 104.75 / 120,
+  null => switch (style.flame) {
+    FlameState.beforeRecord => 110.75 / 120,
+    FlameState.over => 102 / 120,
+    FlameState.missedYesterday => 140.25 / 120,
+    FlameState.started ||
+    FlameState.growing ||
+    FlameState.reached => 104.75 / 120,
+  },
 };
 
 /// 스토리용: 카드 위에 선 불꽃이와 그 옆 말풍선.
@@ -262,7 +267,7 @@ class _MascotLine extends StatelessWidget {
     final palette = style.palette;
     // 그림 상자 오른쪽 끝에서 꼬리 높이 그림의 오른쪽 끝까지(달력은 상자 밖이라
     // 음수다).
-    final rightMargin = FlameMascot.aspectRatio - _flameSideRight(style.flame);
+    final rightMargin = FlameMascot.aspectRatio - _flameSideRight(style);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Row(

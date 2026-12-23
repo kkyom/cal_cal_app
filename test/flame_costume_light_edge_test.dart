@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 const double _scale = 2;
 const double _height = 120 * _scale;
 
-/// 수염 맨 아래 덩이가 상자 바닥 밑으로 나가서, 그림 둘레에 바탕을 둔다.
+/// 가장자리 선 바깥의 바탕까지 보도록 그림 둘레에 바탕을 둔다.
 const double _margin = 20;
 const double _width = 136 * _scale + _margin * 2;
 const double _tall = _height + _margin * 2;
@@ -74,19 +74,23 @@ void main() {
   final pink = AppColors.sharePink.toARGB32();
   final body = AppColors.flameBody.toARGB32();
   final ink = AppColors.flameInk.toARGB32();
+  final gold = AppColors.flameCostumeGold.toARGB32();
   final white = AppColors.flameProp.toARGB32();
 
-  testWidgets('산타: 밝은 바탕에서는 방울·수염 바깥 가장자리에 잉크 선, 얼굴 위는 그대로', (tester) async {
+  testWidgets('산타: 밝은 바탕에서는 흰 소품과 금색 바깥 가장자리에 잉크 선, 얼굴 위는 그대로', (tester) async {
     final d = await _render(tester, FlameCostume.santa, onLight: true);
-    // 방울(가운데 (99, 45), 반지름 7.5): 안은 흰색, 바깥 0.75 는 잉크.
-    expect(_argbAt(d, 99, 45), white, reason: '방울');
-    expect(_argbAt(d, 107.25, 45), ink, reason: '방울 오른쪽 가장자리');
-    expect(_argbAt(d, 109.5, 45), pink, reason: '선 바깥은 바탕');
-    // 수염 맨 아래 덩이(가운데 (60, 112.5), 반지름 9.5)는 몸통 바닥 밑으로 나간다.
-    expect(_argbAt(d, 60, 121), white, reason: '수염 맨 아래');
-    expect(_argbAt(d, 60, 122.75), ink, reason: '수염 아래 가장자리');
-    // 몸통 위(모자 테와 수염 사이 얼굴)에는 선이 없다.
+    // 모자 방울(가운데 (104.5, 45.5), 반지름 9): 안은 흰색, 바깥 0.75 는 잉크.
+    expect(_argbAt(d, 104.5, 45.5), white, reason: '모자 방울');
+    expect(_argbAt(d, 114.25, 45.5), ink, reason: '모자 방울 오른쪽 가장자리');
+    expect(_argbAt(d, 116.5, 45.5), pink, reason: '선 바깥은 바탕');
+    // 모자 테 왼쪽 끝(가운데 (31.5, 65.5), 반지름 7.5)은 몸통 밖으로 나간다.
+    expect(_argbAt(d, 23.25, 65.5), ink, reason: '모자 테 왼쪽 가장자리');
+    // 반짝임(가운데 (13, 60), 반지름 5)의 오목한 옆: 안은 금색, 바깥은 잉크.
+    expect(_argbAt(d, 13, 60), gold, reason: '반짝임');
+    expect(_argbAt(d, 13, 54.25), ink, reason: '반짝임 위 꼭지 바깥');
+    // 몸통 위(모자 테와 털 깃 사이 얼굴)에는 선이 없다.
     expect(_argbAt(d, 60, 80), body, reason: '얼굴');
+    expect(_argbAt(d, 60, 74.5), body, reason: '모자 테 바로 아래 얼굴');
   });
 
   testWidgets('눈 맞은 불꽃이: 밝은 바탕에서는 내리는 눈 둘레에 잉크 선', (tester) async {
@@ -99,8 +103,9 @@ void main() {
 
   testWidgets('어두운 바탕(밝은 바탕 아님)에서는 원래 그림 그대로 선이 없다', (tester) async {
     final santa = await _render(tester, FlameCostume.santa, onLight: false);
-    expect(_argbAt(santa, 107.25, 45), pink, reason: '방울 바깥');
-    expect(_argbAt(santa, 60, 122.75), pink, reason: '수염 아래 바깥');
+    expect(_argbAt(santa, 114.25, 45.5), pink, reason: '모자 방울 바깥');
+    expect(_argbAt(santa, 23.25, 65.5), pink, reason: '모자 테 바깥');
+    expect(_argbAt(santa, 13, 54.25), pink, reason: '반짝임 바깥');
     final snow = await _render(tester, FlameCostume.snow, onLight: false);
     expect(_argbAt(snow, 110.75, 30), pink, reason: '눈송이 바깥');
   });
