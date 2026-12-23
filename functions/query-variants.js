@@ -124,7 +124,7 @@ const BRAND_VARIANT_GROUPS = [
   ["온리 프라이스", "only price"],
   ["초이스엘", "choice l"],
   ["요리하다", "yorihada"],
-  ["homeplus", "홈플러스"],
+  ["homeplus", "홈 플러스"],
   ["simplus", "심플러스"],
   ["커클랜드", "kirkland"],
 ];

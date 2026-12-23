@@ -5,7 +5,11 @@ const { describe, it, before } = require("node:test");
 const assert = require("node:assert/strict");
 
 const dataset = require("../food-dataset");
-const { MAX_RESULT_ITEMS, searchFoodForClient } = require("../food-search");
+const {
+  MAX_RESULT_ITEMS,
+  brandWordPattern,
+  searchFoodForClient,
+} = require("../food-search");
 const { BRAND_VARIANT_GROUPS } = require("../query-variants");
 const { FOOD_SEARCH_CASES } = require("./food-search-cases");
 const {
@@ -204,11 +208,31 @@ describe("상표의 한글·영문 표기: 어느 표기로 쳐도 같은 결과
     });
   }
 
-  it("띄어 쓴 영문 표기는 더 긴 낱말의 앞부분에 걸리지 않는다", () => {
-    const names = searchFoodForClient("choice latte").map(
-      (item) => item.FOOD_NM_KR
-    );
-    assert.ok(!names.some((name) => name.includes("초이스엘")), names.join(", "));
+  const hits = (word, text) => text.search(brandWordPattern(word)) >= 0;
+
+  it("상표는 낱말 첫머리에서만 걸리고 낱말을 넘지 않는다", () => {
+    assert.ok(hits("피빅", "피빅 쿠스쿠스샐러드"));
+    assert.ok(hits("피빅", "PBICK(피빅)참치김밥"));
+    assert.ok(!hits("피빅", "크리스피빅도그"));
+    assert.ok(!hits("피빅", "커피_빅바나 카페 라떼"));
+    assert.ok(!hits("피빅", "피 빅사이즈"));
+    assert.ok(!hits("7-SELECT", "17 select"));
+  });
+
+  it("띄어 적은 자리는 붙여 써도 띄어 써도 걸린다", () => {
+    for (const text of ["7-SELECT 커피", "7 select", "7select커피"]) {
+      assert.ok(hits("7-SELECT", text), text);
+    }
+    for (const text of ["CHOICE L 소면", "CHOICEL아몬드시리얼"]) {
+      assert.ok(hits("choice l", text), text);
+    }
+  });
+
+  it("띄어 쓴 영문은 뒤에 영문이 이어지면 걸리지 않는다", () => {
+    assert.ok(!hits("choice l", "choice latte"));
+    assert.ok(!hits("you us", "you used"));
+    // 붙여 쓴 것은 이어져도 걸린다.
+    assert.ok(hits("real price", "REALPriceE우유식빵"));
   });
 });
 

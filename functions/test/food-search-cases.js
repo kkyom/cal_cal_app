@@ -1589,6 +1589,26 @@ const FOOD_SEARCH_CASES = [
       },
     ],
   },
+  // "피빅"만 치면 PBICK 상품으로 20개가 차서 엉뚱한 행이 밀려난다. 그 행의
+  // 다른 말을 함께 쳐서 정말 걸리지 않는지 본다.
+  {
+    query: "피빅 도그",
+    title: "피빅 도그 → '크리스피빅도그'가 걸리지 않음",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      { absent: [{ code: "P101-416000400-0413", name: "크리스피빅도그" }] },
+    ],
+  },
+  {
+    query: "PBICK 도그",
+    title: "PBICK 도그 → '크리스피빅도그'가 걸리지 않음",
+    status: "pass",
+    issue: "#145 (2-2)",
+    expect: [
+      { absent: [{ code: "P101-416000400-0413", name: "크리스피빅도그" }] },
+    ],
+  },
   {
     query: "PBICK(피빅)참치김밥",
     title: "PBICK(피빅)참치김밥 → 두 표기가 함께 적힌 이름을 그대로 쳐도 나옴",

@@ -378,7 +378,9 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
 // 표준 표기로 바꾼 검색어는 이름 안 어디서든 찾으므로, 표준 표기가 낱말
 // 중간에 든 이름은 다른 표기로 쳐도 걸린다. 그런 이름이 있는 줄은 표준 표기를
 // 바꾸거나 뺀다. 아래는 확인하고 그대로 둔 이름이다. "yorihada"만 쳐서는
-// 20위 안에 오지 않는다.
+// 20위 안에 오지 않지만, "yorihada 오징어"처럼 그 이름의 말을 함께 치면
+// 나온다. 첫 말을 "yorihada"로 바꾸면 "바다를 요리하다"로 이 상품을 찾지
+// 못한다.
 const KNOWN_MIDWORD_NAMES = new Set(["바다를요리하다.황토구이오징어"]);
 const seenBrandWords = new Map();
 BRAND_VARIANT_GROUPS.forEach((group, row) => {
@@ -410,17 +412,33 @@ BRAND_VARIANT_GROUPS.forEach((group, row) => {
     seenBrandWords.set(norm, label);
 
     const pattern = brandWordPattern(word);
+    // 낱말 첫머리에서 시작하지만 표에 붙여 적은 자리가 띄어져 있어 안 걸리는
+    // 이름을 찾는다("choicel"로 적으면 "CHOICE L 소면"이 빠진다).
+    const spacedAnywhere = new RegExp(
+      `(?<![\\p{L}\\p{N}])${[...norm].join("[^\\p{L}\\p{N}]*")}` +
+        (/\p{Script=Latin}$/u.test(norm) ? "(?!\\p{Script=Latin})" : ""),
+      "iu"
+    );
     let branded = 0;
     const midword = [];
+    const spaced = [];
     dataset.forEachFoodNameMatch([norm], (i) => {
       const name = dataset.foodNameAt(i).normalize("NFC");
       if (name.search(pattern) >= 0) branded++;
+      else if (spacedAnywhere.test(name)) spaced.push(name);
       else if (!KNOWN_MIDWORD_NAMES.has(name)) midword.push(name);
     });
     if (branded === 0) {
       problems.push(
         `${label}의 "${word}"로 적힌 상품이 데이터에 없습니다. 쓰이지 않는 ` +
           `표기입니다. ${variantsPath}를 고치세요`
+      );
+    }
+    if (spaced.length > 0) {
+      problems.push(
+        `${label}: "${word}"를 띄어 쓴 이름이 걸리지 않습니다("${spaced[0]}" ` +
+          `등 ${spaced.length}행). 같은 상표면 표에도 띄어 적고, 다른 상품이면 ` +
+          `이 줄을 다시 보세요. ${variantsPath}를 고치세요`
       );
     }
     if (k === 0 && midword.length > 0) {

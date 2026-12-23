@@ -45,6 +45,9 @@ const MAX_RESULT_ITEMS = 20;
 // 이름을 한 번씩 훑으므로(한 번에 수 ms) 끝없이 늘리지 않는다. 낱말 하나에
 // 묶음이 셋 넘게 걸려야 닿는 수라 보통은 닿지 않는다.
 const MAX_SPELLINGS = 12;
+// 한 검색에서 훑을 말 전체의 상한. 표기 묶음으로 늘린 말을 상표 표기로 또
+// 늘리면 위의 상한이 곱해진다. 표에 있는 말만 늘어놓은 긴 검색어라야 닿는다.
+const MAX_NEEDLES = 48;
 // 순위를 매길 때 결과 수의 몇 배를 뽑을지. 같은 제품이 제조사마다 여러
 // 행으로 들어 있어서, 합친 뒤에도 결과 수를 채우려면 더 뽑아야 한다.
 const RANK_OVERFETCH = 3;
@@ -531,10 +534,11 @@ function rankFoodsByName(query, limit) {
   // 친 글자 그대로도 훑는다. 늘린 말에는 두 표기가 섞인 이름("PBICK(피빅)
   // 참치김밥")이 없다.
   const brandNorms = brandGroups.map(({ norms }) => norms);
-  const needles = matchers
+  const typed = buildNameMatcher(query).needles.map(stripForMatch);
+  const expanded = matchers
     .flatMap((matcher) => matcher.needles)
     .flatMap((needle) => spellingsOf(stripForMatch(needle), brandNorms));
-  if (brandGroups.length > 0) needles.push(...buildNameMatcher(query).needles);
+  const needles = [...new Set([...typed, ...expanded])].slice(0, MAX_NEEDLES);
 
   const top = [];
   forEachFoodNameMatch(needles, (index, rawNorm) => {
