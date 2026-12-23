@@ -3,7 +3,8 @@ part of 'flame_mascot.dart';
 /// 도감 뱃지에서 불꽃이가 입는 차림. 홈 6상태 그림이 아닌 뱃지(비밀의 불꽃이)에
 /// 쓴다. 공유 이미지에도 모은 차림을 넣을 수 있다([FlameMascot.costume]).
 enum FlameCostume {
-  /// 산타 불꽃이: 빨간 모자, 흰 수염과 콧수염, 빨간 코, 볼터치.
+  /// 산타 불꽃이(꼬마 산타): 빨간 모자, 털 깃과 금색 방울이 달린 빨간 옷, 볼터치,
+  /// 옆에 놓인 선물 상자와 반짝임.
   santa,
 
   /// 눈 맞은 불꽃이: 머리 위에 쌓인 눈, 내리는 눈, 빨간 목도리, 볼터치.
@@ -313,78 +314,97 @@ void _drawEdgeUnder(Canvas canvas, Path shape, _Pens p) {
   canvas.drawPath(shape, p.line(AppColors.flameInk, _costumeEdge * 2));
 }
 
-// --- 산타 불꽃이(Figma 39절 '시안 39/산타 마' 551:2056, 시안 좌표 그대로) ---
+// --- 산타 불꽃이(Figma 39절 '시안 39/산타 아 꼬마 산타 + 선물' 587:3168, 시안 좌표
+// 그대로) ---
 //
-// 자라는 중 몸통·눈에 소품을 얹는다. 입은 수염에 가려 아래에 다시 그린다.
-// 수염 맨 아래 덩이는 상자 바닥(120)을 2.5 넘는다. 뱃지 원 안이라 잘리지 않는다.
+// 자라는 중 몸통·얼굴 그대로에 소품을 얹는다.
 
+/// 모자. 끝이 오른쪽으로 접혀 내려온다. 밑단은 [_santaBrim]에 가린다.
 final Path _santaHat = parseSvgPath(
-  'M33 64C33 40 47 19 64 17C80 15 94 25 99 42C93 38 88 39 86 45'
-  'C88 50 89 57 89 64Z',
+  'M30.5 68C29 46 39 22 58 14.5C76 7.5 98 16 106 38C107 41 104 44 101 42'
+  'C96 38 91 38 89 42C91 49 91 58 90 68Z',
+);
+
+/// 모자가 접힌 안쪽 면.
+final Path _santaHatFold = parseSvgPath(
+  'M89 42C86 35 79 31 71 32C80 27 95 29 101 42C96 38 91 38 89 42Z',
 );
 
 /// 모자 테. 머리 곡선을 따라 휜 선을 [_santaBrimWidth] 두께로 긋는다.
-final Path _santaBrim = parseSvgPath('M36 66C48 61.5 74 61.5 87 66');
-const double _santaBrimWidth = 16;
+final Path _santaBrim = parseSvgPath('M31.5 65.5C46 60 74 60 88.5 65.5');
+const double _santaBrimWidth = 15;
 
-const Offset _santaPompom = Offset(99, 45);
-const double _santaPompomRadius = 7.5;
+const Offset _santaPompom = Offset(104.5, 45.5);
+const double _santaPompomRadius = 9;
 
-/// 수염 덩이(가운데, 반지름). 왼쪽만 적고 오른쪽은 몸통 가운데로 뒤집어 그린다.
-/// 덩이가 몸통 옆선 밖으로 나가지 않는 자리다(2026-12-21 사용자가 옮김).
-const List<(Offset, double)> _santaBeardLeft = [
-  (Offset(31.5, 96.5), 7),
-  (Offset(37, 101), 8.5),
-  (Offset(50, 107.5), 11),
+/// 몸통 윗선의 홈(바닥 y 70.4)이 모자 테 밑으로 비치지 않게 몸통 색으로 메운다.
+const Rect _santaNotchFill = Rect.fromLTRB(38, 60, 72, 76);
+
+const Offset _santaBlushLeft = Offset(39, 92.6);
+const Size _santaBlushSize = Size(9.4, 6.6);
+
+/// 빨간 옷. 몸통 바닥(116)을 다 덮는다.
+final Path _santaCoat = parseSvgPath(
+  'M30.5 101C46 108 74 108 89.5 101C87.5 112 74 118.5 60 118.5'
+  'C46 118.5 32.5 112 30.5 101Z',
+);
+final Path _santaCollar = parseSvgPath('M32.5 102.5C46 109 74 109 87.5 102.5');
+const double _santaCollarWidth = 8;
+
+const Offset _santaBell = Offset(_bodyCenterX, 112);
+const double _santaBellRadius = 5.8;
+final Path _santaBellBand = parseSvgPath(
+  'M55.4 110.8C58.2 112 61.8 112 64.6 110.8',
+);
+const double _santaBellBandWidth = 1.3;
+const Offset _santaBellHole = Offset(_bodyCenterX, 114.6);
+const double _santaBellHoleRadius = 1.2;
+
+/// 선물 상자. 리본 매듭 → 상자 → 뚜껑 → 리본 띠 순서로 그린다.
+final Path _santaGiftBow = parseSvgPath(
+  'M107 96.5C103 89.5 97.5 89.5 98 93C98.4 95.6 103 96.5 107 96.5'
+  'C111 96.5 115.6 95.6 116 93C116.5 89.5 111 89.5 107 96.5Z',
+);
+const double _santaGiftBowWidth = 2.8;
+final RRect _santaGiftBox = RRect.fromRectAndRadius(
+  const Rect.fromLTWH(96, 101, 22, 16.5),
+  const Radius.circular(2.5),
+);
+final RRect _santaGiftLid = RRect.fromRectAndRadius(
+  const Rect.fromLTWH(94, 96.5, 26, 7),
+  const Radius.circular(2.4),
+);
+const Rect _santaGiftRibbon = Rect.fromLTWH(104.8, 96.5, 4.4, 21);
+
+/// 반짝임(가운데, 반지름).
+const List<(Offset, double)> _santaSparkles = [
+  (Offset(13, 60), 5),
+  (Offset(121, 70), 4),
+  (Offset(23, 32), 3),
 ];
-const (Offset, double) _santaBeardBottom = (Offset(_bodyCenterX, 112.5), 9.5);
 
-/// 덩이 사이를 메우는 타원.
-final Rect _santaBeardFill = Rect.fromCenter(
-  center: const Offset(_bodyCenterX, 105),
-  width: 60,
-  height: 21,
-);
-
-/// 콧수염 한쪽(왼쪽). 가운데를 축으로 [_santaMustacheTilt]만큼 기울인다.
-const Offset _santaMustacheLeft = Offset(52.5, 99);
-const Size _santaMustacheSize = Size(16, 9.6);
-const double _santaMustacheTilt = 10 * math.pi / 180;
-
-const Offset _santaNose = Offset(59.9, 95.5);
-const double _santaNoseRadius = 3.8;
-
-const Offset _santaBlushLeft = Offset(40.5, 89.5);
-const Size _santaBlushSize = Size(7.2, 5.2);
-
-final Path _santaMouth = parseSvgPath(
-  'M56.3 105.6C58.7 107.8 61.1 107.8 63.5 105.6',
-);
+/// 옆이 오목한 네 꼭지 별.
+Path _sparkle(Offset c, double r) {
+  final k = r * 0.22;
+  return Path()
+    ..moveTo(c.dx, c.dy - r)
+    ..quadraticBezierTo(c.dx + k, c.dy - k, c.dx + r, c.dy)
+    ..quadraticBezierTo(c.dx + k, c.dy + k, c.dx, c.dy + r)
+    ..quadraticBezierTo(c.dx - k, c.dy + k, c.dx - r, c.dy)
+    ..quadraticBezierTo(c.dx - k, c.dy - k, c.dx, c.dy - r)
+    ..close();
+}
 
 /// 몸통 가운데(x 60)를 축으로 좌우를 뒤집은 점.
 Offset _mirrored(Offset o) => Offset(2 * _bodyCenterX - o.dx, o.dy);
 
-/// 산타의 밝은 바탕 가장자리: 수염 덩이, 모자 테, 방울. 콧수염은 몸통 안이라
-/// 가장자리가 보이지 않아 뺀다.
+/// 산타의 밝은 바탕 가장자리: 모자 테, 모자 방울, 털 깃, 그리고 바탕에 바로 닿는
+/// 금색(리본 매듭, 반짝임). 금색은 밝은 바탕에서 흰색처럼 흐리다.
 void _drawSantaEdge(Canvas canvas, _Pens p) {
-  final beard = Path()
-    ..addOval(
-      Rect.fromCircle(
-        center: _santaBeardBottom.$1,
-        radius: _santaBeardBottom.$2,
-      ),
-    )
-    ..addOval(_santaBeardFill);
-  for (final (at, radius) in _santaBeardLeft) {
-    beard
-      ..addOval(Rect.fromCircle(center: at, radius: radius))
-      ..addOval(Rect.fromCircle(center: _mirrored(at), radius: radius));
-  }
-  _drawEdgeUnder(canvas, beard, p);
-  canvas.drawPath(
-    _santaBrim,
-    p.line(AppColors.flameInk, _santaBrimWidth + _costumeEdge * 2),
-  );
+  Paint around(double w) => p.line(AppColors.flameInk, w + _costumeEdge * 2);
+  canvas.drawPath(_santaBrim, around(_santaBrimWidth));
+  canvas.drawPath(_santaCollar, around(_santaCollarWidth));
+  canvas.drawPath(_santaGiftBow, around(_santaGiftBowWidth));
   _drawEdgeUnder(
     canvas,
     Path()..addOval(
@@ -392,19 +412,32 @@ void _drawSantaEdge(Canvas canvas, _Pens p) {
     ),
     p,
   );
+  for (final (at, radius) in _santaSparkles) {
+    _drawEdgeUnder(canvas, _sparkle(at, radius), p);
+  }
 }
 
 void _drawSanta(Canvas canvas, _Pens p) {
+  final body = p.fill(AppColors.flameBody);
   final white = p.fill(AppColors.flameProp);
   final red = p.fill(AppColors.flameCostumeRed);
+  final redDeep = p.fill(AppColors.flameCostumeRedDeep);
+  final gold = p.fill(AppColors.flameCostumeGold);
   final blush = p.fill(AppColors.flameBlush);
+  // 방울 띠와 리본 매듭은 선 하한(1.6px)을 쓰지 않는다. 도감 크기(72)에서 하한이
+  // 시안 약 5라 방울과 매듭 고리를 덮는다.
+  Paint thin(Color color, double w) => p.line(color, w)..strokeWidth = w;
+
+  for (final (at, radius) in _santaSparkles) {
+    canvas.drawPath(_sparkle(at, radius), gold);
+  }
 
   canvas.drawPath(
     _scaledBody(_fixedBodyScale, const Offset(_bodyCenterX, _bodyBottom)),
-    p.fill(AppColors.flameBody),
+    body,
   );
-  canvas.drawCircle(_growingEyeLeft, _growingEyeRadius, p.ink);
-  canvas.drawCircle(_growingEyeRight, _growingEyeRadius, p.ink);
+  canvas.drawRect(_santaNotchFill, body);
+  _drawFace(canvas, _Face.growing, p);
   for (final at in [_santaBlushLeft, _mirrored(_santaBlushLeft)]) {
     canvas.drawOval(
       Rect.fromCenter(
@@ -416,37 +449,27 @@ void _drawSanta(Canvas canvas, _Pens p) {
     );
   }
 
+  canvas.drawPath(_santaCoat, red);
+  canvas.drawPath(_santaCollar, p.line(AppColors.flameProp, _santaCollarWidth));
+  canvas.drawCircle(_santaBell, _santaBellRadius, gold);
+  canvas.drawPath(
+    _santaBellBand,
+    thin(AppColors.flameInk, _santaBellBandWidth),
+  );
+  canvas.drawCircle(_santaBellHole, _santaBellHoleRadius, p.ink);
+
   canvas.drawPath(_santaHat, red);
+  canvas.drawPath(_santaHatFold, redDeep);
   canvas.drawPath(_santaBrim, p.line(AppColors.flameProp, _santaBrimWidth));
   canvas.drawCircle(_santaPompom, _santaPompomRadius, white);
 
-  for (final (at, radius) in _santaBeardLeft) {
-    canvas.drawCircle(at, radius, white);
-    canvas.drawCircle(_mirrored(at), radius, white);
-  }
-  canvas.drawCircle(_santaBeardBottom.$1, _santaBeardBottom.$2, white);
-  canvas.drawOval(_santaBeardFill, white);
-
-  // 콧수염: 왼쪽은 바깥 끝이 올라가게, 오른쪽은 그 반대로 기울인다.
-  for (final (at, tilt) in [
-    (_santaMustacheLeft, -_santaMustacheTilt),
-    (_mirrored(_santaMustacheLeft), _santaMustacheTilt),
-  ]) {
-    canvas.save();
-    canvas.translate(at.dx, at.dy);
-    canvas.rotate(tilt);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: _santaMustacheSize.width,
-        height: _santaMustacheSize.height,
-      ),
-      white,
-    );
-    canvas.restore();
-  }
-  canvas.drawCircle(_santaNose, _santaNoseRadius, red);
-  canvas.drawPath(_santaMouth, p.line(AppColors.flameInk, 2.6));
+  canvas.drawPath(
+    _santaGiftBow,
+    thin(AppColors.flameCostumeGold, _santaGiftBowWidth),
+  );
+  canvas.drawRRect(_santaGiftBox, red);
+  canvas.drawRRect(_santaGiftLid, redDeep);
+  canvas.drawRect(_santaGiftRibbon, gold);
 }
 
 // --- 눈 맞은 불꽃이(Figma 40절 '시안 40/눈 산-1' 562:2825, 시안 좌표 그대로) ---

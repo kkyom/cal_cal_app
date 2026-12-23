@@ -55,6 +55,8 @@ void main() {
   final ink = AppColors.flameInk.toARGB32();
   final white = AppColors.flameProp.toARGB32();
   final red = AppColors.flameCostumeRed.toARGB32();
+  final redDeep = AppColors.flameCostumeRedDeep.toARGB32();
+  final gold = AppColors.flameCostumeGold.toARGB32();
   final blush = AppColors.flameBlush.toARGB32();
 
   FlameBadgeTile tile({FlameCostume? costume, bool earned = true}) =>
@@ -65,30 +67,33 @@ void main() {
         hidden: true,
       );
 
-  testWidgets('산타: 빨간 모자·흰 테와 방울·흰 수염·빨간 코·볼터치', (tester) async {
+  testWidgets('산타: 모자·털 깃 달린 빨간 옷·방울·볼터치, 얼굴은 그대로', (tester) async {
     final d = await _render(tester, tile(costume: FlameCostume.santa));
     expect(_argbAt(d, 60, 40), red, reason: '모자');
-    expect(_argbAt(d, 60, 63), white, reason: '모자 테');
-    expect(_argbAt(d, 99, 45), white, reason: '모자 방울');
-    expect(_argbAt(d, 60, 80), body, reason: '테와 수염 사이 얼굴');
+    expect(_argbAt(d, 88, 34), redDeep, reason: '모자 접힌 면');
+    expect(_argbAt(d, 60, 61), white, reason: '모자 테');
+    expect(_argbAt(d, 104.5, 45.5), white, reason: '모자 방울');
+    expect(_argbAt(d, 47.5, 70), body, reason: '몸통 홈이 테 밑으로 비치지 않는다');
+    expect(_argbAt(d, 60, 80), body, reason: '얼굴');
     expect(_argbAt(d, 49.52, 88.21), ink, reason: '왼쪽 눈');
     expect(_argbAt(d, 70.3, 88.21), ink, reason: '오른쪽 눈');
-    expect(_argbAt(d, 40.5, 89.5), blush, reason: '왼쪽 볼터치');
-    expect(_argbAt(d, 79.5, 89.5), blush, reason: '오른쪽 볼터치');
-    expect(_argbAt(d, 59.9, 95.5), red, reason: '코');
-    expect(_argbAt(d, 50, 100), white, reason: '왼쪽 콧수염');
-    expect(_argbAt(d, 60, 115), white, reason: '수염 맨 아래 덩이');
-    expect(_argbAt(d, 59.9, 107), ink, reason: '수염 위에 다시 그린 입');
+    expect(_argbAt(d, 60, 100.4), ink, reason: '자라는 중 입 그대로');
+    expect(_argbAt(d, 39, 92.6), blush, reason: '왼쪽 볼터치');
+    expect(_argbAt(d, 81, 92.6), blush, reason: '오른쪽 볼터치');
+    expect(_argbAt(d, 45, 106), white, reason: '털 깃');
+    expect(_argbAt(d, 48, 114), red, reason: '빨간 옷');
+    expect(_argbAt(d, 60, 108.5), gold, reason: '방울');
   });
 
-  testWidgets('산타: 수염이 몸통 옆선 밖으로 나가지 않고 좌우가 같다', (tester) async {
+  testWidgets('산타: 옆에 선물 상자와 반짝임 셋', (tester) async {
     final d = await _render(tester, tile(costume: FlameCostume.santa));
-    // 몸통 옆선은 y 96.5 에서 x 24쯤. 그 바깥은 뱃지 바탕이다.
-    expect(_argbAt(d, 21, 96.5), night);
-    expect(_argbAt(d, 99, 96.5), night);
-    // 맨 위 덩이(가운데 31.5 / 88.5, 반지름 7) 안쪽.
-    expect(_argbAt(d, 28, 96.5), white);
-    expect(_argbAt(d, 92, 96.5), white);
+    expect(_argbAt(d, 100, 110), red, reason: '상자');
+    expect(_argbAt(d, 99, 100), redDeep, reason: '뚜껑');
+    expect(_argbAt(d, 107, 110), gold, reason: '리본 띠');
+    expect(_argbAt(d, 13, 60), gold, reason: '왼쪽 반짝임');
+    expect(_argbAt(d, 121, 70), gold, reason: '오른쪽 반짝임');
+    expect(_argbAt(d, 23, 32), gold, reason: '위 반짝임');
+    expect(_argbAt(d, 110, 80), night, reason: '선물 위는 바탕');
   });
 
   testWidgets('산타: 소품까지 밤색 원 안에 든다', (tester) async {
@@ -112,9 +117,7 @@ void main() {
     expect(_argbAt(d, -45, -45), 0, reason: '원 밖 모서리는 비어 있다');
   });
 
-  testWidgets('눈 맞은 불꽃이: 쌓인 눈·내리는 눈·빨간 목도리·볼터치, 얼굴은 그대로', (
-    tester,
-  ) async {
+  testWidgets('눈 맞은 불꽃이: 쌓인 눈·내리는 눈·빨간 목도리·볼터치, 얼굴은 그대로', (tester) async {
     final d = await _render(tester, tile(costume: FlameCostume.snow));
     expect(_argbAt(d, 66, 35), white, reason: '불꽃 끝을 덮은 눈');
     expect(_argbAt(d, 36, 66), white, reason: '왼쪽으로 늘어진 눈');
@@ -154,8 +157,9 @@ void main() {
   testWidgets('차림이 없으면 소품 없는 자라는 중 불꽃이', (tester) async {
     final d = await _render(tester, tile());
     expect(_argbAt(d, 60, 40), isNot(red));
-    expect(_argbAt(d, 99, 45), night, reason: '모자 방울 자리');
-    expect(_argbAt(d, 60, 115), body, reason: '수염 자리는 몸통');
+    expect(_argbAt(d, 104.5, 45.5), night, reason: '모자 방울 자리');
+    expect(_argbAt(d, 60, 112), body, reason: '옷 자리는 몸통');
+    expect(_argbAt(d, 107, 110), night, reason: '선물 자리는 바탕');
   });
 
   testWidgets('못 모은 뱃지는 차림을 그리지 않는다', (tester) async {
@@ -164,6 +168,6 @@ void main() {
       tile(costume: FlameCostume.santa, earned: false),
     );
     expect(_argbAt(d, 60, 40), isNot(red));
-    expect(_argbAt(d, 59.9, 95.5), isNot(red));
+    expect(_argbAt(d, 100, 110), isNot(red));
   });
 }

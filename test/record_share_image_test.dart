@@ -78,12 +78,13 @@ Rect _bubbleRect(WidgetTester tester, String copy) => tester.getRect(
 
 /// 크기 고정 불꽃이를 4배로 그려 칠해진 점(위젯 좌표, 상자 높이 120 기준)을 모은다.
 /// 위젯 상자 밖으로 나간 소품도 담게 넓게 찍는다.
-Future<List<Offset>> _flameInk(FlameState state) async {
+Future<List<Offset>> _flameInk(RecordShareStyle style) async {
   const k = 4;
   const w = 160 * k, h = 120 * k;
   final recorder = ui.PictureRecorder();
   FlameMascotPainter(
-    state,
+    style.flame,
+    costume: style.costume,
     fixedBodySize: true,
   ).paint(Canvas(recorder), const Size(136.0 * k, 120.0 * k));
   final image = await recorder.endRecording().toImage(w, h);
@@ -292,10 +293,17 @@ void main() {
   });
 
   group('꾸밈', () {
-    final inks = <FlameState, List<Offset>>{};
+    // 오늘의 불꽃이 여섯과 비밀의 불꽃이 차림.
+    final flames = {
+      for (final state in FlameState.values)
+        state.name: RecordShareStyle(flame: state),
+      for (final costume in FlameCostume.values)
+        costume.name: RecordShareStyle(costume: costume),
+    };
+    final inks = <String, List<Offset>>{};
     setUpAll(() async {
-      for (final state in FlameState.values) {
-        inks[state] = await _flameInk(state);
+      for (final MapEntry(:key, :value) in flames.entries) {
+        inks[key] = await _flameInk(value);
       }
     });
 
@@ -367,9 +375,7 @@ void main() {
         for (final costume in FlameCostume.values) {
           final style = RecordShareStyle(palette: palette, costume: costume);
           for (final shape in RecordShareShape.values) {
-            await tester.pumpWidget(
-              _app(_august(31), shape, style: style),
-            );
+            await tester.pumpWidget(_app(_august(31), shape, style: style));
             final mascot = tester.widget<FlameMascot>(find.byType(FlameMascot));
             expect(mascot.costume, costume, reason: '$style $shape');
             expect(mascot.state, FlameState.growing);
@@ -383,15 +389,11 @@ void main() {
       }
     });
 
-    for (final flame in FlameState.values) {
-      testWidgets('스토리용 ${flame.name}: 말풍선(꼬리 포함)이 그림과 겹치지 않고 꼬리 끝은 '
+    for (final MapEntry(key: name, value: style) in flames.entries) {
+      testWidgets('스토리용 $name: 말풍선(꼬리 포함)이 그림과 겹치지 않고 꼬리 끝은 '
           '그 높이 그림의 오른쪽에서 조금 떨어진다', (tester) async {
         await tester.pumpWidget(
-          _app(
-            _august(31),
-            RecordShareShape.story,
-            style: RecordShareStyle(flame: flame),
-          ),
+          _app(_august(31), RecordShareShape.story, style: style),
         );
         expect(tester.takeException(), isNull);
         final mascot = tester.getRect(find.byType(FlameMascot));
@@ -414,7 +416,7 @@ void main() {
             p.dx <= body.left &&
             (p.dy - tip.dy).abs() <= half * (p.dx - tip.dx) / out;
 
-        final ink = inks[flame]!;
+        final ink = inks[name]!;
         final hits = ink.where((p) => body.contains(p) || inTail(p));
         expect(hits, isEmpty, reason: '말풍선에 걸린 그림 ${hits.take(3)}');
 
