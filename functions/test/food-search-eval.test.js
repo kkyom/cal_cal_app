@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 
 const dataset = require("../food-dataset");
 const { MAX_RESULT_ITEMS, searchFoodForClient } = require("../food-search");
+const { BRAND_VARIANT_GROUPS } = require("../query-variants");
 const { FOOD_SEARCH_CASES } = require("./food-search-cases");
 const {
   rowsOfCase,
@@ -175,6 +176,39 @@ describe("음식 검색 평가 세트: 표 점검", () => {
       .filter((expectation) => expectation.within > MAX_RESULT_ITEMS)
       .map((expectation) => expectation.within);
     assert.deepEqual(tooDeep, []);
+  });
+});
+
+// 표의 기대는 다른 표기로 적힌 상품이 나오는지만 본다. 여기서는 목록 전체가
+// 같은지 본다. 상표만 친 검색어와, 다른 말을 함께 친 검색어를 모두 본다.
+describe("상표의 한글·영문 표기: 어느 표기로 쳐도 같은 결과", () => {
+  const codesOf = (query) =>
+    searchFoodForClient(query).map((item) => item.FOOD_CD);
+  for (const group of BRAND_VARIANT_GROUPS) {
+    it(group.join(" / "), () => {
+      for (const rest of ["", " 치즈", " 초코우유"]) {
+        const expected = codesOf(group[0] + rest);
+        for (const word of group) {
+          const spellings = [
+            word,
+            word.replace(/[^\p{L}\p{N}]/gu, ""),
+            word.toUpperCase(),
+            // iOS와 macOS가 한글을 자모로 풀어 보내는 경우
+            word.normalize("NFD"),
+          ];
+          for (const spelling of spellings) {
+            assert.deepEqual(codesOf(spelling + rest), expected, spelling + rest);
+          }
+        }
+      }
+    });
+  }
+
+  it("띄어 쓴 영문 표기는 더 긴 낱말의 앞부분에 걸리지 않는다", () => {
+    const names = searchFoodForClient("choice latte").map(
+      (item) => item.FOOD_NM_KR
+    );
+    assert.ok(!names.some((name) => name.includes("초이스엘")), names.join(", "));
   });
 });
 

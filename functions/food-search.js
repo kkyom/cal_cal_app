@@ -20,7 +20,10 @@ const {
   RAW_PART_SEGMENTS,
   RAW_VARIANT_SYNONYMS,
 } = require("./raw-food-overrides");
-const { QUERY_VARIANT_GROUPS } = require("./query-variants");
+const {
+  QUERY_VARIANT_GROUPS,
+  BRAND_VARIANT_GROUPS,
+} = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
 const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
 const {
@@ -355,6 +358,56 @@ function spellingsOf(standardText, groups) {
 }
 
 /**
+ * 상표 표기 하나(BRAND_VARIANT_GROUPS의 말)를 글에서 찾는 정규식.
+ * - 낱말 첫머리에서만 걸린다. "피빅"은 "크리스피빅도그"에 걸리지 않는다.
+ * - 표기에 띄어 적은 자리만 글에서도 띄어 쓸 수 있다. "no brand"는 "No Brand"와
+ *   "nobrand"에 걸리고, "피빅"은 "피 빅사이즈"에 걸리지 않는다.
+ * - 띄어 쓴 영문은 뒤에 영문이 더 이어지면 걸리지 않는다("choice l"과 "choice
+ *   latte"). 붙여 쓴 것은 이어져도 걸린다("REALPriceE우유식빵").
+ */
+function brandWordPattern(word) {
+  const wordStart = "(?<![\\p{L}\\p{N}])";
+  const parts = word.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const joined = parts.join("");
+  if (parts.length === 1) return new RegExp(wordStart + joined, "giu");
+  const spaced = parts.join("[^\\p{L}\\p{N}]+");
+  const wordEnd = /\p{Script=Latin}$/u.test(joined)
+    ? "(?!\\p{Script=Latin})"
+    : "";
+  return new RegExp(`${wordStart}(?:${joined}|${spaced}${wordEnd})`, "giu");
+}
+
+// norms는 비교용 이름(stripForMatch)에서의 표기들이고, 첫 말이 표준 표기다.
+const BRAND_GROUPS = BRAND_VARIANT_GROUPS.map((words) => ({
+  norms: words.map(stripForMatch),
+  patterns: words.map(brandWordPattern),
+}));
+
+/** 글에 든 상표의 표기 묶음들. */
+function brandGroupsIn(text) {
+  const composed = text.normalize("NFC");
+  return BRAND_GROUPS.filter(({ patterns }) =>
+    patterns.some((pattern) => composed.search(pattern) >= 0)
+  );
+}
+
+/**
+ * 글에 든 상표를 표준 표기로 바꾼다("헤이루 커피" → "heyroo 커피"). 낱말
+ * 첫머리를 봐야 하므로 비교용 이름이 아니라 띄어쓰기가 남은 글을 받는다.
+ * 첫 말도 함께 바꾼다. 띄어 쓴 첫 말("7 select")이 토막으로 갈리면 붙여 쓴
+ * 것과 결과가 달라진다.
+ */
+function toStandardBrand(text, brandGroups) {
+  let out = text;
+  for (const { norms, patterns } of brandGroups) {
+    for (const pattern of patterns) {
+      out = out.normalize("NFC").replace(pattern, norms[0]);
+    }
+  }
+  return out;
+}
+
+/**
  * 검색어를 이름과 비교할 모양으로 만든다.
  * - qNorm, tokens: 전체 문장과 토막(특수문자 제거)
  * - normalize: 이름·제조사를 비교하기 전에 거칠 변환(없으면 그대로)
@@ -422,8 +475,10 @@ function buildSpellingMatcher({ qNorm, tokens }) {
  * - 점수: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
  *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
  *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
+ * rawNorm은 name을 비교용으로 정리한 이름이다. 상표를 표준 표기로 바꾼
+ * 이름을 견줄 때는 둘 다 바꾼 것을 받는다.
  */
-function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm) {
+function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm, name) {
   const nNorm = normalize(rawNorm);
   const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
   const allTokens = tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
@@ -443,7 +498,7 @@ function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm) {
   if (makerFullHit) score += 50;
   score += makerTokenHits * 15;
   if (isGenericFoodAt(index)) {
-    const edges = wordEdgeOffsets(foodNameAt(index), normalize);
+    const edges = wordEdgeOffsets(name, normalize);
     const onWordEdge = fullHit
       ? touchesWordEdge(nNorm, edges, qNorm)
       : tokens.every((t) => touchesWordEdge(nNorm, edges, t));
@@ -461,17 +516,42 @@ function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm) {
  * "돈가스"는 같은 음식이므로 어느 쪽으로 쳐도 결과와 순서가 같다. 글자
  * 그대로의 비교를 남겨 두는 것은 묶음의 말을 일부만 친 검색어("까스")가
  * 전처럼 걸리게 하려는 것이다.
+ *
+ * 검색어에 상표가 있으면(BRAND_VARIANT_GROUPS) 견주기 전에 검색어와 이름의
+ * 상표를 표준 표기로 바꾼다. "헤이루"와 "heyroo"가 같은 검색어가 되므로
+ * 결과와 순서가 같다. 표기 묶음과 달리 글자 그대로의 비교를 남기지 않는다.
+ * 남기면 "피빅"에 "크리스피빅도그"가 걸린다. 이름 길이도 바꾼 뒤에 잰다.
+ * 원래 길이로 재면 짧은 표기("유어스")로 적힌 상품만 위에 모인다.
  */
 function rankFoodsByName(query, limit) {
-  const literal = buildNameMatcher(query);
+  const brandGroups = brandGroupsIn(query);
+  const literal = buildNameMatcher(toStandardBrand(query, brandGroups));
   const matchers = [literal, buildSpellingMatcher(literal)].filter(Boolean);
-  const needles = matchers.flatMap((matcher) => matcher.needles);
+  // 이름은 원래 표기로 색인돼 있으므로, 훑을 말은 상표의 표기마다 늘린다.
+  // 친 글자 그대로도 훑는다. 늘린 말에는 두 표기가 섞인 이름("PBICK(피빅)
+  // 참치김밥")이 없다.
+  const brandNorms = brandGroups.map(({ norms }) => norms);
+  const needles = matchers
+    .flatMap((matcher) => matcher.needles)
+    .flatMap((needle) => spellingsOf(stripForMatch(needle), brandNorms));
+  if (brandGroups.length > 0) needles.push(...buildNameMatcher(query).needles);
 
   const top = [];
-  forEachFoodNameMatch(needles, (index, nNorm) => {
+  forEachFoodNameMatch(needles, (index, rawNorm) => {
+    let name = foodNameAt(index);
+    let nNorm = rawNorm;
+    // 바꿀 표기가 든 이름만 바꾼다(흔한 토막은 수만 행이 걸린다).
+    if (
+      brandNorms.some(([, ...others]) =>
+        others.some((other) => rawNorm.includes(other))
+      )
+    ) {
+      name = toStandardBrand(name, brandGroups);
+      nNorm = stripForMatch(name);
+    }
     let score = null;
     for (const matcher of matchers) {
-      const matched = scoreNameMatch(matcher, index, nNorm);
+      const matched = scoreNameMatch(matcher, index, nNorm, name);
       if (matched !== null && (score === null || matched > score)) {
         score = matched;
       }
@@ -865,6 +945,7 @@ function searchFoodForClient(query) {
 module.exports = {
   MAX_QUERY_LENGTH,
   MAX_RESULT_ITEMS,
+  brandWordPattern,
   searchFoodItems,
   searchFoodForClient,
 };

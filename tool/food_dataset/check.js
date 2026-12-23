@@ -159,7 +159,7 @@ const {
   "functions",
   "raw-food-overrides.js"
 ));
-const { searchFoodItems } = require(path.resolve(
+const { brandWordPattern, searchFoodItems } = require(path.resolve(
   __dirname,
   "..",
   "..",
@@ -311,7 +311,7 @@ for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
 }
 
 // 표기가 다른 말의 묶음(functions/query-variants.js).
-const { QUERY_VARIANT_GROUPS } = require(path.resolve(
+const { QUERY_VARIANT_GROUPS, BRAND_VARIANT_GROUPS } = require(path.resolve(
   __dirname,
   "..",
   "..",
@@ -319,6 +319,10 @@ const { QUERY_VARIANT_GROUPS } = require(path.resolve(
   "query-variants.js"
 ));
 const variantsPath = "functions/query-variants.js";
+const codesOf = (query) =>
+  searchFoodItems(query)
+    .map((item) => item.FOOD_CD)
+    .join(" ");
 const seenVariantWords = new Map();
 QUERY_VARIANT_GROUPS.forEach((group, row) => {
   const label = `QUERY_VARIANT_GROUPS의 ${row + 1}번째 줄(${group.join("/")})`;
@@ -348,10 +352,6 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
   }
   // 묶음의 어느 말로 쳐도 결과가 같아야 한다. 다르면 원재료 고정 표
   // (raw-food-overrides.js)가 한쪽 말만 알고 있는 것이다.
-  const codesOf = (query) =>
-    searchFoodItems(query)
-      .map((item) => item.FOOD_CD)
-      .join(" ");
   const first = codesOf(group[0]);
   for (const word of group.slice(1)) {
     if (codesOf(word) !== first) {
@@ -372,6 +372,73 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
         `다릅니다. 표기만 다른 검색어는 결과가 같아야 합니다`
     );
   }
+});
+
+// 상표의 한글·영문 표기 묶음(functions/query-variants.js).
+// 표준 표기로 바꾼 검색어는 이름 안 어디서든 찾으므로, 표준 표기가 낱말
+// 중간에 든 이름은 다른 표기로 쳐도 걸린다. 그런 이름이 있는 줄은 표준 표기를
+// 바꾸거나 뺀다. 아래는 확인하고 그대로 둔 이름이다. "yorihada"만 쳐서는
+// 20위 안에 오지 않는다.
+const KNOWN_MIDWORD_NAMES = new Set(["바다를요리하다.황토구이오징어"]);
+const seenBrandWords = new Map();
+BRAND_VARIANT_GROUPS.forEach((group, row) => {
+  if (!Array.isArray(group) || group.length < 2) {
+    problems.push(
+      `BRAND_VARIANT_GROUPS의 ${row + 1}번째 줄에 표기가 둘 이상 있어야 ` +
+        `합니다. ${variantsPath}를 고치세요`
+    );
+    return;
+  }
+  const label = `BRAND_VARIANT_GROUPS의 ${group.join("/")} 줄`;
+  group.forEach((word, k) => {
+    const norm = dataset.stripForMatch(word);
+    if (norm.length < 2) {
+      problems.push(
+        `${label}의 "${word}"는 한글·영문·숫자로 두 글자 이상이어야 합니다. ` +
+          `${variantsPath}를 고치세요`
+      );
+      return;
+    }
+    for (const [other, otherLabel] of seenBrandWords) {
+      if (other.includes(norm) || norm.includes(other)) {
+        problems.push(
+          `${label}의 "${word}"가 ${otherLabel}의 "${other}"와 겹칩니다. ` +
+            `${variantsPath}를 고치세요`
+        );
+      }
+    }
+    seenBrandWords.set(norm, label);
+
+    const pattern = brandWordPattern(word);
+    let branded = 0;
+    const midword = [];
+    dataset.forEachFoodNameMatch([norm], (i) => {
+      const name = dataset.foodNameAt(i).normalize("NFC");
+      if (name.search(pattern) >= 0) branded++;
+      else if (!KNOWN_MIDWORD_NAMES.has(name)) midword.push(name);
+    });
+    if (branded === 0) {
+      problems.push(
+        `${label}의 "${word}"로 적힌 상품이 데이터에 없습니다. 쓰이지 않는 ` +
+          `표기입니다. ${variantsPath}를 고치세요`
+      );
+    }
+    if (k === 0 && midword.length > 0) {
+      problems.push(
+        `${label}: 표준 표기 "${word}"가 다른 이름에도 들어 있습니다` +
+          `("${midword[0]}" 등 ${midword.length}행). 다른 표기를 첫 말로 ` +
+          `두세요. ${variantsPath}를 고치세요`
+      );
+    }
+    // 띄어 쓰거나 붙여 써도, 어느 표기로 쳐도 결과가 같아야 한다.
+    for (const query of [word, norm]) {
+      if (codesOf(query) !== codesOf(group[0])) {
+        problems.push(
+          `${label}: "${group[0]}"와 "${query}"의 검색 결과가 다릅니다`
+        );
+      }
+    }
+  });
 });
 
 // 브랜드 표(functions/brand-overrides.js). 줄을 잘못 적어도 오류 없이 브랜드만
