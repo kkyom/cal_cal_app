@@ -348,6 +348,62 @@ void main() {
       expect(santa(syncFlameDex(now: _d(2027, 2, 1))).earned, isTrue);
     });
 
+    group('켜 둔 앱에서 산타를 만난다', () {
+      final santaId = _id(FlameSecret.santa);
+      setUp(() => syncFlameDex(now: _d(2026, 11, 30)));
+
+      test('12월이고 아직 못 만났으면 적는다', () async {
+        Future<bool> meet() =>
+            meetSantaFlame(now: _d(2026, 12, 1), refresh: () async => true);
+        expect(await meet(), isTrue);
+        expect(
+          FirestoreService.loadFlameDex()[santaId]?.earnedOn,
+          _d(2026, 12, 1),
+        );
+        expect(await meet(), isFalse);
+      });
+
+      test('다른 기기에서 이미 만났으면 모은 날과 본 표시를 덮지 않는다', () async {
+        final met = await meetSantaFlame(
+          now: _d(2026, 12, 5),
+          refresh: () async {
+            FirestoreService.addFlameDexEarned([santaId], on: _d(2026, 12, 1));
+            FirestoreService.markFlameDexSeen();
+            return true;
+          },
+        );
+        expect(met, isFalse);
+        final santa = FirestoreService.loadFlameDex()[santaId]!;
+        expect(santa.earnedOn, _d(2026, 12, 1));
+        expect(santa.seen && santa.told, isTrue);
+      });
+
+      test('장부를 다시 읽지 못하면 적지 않고, 12월이 아니면 읽지도 않는다', () async {
+        expect(
+          await meetSantaFlame(
+            now: _d(2026, 12, 1),
+            refresh: () async => false,
+          ),
+          isFalse,
+        );
+        var reads = 0;
+        await meetSantaFlame(
+          now: _d(2026, 11, 30),
+          refresh: () async {
+            reads++;
+            return true;
+          },
+        );
+        expect(reads, 0);
+        expect(FirestoreService.loadFlameDex(), isNot(contains(santaId)));
+      });
+
+      test('기록이 바뀌어 맞출 때는 산타를 적지 않는다', () {
+        syncFlameDex(now: _d(2026, 12, 1), opened: false);
+        expect(FirestoreService.loadFlameDex(), isNot(contains(santaId)));
+      });
+    });
+
     test('장부가 없던 계정은 처음 한 번 지난 철까지 소급한다', () {
       _record(_d(2025, 12, 25));
       expect(FirestoreService.hasFlameDexLedger(), isFalse);
@@ -585,7 +641,7 @@ void main() {
 
     final today = _d(2026, 10, 20);
 
-    Widget shell({VoidCallback? syncDex}) => MainTabShell(
+    Widget shell({Future<bool> Function()? meetSanta}) => MainTabShell(
       tabBuilder: (context, tab, scope) =>
           Scaffold(body: Center(child: Text('가짜 ${tab.name}'))),
       widgetActions: const Stream.empty(),
@@ -594,25 +650,8 @@ void main() {
           const NutritionScanQuotaStatus(isSubscribed: false, remaining: 2),
       shouldShowHomeGuide: () => false,
       readDex: () => readFlameDex(now: today),
-      syncDex: syncDex,
+      meetSanta: meetSanta,
     );
-
-    testWidgets('앱을 켤 때와 백그라운드에서 돌아올 때 장부를 맞춘다', (tester) async {
-      var synced = 0;
-      await tester.pumpWidget(_app(shell(syncDex: () => synced++)));
-      expect(synced, 1);
-      for (final state in const [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.paused,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
-      expect(synced, 2);
-    });
 
     Finder barItem(String label) => find.descendant(
       of: find.byType(AppTabBar),
@@ -653,6 +692,53 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('도감에서 보기'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('백그라운드에서 돌아오면 산타를 만나 본다', (tester) async {
+      var calls = 0;
+      await tester.pumpWidget(
+        _app(
+          shell(
+            meetSanta: () async {
+              calls++;
+              return false;
+            },
+          ),
+        ),
+      );
+      expect(calls, 0);
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect(calls, 1);
+    });
+
+    testWidgets('앱을 보는 채로 12월을 맞으면 기록 탭에서 만나고 바로 알린다', (tester) async {
+      _useNarrowView(tester);
+      syncFlameDex(now: today);
+      await tester.pumpWidget(
+        _app(
+          shell(
+            meetSanta: () => meetSantaFlame(
+              now: _d(2026, 12, 1),
+              refresh: () async => true,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(barItem('기록'));
+      await tester.pumpAndSettle();
+      expect(find.text('도감에서 보기'), findsOneWidget);
+      expect(find.text(keepAll('새 불꽃이를 만났어요')), findsOneWidget);
+      final ledger = FirestoreService.loadFlameDex();
+      expect(ledger[_id(FlameSecret.santa)]?.told, isTrue);
     });
 
     testWidgets('"도감에서 보기"를 누르면 도감을 열고 새 표시를 지운다', (tester) async {

@@ -364,20 +364,44 @@ FlameDexSnapshot readFlameDex({DateTime? now}) {
   );
 }
 
-/// 새로 조건을 채운 뱃지를 장부에 적는다. 앱을 켰을 때, 백그라운드에서 돌아왔을
-/// 때, 기록이 바뀔 때마다 부른다. 이미 적힌 것은 건드리지 않아 여러 번 불러도 같다.
+/// 새로 조건을 채운 뱃지를 장부에 적는다. 앱을 켰을 때와 기록이 바뀔 때마다
+/// 부른다. 이미 적힌 것은 건드리지 않아 여러 번 불러도 같다.
 ///
 /// 장부가 아예 없는 계정(도감이 생기기 전부터 쓰던 사람)은 처음 한 번 지난 철의
 /// 비밀의 불꽃이까지 지난 기록으로 채워 준다.
-FlameDexSnapshot syncFlameDex({DateTime? now}) {
+///
+/// 기록이 바뀌어 부를 때는 [opened]를 false 로 준다. 산타는 기록이 아니라 앱을
+/// 연 것으로 만나므로 그때는 세지 않고, 켜 둔 앱에서는 [meetSantaFlame]이 맡는다.
+FlameDexSnapshot syncFlameDex({DateTime? now, bool opened = true}) {
   final today = now ?? DateTime.now();
   final first = !FirestoreService.hasFlameDexLedger();
   final earned = flameDexNewlyEarned(
     progress: _progressNow(today, anySeason: first),
     ledger: FirestoreService.loadFlameDex(),
   );
+  if (!first && !opened) earned.remove(_santaId);
   if (first || earned.isNotEmpty) {
     FirestoreService.addFlameDexEarned(earned, on: today);
   }
   return readFlameDex(now: today);
+}
+
+final String _santaId =
+    FlameBadge.all.firstWhere((b) => b.secret == FlameSecret.santa).id;
+
+/// 켜 둔 앱에서 산타 불꽃이(12월에 앱을 열기)를 만난다. 백그라운드에서 돌아올
+/// 때와 기록 탭에 들어올 때 부른다. 새로 만났으면 true.
+///
+/// 날짜만으로 채워지는 조건이라 다른 기기에서 이미 만났어도 채워진다. 모은 날과
+/// 본 표시를 덮지 않게, 적기 전에 장부를 다시 읽는다([refresh], 못 읽으면 다음에).
+Future<bool> meetSantaFlame({
+  DateTime? now,
+  Future<bool> Function() refresh = FirestoreService.refreshFlameDex,
+}) async {
+  final today = now ?? DateTime.now();
+  bool met() => FirestoreService.loadFlameDex().containsKey(_santaId);
+  if (today.month != 12 || met()) return false;
+  if (!await refresh() || met()) return false;
+  FirestoreService.addFlameDexEarned([_santaId], on: today);
+  return true;
 }

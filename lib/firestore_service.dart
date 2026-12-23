@@ -215,6 +215,11 @@ class FirestoreService {
 
   static bool get isReady => _uid != null;
 
+  /// [init]이 내 정보를 끝까지 읽었는지. [isReady]는 읽는 동안에도 true 라,
+  /// 읽은 내용에 따라 새로 쓰는 일(도감 장부 맞추기)은 이것을 본다.
+  static bool get isLoaded => _loaded;
+  static bool _loaded = false;
+
   /// 지금 불러와 있는 사용자. 기다렸다가 쓰는 작업이 그사이 계정이 바뀌었는지
   /// 확인할 때 쓴다.
   static String? get currentUid => _uid;
@@ -417,6 +422,7 @@ class FirestoreService {
     await _moveLegacyUserFields(uid, ref);
 
     await _applyPendingImport(uid, ref);
+    _loaded = true;
 
     _userSub = ref.snapshots().listen(
       (doc) {
@@ -479,6 +485,7 @@ class FirestoreService {
 
   /// 로그아웃 시 캐시와 리스너를 모두 정리한다.
   static Future<void> dispose() async {
+    _loaded = false;
     // 로그인돼 있던 사용자를 정리할 때만 위젯을 비운다(콜드 스타트의 init 에서
     // 부르는 dispose 는 비울 대상이 없다).
     if (_uid != null) unawaited(HomeWidgetService.clear());
@@ -1040,8 +1047,8 @@ class FirestoreService {
 
   // 도감 장부는 `data/flameDex` 문서다: 뱃지 id →
   // `{at: 모은 날, seen: 도감에서 보았는지, told: 모았다고 알렸는지}`.
-  // 조건은 기록에서 계산하지만(`lib/flame_dex.dart`), 모은 사실은 여기 남겨
-  // 기록을 지우거나 철이 지나도 사라지지 않는다.
+  // 조건은 기록에서(산타만 앱을 연 달로) 계산하지만(`lib/flame_dex.dart`),
+  // 모은 사실은 여기 남겨 기록을 지우거나 철이 지나도 사라지지 않는다.
 
   /// 장부가 있다는 표시로 함께 쓰는 키. 모은 것이 없어도 이 키 하나는 넣어
   /// 문서가 생기게 한다.
@@ -1065,6 +1072,26 @@ class FirestoreService {
       );
     });
     return out;
+  }
+
+  /// 장부를 서버에서 다시 읽는다. 백그라운드에 있던 동안 다른 기기가 적은 것은
+  /// 리스너로 늦게 오므로, 그 전에 새로 적으면 모은 날과 본 표시를 덮는다.
+  /// 최신 장부를 얻었을 때만 true.
+  static Future<bool> refreshFlameDex() async {
+    final uid = _uid;
+    if (uid == null || !_loaded) return false;
+    try {
+      final snap = await _dataRef(
+        uid,
+      ).doc(_flameDexDocId).get(const GetOptions(source: Source.server));
+      // 기다리는 사이 계정이 바뀌었거나 다시 읽는 중이면 버린다.
+      if (_uid != uid || !_loaded) return false;
+      if (snap.exists) _flameDexDoc = snap.data();
+      return hasFlameDexLedger();
+    } catch (e) {
+      debugPrint('FirestoreService: 도감 장부 다시 읽기 실패: $e');
+      return false;
+    }
   }
 
   /// [ids] 뱃지를 [on] 날짜에 모았다고 적는다. 비어 있어도 장부 표시는 남긴다.
