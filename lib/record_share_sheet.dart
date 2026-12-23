@@ -56,6 +56,7 @@ String recordShareFileName(MonthRecordSummary summary) {
 class RecordShareDecor {
   const RecordShareDecor({
     required this.collected,
+    this.costumes = const {},
     this.initial = RecordShareStyle.standard,
     this.onChanged,
     this.winter = false,
@@ -63,6 +64,9 @@ class RecordShareDecor {
 
   /// 도감 장부에서 모은 오늘의 불꽃이(기록을 지워도 남는다).
   final Set<FlameState> collected;
+
+  /// 도감 장부에서 모은 비밀의 불꽃이의 차림.
+  final Set<FlameCostume> costumes;
 
   /// 시트를 열 때의 꾸밈(이 기기에 기억해 둔 값). 그 불꽃이를 고를 수 없으면
   /// 불꽃이만 자라는 중으로 연다.
@@ -82,10 +86,16 @@ class RecordShareDecor {
   /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다.
   bool canPick(FlameState state) =>
       state == FlameState.growing || collected.contains(state);
+
+  /// [style]의 불꽃이(오늘의 불꽃이나 차림)를 고를 수 있는지.
+  bool canPickFlameOf(RecordShareStyle style) {
+    final costume = style.costume;
+    return costume == null ? canPick(style.flame) : costumes.contains(costume);
+  }
 }
 
 /// 구독자 시트에 넘길 꾸미기를 만든다: 도감 장부([dex])에서 모은 오늘의
-/// 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈, 겨울 꾸밈을 켰는지
+/// 불꽃이·비밀의 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈, 겨울 꾸밈을 켰는지
 /// ([readWinter], 기기에 받아 둔 Remote Config 값). [dex]가 아직 없으면 모은
 /// 불꽃이가 없는 것으로 본다. [uid]가 없으면 기본 꾸밈으로 열고 기억하지 않는다.
 Future<RecordShareDecor> loadRecordShareDecor({
@@ -94,10 +104,15 @@ Future<RecordShareDecor> loadRecordShareDecor({
   Future<bool> Function() readWinter = readShareWinterDecor,
 }) async {
   final today = dex?.of(FlameBadgeGroup.today) ?? const <FlameDexEntry>[];
+  final secret = dex?.of(FlameBadgeGroup.secret) ?? const <FlameDexEntry>[];
   return RecordShareDecor(
     collected: {
       for (final e in today)
         if (e.earned) e.badge.state!,
+    },
+    costumes: {
+      for (final e in secret)
+        if (e.earned) ?e.badge.costume,
     },
     initial: uid == null
         ? RecordShareStyle.standard
@@ -178,9 +193,10 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
   late RecordShareDecor? _decor = widget.decor;
   late RecordShareStyle _style = _initialStyle();
 
-  /// 기억해 둘 불꽃이. 처음엔 기억해 둔 값이고, 사용자가 불꽃이를 고르면 그
-  /// 값으로 바뀐다([RecordShareDecor.onChanged]).
-  late FlameState _savedFlame = _decor?.initial.flame ?? FlameState.growing;
+  /// 기억해 둘 불꽃이(바탕색은 보지 않는다). 처음엔 기억해 둔 값이고, 사용자가
+  /// 불꽃이를 고르면 그 값으로 바뀐다([RecordShareDecor.onChanged]).
+  late RecordShareStyle _savedFlame =
+      _decor?.initial ?? RecordShareStyle.standard;
   bool _busy = false;
   bool _unlocking = false;
 
@@ -191,16 +207,16 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
     final decor = _decor;
     if (decor == null) return RecordShareStyle.standard;
     final initial = decor.initial;
-    return decor.canPick(initial.flame)
+    return decor.canPickFlameOf(initial)
         ? initial
-        : initial.copyWith(flame: FlameState.growing);
+        : initial.withFlame(FlameState.growing);
   }
 
   void _pickStyle(RecordShareStyle next) {
     if (_busy || next == _style) return;
-    if (next.flame != _style.flame) _savedFlame = next.flame;
+    if (!next.sameFlame(_style)) _savedFlame = next;
     setState(() => _style = next);
-    _decor?.onChanged?.call(next.copyWith(flame: _savedFlame));
+    _decor?.onChanged?.call(next.withFlameOf(_savedFlame));
   }
 
   /// 잠긴 칸·안내를 누르면 구독 화면을 연다. 구독해 꾸미기를 받으면 칸을 연다.
@@ -213,7 +229,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
       if (!mounted || decor == null) return;
       setState(() {
         _decor = decor;
-        _savedFlame = decor.initial.flame;
+        _savedFlame = decor.initial;
         _style = _initialStyle();
       });
     } finally {
@@ -319,11 +335,14 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
               child: Center(
                 child: lockable(
                   _FlamePicker(
-                    selected: _style.flame,
-                    canPick: decor.canPick,
+                    selected: _style,
+                    canPick: decor.canPickFlameOf,
+                    // 잠긴 칸은 고를 수 있는 것을 보여 주는 맛보기라 여섯 칸을
+                    // 다 둔다. 구독자에게는 모은 불꽃이만 보인다.
+                    collectedOnly: !locked,
                     onChanged: onChanged == null
                         ? null
-                        : (f) => onChanged(_style.copyWith(flame: f)),
+                        : (f) => onChanged(_style.withFlameOf(f)),
                   ),
                 ),
               ),
@@ -338,7 +357,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                     winter: decor.winter,
                     onChanged: onChanged == null
                         ? null
-                        : (p) => onChanged(_style.copyWith(palette: p)),
+                        : (p) => onChanged(_style.withPalette(p)),
                   ),
                 ),
               ),
@@ -564,65 +583,141 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
   ),
 );
 
-/// 불꽃이 고르기: 오늘의 불꽃이 여섯을 도감 순서대로 세로로 놓는다. 모은 것은
-/// 밤색 원(도감 뱃지와 같은 문법), 못 모은 것은 옅은 원에 옅게 그리고 누를 수
-/// 없다. 불꽃이는 공유 이미지와 같은 크기 고정 그림이다.
-class _FlamePicker extends StatelessWidget {
+/// 불꽃이 고르기: 오늘의 불꽃이와 비밀의 불꽃이를 도감 순서대로 세로로 놓는다.
+/// 모은 것은 밤색 원(도감 뱃지와 같은 문법)이다. 불꽃이는 공유 이미지와 같은 크기
+/// 고정 그림이고, 비밀의 불꽃이는 차림 그대로다.
+///
+/// [collectedOnly]면 모은 것만 놓는다(구독자). 아니면 오늘의 불꽃이 여섯을 다
+/// 놓고 못 모은 것은 옅은 원에 옅게 그려 누를 수 없게 한다(무료 사용자에게 보이는
+/// 잠긴 칸. 비밀의 불꽃이는 비밀이라 넣지 않는다).
+///
+/// 구독자 칸 줄은 [AppSizes.sharePickerFlameWindow](5.5칸) 창 안에서 위아래로
+/// 스크롤한다. 여섯 칸부터는 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
+/// 알린다(Figma 42절 42-3 나, 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록
+/// 스크롤해 둔다. 잠긴 칸은 누를 수도 끌 수도 없어 창을 두지 않는다(여섯 칸
+/// 318이 미리보기 높이 안에 다 든다).
+class _FlamePicker extends StatefulWidget {
   const _FlamePicker({
     required this.selected,
     required this.canPick,
+    required this.collectedOnly,
     required this.onChanged,
   });
 
-  final FlameState selected;
-  final bool Function(FlameState state) canPick;
+  /// 고른 꾸밈(불꽃이만 본다).
+  final RecordShareStyle selected;
+  final bool Function(RecordShareStyle flame) canPick;
+  final bool collectedOnly;
 
-  /// null 이면 누를 수 없다(이미지를 만드는 중).
-  final ValueChanged<FlameState>? onChanged;
+  /// 고른 불꽃이를 꾸밈에 담아 넘긴다(바탕색은 기본값이라 보지 않는다). null
+  /// 이면 누를 수 없다(이미지를 만드는 중).
+  final ValueChanged<RecordShareStyle>? onChanged;
 
-  static final List<FlameState> _states = [
-    for (final b in FlameBadge.all)
-      if (b.group == FlameBadgeGroup.today) b.state!,
+  @override
+  State<_FlamePicker> createState() => _FlamePickerState();
+}
+
+/// 뱃지의 불꽃이를 꾸밈에 담는다. 기록한 날 뱃지는 따로 그린 그림이 없어 null.
+RecordShareStyle? _flameOf(FlameBadge badge) => switch (badge.group) {
+  FlameBadgeGroup.today => RecordShareStyle(flame: badge.state!),
+  FlameBadgeGroup.secret => RecordShareStyle(costume: badge.costume),
+  FlameBadgeGroup.recordDays => null,
+};
+
+class _FlamePickerState extends State<_FlamePicker> {
+  final ScrollController _scroll = ScrollController();
+
+  List<(FlameBadge, RecordShareStyle)> get _choices => [
+    for (final badge in FlameBadge.all)
+      if (_flameOf(badge) case final flame?)
+        if (widget.collectedOnly
+            ? widget.canPick(flame)
+            : badge.group == FlameBadgeGroup.today)
+          (badge, flame),
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+  }
+
+  /// 고른 칸을 창 가운데로 스크롤한다. 칸 줄이 창에 다 들면 그대로다.
+  void _revealSelected() {
+    if (!mounted || !_scroll.hasClients) return;
+    final index = _choices.indexWhere((c) => c.$2.sameFlame(widget.selected));
+    if (index < 0) return;
+    const pitch = AppSizes.sharePickerFlameTile + AppSizes.sharePickerFlameGap;
+    final position = _scroll.position;
+    final target =
+        index * pitch -
+        (position.viewportDimension - AppSizes.sharePickerFlameTile) / 2;
+    _scroll.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (i, state) in _states.indexed) ...[
-          if (i > 0) const SizedBox(height: AppSizes.sharePickerFlameGap),
-          _FlameOption(
-            state: state,
-            selected: state == selected,
-            collected: canPick(state),
-            onTap: onChanged == null ? null : () => onChanged!(state),
-          ),
-        ],
-      ],
+    final onChanged = widget.onChanged;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: widget.collectedOnly
+            ? AppSizes.sharePickerFlameWindow
+            : double.infinity,
+      ),
+      child: SingleChildScrollView(
+        controller: _scroll,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, (badge, flame)) in _choices.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSizes.sharePickerFlameGap),
+              _FlameOption(
+                badge: badge,
+                flame: flame,
+                selected: flame.sameFlame(widget.selected),
+                collected: widget.canPick(flame),
+                onTap: onChanged == null ? null : () => onChanged(flame),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _FlameOption extends StatelessWidget {
   const _FlameOption({
-    required this.state,
+    required this.badge,
+    required this.flame,
     required this.selected,
     required this.collected,
     required this.onTap,
   });
 
-  final FlameState state;
+  final FlameBadge badge;
+  final RecordShareStyle flame;
   final bool selected;
   final bool collected;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final flame = FlameMascot(
-      state: state,
+    final mascot = FlameMascot(
+      state: flame.flame,
+      costume: flame.costume,
       height: AppSizes.sharePickerMascotHeight,
       fixedBodySize: true,
+      // 공유 이미지(줄여 보이는 미리보기)와 같은 얼굴 굵기로 그린다.
+      proportionalLines: true,
       // 못 모은 칸은 밝은 원이라 흰 소품이 보이지 않는다.
       onLightSurface: !collected,
     );
@@ -631,9 +726,7 @@ class _FlameOption extends StatelessWidget {
       selected: selected,
       enabled: collected && onTap != null,
       inMutuallyExclusiveGroup: true,
-      label: FlameBadge.ofState(state).name,
-      // 도감 칸과 같은 말로 왜 못 고르는지 알린다.
-      hint: collected ? null : '아직 못 모았어요',
+      label: badge.name,
       child: _PickerCell(
         size: AppSizes.sharePickerFlameTile,
         selected: selected,
@@ -649,8 +742,11 @@ class _FlameOption extends StatelessWidget {
           ),
           child: Center(
             child: collected
-                ? flame
-                : Opacity(opacity: recordShareLockedFlameOpacity, child: flame),
+                ? mascot
+                : Opacity(
+                    opacity: recordShareLockedFlameOpacity,
+                    child: mascot,
+                  ),
           ),
         ),
       ),
