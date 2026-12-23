@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'firestore_service.dart';
 import 'flame_status.dart';
+import 'widgets/flame_mascot.dart' show FlameCostume;
 
 /// 불꽃이 도감('내가 모은 불꽃이')의 세 묶음. 화면에서 이 순서로 위에서부터 놓는다.
 enum FlameBadgeGroup {
@@ -105,6 +106,13 @@ class FlameBadge {
       FlameSecret.santa => '12월 24일이나 25일에 기록하면 만나요',
       FlameSecret.snow => '겨울에 $snowRunDays일 연속으로 기록하면 만나요',
     },
+  };
+
+  /// 비밀의 불꽃이가 입는 차림. 비밀이 아닌 뱃지는 null 이라 상태 그림을 그린다.
+  FlameCostume? get costume => switch (secret) {
+    FlameSecret.santa => FlameCostume.santa,
+    FlameSecret.snow => FlameCostume.snow,
+    null => null,
   };
 
   /// 비밀의 불꽃이를 못 모았을 때 조건 대신 보이는 불꽃이의 한마디.

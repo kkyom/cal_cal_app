@@ -1,7 +1,7 @@
 part of 'flame_mascot.dart';
 
 /// 도감 뱃지에서 불꽃이가 입는 차림. 홈 6상태 그림이 아닌 뱃지(비밀의 불꽃이)에
-/// 쓴다.
+/// 쓴다. 공유 이미지에도 모은 차림을 넣을 수 있다([FlameMascot.costume]).
 enum FlameCostume {
   /// 산타 불꽃이(꼬마 산타): 빨간 모자, 털 깃과 금색 방울이 달린 빨간 옷, 볼터치,
   /// 옆에 놓인 선물 상자와 반짝임.
@@ -131,12 +131,7 @@ class _FlameBadgePainter extends CustomPainter {
     final h = r * _mascotHeight;
     _inMascotBox(canvas, c, h, () {
       final pens = _Pens(h / _boxH);
-      switch (costume) {
-        case FlameCostume.santa:
-          _drawSanta(canvas, pens);
-        case FlameCostume.snow:
-          _drawSnow(canvas, pens);
-      }
+      _drawCostume(canvas, costume, pens);
     });
   }
 
@@ -241,6 +236,36 @@ class _FlameBadgePainter extends CustomPainter {
       oldDelegate.isNew != isNew;
 }
 
+/// 시안 상자(136×120) 좌표계에 차림 불꽃이를 그린다. [onLight]면 밝은 바탕용으로
+/// 흰 소품이 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 42절 라,
+/// 569:1893·569:1931).
+void _drawCostume(
+  Canvas canvas,
+  FlameCostume costume,
+  _Pens p, {
+  bool onLight = false,
+}) {
+  switch (costume) {
+    case FlameCostume.santa:
+      if (onLight) _drawSantaEdge(canvas, p);
+      _drawSanta(canvas, p);
+    case FlameCostume.snow:
+      if (onLight) _drawSnowEdge(canvas, p);
+      _drawSnow(canvas, p, flakeEdge: onLight);
+  }
+}
+
+/// 밝은 바탕에서 흰 소품 둘레에 두르는 잉크 선 두께(시안 좌표). 25절 '크기 고정
+/// 밝음' 달력 종이 테와 같은 값이다.
+const double _costumeEdge = 1.5;
+
+/// 흰 조각 [shape]를 [_costumeEdge]만큼 넓힌 잉크 면. 차림보다 먼저(몸통 아래)
+/// 그려, 몸통과 흰 조각이 덮고 남은 바깥 가장자리만 선으로 보이게 한다.
+void _drawEdgeUnder(Canvas canvas, Path shape, _Pens p) {
+  canvas.drawPath(shape, p.fill(AppColors.flameInk));
+  canvas.drawPath(shape, p.line(AppColors.flameInk, _costumeEdge * 2));
+}
+
 // --- 산타 불꽃이(Figma 39절 '시안 39/산타 아 꼬마 산타 + 선물' 587:3168, 시안 좌표
 // 그대로) ---
 //
@@ -324,6 +349,25 @@ Path _sparkle(Offset c, double r) {
 
 /// 몸통 가운데(x 60)를 축으로 좌우를 뒤집은 점.
 Offset _mirrored(Offset o) => Offset(2 * _bodyCenterX - o.dx, o.dy);
+
+/// 산타의 밝은 바탕 가장자리: 모자 테, 모자 방울, 털 깃, 그리고 바탕에 바로 닿는
+/// 금색(리본 매듭, 반짝임). 금색은 밝은 바탕에서 흰색처럼 흐리다.
+void _drawSantaEdge(Canvas canvas, _Pens p) {
+  Paint around(double w) => p.line(AppColors.flameInk, w + _costumeEdge * 2);
+  canvas.drawPath(_santaBrim, around(_santaBrimWidth));
+  canvas.drawPath(_santaCollar, around(_santaCollarWidth));
+  canvas.drawPath(_santaGiftBow, around(_santaGiftBowWidth));
+  _drawEdgeUnder(
+    canvas,
+    Path()..addOval(
+      Rect.fromCircle(center: _santaPompom, radius: _santaPompomRadius),
+    ),
+    p,
+  );
+  for (final (at, radius) in _santaSparkles) {
+    _drawEdgeUnder(canvas, _sparkle(at, radius), p);
+  }
+}
 
 void _drawSanta(Canvas canvas, _Pens p) {
   final body = p.fill(AppColors.flameBody);
@@ -412,12 +456,25 @@ const double _snowScarfWidth = 8;
 const Offset _snowBlushLeft = Offset(39, 90.5);
 const Size _snowBlushSize = Size(9.2, 6.4);
 
-void _drawSnow(Canvas canvas, _Pens p) {
+/// 눈 맞은 불꽃이의 밝은 바탕 가장자리: 쌓인 눈. 내리는 눈은 [_drawSnow]가
+/// 둘레 전체에 두른다.
+void _drawSnowEdge(Canvas canvas, _Pens p) =>
+    _drawEdgeUnder(canvas, _snowCap, p);
+
+/// [flakeEdge]면 내리는 눈 둘레에 잉크 선을 두른다(밝은 바탕).
+void _drawSnow(Canvas canvas, _Pens p, {bool flakeEdge = false}) {
   final white = p.fill(AppColors.flameProp);
   final blush = p.fill(AppColors.flameBlush);
   final scarf = p.line(AppColors.flameCostumeRed, _snowScarfWidth);
 
   for (final (at, radius) in _snowFlakes) {
+    if (flakeEdge) {
+      _drawEdgeUnder(
+        canvas,
+        Path()..addOval(Rect.fromCircle(center: at, radius: radius)),
+        p,
+      );
+    }
     canvas.drawCircle(at, radius, white);
   }
   canvas.drawPath(

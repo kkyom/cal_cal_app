@@ -362,6 +362,24 @@ void main() {
           // 게시물용은 불꽃이가 흰 카드 머리에 있다.
           expect(mascot.onLightSurface, isTrue, reason: '$style');
         }
+        // 비밀의 불꽃이 차림도 그대로 넘긴다. 밝은 바탕·흰 카드 위에서는 흰
+        // 소품 바깥 가장자리에 잉크 선을 두른다(onLightSurface).
+        for (final costume in FlameCostume.values) {
+          final style = RecordShareStyle(palette: palette, costume: costume);
+          for (final shape in RecordShareShape.values) {
+            await tester.pumpWidget(
+              _app(_august(31), shape, style: style),
+            );
+            final mascot = tester.widget<FlameMascot>(find.byType(FlameMascot));
+            expect(mascot.costume, costume, reason: '$style $shape');
+            expect(mascot.state, FlameState.growing);
+            expect(
+              mascot.onLightSurface,
+              shape == RecordShareShape.post || palette.isLight,
+              reason: '$style $shape',
+            );
+          }
+        }
       }
     });
 

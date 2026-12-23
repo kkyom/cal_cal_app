@@ -537,7 +537,8 @@ void main() {
         expect(enabled('완성한 불꽃이'), isTrue);
         // 자라는 중은 모으지 않았어도 기본 그림이라 고를 수 있다.
         expect(enabled('자라는 불꽃이'), isTrue);
-        expect(enabled('넘친 불꽃이'), isFalse);
+        // 못 모은 불꽃이는 칸이 없다.
+        expect(inSheet('넘친 불꽃이'), findsNothing);
         handle.dispose();
       });
 
