@@ -92,9 +92,20 @@ Finder get _pickerFlames => find.byWidgetPredicate(
   (w) => w is FlameMascot && w.height == AppSizes.sharePickerMascotHeight,
 );
 
+/// 불꽃이 칸 줄의 스크롤 창(시트 내용을 감싼 스크롤 뷰보다 안쪽).
+Finder get _flameWindow => find
+    .ancestor(
+      of: _flameCell(FlameState.growing),
+      matching: find.byType(SingleChildScrollView),
+    )
+    .first;
+
 /// 불꽃이 칸·바탕색 칸(읽기 라벨로 찾는다).
 Finder _flameCell(FlameState state) =>
     find.bySemanticsLabel(FlameBadge.ofState(state).name);
+Finder _costumeCell(FlameCostume c) => find.bySemanticsLabel(
+  FlameBadge.all.firstWhere((b) => b.costume == c).name,
+);
 Finder _paletteCell(RecordSharePalette p) =>
     find.bySemanticsLabel('${p.label} 바탕');
 
@@ -296,13 +307,20 @@ void main() {
   });
 
   group('꾸미기(구독자)', () {
-    /// 졸린·완성한 불꽃이만 모았다(자라는 중은 모으지 않았어도 고를 수 있다).
+    /// 기본은 졸린·완성한 불꽃이만 모았다(자라는 중은 모으지 않았어도 고를 수
+    /// 있다).
     RecordShareDecor decor({
       RecordShareStyle initial = RecordShareStyle.standard,
       ValueChanged<RecordShareStyle>? onChanged,
       bool winter = false,
+      Set<FlameState> collected = const {
+        FlameState.beforeRecord,
+        FlameState.reached,
+      },
+      Set<FlameCostume> costumes = const {},
     }) => RecordShareDecor(
-      collected: const {FlameState.beforeRecord, FlameState.reached},
+      collected: collected,
+      costumes: costumes,
       initial: initial,
       onChanged: onChanged,
       winter: winter,
@@ -354,10 +372,15 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3]) {
-      testWidgets('360폭·글자 $scale배: 미리보기 왼쪽에 불꽃이 6칸, 오른쪽에 바탕색 6칸이 '
-          '넘치지 않게 선다', (tester) async {
+      testWidgets('360폭·글자 $scale배: 미리보기 왼쪽에 불꽃이 칸 줄(5.5칸 창), 오른쪽에 '
+          '바탕색 6칸이 넘치지 않게 선다', (tester) async {
         final handle = tester.ensureSemantics();
-        await _open(tester, send: _send, decor: decor(), textScale: scale);
+        await _open(
+          tester,
+          send: _send,
+          decor: decor(collected: FlameState.values.toSet()),
+          textScale: scale,
+        );
         expect(tester.takeException(), isNull);
         expect(_pickerFlames, findsNWidgets(6));
 
@@ -366,15 +389,26 @@ void main() {
         // 미리보기는 그대로 절반 크기로 가운데에 있다(Figma 291:908, x 90).
         expect(preview.width, AppSizes.shareImageWidth / 2);
         expect(preview.center.dx, moreOrLessEquals(sheet.center.dx));
+        // 칸 줄 창(294)은 미리보기(320) 가운데에 선다(Figma 571:3985: 위아래 13).
+        final window = tester.getRect(_flameWindow);
+        expect(window.height, AppSizes.sharePickerFlameWindow);
+        expect(window.top, moreOrLessEquals(preview.top + 13));
+        expect(window.bottom, moreOrLessEquals(preview.bottom - 13));
         for (final state in FlameState.values) {
           final cell = tester.getRect(_flameCell(state));
           expect(cell.size, const Size.square(48), reason: state.name);
           // 칸 줄은 남은 자리 가운데(Figma: 시트 왼쪽에서 57).
           expect(cell.center.dx, moreOrLessEquals(sheet.left + 57));
           expect(cell.right, lessThanOrEqualTo(preview.left));
-          expect(cell.top, greaterThanOrEqualTo(preview.top - 0.01));
-          expect(cell.bottom, lessThanOrEqualTo(preview.bottom + 0.01));
         }
+        // 다섯 칸이 창에 다 들고 여섯째 칸은 반쯤 잘려 아래에 더 있음을 알린다.
+        final last = tester.getRect(_flameCell(FlameState.missedYesterday));
+        expect(last.top, lessThan(window.bottom));
+        expect(last.bottom, greaterThan(window.bottom));
+        expect(
+          tester.getRect(_flameCell(FlameState.over)).bottom,
+          lessThanOrEqualTo(window.bottom + 0.01),
+        );
         for (final p in RecordSharePalette.values) {
           final cell = tester.getRect(_paletteCell(p));
           expect(cell.size, const Size.square(44), reason: p.label);
@@ -413,16 +447,23 @@ void main() {
 
     testWidgets('넓은 시트(iPad 560): 칸 줄이 멀리 벌어지지 않고 미리보기 곁에 붙는다', (tester) async {
       final handle = tester.ensureSemantics();
-      await _open(tester, send: _send, decor: decor());
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(collected: FlameState.values.toSet()),
+      );
       tester.view.physicalSize = const Size(2048, 2732);
       tester.view.devicePixelRatio = 2;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       // BottomSheet 자체는 화면 폭이고, 폭 제한은 그 안 내용에 걸린다.
-      final content = find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byType(SingleChildScrollView),
-      );
+      // 시트 내용을 감싼 스크롤 뷰(불꽃이 칸 줄의 스크롤 뷰는 그 안에 있다).
+      final content = find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first;
       expect(tester.getRect(content).width, 560);
       final preview = tester.getRect(find.byType(RecordShareImage));
       expect(preview.width, AppSizes.shareImageWidth / 2);
@@ -476,45 +517,178 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('못 모은 불꽃이는 옅게 보이고 눌러도 바뀌지 않는다', (tester) async {
+    testWidgets('모은 불꽃이만 칸으로 놓고(자라는 중은 늘 있다) 못 모은 칸은 없다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(tester, send: _send, decor: decor());
+      expect(_pickerFlames, findsNWidgets(3));
+      for (final state in [FlameState.started, FlameState.over]) {
+        expect(_flameCell(state), findsNothing, reason: state.name);
+      }
+      expect(_flameCell(FlameState.missedYesterday), findsNothing);
+
+      // 도감 순서(졸린 → 자라는 → 완성한)로 위에서 아래로, 칸 사이는 6이다.
+      final cells = [
+        for (final state in [
+          FlameState.beforeRecord,
+          FlameState.growing,
+          FlameState.reached,
+        ])
+          tester.getRect(_flameCell(state)),
+      ];
+      for (var i = 1; i < cells.length; i++) {
+        expect(
+          cells[i].top - cells[i - 1].bottom,
+          moreOrLessEquals(AppSizes.sharePickerFlameGap),
+        );
+      }
+
+      // 옅게 그린 칸이 없고, 모두 밤색 원 위의 크기 고정 그림이다. 얼굴 선은
+      // 화면 최소 굵기 없이 시안 비율로 긋는다(작은 칸에서 얼굴이 진해지지 않게).
+      expect(
+        find.ancestor(of: _pickerFlames.first, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      for (final mascot in tester.widgetList<FlameMascot>(_pickerFlames)) {
+        expect(mascot.fixedBodySize, isTrue);
+        expect(mascot.proportionalLines, isTrue);
+        expect(mascot.onLightSurface, isFalse);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('모은 비밀의 불꽃이는 오늘의 불꽃이 뒤에 차림 그대로 놓이고, 누르면 '
+        '미리보기가 그 차림으로 바뀌고 차림을 기억한다', (tester) async {
       final handle = tester.ensureSemantics();
       final changes = <RecordShareStyle>[];
       await _open(
         tester,
         send: _send,
-        decor: decor(onChanged: changes.add),
+        decor: decor(
+          costumes: const {FlameCostume.santa},
+          onChanged: changes.add,
+        ),
       );
-      await tester.tap(_flameCell(FlameState.over), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(_previewStyle(tester).flame, FlameState.growing);
-      expect(changes, isEmpty);
+      expect(_costumeCell(FlameCostume.santa), findsOneWidget);
+      expect(_costumeCell(FlameCostume.snow), findsNothing);
+      expect(
+        tester.getRect(_costumeCell(FlameCostume.santa)).top,
+        greaterThan(tester.getRect(_flameCell(FlameState.reached)).bottom),
+      );
+      // 칸에는 밤색 원 위 차림 그대로(밝은 바탕 가장자리 없이) 그린다.
+      final mascot = tester.widget<FlameMascot>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is FlameMascot &&
+              w.costume == FlameCostume.santa &&
+              w.height == AppSizes.sharePickerMascotHeight,
+        ),
+      );
+      expect(mascot.onLightSurface, isFalse);
+      expect(mascot.proportionalLines, isTrue);
 
-      // 못 모은 칸만 25%로 옅게 그린다.
-      for (final state in FlameState.values) {
-        final faded = find.ancestor(
-          of: find.byWidgetPredicate(
-            (w) =>
-                w is FlameMascot &&
-                w.state == state &&
-                w.height == AppSizes.sharePickerMascotHeight,
-          ),
-          matching: find.byType(Opacity),
-        );
-        final collected = decor().canPick(state);
-        expect(faded, collected ? findsNothing : findsOneWidget);
-        // 못 모은 칸은 밝은 원이라 소품을 잉크로 그린다.
-        final mascot = tester.widget<FlameMascot>(
-          find.byWidgetPredicate(
-            (w) =>
-                w is FlameMascot &&
-                w.state == state &&
-                w.height == AppSizes.sharePickerMascotHeight,
-          ),
-        );
-        expect(mascot.fixedBodySize, isTrue);
-        expect(mascot.onLightSurface, !collected);
-      }
+      await tester.tap(_costumeCell(FlameCostume.santa));
+      await tester.pumpAndSettle();
+      await tester.tap(_paletteCell(RecordSharePalette.pink));
+      await tester.pumpAndSettle();
+      const santa = RecordShareStyle(
+        palette: RecordSharePalette.pink,
+        costume: FlameCostume.santa,
+      );
+      expect(_previewStyle(tester), santa);
+      expect(changes, [
+        const RecordShareStyle(costume: FlameCostume.santa),
+        santa,
+      ]);
+      expect(
+        tester
+            .getSemantics(_costumeCell(FlameCostume.santa))
+            .flagsCollection
+            .isSelected
+            .toBoolOrNull(),
+        isTrue,
+      );
+
+      // 상태 불꽃이를 고르면 차림을 벗는다.
+      await tester.tap(_flameCell(FlameState.reached));
+      await tester.pumpAndSettle();
+      expect(
+        _previewStyle(tester),
+        const RecordShareStyle(
+          palette: RecordSharePalette.pink,
+          flame: FlameState.reached,
+        ),
+      );
       handle.dispose();
+    });
+
+    testWidgets('칸 줄이 창보다 길면 위아래로 스크롤되고, 열 때 고른 칸이 창 안에 보인다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(
+          collected: FlameState.values.toSet(),
+          costumes: FlameCostume.values.toSet(),
+          initial: const RecordShareStyle(costume: FlameCostume.snow),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(_pickerFlames, findsNWidgets(8));
+      final window = tester.getRect(_flameWindow);
+      expect(window.height, AppSizes.sharePickerFlameWindow);
+      // 맨 아래 눈 맞은 불꽃이까지 스크롤해 두어 창 안에 보인다.
+      final snow = tester.getRect(_costumeCell(FlameCostume.snow));
+      expect(snow.top, greaterThanOrEqualTo(window.top - 0.01));
+      expect(snow.bottom, lessThanOrEqualTo(window.bottom + 0.01));
+      expect(
+        tester.getRect(_flameCell(FlameState.beforeRecord)).top,
+        lessThan(window.top),
+      );
+
+      // 끌어 내리면 맨 위 칸이 창 안으로 돌아온다.
+      await tester.drag(_flameWindow, const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(_flameCell(FlameState.beforeRecord)).top,
+        moreOrLessEquals(window.top),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('열 때 가운데쯤 칸을 골라 두었으면 그 칸이 창 가운데 온다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(
+          collected: FlameState.values.toSet(),
+          costumes: FlameCostume.values.toSet(),
+          initial: const RecordShareStyle(flame: FlameState.over),
+        ),
+      );
+      final window = tester.getRect(_flameWindow);
+      expect(
+        tester.getRect(_flameCell(FlameState.over)).center.dy,
+        moreOrLessEquals(window.center.dy),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('기억해 둔 차림을 못 모았으면 자라는 중으로 연다', (tester) async {
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(
+          initial: const RecordShareStyle(
+            palette: RecordSharePalette.sky,
+            costume: FlameCostume.snow,
+          ),
+        ),
+      );
+      expect(
+        _previewStyle(tester),
+        const RecordShareStyle(palette: RecordSharePalette.sky),
+      );
     });
 
     testWidgets('기억해 둔 꾸밈으로 열고, 그 불꽃이를 못 모았으면 불꽃이만 자라는 중으로 연다', (tester) async {
@@ -658,8 +832,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('읽기 도구: 불꽃이 칸은 도감 이름, 바탕색 칸은 색 이름으로 읽히고 고른 칸·못 '
-        '모은 칸을 알린다', (tester) async {
+    testWidgets('읽기 도구: 불꽃이 칸은 도감 이름, 바탕색 칸은 색 이름으로 읽히고 고른 칸을 '
+        '알린다', (tester) async {
       final handle = tester.ensureSemantics();
       await _open(tester, send: _send, decor: decor());
       final growing = tester.getSemantics(_flameCell(FlameState.growing));
@@ -667,11 +841,9 @@ void main() {
       expect(growing.flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(growing.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
       expect(growing.hint, isEmpty);
-      final over = tester.getSemantics(_flameCell(FlameState.over));
-      expect(over.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
-      expect(over.flagsCollection.isSelected.toBoolOrNull(), isFalse);
-      // 못 모은 칸은 도감 칸과 같은 말로 왜 못 고르는지 알린다.
-      expect(over.hint, '아직 못 모았어요');
+      final reached = tester.getSemantics(_flameCell(FlameState.reached));
+      expect(reached.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
+      expect(reached.flagsCollection.isSelected.toBoolOrNull(), isFalse);
       final night = tester.getSemantics(_paletteCell(RecordSharePalette.night));
       expect(night.flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(night.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
@@ -688,14 +860,15 @@ void main() {
   });
 
   group('loadRecordShareDecor', () {
-    /// 완성한 불꽃이만 모은 도감.
+    /// 완성한 불꽃이와 산타 불꽃이만 모은 도감.
     final dex = FlameDexSnapshot(
       entries: [
         for (final b in FlameBadge.all)
           FlameDexEntry(
             badge: b,
             progress: 1,
-            earnedOn: b.state == FlameState.reached
+            earnedOn:
+                b.state == FlameState.reached || b.secret == FlameSecret.santa
                 ? DateTime(2026, 8, 1)
                 : null,
           ),
@@ -710,6 +883,7 @@ void main() {
       });
       final decor = await loadRecordShareDecor(dex: dex, uid: 'u1');
       expect(decor.collected, {FlameState.reached});
+      expect(decor.costumes, {FlameCostume.santa});
       expect(
         decor.initial,
         const RecordShareStyle(
@@ -732,6 +906,7 @@ void main() {
       });
       final noDex = await loadRecordShareDecor(dex: null, uid: 'u1');
       expect(noDex.collected, isEmpty);
+      expect(noDex.costumes, isEmpty);
       expect(noDex.initial.palette, RecordSharePalette.pink);
 
       final guest = await loadRecordShareDecor(dex: dex, uid: null);
@@ -783,6 +958,14 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(unlockLink(), findsOneWidget);
       expect(_pickerFlames, findsNWidgets(6));
+      // 잠긴 칸은 끌 수 없으니 스크롤 창 없이 여섯 칸이 미리보기 높이 안에 다
+      // 보인다.
+      final preview = tester.getRect(find.byType(RecordShareImage));
+      for (var i = 0; i < 6; i++) {
+        final flame = tester.getRect(_pickerFlames.at(i));
+        expect(flame.top, greaterThanOrEqualTo(preview.top - 0.01));
+        expect(flame.bottom, lessThanOrEqualTo(preview.bottom + 0.01));
+      }
       // 읽기 도구에는 칸 대신 안내 글자 버튼만 읽힌다.
       expect(_paletteCell(RecordSharePalette.night), findsNothing);
       expect(_flameCell(FlameState.growing), findsNothing);

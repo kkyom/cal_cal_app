@@ -1,6 +1,7 @@
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/record_share_style.dart';
 import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cal_cal_app/widgets/flame_mascot.dart' show FlameCostume;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,25 +94,49 @@ void main() {
       );
     });
 
-    test('copyWith 는 준 칸만 바꾼다', () {
+    test('withPalette 는 바탕색만, withFlame 은 불꽃이만 바꾼다', () {
       const style = RecordShareStyle(
         palette: RecordSharePalette.mint,
         flame: FlameState.reached,
       );
       expect(
-        style.copyWith(flame: FlameState.over),
+        style.withFlame(FlameState.over),
         const RecordShareStyle(
           palette: RecordSharePalette.mint,
           flame: FlameState.over,
         ),
       );
       expect(
-        style.copyWith(palette: RecordSharePalette.sky),
+        style.withPalette(RecordSharePalette.sky),
         const RecordShareStyle(
           palette: RecordSharePalette.sky,
           flame: FlameState.reached,
         ),
       );
+      // 차림을 입히면 자라는 중 몸통이고, 상태를 고르면 차림을 벗는다.
+      final santa = style.withFlame(FlameState.over, FlameCostume.santa);
+      expect(
+        santa,
+        const RecordShareStyle(
+          palette: RecordSharePalette.mint,
+          costume: FlameCostume.santa,
+        ),
+      );
+      expect(santa.flame, FlameState.growing);
+      expect(santa.withFlame(FlameState.growing).costume, isNull);
+      expect(
+        santa.withPalette(RecordSharePalette.pink).costume,
+        FlameCostume.santa,
+      );
+      expect(
+        const RecordShareStyle().withFlameOf(santa),
+        const RecordShareStyle(costume: FlameCostume.santa),
+      );
+      expect(
+        santa.sameFlame(const RecordShareStyle(costume: FlameCostume.santa)),
+        isTrue,
+      );
+      expect(santa.sameFlame(const RecordShareStyle()), isFalse);
     });
 
     test('모든 바탕 × 불꽃이를 글자로 저장했다가 그대로 읽는다', () {
@@ -120,7 +145,18 @@ void main() {
           final style = RecordShareStyle(palette: palette, flame: flame);
           expect(decodeRecordShareStyle(encodeRecordShareStyle(style)), style);
         }
+        for (final costume in FlameCostume.values) {
+          final style = RecordShareStyle(palette: palette, costume: costume);
+          expect(decodeRecordShareStyle(encodeRecordShareStyle(style)), style);
+        }
       }
+      // 차림을 입은 불꽃이는 상태 대신 차림 이름으로 저장한다.
+      expect(
+        encodeRecordShareStyle(
+          const RecordShareStyle(costume: FlameCostume.snow),
+        ),
+        'night,snow',
+      );
       expect(
         encodeRecordShareStyle(
           const RecordShareStyle(
@@ -144,7 +180,7 @@ void main() {
         FlameState.reached,
       );
       expect(
-        decodeRecordShareStyle('sky,santa'),
+        decodeRecordShareStyle('sky,rudolph'),
         const RecordShareStyle(palette: RecordSharePalette.sky),
       );
       expect(decodeRecordShareStyle('mint').palette, RecordSharePalette.mint);
