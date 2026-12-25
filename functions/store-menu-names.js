@@ -540,6 +540,7 @@ module.exports = {
   STORE_MENU_CATEGORIES,
   matchNameOf,
   menuHintsIn,
+  splitMenuOption,
   splitStoreMenuName,
   withChartValues,
   withStoreMenuName,
