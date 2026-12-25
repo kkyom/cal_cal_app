@@ -2610,6 +2610,23 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  {
+    query: "대하",
+    title: "대하 → 새우를 찾는 말이라 제조사 (주)대하의 빵으로 채우지 않음",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [{ absent: [{ code: "P101-104000100-0339", name: "까눌레칩" }] }],
+  },
+  {
+    query: "농업회사법인 한우물",
+    title: "농업회사법인 한우물 → 회사 이름을 다 치면 그 회사 상품이 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [
+      { codePattern: /^P/, note: "한우물 상품", within: 1, fields: { MAKER_NM: { notEmpty: true } } },
+    ],
+  },
+
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
   // 지금은 없다.
 ];

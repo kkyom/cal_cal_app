@@ -97,7 +97,6 @@ const COMMON_MAKER_WORDS = new Set([
   "회사",
   "주식회사",
   "법인",
-  "농업회사법인",
   "협동조합",
   "농협",
   "산업",
@@ -112,6 +111,19 @@ const COMMON_MAKER_WORDS = new Set([
   "두부",
   "대두",
 ]);
+// 회사 이름 앞에 붙는 법인의 종류. 이 말이나 그 앞부분("농업회사")만 치면 제조사로
+// 채우지 않는다(findFoodsByMaker). 서로 상관없는 회사의 상품이 모인다. 위 표에 넣지
+// 않는 이유: "농업회사법인 한우물"처럼 회사 이름을 다 친 검색은 막지 않아야 한다.
+const CORPORATE_PREFIXES = [
+  "농업회사법인",
+  "농업법인",
+  "영농조합법인",
+  "영어조합법인",
+  "어업회사법인",
+  "사회복지법인",
+  "재단법인",
+  "사단법인",
+];
 // 이름을 단어로 나누는 구분자. 가점을 줄 때 일치 위치가 단어 경계에
 // 닿는지 볼 때 쓴다.
 const WORD_SEPARATORS = /[\s_,()/]+/;
@@ -782,6 +794,7 @@ function findFoodsByMaker(query, limit) {
   const brandNorms = brandGroups.map(({ norms }) => norms);
   const typed = stripForMatch(toStandardBrand(query, brandGroups));
   if (typed.length < MIN_TOKEN_LEN || COMMON_MAKER_WORDS.has(typed)) return [];
+  if (CORPORATE_PREFIXES.some((prefix) => prefix.startsWith(typed))) return [];
   const spellings = variantGroupsIn(typed);
   const standard = (text) =>
     toStandardSpelling(toStandardSpelling(text, brandNorms), spellings);
@@ -1166,6 +1179,9 @@ function searchFoodItems(query) {
     const items = dedupeItems([...pinned, ...ranked], pinned.length);
     if (items.length >= MAX_RESULT_ITEMS) return items.slice(0, MAX_RESULT_ITEMS);
     if (ranked.length < limit) {
+      // 원재료나 대표 음식이 나왔으면 매장이 아니라 음식을 찾는 말이다. "대하"(새우)를
+      // "(주)대하"의 빵으로 채우지 않는다.
+      if (items.some(isGenericFoodRow)) return items;
       return fillWithMakerFoods(query, [...pinned, ...ranked], pinned.length);
     }
   }
