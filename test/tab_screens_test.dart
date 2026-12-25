@@ -23,6 +23,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'fake_analytics.dart';
+
 /// 메뉴바 탭 화면과 식사 고르기 시트. Firebase 없이 띄울 수 있는 것만 본다.
 
 void _useNarrowView(WidgetTester tester) {
@@ -458,9 +460,13 @@ void main() {
           moreOrLessEquals(calendarCardBottom(tester) + AppSpacing.sm),
         );
 
+        final analytics = FakeAnalytics.install();
         await tester.tap(card);
         await tester.pumpAndSettle();
         expect(find.byType(PaywallScreen), findsOneWidget);
+        expect(analytics.named('paywall_opened'), [
+          {'from': 'summary_card'},
+        ]);
       });
 
       // 지난달 1~9일, 단백질과 지방이 목표에서 벗어난 기록.
@@ -510,12 +516,18 @@ void main() {
         expect(find.byType(FlameReportScreen), findsOneWidget);
         expect(find.byType(PaywallScreen), findsNothing);
 
+        final analytics = FakeAnalytics.install();
         await tester.tap(find.text(flameReportUnlockLabel));
         await tester.pumpAndSettle();
         expect(
           tester.widget<PaywallScreen>(find.byType(PaywallScreen)).fromReport,
           isTrue,
         );
+        // 미리보기 이벤트와 함께 나간다(둘 다 그대로 둔다).
+        expect(analytics.events, [
+          ['report_preview_subscribe_tap', {'from': 'button'}],
+          ['paywall_opened', {'from': 'report'}],
+        ]);
 
         // 구독하지 않고 닫으면 미리보기 그대로다.
         await tester.tap(find.byTooltip('닫기'));
@@ -577,9 +589,13 @@ void main() {
 
         await tester.tap(find.bySemanticsLabel('겨울 초록 바탕'));
         await tester.pumpAndSettle();
+        final analytics = FakeAnalytics.install();
         await tester.tap(find.text(recordShareSubscribeLabel));
         await tester.pumpAndSettle();
         expect(find.byType(PaywallScreen), findsOneWidget);
+        expect(analytics.named('paywall_opened'), [
+          {'from': 'share_decor'},
+        ]);
 
         // 구독하지 않고 닫으면 꾸며본 시트가 그대로 남는다.
         await tester.tap(find.byTooltip('닫기'));

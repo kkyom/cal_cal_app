@@ -13,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
+import 'fake_analytics.dart';
+
 /// 첫 홈의 불꽃이 안내. 실제 홈은 Firebase 가 필요해, 안내가 짚을 자리(주간 줄·
 /// 목표 버튼)에 키만 단 가짜 홈을 셸에 넣어 본다.
 
@@ -290,6 +292,17 @@ void main() {
       done(true);
       await tester.pumpAndSettle();
       expect(opened, 0);
+    });
+
+    testWidgets('다시 연 구독 화면은 login_return 으로 센다', (tester) async {
+      debugPaywallAvailableOverride = true;
+      final analytics = FakeAnalytics.install();
+      PaywallReopen.begin()(true);
+      await _pumpShell(tester, show: false);
+      expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(analytics.named('paywall_opened'), [
+        {'from': 'login_return'},
+      ]);
     });
 
     testWidgets('넘어간 계정이 이미 구독 중이면 다시 열지 않고 안내로 간다', (tester) async {

@@ -109,7 +109,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
       case NoticeAppLink(:final target):
         switch (target) {
           case NoticeAppTarget.paywall:
-            await openPaywall(context);
+            await openPaywall(context, from: PaywallFrom.notice);
           case NoticeAppTarget.terms:
             await openLegalDocument(context, LegalDocument.terms);
           case NoticeAppTarget.privacy:

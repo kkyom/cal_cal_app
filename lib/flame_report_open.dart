@@ -72,7 +72,7 @@ Future<bool> _unlockReport(
   unawaited(AnalyticsService.logReportPreviewSubscribeTap(from: from.name));
   final subscribed = await openPaywall(
     reportContext,
-    screen: const PaywallScreen(fromReport: true),
+    from: PaywallFrom.report,
   );
   final unlocked = subscribed || isProUser();
   // 게스트가 다른 계정으로 로그인해 미리보기까지 걷혔으면 열린 것이 아니다.

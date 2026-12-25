@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'analytics_service.dart';
 import 'app_remote_config.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
@@ -157,21 +158,54 @@ const String kPaywallRestoreSemantics = '이미 구독했어요, 구매 복원';
 const String kPaywallMaybeSubscribedMessage =
     "결제를 마치지 못했어요. 이미 구독했다면 '$kPaywallRestoreLabel'를 눌러주세요";
 
+/// 구독 화면을 연 자리. 새 입구를 만들면 여기에 값을 더한다([openPaywall]이 꼭
+/// 받는다).
+enum PaywallFrom {
+  /// 설정의 구독 줄.
+  settings('settings'),
+
+  /// 기록 탭의 잠긴 달 요약 카드.
+  summaryCard('summary_card'),
+
+  /// 공유 시트의 "구독하고 공유하기".
+  shareDecor('share_decor'),
+
+  /// 공지 글의 링크.
+  notice('notice'),
+
+  /// 불꽃이 리포트 무료 미리보기.
+  report('report'),
+
+  /// 사진으로 기록 시트의 "구독하기"([paywallFromSheet]).
+  scanLimit('scan_limit'),
+
+  /// 구독 화면에서 로그인해 계정이 바뀐 뒤 다시 열기([PaywallReopen]).
+  loginReturn('login_return');
+
+  const PaywallFrom(this.analyticsValue);
+
+  /// Analytics `paywall_*` 이벤트의 `from` 값.
+  final String analyticsValue;
+}
+
 /// 페이월을 연다. 구독·구매 복원이나 상품 바꾸기를 마치고 닫히면 true.
 ///
 /// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
 /// 위). [toastInset]은 그 화면의 아래 버튼처럼 토스트가 가리면 안 되는 높이다.
-/// [screen]은 제목을 바꿀 때([PaywallScreen.fromReport])나 테스트에서 가짜 결제를
-/// 넣을 때만 준다.
+/// [from]은 연 자리다. 분석 이벤트에 실리고, 리포트에서 열면 제목이 바뀐다.
+/// [screen]은 테스트에서 가짜 결제를 넣을 때만 준다.
 Future<bool> openPaywall(
   BuildContext context, {
+  required PaywallFrom from,
   double toastInset = 0,
-  PaywallScreen screen = const PaywallScreen(),
+  @visibleForTesting PaywallScreen Function(PaywallFrom from)? screen,
 }) async {
   final toaster = AppToaster.of(context, extraBottomInset: toastInset);
   final outcome = await Navigator.of(
     context,
-  ).push<PaywallOutcome>(PaywallScreen.route(screen));
+  ).push<PaywallOutcome>(
+    PaywallScreen.route(screen?.call(from) ?? PaywallScreen(from: from)),
+  );
   if (outcome == null) return false;
   toaster.show(paywallOutcomeMessage(outcome), kind: AppToastKind.success);
   return true;
@@ -186,7 +220,7 @@ void Function(BuildContext sheetContext)? paywallFromSheet(
   if (!paywallAvailable()) return null;
   return (sheetContext) {
     Navigator.of(sheetContext).pop();
-    unawaited(openPaywall(context));
+    unawaited(openPaywall(context, from: PaywallFrom.scanLimit));
   };
 }
 
@@ -457,17 +491,20 @@ enum _Load { loading, ready, failed }
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({
     super.key,
+    required this.from,
     this.purchases,
     this.isGuest,
     this.login,
     this.isSubscribed,
     this.winterDecor,
     this.launchPrice,
-    this.fromReport = false,
   });
 
+  /// 이 화면을 연 자리.
+  final PaywallFrom from;
+
   /// 리포트 미리보기에서 열었는지. 제목만 바뀌고(Figma 55절 사) 나머지 화면은 같다.
-  final bool fromReport;
+  bool get fromReport => from == PaywallFrom.report;
 
   /// 결제 서비스. null 이면 [SubscriptionService.instance].
   final SubscriptionPurchases? purchases;
@@ -489,12 +526,11 @@ class PaywallScreen extends StatefulWidget {
 
   /// 구독을 연결하거나 상품 바꾸기를 예약하고 닫히면 [PaywallOutcome], 그냥
   /// 닫히면 null 을 돌려주는 길.
-  static Route<PaywallOutcome> route([
-    PaywallScreen screen = const PaywallScreen(),
-  ]) => MaterialPageRoute<PaywallOutcome>(
-    fullscreenDialog: true,
-    builder: (_) => screen,
-  );
+  static Route<PaywallOutcome> route(PaywallScreen screen) =>
+      MaterialPageRoute<PaywallOutcome>(
+        fullscreenDialog: true,
+        builder: (_) => screen,
+      );
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
@@ -667,7 +703,13 @@ class _PaywallScreenState extends State<PaywallScreen>
     unawaited(_loadProducts());
     unawaited(_loadWinterDecor());
     unawaited(_loadLaunchPrice());
-    if (_subscribed) unawaited(_loadRenewal());
+    if (_subscribed) {
+      unawaited(_loadRenewal());
+    } else {
+      unawaited(
+        AnalyticsService.logPaywallOpened(from: widget.from.analyticsValue),
+      );
+    }
   }
 
   @override
@@ -735,6 +777,16 @@ class _PaywallScreenState extends State<PaywallScreen>
       await _request(() => _purchases.buy(_selected));
       return;
     }
+    // 구독 중으로 연 화면은 상품을 바꾸는 자리라, 떠 있는 동안 구독이 끝났어도
+    // 세지 않는다(열림도 세지 않았다).
+    if (!_subscribed) {
+      unawaited(
+        AnalyticsService.logPaywallBuyTap(
+          from: widget.from.analyticsValue,
+          plan: _selected.analyticsValue,
+        ),
+      );
+    }
     if (_isGuest) return _loginFirst();
     await _request(() => _purchases.buy(_selected));
   }
@@ -769,6 +821,15 @@ class _PaywallScreenState extends State<PaywallScreen>
       ),
       _ => null,
     };
+    // 구독 중에 상품을 바꾸다 새 거래로 끝난 것은 새 구독이 아니다.
+    if (outcome == PaywallOutcome.subscribed && !_subscribed) {
+      unawaited(
+        AnalyticsService.logPaywallSubscribed(
+          from: widget.from.analyticsValue,
+          plan: (result.plan ?? _selected).analyticsValue,
+        ),
+      );
+    }
     if (outcome != null) {
       final navigator = Navigator.of(context);
       final route = ModalRoute.of(context);

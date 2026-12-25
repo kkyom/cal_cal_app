@@ -257,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: pro ? '내 구독' : '구독하기',
       subtitle: '사진 무제한 · 리포트 · 꾸미기',
       value: pro ? '구독 중' : null,
-      onTap: () => openPaywall(context),
+      onTap: () => openPaywall(context, from: PaywallFrom.settings),
     );
   }
 

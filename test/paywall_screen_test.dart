@@ -20,6 +20,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_analytics.dart';
+
 /// 구독 화면(페이월). 결제는 가짜 [SubscriptionPurchases]로 바꿔 본다.
 
 const _six = SubscriptionProduct(
@@ -160,7 +162,7 @@ Future<_Host> _open(
   bool settle = true,
   TransitionBuilder? builder,
   PaywallLaunchPrice? launch,
-  bool fromReport = false,
+  PaywallFrom from = PaywallFrom.settings,
 }) async {
   _usePhoneView(tester);
   final host = _Host();
@@ -175,14 +177,15 @@ Future<_Host> _open(
               onPressed: () async {
                 host.result = await openPaywall(
                   context,
-                  screen: PaywallScreen(
+                  from: from,
+                  screen: (from) => PaywallScreen(
+                    from: from,
                     purchases: purchases,
                     isGuest: isGuest ?? () => guest,
                     login: login,
                     isSubscribed: isSubscribed,
                     winterDecor: () async => false,
                     launchPrice: () async => launch,
-                    fromReport: fromReport,
                   ),
                 );
                 host.closed = true;
@@ -413,13 +416,13 @@ void main() {
   });
 
   group('페이월 화면', () {
-    for (final (fromReport, title) in [
-      (false, '사진은 무제한, 내 기록을 리포트로'),
-      (true, '불꽃이가 쓴 리포트, 마저 볼까요?'),
+    for (final (from, title) in [
+      (PaywallFrom.settings, '사진은 무제한, 내 기록을 리포트로'),
+      (PaywallFrom.report, '불꽃이가 쓴 리포트, 마저 볼까요?'),
     ]) {
-      testWidgets('리포트 미리보기에서 열었는지($fromReport)에 따라 제목은 "$title"', (tester) async {
+      testWidgets('리포트 미리보기에서 열었는지(${from.name})에 따라 제목은 "$title"', (tester) async {
         final semantics = tester.ensureSemantics();
-        await _open(tester, _FakePurchases(), fromReport: fromReport);
+        await _open(tester, _FakePurchases(), from: from);
         expect(find.bySemanticsLabel(title), findsOneWidget);
         // 제목 말고는 같다.
         expect(_label('사진 인식 무제한'), findsOneWidget);
@@ -1065,6 +1068,7 @@ void main() {
                   child: child!,
                 ),
                 home: PaywallScreen(
+                  from: PaywallFrom.settings,
                   purchases: _FakePurchases(),
                   isGuest: () => guest,
                 ),
@@ -1093,6 +1097,7 @@ void main() {
               child: child!,
             ),
             home: PaywallScreen(
+              from: PaywallFrom.settings,
               purchases: _FakePurchases(),
               isGuest: () => false,
             ),
@@ -1135,6 +1140,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.light(),
           home: PaywallScreen(
+            from: PaywallFrom.settings,
             key: ValueKey(height),
             purchases: _FakePurchases(),
             isGuest: () => false,
@@ -1212,6 +1218,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.light(),
           home: PaywallScreen(
+            from: PaywallFrom.settings,
             purchases: _FakePurchases(),
             isGuest: () => false,
           ),
@@ -1320,6 +1327,7 @@ void main() {
             child: child!,
           ),
           home: PaywallScreen(
+            from: PaywallFrom.settings,
             purchases: _FakePurchases(),
             isGuest: () => false,
             winterDecor: () async => false,
@@ -2111,6 +2119,7 @@ void main() {
               child: child!,
             ),
             home: PaywallScreen(
+              from: PaywallFrom.settings,
               // 결제일 줄까지 그려 아래 고정 바가 가장 높을 때를 본다.
               purchases: _FakePurchases()
                 ..renewal = SubscriptionRenewal(
@@ -2215,6 +2224,7 @@ void main() {
             child: child!,
           ),
           home: PaywallScreen(
+            from: PaywallFrom.settings,
             purchases: _FakePurchases(),
             isGuest: () => false,
             winterDecor: () async => winterDecor,
@@ -2912,6 +2922,167 @@ void main() {
     }
   });
 
+  group('분석 이벤트', () {
+    setUp(FirestoreService.debugReset);
+    tearDown(FirestoreService.debugReset);
+
+    test('from·plan 값은 보고서에 쌓이는 이름이라 바꾸지 않는다', () {
+      expect(
+        [for (final from in PaywallFrom.values) from.analyticsValue],
+        [
+          'settings',
+          'summary_card',
+          'share_decor',
+          'notice',
+          'report',
+          'scan_limit',
+          'login_return',
+        ],
+      );
+      expect(SubscriptionPlan.sixMonths.analyticsValue, 'six_months');
+      expect(SubscriptionPlan.monthly.analyticsValue, 'monthly');
+    });
+
+    for (final from in PaywallFrom.values) {
+      testWidgets('${from.analyticsValue}: 열림·누름·구독에 연 자리가 그대로 실린다', (
+        tester,
+      ) async {
+        final analytics = FakeAnalytics.install();
+        final purchases = _FakePurchases()
+          ..nextResult = _purchase(PurchaseFlowStatus.success);
+        await _open(tester, purchases, from: from);
+        expect(analytics.events, [
+          ['paywall_opened', {'from': from.analyticsValue}],
+        ]);
+
+        await tester.tap(find.text('구독하기'));
+        await tester.pumpAndSettle();
+        final values = {'from': from.analyticsValue, 'plan': 'six_months'};
+        expect(analytics.events.skip(1), [
+          ['paywall_buy_tap', values],
+          ['paywall_subscribed', values],
+        ]);
+      });
+    }
+
+    testWidgets('고른 상품이 plan 에 실린다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      final purchases = _FakePurchases()
+        ..nextResult = const PurchaseFlowState(
+          PurchaseFlowStatus.success,
+          action: PurchaseFlowAction.purchase,
+          plan: SubscriptionPlan.monthly,
+        );
+      await _open(tester, purchases);
+      await _tapPlan(tester, '1개월');
+      await tester.tap(find.text('구독하기'));
+      await tester.pumpAndSettle();
+
+      expect(analytics.named('paywall_buy_tap').single['plan'], 'monthly');
+      expect(analytics.named('paywall_subscribed').single['plan'], 'monthly');
+    });
+
+    testWidgets('게스트의 누름도 센다. 로그인으로 넘어갈 뿐 구독은 아니다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      await _open(
+        tester,
+        _FakePurchases(),
+        guest: true,
+        login: (_) async => GuestUpgradeResult.canceled,
+      );
+      await tester.tap(find.text('로그인하고 구독하기'));
+      await tester.pumpAndSettle();
+
+      expect(analytics.named('paywall_buy_tap'), hasLength(1));
+      expect(analytics.named('paywall_subscribed'), isEmpty);
+    });
+
+    // 구독 중에 상품을 바꾸다 예약이 아니라 새 거래로 끝나도 새 구독이 아니다.
+    for (final status in [
+      PurchaseFlowStatus.changeScheduled,
+      PurchaseFlowStatus.success,
+    ]) {
+      testWidgets('구독 중이면 열림도, 상품 바꾸기(${status.name})도 보내지 않는다', (
+        tester,
+      ) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProSixMonthsProductId},
+        );
+        final analytics = FakeAnalytics.install();
+        final purchases = _FakePurchases()
+          ..nextResult = PurchaseFlowState(
+            status,
+            action: PurchaseFlowAction.purchase,
+            plan: SubscriptionPlan.monthly,
+          );
+        await _open(tester, purchases, isSubscribed: () => true);
+        await _tapPlan(tester, '1개월');
+        await tester.tap(find.text('1개월 구독으로 바꾸기'));
+        await tester.pumpAndSettle();
+
+        expect(purchases.buys, [SubscriptionPlan.monthly]);
+        expect(analytics.events, isEmpty);
+      });
+    }
+
+    testWidgets('구매 복원은 누름도 구독도 아니다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      final purchases = _FakePurchases()
+        ..nextResult = _restore(PurchaseFlowStatus.success);
+      final host = await _open(tester, purchases);
+      await tester.tap(find.text(kPaywallRestoreLabel));
+      await tester.pumpAndSettle();
+
+      expect(host.result, isTrue);
+      expect(analytics.events.map((e) => e.first), ['paywall_opened']);
+    });
+
+    for (final (name, result, count) in [
+      ('구매', _purchase(PurchaseFlowStatus.success), 1),
+      ('복원', _restore(PurchaseFlowStatus.success), 0),
+    ]) {
+      testWidgets('열기 전에 시작된 $name 처리가 끝나면 구독을 $count번 센다', (tester) async {
+        final analytics = FakeAnalytics.install();
+        final purchases = _FakePurchases();
+        purchases.flow.value = _purchase(PurchaseFlowStatus.processing);
+        final host = await _open(tester, purchases);
+        purchases.flow.value = result;
+        await tester.pumpAndSettle();
+
+        expect(host.result, isTrue);
+        expect(analytics.named('paywall_buy_tap'), isEmpty);
+        expect(analytics.named('paywall_subscribed'), hasLength(count));
+      });
+    }
+
+    for (final (name, result) in [
+      ('자동 복원', _restore(PurchaseFlowStatus.success)),
+      ('변경 예약', _purchase(PurchaseFlowStatus.changeScheduled)),
+      ('취소', _purchase(PurchaseFlowStatus.cancelled)),
+      ('승인 대기', _purchase(PurchaseFlowStatus.awaitingApproval)),
+      ('다른 계정', _purchase(PurchaseFlowStatus.otherAccount)),
+      (
+        '실패',
+        _purchase(
+          PurchaseFlowStatus.failed,
+          failure: SubscriptionFailure.storeError,
+        ),
+      ),
+    ]) {
+      testWidgets('구독하기가 $name(으)로 끝나면 누름만 세고 구독은 세지 않는다', (tester) async {
+        final analytics = FakeAnalytics.install();
+        await _open(tester, _FakePurchases()..nextResult = result);
+        await tester.tap(find.text('구독하기'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+
+        expect(analytics.named('paywall_buy_tap'), hasLength(1));
+        expect(analytics.named('paywall_subscribed'), isEmpty);
+      });
+    }
+  });
+
   group('진입 도우미', () {
     testWidgets('구독을 열 수 없는 기기면 시트에 구독하기를 넘기지 않는다', (tester) async {
       late BuildContext ctx;
@@ -2934,6 +3105,7 @@ void main() {
     });
 
     testWidgets('시트의 구독하기는 시트를 닫고 페이월을 연다', (tester) async {
+      final analytics = FakeAnalytics.install();
       debugPaywallAvailableOverride = true;
       _usePhoneView(tester);
       await tester.pumpWidget(
@@ -2963,6 +3135,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('시트 구독하기'), findsNothing);
       expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(analytics.named('paywall_opened'), [
+        {'from': 'scan_limit'},
+      ]);
     });
   });
 }

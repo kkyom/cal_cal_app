@@ -27,15 +27,18 @@ const String kProSixMonthsProductId = 'com.kyom.calCalApp.pro_6months';
 /// 구독 상품. 화면은 productId 글자 대신 이것을 쓴다. 순서는 페이월이 내세우는
 /// 차례(6개월이 기본)다.
 enum SubscriptionPlan {
-  sixMonths(kProSixMonthsProductId, 6),
-  monthly(kProMonthlyProductId, 1);
+  sixMonths(kProSixMonthsProductId, 6, 'six_months'),
+  monthly(kProMonthlyProductId, 1, 'monthly');
 
-  const SubscriptionPlan(this.productId, this.months);
+  const SubscriptionPlan(this.productId, this.months, this.analyticsValue);
 
   final String productId;
 
   /// 한 번 결제로 이어지는 개월 수.
   final int months;
+
+  /// Analytics `paywall_buy_tap`·`paywall_subscribed`의 `plan` 값.
+  final String analyticsValue;
 
   /// 이 앱 상품이 아니면 null.
   static SubscriptionPlan? fromProductId(String productId) {

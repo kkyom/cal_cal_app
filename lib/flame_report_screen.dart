@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'analytics_service.dart';
 import 'flame_report.dart';
 import 'flame_report_copy.dart';
 import 'flame_report_share.dart';
@@ -181,11 +183,18 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
       );
       // 찍는 동안 화면을 닫았으면 공유 창을 띄우지 않는다.
       if (!mounted) return;
-      await widget.send(
+      final sent = await widget.send(
         png,
         fileName: flameReportShareFileName(report.month),
         origin: origin,
       );
+      if (sent) {
+        unawaited(
+          AnalyticsService.logImageShared(
+            content: AnalyticsService.shareContentReport,
+          ),
+        );
+      }
     } catch (e, stack) {
       debugPrint('flame report share failed: $e\n$stack');
       toaster.show(

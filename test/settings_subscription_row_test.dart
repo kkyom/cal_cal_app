@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_analytics.dart';
+
 /// 설정의 구독 줄(Figma 33절 나·다). 테스트에는 Firebase 가 없어 게스트로 띄운다
 /// (로그인 계정 카드는 Firebase 사용자를 읽는다). 게스트도 같은 줄이다.
 
@@ -55,6 +57,7 @@ void main() {
   });
 
   testWidgets('무료: 알림 카드 아래에 혜택 요약 줄이 있고 누르면 구독 화면을 연다', (tester) async {
+    final analytics = FakeAnalytics.install();
     debugPaywallAvailableOverride = true;
     await _pumpSettings(tester);
 
@@ -76,6 +79,9 @@ void main() {
     await tester.tap(_text('구독하기'));
     await tester.pumpAndSettle();
     expect(find.byType(PaywallScreen), findsOneWidget);
+    expect(analytics.named('paywall_opened'), [
+      {'from': 'settings'},
+    ]);
     expect(find.text('로그인하고 구독하기'), findsOneWidget);
   });
 
