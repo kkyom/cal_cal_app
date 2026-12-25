@@ -17,6 +17,12 @@ class FoodItem {
   /// 브랜드/제조사 표시명 (없으면 빈 문자열)
   final String brand;
 
+  /// 검색 결과 카드에 붙일 뱃지 글자(예: "많이 기록한 음식"). 붙일 음식인지와
+  /// 글자는 서버가 정하고(functions/popular-foods.js), 없으면 빈 문자열이다.
+  /// 날마다 달라지는 값이라 [toJson]에 넣지 않는다. 마이 식단이나 식사 기록에
+  /// 저장하면 옛 뱃지가 남는다.
+  final String recordBadge;
+
   /// 상품 1개 용량 라벨 (예: "130g", "354ml") — 식품중량 우선
   final String rawServingSize;
 
@@ -49,6 +55,7 @@ class FoodItem {
     required this.name,
     this.foodCode = '',
     this.brand = '',
+    this.recordBadge = '',
     required this.rawServingSize,
     required this.servingAmount,
     required this.servingUnit,
@@ -367,6 +374,7 @@ class FoodItem {
       name: displayName,
       foodCode: firstStr(const ['FOOD_CD']),
       brand: brand,
+      recordBadge: firstStr(const ['RECORD_BADGE']),
       rawServingSize: servingLabel,
       servingAmount: servingAmount,
       servingUnit: productUnit,

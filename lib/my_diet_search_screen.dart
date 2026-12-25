@@ -170,6 +170,7 @@ class _MyDietResultCard extends StatelessWidget {
                   carb: item.carb,
                   protein: item.protein,
                   fat: item.fat,
+                  badge: item.recordBadge,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),

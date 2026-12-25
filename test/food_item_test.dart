@@ -100,6 +100,17 @@ void main() {
       );
     });
 
+    test('검색 결과의 뱃지 글자는 서버가 보낸 그대로 읽고, 저장하지 않는다', () {
+      final food = FoodItem.fromApiRow(const {
+        'FOOD_NM_KR': '가래떡',
+        'RECORD_BADGE': '1만회 이상 기록',
+      }, '가래떡');
+      expect(food.recordBadge, '1만회 이상 기록');
+      expect(FoodItem.fromJson(food.toJson()).recordBadge, isEmpty);
+      expect(food.toJson().values, isNot(contains('1만회 이상 기록')));
+      expect(item().recordBadge, isEmpty);
+    });
+
     test('마이 식단에서 양만 고치면 코드가 남고, 이름을 바꾸면 뗀다', () {
       expect(
         item().withServing(name: '가래떡', amount: 100).foodCode,

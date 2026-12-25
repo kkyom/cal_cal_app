@@ -119,6 +119,54 @@ void main() {
       expect(_dotSeparated(), findsNothing);
     });
 
+    FoodItem popularItem(String name) => FoodItem.fromApiRow({
+          'FOOD_NM_KR': name,
+          'AMT_NUM1': '77',
+          'AMT_NUM6': '20',
+          'RECORD_BADGE': '많이 기록한 음식',
+        }, name);
+
+    testWidgets('검색 결과: 서버가 뱃지를 보낸 음식에만 이름 오른쪽에 꼬리표가 '
+        '붙고, 담으면 담은 음식 카드에는 없다', (tester) async {
+      final popular = popularItem('바나나');
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [popular, _item('바나나칩')], error: null),
+      );
+      await _typeQuery(tester, '바나나');
+
+      expect(find.byType(FoodRecordBadge), findsOneWidget);
+      final badge = tester.getRect(find.byType(FoodRecordBadge));
+      final name = tester.getRect(
+        find.descendant(of: find.byType(Wrap), matching: find.text('바나나')),
+      );
+      expect(badge.left, closeTo(name.right + AppSpacing.xs, 0.5));
+      expect(badge.center.dy, closeTo(name.center.dy, 0.5));
+
+      await tester.tap(find.byTooltip('바로 추가').first);
+      await tester.pumpAndSettle();
+      expect(find.text('바나나'), findsOneWidget);
+      expect(find.byType(FoodRecordBadge), findsNothing);
+    });
+
+    testWidgets('검색 결과: 이름이 길면 뱃지는 이름과 기준량 줄 사이로 내려간다', (tester) async {
+      const longName = '전주식 콩나물 돌솥비빔밥 곱빼기';
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [popularItem(longName)], error: null),
+      );
+      await _typeQuery(tester, '비빔밥');
+
+      final badge = tester.getRect(find.byType(FoodRecordBadge));
+      final name = tester.getRect(find.text(longName));
+      expect(badge.left, name.left);
+      expect(badge.top, greaterThanOrEqualTo(name.bottom));
+      expect(
+        badge.bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('77 kcal')).top),
+      );
+    });
+
     testWidgets('담은 음식: 이름이 같은 다른 회사 상품은 이름 바로 위 브랜드로 '
         '가려지고, 브랜드가 없으면 줄이 없다', (tester) async {
       FoodRecord riceCake(String code, String brand) => FoodItem.fromApiRow({
