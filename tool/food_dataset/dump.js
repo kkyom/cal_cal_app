@@ -41,6 +41,10 @@ const {
   foodAt,
 } = require("../../functions/food-dataset.js");
 const { RENAMED_MAKERS } = require("../../functions/query-variants.js");
+const {
+  matchNameOf,
+  withChartValues,
+} = require("../../functions/store-menu-names.js");
 const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
 
 const BASE_URL =
@@ -373,6 +377,20 @@ function indexSection(idx, dictLength) {
 const menuKey = (row) =>
   `${stripForMatch(String(row.FOOD_NM_KR ?? ""))}|${stripForMatch(String(row.MAKER_NM ?? ""))}`;
 
+/**
+ * 분류를 뺀 메뉴 이름과 매장. 직접 넣은 매장 메뉴가 원본에 등록됐는지 볼 때 쓴다.
+ * 원본은 "닭튀김_오리지널치킨"처럼 분류를 붙여 적어서 이름 그대로는 맞지 않는다.
+ * 같은 버거도 "버거_빅맥 버거"와 "버거_리아 새우"처럼 뒤에 종류를 붙이기도 빼기도
+ * 하고, 직접 넣은 이름에도 붙인 것이 있어 끝의 종류는 떼고 견준다.
+ */
+const menuNameKey = (row) =>
+  menuKey({
+    ...row,
+    FOOD_NM_KR: String(row.FOOD_NM_KR ?? "")
+      .replace(/^[^_]*_/, "")
+      .replace(/(?<=.)\s*(?:버거|샌드위치|샐러드|소스)$/, ""),
+  });
+
 /** 이름이 바뀐 매장의 메뉴는 제조사를 지금 이름으로 고친다. */
 function withCurrentMaker(row) {
   const renamed = RENAMED_MAKERS.find(([, former]) => row.MAKER_NM === former);
@@ -455,13 +473,23 @@ function build({ totalCount, totalPages, lastPage }) {
   let excludedTest = 0;
   let commaFixed = 0;
   const extraByReportNo = new Map(
-    EXTRA_FOODS.map(({ reportNo, row }) => [reportNo, row])
+    EXTRA_FOODS.filter(({ reportNo }) => reportNo).map(({ reportNo, row }) => [
+      reportNo,
+      row,
+    ])
+  );
+  const extraByMenu = new Map(
+    EXTRA_FOODS.filter(({ row }) => row.FOOD_CD.startsWith("D")).map(
+      ({ row }) => [menuNameKey(row), row]
+    )
   );
   const registeredExtras = [];
   const menuKeys = new Set();
   const nameByCode = new Map();
 
-  const addRow = (row) => {
+  const addRow = (sourceRow) => {
+    // 매장의 영양정보표와 값이 다른 메뉴는 표의 값으로 바꿔 넣는다.
+    const row = withChartValues(sourceRow);
     OUTPUT_FIELDS.forEach((field, i) => {
       let v = row[field];
       const has = v != null && String(v).trim() !== "";
@@ -497,7 +525,9 @@ function build({ totalCount, totalPages, lastPage }) {
         excludedTest++;
         continue;
       }
-      const extra = extraByReportNo.get(String(row.ITEM_REPORT_NO ?? "").trim());
+      const extra =
+        extraByReportNo.get(String(row.ITEM_REPORT_NO ?? "").trim()) ??
+        (code.startsWith("D") ? extraByMenu.get(menuNameKey(row)) : undefined);
       if (extra) registeredExtras.push([extra, row]);
       if (code.startsWith("D")) menuKeys.add(menuKey(row));
       nameByCode.set(code, String(row.FOOD_NM_KR ?? ""));
@@ -563,7 +593,9 @@ function build({ totalCount, totalPages, lastPage }) {
   // 검색은 정규화한 이름끼리 비교한다. 34만 건을 인스턴스가 뜰 때마다
   // 정규화하지 않도록 여기서 한 번 계산해 파일에 넣는다.
   const normNames = textSection(
-    columns[OUTPUT_FIELDS.indexOf("FOOD_NM_KR")].map(stripForMatch),
+    columns[OUTPUT_FIELDS.indexOf("FOOD_NM_KR")].map((name, i) =>
+      matchNameOf(columns[OUTPUT_FIELDS.indexOf("FOOD_CD")][i], name)
+    ),
     "비교용 이름"
   );
   sections.push(normNames);

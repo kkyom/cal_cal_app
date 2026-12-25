@@ -2735,6 +2735,281 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  // 6절. 매장 버거 메뉴는 이름 앞의 분류("버거_", "햄버거_")를 떼고 보여 준다.
+  {
+    query: "맥도날드 버거",
+    title: "맥도날드 버거 → 분류로 찾고, 이름은 '빅맥'으로 보임",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0056",
+        name: "버거_빅맥 버거",
+        within: 3,
+        fields: { FOOD_NM_KR: "빅맥" },
+      },
+    ],
+  },
+  {
+    query: "노브랜드버거 통마늘 베이컨",
+    title: "노브랜드버거 통마늘 베이컨 → 분류를 떼면 버거인지 모르는 메뉴는 뒤에 버거를 붙임",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-123000000-0039",
+        name: "햄버거_통마늘 베이컨",
+        within: 1,
+        fields: { FOOD_NM_KR: "통마늘 베이컨 버거" },
+      },
+    ],
+  },
+  {
+    query: "kfc 징거타워버거",
+    title: "kfc 징거타워버거 → 원래 이름으로 찾고, 영양정보표의 '징거타워'로 보임",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0284",
+        name: "버거_징거타워버거",
+        within: 1,
+        fields: { FOOD_NM_KR: "징거타워" },
+      },
+    ],
+  },
+  {
+    query: "kfc 트위스터",
+    title: "kfc 트위스터 → 영양정보표의 이름대로 분류 없이 보임",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-083000000-0019",
+        name: "또띠아_트위스터",
+        within: 1,
+        fields: { FOOD_NM_KR: "트위스터" },
+      },
+    ],
+  },
+  {
+    query: "kfc 버거",
+    title: "kfc 버거 → 영양정보표로 넣은 메뉴에는 '버거'를 붙이지 않음",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-X002",
+        name: "버거_둠징거",
+        within: 20,
+        fields: { FOOD_NM_KR: "둠징거" },
+      },
+      {
+        code: "D202-091000000-X006",
+        name: "버거_켄터키마요",
+        within: 20,
+        fields: { FOOD_NM_KR: "켄터키마요" },
+      },
+    ],
+  },
+
+  // 1절. 식약처 DB에 없는 매장 메뉴를 공식 영양정보표로 넣었다(extra_store_menus.js).
+  {
+    query: "kfc 오리지널치킨",
+    title: "kfc 오리지널치킨 → 직접 넣은 KFC 메뉴가 1위(extra_store_menus.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      {
+        code: "D212-549000000-X001",
+        name: "오리지널치킨",
+        within: 1,
+        fields: { BRAND_DISPLAY: "KFC", AMT_NUM1: "271.00" },
+      },
+    ],
+  },
+  {
+    query: "켄치밥",
+    title: "켄치밥 → KFC 켄치밥 두 가지가 나옴(extra_store_menus.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      { code: "D201-010150000-X001", name: "갓양념켄치밥", within: 2 },
+      {
+        code: "D201-010150000-X002",
+        name: "투움바 켄치밥",
+        within: 2,
+        fields: { FOOD_NM_KR: "툼켄치밥" },
+      },
+    ],
+  },
+
+  {
+    query: "맘스터치 더블불고기버거",
+    title: "맘스터치 더블불고기버거 → DB에 '디럭스불고기 버거'로 적힌 메뉴를 표의 이름으로 찾음",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0170",
+        name: "버거_디럭스불고기 버거",
+        within: 2,
+        fields: { FOOD_NM_KR: "더블불고기버거" },
+      },
+    ],
+  },
+  {
+    query: "맥도날드 맥크리스피 치킨 디럭스",
+    title: "맥크리스피 치킨 디럭스 → DB 이름에 '치킨'이 없어도 표의 이름으로 찾음",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0178",
+        name: "버거_맥크리스피디럭스 버거",
+        within: 1,
+        fields: { FOOD_NM_KR: "맥크리스피 치킨 디럭스" },
+      },
+    ],
+  },
+  {
+    query: "맘스터치 싸이버거",
+    title: "맘스터치 싸이버거 → 두 번 등록된 메뉴는 탄수화물이 있는 행 하나만 보임",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0075",
+        name: "버거_싸이 버거",
+        within: 1,
+        fields: { FOOD_NM_KR: "싸이버거" },
+      },
+      {
+        code: "D202-091000000-0052",
+        name: "버거_불싸이 버거",
+        within: 2,
+        fields: { FOOD_NM_KR: "불싸이버거" },
+      },
+    ],
+  },
+  {
+    query: "맥너겟",
+    title: "맥너겟 → 직접 넣은 맥도날드 메뉴가 나옴(extra_store_menus.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      {
+        code: "D212-549000000-X014",
+        name: "닭튀김_맥너겟 4조각",
+        within: 1,
+        fields: { FOOD_NM_KR: "맥너겟 4조각", BRAND_DISPLAY: "맥도날드" },
+      },
+    ],
+  },
+  {
+    query: "맘스터치 피자",
+    title: "맘스터치 피자 → 분류로 직접 넣은 피자를 찾음(extra_store_menus.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      {
+        code: "D202-120000000-X013",
+        name: "피자_싸이피자 M",
+        within: 3,
+        fields: { FOOD_NM_KR: "싸이피자 M", Z10500: "690.000g" },
+      },
+    ],
+  },
+  {
+    query: "서브웨이 에그마요",
+    title: "서브웨이 에그마요 → 공식 표기 '써브웨이'와 달라도 찾고, 이름 뒤에 샌드위치를 붙여 보임",
+    status: "pass",
+    issue: "규칙 문서 4절(상표 표기)",
+    expect: [
+      {
+        code: "D202-096000000-X003",
+        name: "써브웨이_에그마요 샌드위치",
+        within: 1,
+        fields: { FOOD_NM_KR: "에그마요 샌드위치", BRAND_DISPLAY: "써브웨이" },
+      },
+    ],
+  },
+  {
+    query: "써브웨이 샐러드",
+    title: "써브웨이 샐러드 → 직접 넣은 메뉴를 종류로 찾음(extra_store_menus.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      {
+        code: "D214-640000000-X005",
+        name: "써브웨이_그린 샐러드",
+        within: 1,
+        fields: { FOOD_NM_KR: "그린 샐러드" },
+      },
+    ],
+  },
+  {
+    query: "맥도날드 슈비버거",
+    title: "맥도날드 슈비버거 → 무게와 열량은 영양정보표(269g, 573kcal), 탄수화물은 식약처의 값",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0065",
+        name: "버거_슈비 버거",
+        within: 1,
+        fields: {
+          FOOD_NM_KR: "슈비버거",
+          Z10500: "269.000g",
+          AMT_NUM1: "213.01",
+          AMT_NUM6: "23.79",
+        },
+      },
+    ],
+  },
+  {
+    query: "롯데리아 새우버거",
+    title: "롯데리아 새우버거 → 옛 이름으로 쳐도 표의 '리아 새우 버거'가 한 줄로 나옴",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0061",
+        name: "버거_새우 버거",
+        within: 1,
+        fields: { FOOD_NM_KR: "리아 새우 버거", Z10500: "179.000g" },
+      },
+    ],
+  },
+  {
+    query: "노브랜드버거 크런치 치킨",
+    title: "노브랜드버거 크런치 치킨 → DB에 '코울슬로 치킨'으로 적힌 메뉴를 표의 이름으로 찾음",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
+      {
+        code: "D202-091000000-0297",
+        name: "버거_코울슬로 치킨",
+        within: 1,
+        fields: { FOOD_NM_KR: "크런치 치킨 버거" },
+      },
+    ],
+  },
+  {
+    query: "프랭크버거 맥앤치즈",
+    title: "프랭크버거 맥앤치즈 → 직접 넣은 프랭크버거 메뉴가 나옴(extra_store_menus.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      {
+        code: "D202-091000000-X037",
+        name: "버거_맥앤치즈비프버거",
+        within: 1,
+        fields: { FOOD_NM_KR: "맥앤치즈비프버거", Z10500: "324.000g" },
+      },
+    ],
+  },
+
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
   // 지금은 없다.
 ];
