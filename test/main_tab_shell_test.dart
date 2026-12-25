@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show Tristate;
+import 'dart:ui' show PointerDeviceKind, Tristate;
 
 import 'package:cal_cal_app/calorie_dashboard.dart';
 import 'package:cal_cal_app/firestore_service.dart';
@@ -70,6 +70,22 @@ double _recordButtonDegrees(WidgetTester tester) {
       ))
       .transform;
   return math.atan2(m.entry(1, 0), m.entry(0, 0)) * 180 / math.pi;
+}
+
+/// 기록 버튼 위에 덧그려진 면(포커스·올림·눌림) 가운데 눈에 보이는 색.
+List<Color> _recordButtonOverlays(WidgetTester tester) {
+  final colors = <Color>[];
+  expect(
+    find.ancestor(of: _recordButton(), matching: find.byType(Material)).first,
+    paints
+      ..everything((method, arguments) {
+        for (final paint in arguments.whereType<Paint>()) {
+          if (method == #drawRect && paint.color.a > 0) colors.add(paint.color);
+        }
+        return true;
+      }),
+  );
+  return colors;
 }
 
 /// 기록 버튼의 면 색.
@@ -1283,7 +1299,6 @@ void main() {
         expect(_recordButtonDegrees(tester), moreOrLessEquals(135));
         expect(_recordButtonFace(tester), AppColors.recordButtonOpen);
 
-        // 도는 도중에 닫아도 그 자리에서 거꾸로 돌아온다.
         await tester.tap(_recordButton());
         await tester.pump();
         await tester.pump(AppMotion.recordButtonTurn ~/ 3);
@@ -1291,6 +1306,57 @@ void main() {
         await tester.pumpAndSettle();
         expect(_recordButtonDegrees(tester), 0);
         expect(_recordButtonFace(tester), AppColors.recordButton);
+      });
+
+      testWidgets('기록 버튼: 도는 도중에 다시 누르면 그 자리에서 거꾸로 돌아온다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await tester.tap(_recordButton());
+        await tester.pump();
+        await tester.pump(AppMotion.recordButtonTurn ~/ 3);
+        final turned = _recordButtonDegrees(tester);
+        expect(turned, inExclusiveRange(0, 135));
+
+        await tester.tap(_recordButton());
+        await tester.pump();
+        expect(_recordButtonDegrees(tester), moreOrLessEquals(turned));
+        await tester.pump(AppMotion.recordButtonTurn ~/ 3);
+        expect(_recordButtonDegrees(tester), inExclusiveRange(0, turned));
+        await tester.pumpAndSettle();
+        expect(_recordButtonDegrees(tester), 0);
+        expect(_recordButtonFace(tester), AppColors.recordButton);
+      });
+
+      testWidgets('기록 버튼: 키보드 포커스가 오면 테마의 포커스 색을 그린다', (tester) async {
+        _useNarrowView(tester);
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        final icon = tester.element(find.descendant(
+          of: _recordButton(),
+          matching: find.byIcon(LucideIcons.plus),
+        ));
+        final focusColor = Theme.of(icon).focusColor;
+        expect(_recordButtonOverlays(tester), isEmpty);
+
+        Focus.of(icon).requestFocus();
+        await tester.pumpAndSettle();
+        expect(_recordButtonOverlays(tester), [isSameColorAs(focusColor)]);
+
+        // 포커스가 있을 때 포인터를 올리거나 눌러도 다른 면은 더해지지 않는다.
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(_recordButton()));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(_recordButtonOverlays(tester), [isSameColorAs(focusColor)]);
+        await mouse.down(tester.getCenter(_recordButton()));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(_recordButtonOverlays(tester), [isSameColorAs(focusColor)]);
+        await mouse.up();
+        await tester.pumpAndSettle();
       });
 
       testWidgets('기록 버튼: 누르는 동안 물결·눌림 면을 그리지 않는다', (tester) async {
@@ -1301,10 +1367,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         final ink = tester.widget<InkWell>(_recordButton());
         expect(ink.splashFactory, NoSplash.splashFactory);
-        expect(
-          ink.overlayColor!.resolve({WidgetState.pressed}),
-          Colors.transparent,
-        );
+        expect(_recordButtonOverlays(tester), isEmpty);
         // 손을 떼기 전에는 색도 그대로다.
         expect(_recordButtonFace(tester), AppColors.recordButton);
         await gesture.up();
