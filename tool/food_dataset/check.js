@@ -28,8 +28,9 @@ const {
   OFFICIAL_MENU_NAMES,
   STORE_MENU_CATEGORIES,
   matchNameOf,
-  storeMenuCategoryOf,
+  splitStoreMenuName,
   withChartValues,
+  withStoreMenuName,
 } = require(path.resolve(
   __dirname,
   "..",
@@ -208,9 +209,13 @@ for (const [{ label, minPackGrams, grams, unit, except = [] }, count] of packSer
 // 엉뚱한 이름이 보이므로, 데이터의 원래 이름까지 맞는지 본다. 표의 값(chart)은 데이터
 // 파일을 만들 때 넣으므로, 고친 뒤 다시 만들지 않은 것도 잡는다.
 const officialMenuDbNames = new Map();
-const storeMenuRows = new Map(
-  Object.keys(STORE_MENU_CATEGORIES).map((category) => [category, 0])
+const unusedMenuCategories = new Set(Object.keys(STORE_MENU_CATEGORIES));
+// 여러 분류가 함께 쓰는 hints가 있어, 분류가 아니라 규칙마다 본다.
+const unusedMenuHints = new Map(
+  Object.values(STORE_MENU_CATEGORIES).map(({ hints }) => [hints, new Set(hints)])
 );
+let renamedMenus = 0;
+let prefixedMenus = 0;
 for (let i = 0; i < loaded.rowCount; i++) {
   const code = dataset.foodCodeAt(i);
   if (!code.startsWith("D")) continue;
@@ -225,9 +230,17 @@ for (let i = 0; i < loaded.rowCount; i++) {
       );
     }
   }
-  const category = storeMenuCategoryOf(dataset.foodAt(i));
-  if (category !== null) {
-    storeMenuRows.set(category, storeMenuRows.get(category) + 1);
+  const row = dataset.foodAt(i);
+  const parts = splitStoreMenuName(row);
+  if (parts === null) continue;
+  if (withStoreMenuName(row) === row) prefixedMenus++;
+  else renamedMenus++;
+  const [category, menu] = parts;
+  if (!Object.hasOwn(STORE_MENU_CATEGORIES, category)) continue;
+  unusedMenuCategories.delete(category);
+  const { hints } = STORE_MENU_CATEGORIES[category];
+  for (const hint of unusedMenuHints.get(hints)) {
+    if (menu.includes(hint)) unusedMenuHints.get(hints).delete(hint);
   }
 }
 for (const [code, { dbName, name }] of Object.entries(OFFICIAL_MENU_NAMES)) {
@@ -239,13 +252,21 @@ for (const [code, { dbName, name }] of Object.entries(OFFICIAL_MENU_NAMES)) {
     );
   }
 }
-for (const [category, count] of storeMenuRows) {
-  if (count === 0) {
-    problems.push(
-      `이름이 "${category}_"로 시작하는 매장 메뉴가 데이터에 없습니다. ` +
-        `functions/store-menu-names.js를 고치세요`
-    );
-  }
+for (const category of unusedMenuCategories) {
+  problems.push(
+    `이름이 "${category}_"로 시작하는 매장 메뉴가 데이터에 없습니다. ` +
+      `functions/store-menu-names.js를 고치세요`
+  );
+}
+for (const [hints, unused] of unusedMenuHints) {
+  if (unused.size === 0) continue;
+  const [category] = Object.entries(STORE_MENU_CATEGORIES).find(
+    ([, rule]) => rule.hints === hints
+  );
+  problems.push(
+    `"${category}" 분류의 hints 가운데 걸리는 매장 메뉴가 없는 말이 있습니다: ` +
+      `${[...unused].join(", ")}. functions/store-menu-names.js를 고치세요`
+  );
 }
 
 // 음식의 단위(food-units.js)는 식품코드의 종류 번호로 정한다. 데이터를 새로 받아
@@ -1001,7 +1022,6 @@ console.log(
     .join(", ")}`
 );
 console.log(
-  `✔ 분류를 떼고 보이는 매장 메뉴: ${[...storeMenuRows]
-    .map(([category, count]) => `${category} ${count}건`)
-    .join(", ")}`
+  `✔ 분류를 떼거나 뒤로 옮긴 매장 메뉴: ${renamedMenus.toLocaleString()}건, ` +
+    `분류가 앞에 남은 매장 메뉴: ${prefixedMenus.toLocaleString()}건`
 );
