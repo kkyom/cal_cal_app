@@ -7,7 +7,12 @@ const {
   findVerifiedTransaction,
   verifyNotification,
 } = require("./app-store");
-const { createKakaoUser, fetchKakaoUser } = require("./kakao-user");
+const {
+  createKakaoUser,
+  deleteAuthEmail,
+  fetchKakaoUser,
+  removeUntrustedEmail,
+} = require("./kakao-user");
 const {
   MEAL_REMINDER_SCHEDULE,
   assignTokenOwners,
@@ -227,27 +232,46 @@ exports.kakaoSignIn = functions
     }
 
     const uid = `kakao:${kakaoId}`;
+    const kakaoAccount = kakaoUser.kakao_account;
     const auth = admin.auth();
+    let user;
     try {
-      const exists = await auth.getUser(uid).then(
-        () => true,
-        (error) => {
-          if (error.code === "auth/user-not-found") return false;
-          throw error;
-        }
-      );
-      if (!exists) {
-        await createKakaoUser(auth, {
-          uid,
-          kakaoAccount: kakaoUser.kakao_account,
-        });
-      }
+      user = await auth.getUser(uid).catch((error) => {
+        if (error.code === "auth/user-not-found") return null;
+        throw error;
+      });
+      if (!user) await createKakaoUser(auth, { uid, kakaoAccount });
     } catch (error) {
       console.error("카카오 Firebase 사용자 조회/생성 실패:", error);
       throw new functions.https.HttpsError(
         "internal",
         "사용자 생성 중 문제가 발생했습니다."
       );
+    }
+
+    if (user) {
+      try {
+        const removed = await removeUntrustedEmail(user, {
+          kakaoAccount,
+          removeEmail: async () => {
+            const { access_token: accessToken } =
+              await admin.app().options.credential.getAccessToken();
+            await deleteAuthEmail(axios, {
+              projectId: process.env.GCLOUD_PROJECT,
+              accessToken,
+              uid,
+              emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST,
+            });
+          },
+        });
+        if (removed) console.log("인증 안 된 카카오 이메일 삭제", { uid });
+      } catch (error) {
+        // 로그인은 막지 않는다. 다음 로그인 때 다시 시도한다.
+        console.error(
+          "카카오 이메일 정리 실패:",
+          error?.response?.data?.error?.message ?? error?.message ?? error
+        );
+      }
     }
 
     const customToken = await auth.createCustomToken(uid);

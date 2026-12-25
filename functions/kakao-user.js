@@ -68,9 +68,50 @@ async function createKakaoUser(auth, { uid, kakaoAccount }) {
   }
 }
 
+/**
+ * 이미 있는 카카오 계정의 이메일이 지금 카카오에서 인증된 이메일이 아니면 지운다.
+ * 지웠으면 true.
+ *
+ * 예전에는 인증 여부를 보지 않고 이메일을 넣었다. 카카오가 인증 여부를 알려 주는
+ * 때는 로그인할 때뿐이라 그때마다 견준다. 다른 로그인 수단이 이어진 계정은 그쪽
+ * 이메일일 수 있어 건드리지 않는다.
+ */
+async function removeUntrustedEmail(user, { kakaoAccount, removeEmail }) {
+  if (!user.email || user.providerData.length > 0) return false;
+  // Firebase는 이메일을 소문자로 저장한다.
+  const trusted = trustedKakaoEmail(kakaoAccount)?.toLowerCase();
+  if (user.email.toLowerCase() === trusted) return false;
+  await removeEmail(user.uid);
+  return true;
+}
+
+/**
+ * Firebase 계정의 이메일을 지운다. Admin SDK의 updateUser는 이메일을 바꿀 수만
+ * 있고 지우지 못해 REST API를 바로 부른다. [http]는 axios이고, 테스트가 바꿔 넣는다.
+ *
+ * [emulatorHost]가 있으면 Auth 에뮬레이터로 보낸다. 계정은 에뮬레이터에서 읽고
+ * 이메일은 운영에서 지우는 일을 막는다.
+ */
+async function deleteAuthEmail(
+  http,
+  { projectId, accessToken, uid, emulatorHost }
+) {
+  const api = "identitytoolkit.googleapis.com/v1";
+  const base = emulatorHost ? `http://${emulatorHost}/${api}` : `https://${api}`;
+  // 에뮬레이터는 "owner"를 관리자 토큰으로 받는다.
+  const token = emulatorHost ? "owner" : accessToken;
+  await http.post(
+    `${base}/projects/${projectId}/accounts:update`,
+    { localId: uid, deleteAttribute: ["EMAIL"] },
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 5000 }
+  );
+}
+
 module.exports = {
   KAKAO_APP_ID,
   fetchKakaoUser,
   trustedKakaoEmail,
   createKakaoUser,
+  removeUntrustedEmail,
+  deleteAuthEmail,
 };

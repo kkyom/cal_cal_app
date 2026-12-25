@@ -280,6 +280,11 @@ abstract final class AppSizes {
   static const double shareNewYearNameGap = 10;
   static const double shareNewYearContentBottom = 50;
 
+  /// 무료 사용자가 꾸며본 이미지의 사선 워터마크(Figma 50절 640:4292): 줄 사이와
+  /// 한 줄 안 앱 이름 사이. 이미지 논리 크기(폭 360) 기준이다.
+  static const double shareWatermarkLineGap = 78;
+  static const double shareWatermarkTextGap = 56;
+
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율. 폭 360 화면에서
   /// [sharePreviewScale](0.5, 180×320)이고, 넓은 화면은 양옆 칸 자리
   /// ([sharePickerSideWidth])를 뺀 폭을 다 쓰게 키운다(폭 402에서 222×395).
@@ -297,7 +302,7 @@ abstract final class AppSizes {
   /// 넘고 불꽃이 칸 줄도 모은 만큼 길어져, 둘 다 창 안에서 스크롤한다. 창은 전체 화면
   /// 미리보기와 위아래 끝이 같고, 그 안에 5.5칸이 딱 들게 칸 사이를 벌린다(360폭 약
   /// 11, 402폭 약 14). 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma
-  /// 42절 571:3985). 창 없는 잠긴 칸은 칸 사이가 [sharePickerFlameGap](6)이다.
+  /// 42절 571:3985). [sharePickerFlameGap](6)은 구독 화면 예시의 불꽃이 칸 사이다.
   ///
   /// 위 크기는 폭 360 화면 값이고, 넓은 화면은 미리보기를 키운 만큼 칸과 테를 함께
   /// 키운다(폭 402에서 약 1.23배: 누르는 칸 59). 칸 줄이 놓이는 옆 자리 폭은

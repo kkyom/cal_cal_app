@@ -5,7 +5,9 @@ const { describe, it } = require("node:test");
 const {
   KAKAO_APP_ID,
   createKakaoUser,
+  deleteAuthEmail,
   fetchKakaoUser,
+  removeUntrustedEmail,
   trustedKakaoEmail,
 } = require("../kakao-user");
 
@@ -131,5 +133,75 @@ describe("createKakaoUser", () => {
       code: "auth/internal-error",
     });
     assert.equal(calls, 1);
+  });
+});
+
+describe("removeUntrustedEmail", () => {
+  const run = async (user, kakaoAccount) => {
+    const removed = [];
+    const result = await removeUntrustedEmail(
+      { uid: "kakao:1", email: "a@example.com", providerData: [], ...user },
+      { kakaoAccount, removeEmail: async (uid) => removed.push(uid) }
+    );
+    assert.equal(result, removed.length === 1);
+    return result;
+  };
+
+  it("카카오에서 인증된 이메일과 같으면 그대로 둔다(대소문자 무시)", async () => {
+    assert.equal(await run({}, account()), false);
+    assert.equal(await run({}, account({ email: "A@Example.com" })), false);
+  });
+
+  it("인증하지 않았거나 유효하지 않은 이메일이면 지운다", async () => {
+    assert.equal(await run({}, account({ is_email_verified: false })), true);
+    assert.equal(await run({}, account({ is_email_valid: false })), true);
+  });
+
+  it("카카오 이메일이 바뀌었거나 더는 알 수 없으면 지운다", async () => {
+    assert.equal(await run({}, account({ email: "b@example.com" })), true);
+    assert.equal(await run({}, undefined), true);
+  });
+
+  it("이메일이 없는 계정과 다른 로그인 수단이 이어진 계정은 건드리지 않는다", async () => {
+    const unverified = account({ is_email_verified: false });
+    assert.equal(await run({ email: undefined }, unverified), false);
+    const google = [{ providerId: "google.com" }];
+    assert.equal(await run({ providerData: google }, unverified), false);
+  });
+});
+
+describe("deleteAuthEmail", () => {
+  it("그 계정의 이메일만 지우라고 요청한다", async () => {
+    const calls = [];
+    const http = { post: async (...args) => calls.push(args) };
+    await deleteAuthEmail(http, {
+      projectId: "demo",
+      accessToken: "token",
+      uid: "kakao:1",
+    });
+    const [[url, body, options]] = calls;
+    assert.equal(
+      url,
+      "https://identitytoolkit.googleapis.com/v1/projects/demo/accounts:update"
+    );
+    assert.deepEqual(body, { localId: "kakao:1", deleteAttribute: ["EMAIL"] });
+    assert.equal(options.headers.Authorization, "Bearer token");
+  });
+
+  it("에뮬레이터를 쓸 때는 운영으로 보내지 않는다", async () => {
+    const calls = [];
+    const http = { post: async (...args) => calls.push(args) };
+    await deleteAuthEmail(http, {
+      projectId: "demo",
+      accessToken: "token",
+      uid: "kakao:1",
+      emulatorHost: "127.0.0.1:9099",
+    });
+    const [[url, , options]] = calls;
+    assert.equal(
+      url,
+      "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo/accounts:update"
+    );
+    assert.equal(options.headers.Authorization, "Bearer owner");
   });
 });
