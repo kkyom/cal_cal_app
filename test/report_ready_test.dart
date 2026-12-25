@@ -182,6 +182,24 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text(keepAll('11월 리포트가 완성됐어요')), findsOneWidget);
       expect(_photoBanner, findsNothing);
+      // 바뀌어 떠도 같은 모양이다: 식사 카드와 갈리는 테두리를 두른 흰 면.
+      void expectNoticeBorder() {
+        final material = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(HomeNoticeBanner),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(material.color, AppColors.bgSurface);
+        expect(
+          (material.shape! as RoundedRectangleBorder).side.color,
+          AppColors.borderHomeNotice,
+        );
+      }
+
+      expectNoticeBorder();
       expect(
         tester
             .getSize(
@@ -198,6 +216,7 @@ void main() {
       await tester.pump();
       expect(_banner, findsNothing);
       expect(_photoBanner, findsOneWidget);
+      expectNoticeBorder();
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(_app(_home()));

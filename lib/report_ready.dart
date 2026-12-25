@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'flame_report.dart';
@@ -123,46 +122,21 @@ class ReportReadyBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = reportReadyCopy(month);
-    return Material(
-      color: AppColors.bgSurface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
-          ),
-          child: Row(
-            children: [
-              const FlamePointerTrimmed(
-                height: AppSizes.reportReadyMascotHeight,
-                topCrop: AppSizes.reportReadyMascotTopCrop,
-                onLightSurface: true,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  child: Text(
-                    keepAll(copy),
-                    semanticsLabel: copy,
-                    style: AppTextStyles.bodyStrong.copyWith(
-                      color: AppColors.textStrong,
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: onDismiss,
-                icon: const Icon(LucideIcons.x, size: AppSizes.iconSm),
-                color: AppColors.textMuted,
-                tooltip: '배너 닫기',
-              ),
-            ],
+    return HomeNoticeBanner(
+      onTap: onTap,
+      onDismiss: onDismiss,
+      leading: const FlamePointerTrimmed(
+        height: AppSizes.reportReadyMascotHeight,
+        topCrop: AppSizes.reportReadyMascotTopCrop,
+        onLightSurface: true,
+      ),
+      child: Semantics(
+        button: true,
+        child: Text(
+          keepAll(copy),
+          semanticsLabel: copy,
+          style: AppTextStyles.bodyStrong.copyWith(
+            color: AppColors.textStrong,
           ),
         ),
       ),
