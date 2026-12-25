@@ -1147,10 +1147,14 @@ class _FoodLines extends StatelessWidget {
     required this.protein,
     required this.fat,
     this.brand = '',
+    this.badge = '',
   });
 
   final String brand;
   final String name;
+
+  /// 서버가 정한 뱃지 글자([FoodItem.recordBadge]). 검색 결과에만 있다.
+  final String badge;
 
   /// 기준량(또는 담은 양) 글자. 비면 kcal 만 둔다.
   final String serving;
@@ -1167,14 +1171,24 @@ class _FoodLines extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (brand.isNotEmpty) FoodBrandLine(brand),
-        Text(
-          name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.body.copyWith(
-            color: AppColors.textStrong,
-            fontWeight: AppFontWeight.bold,
-          ),
+        // 이름이 길면 뱃지는 다음 줄로 내려간다(마이 식단 '직접 입력' 꼬리표와
+        // 같다).
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xxs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textStrong,
+                fontWeight: AppFontWeight.bold,
+              ),
+            ),
+            if (badge.isNotEmpty) FoodRecordBadge(badge),
+          ],
         ),
         FoodServingKcalLine(
           serving: serving,
@@ -1438,6 +1452,7 @@ class _MealResultCard extends StatelessWidget {
               carb: item.carb,
               protein: item.protein,
               fat: item.fat,
+              badge: item.recordBadge,
             ),
           ),
           _FavoriteStarButton(food: item),

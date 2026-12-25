@@ -23,6 +23,37 @@ class FoodBrandLine extends StatelessWidget {
   }
 }
 
+/// 검색 결과 카드의 음식 이름 오른쪽 '많이 기록한 음식' 꼬리표: 옅은 브랜드
+/// 면에 브랜드 색 글자. 모양은 다른 꼬리표('자동 계산', '직접 입력')와 같다.
+///
+/// 글자는 서버가 보낸 그대로 쓴다. 나중에 '1만회 이상 기록'처럼 바뀌어도 앱을
+/// 고치지 않는다. 뱃지가 없는 음식에는 호출부가 두지 않는다.
+class FoodRecordBadge extends StatelessWidget {
+  const FoodRecordBadge(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs / 2,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.brandPrimaryTint,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.caption.copyWith(color: AppColors.brandPrimary),
+      ),
+    );
+  }
+}
+
 /// 음식 카드의 기준량·kcal 줄: 기준량(회색) 옆 `sm`(12) 간격에 'N kcal'(진한
 /// 색, `semibold`). 가운데점(·)으로 값을 가르지 않는다(2026-12-18 사용자 결정).
 ///
