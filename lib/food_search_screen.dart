@@ -1163,15 +1163,7 @@ class _FoodLines extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (brand.isNotEmpty)
-          Text(
-            brand,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.caption.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
+        if (brand.isNotEmpty) FoodBrandLine(brand),
         Text(
           name,
           maxLines: 2,
