@@ -107,6 +107,10 @@ Finder get _flameWindow => find
     )
     .first;
 
+/// 360폭(미리보기 320)에서 칸 줄 창의 높이: 5.5칸.
+const double _flameWindowHeight = 48 * 5.5 + 6 * 5;
+const double _paletteWindowHeight = 44 * 5.5 + 8 * 5;
+
 /// 바탕색 칸 줄의 스크롤 창.
 Finder get _paletteWindow => find
     .ancestor(
@@ -464,7 +468,7 @@ void main() {
         expect(preview.center.dx, moreOrLessEquals(sheet.center.dx));
         // 칸 줄 창(294)은 미리보기(320) 가운데에 선다(Figma 571:3985: 위아래 13).
         final window = tester.getRect(_flameWindow);
-        expect(window.height, AppSizes.sharePickerFlameWindow);
+        expect(window.height, _flameWindowHeight);
         expect(window.top, moreOrLessEquals(preview.top + 13));
         expect(window.bottom, moreOrLessEquals(preview.bottom - 13));
         for (final state in FlameState.values) {
@@ -490,7 +494,7 @@ void main() {
         }
         // 바탕색 칸 줄도 5.5칸 창(282)이라 여섯째 칸이 반쯤 잘려 보인다.
         final paletteWindow = tester.getRect(_paletteWindow);
-        expect(paletteWindow.height, AppSizes.sharePickerPaletteWindow);
+        expect(paletteWindow.height, _paletteWindowHeight);
         expect(
           paletteWindow.center.dy,
           moreOrLessEquals(preview.center.dy, epsilon: 0.01),
@@ -506,6 +510,51 @@ void main() {
               tester.getRect(_flameCell(b.state!)).top,
         ];
         expect(tops, [...tops]..sort());
+        handle.dispose();
+      });
+    }
+
+    for (final (name, size, scale, cells) in [
+      ('17 Pro', const Size(402, 874), 222 / 360, 6),
+      // 화면이 낮으면 폭이 남아도 높이의 46%까지만, 그래도 0.5보다 줄이지 않는다.
+      ('17 Pro Max', const Size(440, 956), 956 * 0.46 / 640, 7),
+      ('SE', const Size(375, 667), 0.5, 5),
+    ]) {
+      testWidgets('$name: 미리보기를 남는 폭만큼 키우고 칸 줄 창은 $cells칸 반이다', (tester) async {
+        final handle = tester.ensureSemantics();
+        await _open(
+          tester,
+          send: _send,
+          decor: decor(
+            collected: FlameState.values.toSet(),
+            costumes: FlameCostume.values.toSet(),
+          ),
+        );
+        tester.view.physicalSize = size * 3;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final sheet = tester.getRect(find.byType(BottomSheet));
+        final preview = tester.getRect(find.byType(RecordShareImage));
+        expect(preview.width, moreOrLessEquals(360 * scale, epsilon: 0.01));
+        expect(preview.center.dx, moreOrLessEquals(sheet.center.dx));
+        // 시트가 화면 위로 넘치지 않고 공유 버튼까지 한 화면에 든다.
+        expect(sheet.top, greaterThan(0));
+        expect(
+          tester.getRect(find.byType(FilledButton)).bottom,
+          lessThan(size.height),
+        );
+        expect(
+          tester.getRect(_flameWindow).height,
+          moreOrLessEquals(48 * (cells + 0.5) + 6 * cells),
+        );
+        final colors = tester.getRect(_paletteWindow);
+        expect(colors.center.dy, moreOrLessEquals(preview.center.dy));
+        expect(colors.height, lessThanOrEqualTo(preview.height));
+
+        // 모양을 바꿔도 시트 높이는 그대로다.
+        await tester.tap(find.text('카드'));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.byType(BottomSheet)), sheet);
         handle.dispose();
       });
     }
@@ -550,7 +599,13 @@ void main() {
           .first;
       expect(tester.getRect(content).width, 560);
       final preview = tester.getRect(find.byType(RecordShareImage));
-      expect(preview.width, AppSizes.shareImageWidth / 2);
+      // 폭이 많이 남아도 상한까지만 키운다.
+      expect(
+        preview.width,
+        moreOrLessEquals(
+          AppSizes.shareImageWidth * AppSizes.sharePreviewMaxScale,
+        ),
+      );
       // 360폭과 같은 자리: 미리보기 가장자리에서 옆 자리 폭의 절반(33).
       const half = AppSizes.sharePickerSideWidth / 2;
       for (final state in FlameState.values) {
@@ -719,7 +774,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_pickerFlames, findsNWidgets(8));
       final window = tester.getRect(_flameWindow);
-      expect(window.height, AppSizes.sharePickerFlameWindow);
+      expect(window.height, _flameWindowHeight);
       // 맨 아래 눈 맞은 불꽃이까지 스크롤해 두어 창 안에 보인다.
       final snow = tester.getRect(_costumeCell(FlameCostume.snow));
       expect(snow.top, greaterThanOrEqualTo(window.top - 0.01));
