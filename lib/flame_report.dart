@@ -194,8 +194,12 @@ class FrequentFood {
 ///
 /// 한 끼에 같은 음식을 여러 번 담으면 기록 한 건으로 합쳐지므로(food_merge.dart)
 /// 기록한 양을 그대로 쓰면 세 병이 '한 번'이 된다. 거꾸로 1개 용량만 쓰면 큰 통에
-/// 든 단백질 파우더는 한 통이 '한 번'이 된다. 1개 용량을 모르는 음식(직접 입력,
-/// 100g 기준만 있는 음식)은 기록한 양을 쓴다.
+/// 든 단백질 파우더는 한 통이 '한 번'이 된다. 음식 정보가 없는 기록(직접 기록)과
+/// 100g 기준만 있는 원재료([FoodItem.isBasisAmount])는 기록한 양을 쓴다.
+///
+/// 저장된 1개 용량이 진짜 1개가 아닐 때가 있다. 용량이 빈 가공식품과 옛 원재료
+/// 기록은 100g, 양을 고친 사진 분석·직접 기록은 고치기 전 양이라 실제보다 적게
+/// 센다. 여러 개를 담은 기록을 별로 저장한 마이 식단 항목은 담은 양 전체가 1개다.
 double proteinPerServing(FoodRecord food) {
   final source = food.sourceFoodItemJson;
   if (source == null || source.isEmpty) return food.protein;
