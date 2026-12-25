@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:cal_cal_app/calorie_dashboard.dart';
@@ -59,6 +60,25 @@ Finder _recordButton() => find.ancestor(
       ),
       matching: find.byType(InkWell),
     );
+
+/// 기록 버튼의 + 가 시계 방향으로 돈 각도(도).
+double _recordButtonDegrees(WidgetTester tester) {
+  final m = tester
+      .widget<Transform>(find.descendant(
+        of: _recordButton(),
+        matching: find.byType(Transform),
+      ))
+      .transform;
+  return math.atan2(m.entry(1, 0), m.entry(0, 0)) * 180 / math.pi;
+}
+
+/// 기록 버튼의 면 색.
+Color _recordButtonFace(WidgetTester tester) {
+  final box = tester.widget<DecoratedBox>(find
+      .ancestor(of: _recordButton(), matching: find.byType(DecoratedBox))
+      .first);
+  return (box.decoration as BoxDecoration).color!;
+}
 
 /// 펼쳐진 기록 버튼 메뉴의 선택지(글자).
 Finder _menuItem(String label) => find.descendant(
@@ -1206,6 +1226,65 @@ void main() {
         expect(calls.photoSources, [ImageSource.camera]);
       });
 
+      testWidgets('기록 버튼: 135도 돌아 × 가 되며 흰 면으로, 닫으면 거꾸로', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        expect(_recordButtonDegrees(tester), 0);
+        expect(_recordButtonFace(tester), AppColors.recordButton);
+
+        await tester.tap(_recordButton());
+        await tester.pump();
+        var last = 0.0;
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(AppMotion.recordButtonTurn ~/ 6);
+          final degrees = _recordButtonDegrees(tester);
+          // 한 방향으로만 돌고 넘치지 않는다.
+          expect(degrees, inInclusiveRange(last, 135.001));
+          // 색은 회전과 같은 만큼 옮겨 간다.
+          expect(
+            _recordButtonFace(tester),
+            isSameColorAs(
+              Color.lerp(
+                AppColors.recordButton,
+                AppColors.recordButtonOpen,
+                degrees / 135,
+              )!,
+            ),
+          );
+          last = degrees;
+        }
+        await tester.pumpAndSettle();
+        expect(_recordButtonDegrees(tester), moreOrLessEquals(135));
+        expect(_recordButtonFace(tester), AppColors.recordButtonOpen);
+
+        // 도는 도중에 닫아도 그 자리에서 거꾸로 돌아온다.
+        await tester.tap(_recordButton());
+        await tester.pump();
+        await tester.pump(AppMotion.recordButtonTurn ~/ 3);
+        expect(_recordButtonDegrees(tester), inExclusiveRange(0, 135));
+        await tester.pumpAndSettle();
+        expect(_recordButtonDegrees(tester), 0);
+        expect(_recordButtonFace(tester), AppColors.recordButton);
+      });
+
+      testWidgets('기록 버튼: 누르는 동안 물결·눌림 면을 그리지 않는다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        final gesture =
+            await tester.startGesture(tester.getCenter(_recordButton()));
+        await tester.pump(const Duration(milliseconds: 200));
+        final ink = tester.widget<InkWell>(_recordButton());
+        expect(ink.splashFactory, NoSplash.splashFactory);
+        expect(
+          ink.overlayColor!.resolve({WidgetState.pressed}),
+          Colors.transparent,
+        );
+        // 손을 떼기 전에는 색도 그대로다.
+        expect(_recordButtonFace(tester), AppColors.recordButton);
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+
       testWidgets('동작 줄이기: 움직임 없이 바로 펼치고 접는다', (tester) async {
         _useNarrowView(tester);
         await tester.pumpWidget(_app(_shell(_Calls()), reduceMotion: true));
@@ -1217,12 +1296,9 @@ void main() {
           tester.getRect(_menuPill('음식 촬영')).bottom,
           moreOrLessEquals(button.top - AppSpacing.sm),
         );
-        // + 도 돌지 않고 바로 × 가 된다. (누름 물결이 도는 중이라 "도는
-        // 애니메이션 없음"으로는 확인할 수 없다.)
-        final rotation =
-            tester.widget<AnimatedRotation>(find.byType(AnimatedRotation));
-        expect(rotation.turns, 0.125);
-        expect(rotation.duration, Duration.zero);
+        // + 도 돌지 않고 바로 흰 면의 × 가 된다.
+        expect(_recordButtonDegrees(tester), moreOrLessEquals(135));
+        expect(_recordButtonFace(tester), AppColors.recordButtonOpen);
 
         // 한 프레임 만에 접힌다.
         await tester.tap(_recordButton());

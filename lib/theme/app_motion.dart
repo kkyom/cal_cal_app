@@ -12,8 +12,8 @@ abstract final class AppMotion {
 
   // --- 기록 버튼 메뉴(`lib/widgets/record_menu.dart`) ---
 
-  /// 기록 버튼(+)을 누른 뒤 선택지가 모두 올라오기까지. 접을 때도 같고, 그동안
-  /// + 가 × 로 돈다. Figma 변수 없음.
+  /// 기록 버튼(+)을 누른 뒤 선택지가 모두 올라오기까지. 접을 때도 같다.
+  /// Figma 변수 없음.
   static const Duration recordMenu = Duration(milliseconds: 220);
 
   /// 위 길이 중 선택지들이 차례로 출발하는 데 쓰는 몫(0~1). 버튼에 가까운 것이
@@ -22,6 +22,14 @@ abstract final class AppMotion {
 
   /// 선택지 하나가 올라오는 거리. Figma 변수 없음.
   static const double recordMenuRise = 12;
+
+  /// 메뉴를 펼칠 때 + 가 시계 방향으로 도는 양(바퀴, 135도)과 그 시간·곡선. 면
+  /// 색도 같은 값으로 함께 옮겨 간다. 접을 때는 거꾸로 돈다. + 는 90도마다 같은
+  /// 모양이라 45도의 홀수 배에서 멈춰야 × 가 된다. 시간·곡선은 참고 영상을
+  /// 프레임마다 재서 맞췄다(2026-12-25 사용자 결정). Figma 변수 없음.
+  static const double recordButtonTurns = 0.375;
+  static const Duration recordButtonTurn = Duration(milliseconds: 300);
+  static const Curve recordButtonTurnCurve = Cubic(0.25, 0.2, 0.3, 1);
 
   /// 기록 버튼(+)이 숨는 탭(설정)을 오갈 때 버튼이 사라지고 나타나는 크기.
   /// 이 크기와 투명 사이에서 [recordMenu] 동안 커지며 나타나고, 거꾸로
