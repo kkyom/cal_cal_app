@@ -426,7 +426,7 @@ abstract final class AppColors {
   static const Color shareWatermarkOnLight = Color(0x2126335F);
   static const Color shareWatermarkOnCard = Color(0x1726335F);
 
-  /// 꾸미기 고르기 칸에서 아직 못 모은 불꽃이 원 바탕(Figma 291:1127).
+  /// 구독 화면 고르기 칸 예시에서 못 모은 불꽃이 원 바탕(Figma 291:1127).
   /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
   static const Color shareFlameLockedTile = Color(0xFFE7EBF6);
 

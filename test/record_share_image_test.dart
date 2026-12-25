@@ -996,6 +996,14 @@ void main() {
         const style = RecordShareStyle(palette: RecordSharePalette.pink);
         final key = GlobalKey();
         // 6주 달은 자리에 맞게 줄어, 카드 좌표가 이미지 좌표와 다르다.
+        Future<ByteData> capture() async => (await tester.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final picture = await boundary.toImage();
+          final bytes = await picture.toByteData();
+          picture.dispose();
+          return bytes!;
+        }))!;
         Future<(ByteData, Rect)> shoot({required bool watermark}) async {
           await tester.pumpWidget(
             _app(
@@ -1019,18 +1027,10 @@ void main() {
               .first;
           final image = tester.getRect(find.byType(RecordShareImage));
           final rect = tester.getRect(card).shift(-image.topLeft);
-          final data = await tester.runAsync(() async {
-            final boundary =
-                key.currentContext!.findRenderObject()!
-                    as RenderRepaintBoundary;
-            final picture = await boundary.toImage();
-            final bytes = await picture.toByteData();
-            picture.dispose();
-            return bytes!;
-          });
+          final data = await capture();
           // 화면에는 절반으로 줄여 띄웠으니 이미지 좌표로 되돌린다.
           return (
-            data!,
+            data,
             Rect.fromLTRB(
               rect.left * 2,
               rect.top * 2,
@@ -1047,16 +1047,49 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(markedCard, plainCard);
 
+        // 이미지 크기 한 장에 이어 그린 무늬. 카드 위 글자도 이 자리에 있어야 바탕의
+        // 사선과 이어진다.
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox.fromSize(
+                  size: shape.logicalSize / 2,
+                  child: FittedBox(
+                    child: RepaintBoundary(
+                      key: key,
+                      child: RecordShareWatermark(
+                        color: AppColors.textStrong,
+                        child: SizedBox.fromSize(size: shape.logicalSize),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final pattern = await capture();
+
         var onCard = 0;
+        var onCardOffPattern = 0;
         var onBackground = 0;
         final width = shape.logicalSize.width.toInt();
         for (var i = 0; i < plain.lengthInBytes; i += 4) {
           if (plain.getUint32(i) == marked.getUint32(i)) continue;
           final p = i ~/ 4;
           final at = Offset(p % width + 0.5, (p ~/ width) + 0.5);
-          markedCard.contains(at) ? onCard++ : onBackground++;
+          if (!markedCard.contains(at)) {
+            onBackground++;
+            continue;
+          }
+          onCard++;
+          if (pattern.getUint8(i + 3) == 0) onCardOffPattern++;
         }
         expect(onCard, greaterThan(1000));
+        // 줄여 그린 글자의 가장자리만 조금 어긋난다.
+        expect(onCardOffPattern / onCard, lessThan(0.05));
         expect(onBackground, greaterThan(300));
       });
     }

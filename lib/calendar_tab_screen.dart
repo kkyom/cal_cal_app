@@ -17,6 +17,7 @@ import 'month_intake_average.dart';
 import 'month_record_summary.dart';
 import 'number_text.dart';
 import 'paywall_screen.dart';
+import 'pro_access.dart';
 import 'record_share_sheet.dart';
 import 'record_summary_card.dart';
 import 'responsive_content.dart';
@@ -327,12 +328,18 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
 
   /// 공유 시트에서 구독 화면을 연다. 구독하면 그 시트에 넘길 꾸미기를 만든다.
   /// 성공 토스트는 시트의 공유 버튼을 가리지 않게 그 높이만큼 띄운다.
+  ///
+  /// 시트나 구독 화면이 열린 동안 구독이 다른 길로 확인될 수 있다(승인 대기가 풀림,
+  /// 구독 문서가 늦게 도착). 그때 구독 화면은 결제 없이 '구독 중'으로 바뀌고 닫아도
+  /// false라, 구독자가 잠긴 시트에 남지 않게 구독 여부를 직접 다시 본다.
   Future<RecordShareDecor?> _unlockShareDecor(BuildContext sheetContext) async {
-    final subscribed = await openPaywall(
-      sheetContext,
-      toastInset: AppSizes.primaryButtonHeight + AppSpacing.xl,
-    );
-    if (!subscribed) return null;
+    if (!isProUser()) {
+      final subscribed = await openPaywall(
+        sheetContext,
+        toastInset: AppSizes.primaryButtonHeight + AppSpacing.xl,
+      );
+      if (!subscribed && !isProUser()) return null;
+    }
     return loadRecordShareDecor(
       dex: widget.dex,
       uid: FirestoreService.currentUid,
