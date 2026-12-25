@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cal_cal_app/flame_dex.dart';
@@ -111,9 +112,8 @@ Finder get _flameWindow => find
     )
     .first;
 
-/// 360폭(미리보기 320)에서 칸 줄 창의 높이: 5.5칸.
-const double _flameWindowHeight = 48 * 5.5 + 6 * 5;
-const double _paletteWindowHeight = 44 * 5.5 + 8 * 5;
+/// 360폭에서 칸 줄 창의 높이: 전체 화면 미리보기와 같다.
+const double _windowHeight = 320;
 
 /// 바탕색 칸 줄의 스크롤 창.
 Finder get _paletteWindow => find
@@ -400,7 +400,7 @@ void main() {
         expect(rect.center, cell.center, reason: p.label);
         expect(
           rect.size,
-          const Size.square(AppSizes.sharePickerSwatch),
+          const Size.square(AppSizes.sharePickerFlameDisc),
           reason: p.label,
         );
       }
@@ -483,11 +483,11 @@ void main() {
         // 미리보기는 그대로 절반 크기로 가운데에 있다(Figma 291:908, x 90).
         expect(preview.width, AppSizes.shareImageWidth / 2);
         expect(preview.center.dx, moreOrLessEquals(sheet.center.dx));
-        // 칸 줄 창(294)은 미리보기(320) 가운데에 선다(Figma 571:3985: 위아래 13).
+        // 칸 줄 창은 미리보기와 위아래 끝이 같다.
         final window = tester.getRect(_flameWindow);
-        expect(window.height, _flameWindowHeight);
-        expect(window.top, moreOrLessEquals(preview.top + 13));
-        expect(window.bottom, moreOrLessEquals(preview.bottom - 13));
+        expect(window.height, _windowHeight);
+        expect(window.top, moreOrLessEquals(preview.top));
+        expect(window.bottom, moreOrLessEquals(preview.bottom));
         for (final state in FlameState.values) {
           final cell = tester.getRect(_flameCell(state));
           expect(cell.size, const Size.square(48), reason: state.name);
@@ -505,13 +505,13 @@ void main() {
         );
         for (final p in RecordSharePalette.values) {
           final cell = tester.getRect(_paletteCell(p));
-          expect(cell.size, const Size.square(44), reason: p.label);
+          expect(cell.size, const Size.square(48), reason: p.label);
           expect(cell.center.dx, moreOrLessEquals(sheet.right - 57));
           expect(cell.left, greaterThanOrEqualTo(preview.right));
         }
-        // 바탕색 칸 줄도 5.5칸 창(282)이라 여섯째 칸이 반쯤 잘려 보인다.
+        // 바탕색 칸 줄도 같은 창이라 여섯째 칸이 반쯤 잘려 보인다.
         final paletteWindow = tester.getRect(_paletteWindow);
-        expect(paletteWindow.height, _paletteWindowHeight);
+        expect(paletteWindow.height, _windowHeight);
         expect(
           paletteWindow.center.dy,
           moreOrLessEquals(preview.center.dy, epsilon: 0.01),
@@ -531,13 +531,15 @@ void main() {
       });
     }
 
-    for (final (name, size, scale, cells) in [
-      ('17 Pro', const Size(402, 874), 222 / 360, 6),
+    for (final (name, size, scale) in [
+      ('17 Pro', const Size(402, 874), 222 / 360),
       // 화면이 낮으면 폭이 남아도 높이의 46%까지만, 그래도 0.5보다 줄이지 않는다.
-      ('17 Pro Max', const Size(440, 956), 956 * 0.46 / 640, 7),
-      ('SE', const Size(375, 667), 0.5, 5),
+      ('17 Pro Max', const Size(440, 956), 956 * 0.46 / 640),
+      ('SE', const Size(375, 667), 0.5),
     ]) {
-      testWidgets('$name: 미리보기를 남는 폭만큼 키우고 칸 줄 창은 $cells칸 반이다', (tester) async {
+      testWidgets('$name: 미리보기를 남는 폭만큼 키우고 칸도 같이 키워 양쪽 다 5.5칸이 보인다', (
+        tester,
+      ) async {
         final handle = tester.ensureSemantics();
         await _open(
           tester,
@@ -560,13 +562,44 @@ void main() {
           tester.getRect(find.byType(FilledButton)).bottom,
           lessThan(size.height),
         );
-        expect(
-          tester.getRect(_flameWindow).height,
-          moreOrLessEquals(48 * (cells + 0.5) + 6 * cells),
+        final cellScale = math.min(
+          scale / 0.5,
+          AppSizes.sharePickerMaxCellScale,
         );
-        final colors = tester.getRect(_paletteWindow);
-        expect(colors.center.dy, moreOrLessEquals(preview.center.dy));
-        expect(colors.height, lessThanOrEqualTo(preview.height));
+        for (final (window, cell, sixth) in [
+          (
+            _flameWindow,
+            _flameCell(FlameState.growing),
+            _flameCell(FlameState.missedYesterday),
+          ),
+          (
+            _paletteWindow,
+            _paletteCell(RecordSharePalette.night),
+            _paletteCell(RecordSharePalette.pink),
+          ),
+        ]) {
+          final rect = tester.getRect(window);
+          // 창의 위아래 끝이 미리보기와 같고, 여섯째 칸이 그 아래 끝에서 반 잘린다.
+          expect(rect.top, moreOrLessEquals(preview.top, epsilon: 0.01));
+          expect(rect.bottom, moreOrLessEquals(preview.bottom, epsilon: 0.01));
+          expect(
+            tester.getRect(sixth).center.dy,
+            moreOrLessEquals(preview.bottom, epsilon: 0.01),
+          );
+          expect(
+            tester.getRect(cell).width,
+            moreOrLessEquals(48 * cellScale, epsilon: 0.01),
+          );
+        }
+        // 키운 칸이 미리보기나 시트 가장자리에 닿지 않는다.
+        expect(
+          tester.getRect(_flameCell(FlameState.growing)).right,
+          lessThan(preview.left),
+        );
+        expect(
+          tester.getRect(_flameCell(FlameState.growing)).left,
+          greaterThan(sheet.left),
+        );
 
         // 모양을 바꿔도 시트 높이는 그대로다.
         await tester.tap(find.text('카드'));
@@ -576,7 +609,7 @@ void main() {
       });
     }
 
-    testWidgets('화면을 돌려 칸 줄 창이 짧아져도 고른 칸이 창 안에 보인다', (tester) async {
+    testWidgets('화면을 돌려 칸 크기가 바뀌어도 고른 칸이 창 안에 보인다', (tester) async {
       final handle = tester.ensureSemantics();
       await _open(
         tester,
@@ -645,6 +678,11 @@ void main() {
       );
       // 360폭과 같은 자리: 미리보기 가장자리에서 옆 자리 폭의 절반(33).
       const half = AppSizes.sharePickerSideWidth / 2;
+      // 칸은 옆 자리를 넘지 않는 상한까지만 키운다.
+      expect(
+        tester.getRect(_flameCell(FlameState.growing)).width,
+        moreOrLessEquals(48 * AppSizes.sharePickerMaxCellScale, epsilon: 0.01),
+      );
       for (final state in FlameState.values) {
         expect(
           tester.getRect(_flameCell(state)).center.dx,
@@ -702,7 +740,8 @@ void main() {
       }
       expect(_flameCell(FlameState.missedYesterday), findsNothing);
 
-      // 도감 순서(졸린 → 자라는 → 완성한)로 위에서 아래로, 칸 사이는 6이다.
+      // 도감 순서(졸린 → 자라는 → 완성한)로 위에서 아래로, 5.5칸이 창에
+      // 딱 들 만큼 벌려 놓인다.
       final cells = [
         for (final state in [
           FlameState.beforeRecord,
@@ -714,7 +753,7 @@ void main() {
       for (var i = 1; i < cells.length; i++) {
         expect(
           cells[i].top - cells[i - 1].bottom,
-          moreOrLessEquals(AppSizes.sharePickerFlameGap),
+          moreOrLessEquals((_windowHeight - 48 * 5.5) / 5),
         );
       }
 
@@ -811,7 +850,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_pickerFlames, findsNWidgets(8));
       final window = tester.getRect(_flameWindow);
-      expect(window.height, _flameWindowHeight);
+      expect(window.height, _windowHeight);
       // 맨 아래 눈 맞은 불꽃이까지 스크롤해 두어 창 안에 보인다.
       final snow = tester.getRect(_costumeCell(FlameCostume.snow));
       expect(snow.top, greaterThanOrEqualTo(window.top - 0.01));
@@ -1140,7 +1179,9 @@ void main() {
             (w) =>
                 w is Ink &&
                 (w.decoration as BoxDecoration?)?.color == p.background &&
-                w.width == AppSizes.sharePickerSwatch,
+                w.width == AppSizes.sharePickerFlameDisc &&
+                // 불꽃이 칸의 밤색 원은 뺀다.
+                w.child is! Center,
           ),
           RecordSharePalette.samples.contains(p)
               ? findsOneWidget

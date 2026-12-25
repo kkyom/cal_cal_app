@@ -324,6 +324,13 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
       AppSizes.sharePickerSideWidth,
       (width - AppSizes.shareImageWidth * scale) / 2,
     );
+    // 칸도 미리보기를 키운 만큼 키워, 화면이 커져도 같은 수(5.5칸)가 보이게 한다.
+    final cellScale = (scale / AppSizes.sharePreviewScale).clamp(
+      1.0,
+      AppSizes.sharePickerMaxCellScale,
+    );
+    // 칸 줄이 잘리는 선을 전체 화면 미리보기의 아래 끝과 맞춘다. 잠긴 칸은 창이 없다.
+    final window = locked ? null : AppSizes.shareStoryHeight * scale;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -332,6 +339,8 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
           child: Center(
             child: lockable(
               _FlamePicker(
+                cellScale: cellScale,
+                window: window,
                 selected: _style,
                 canPick: decor.canPickFlameOf,
                 // 잠긴 칸은 고를 수 있는 것을 보여 주는 맛보기라 여섯 칸을
@@ -350,6 +359,8 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
           child: Center(
             child: lockable(
               _PalettePicker(
+                cellScale: cellScale,
+                window: window,
                 selected: _style.palette,
                 arts: decor.arts,
                 month: widget.summary.month,
@@ -619,18 +630,25 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
 /// 놓고 못 모은 것은 옅은 원에 옅게 그려 누를 수 없게 한다(무료 사용자에게 보이는
 /// 잠긴 칸. 비밀의 불꽃이는 비밀이라 넣지 않는다).
 ///
-/// 구독자 칸 줄은 '몇 칸 반' 창([_PickerColumn]) 안에서 위아래로
-/// 스크롤한다. 다 들지 않으면 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
-/// 알린다(Figma 42절 42-3 나, 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록
-/// 스크롤해 둔다. 잠긴 칸은 누를 수도 끌 수도 없어 창을 두지 않는다(여섯 칸
+/// 구독자 칸 줄은 5.5칸 창([_PickerColumn]) 안에서 위아래로 스크롤한다. 다 들지
+/// 않으면 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma 42절 42-3 나,
+/// 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록 스크롤해 둔다. 잠긴 칸은 누를 수도 끌 수도 없어 창을 두지 않는다(여섯 칸
 /// 318이 미리보기 높이 안에 다 든다).
 class _FlamePicker extends StatelessWidget {
   const _FlamePicker({
+    required this.cellScale,
+    required this.window,
     required this.selected,
     required this.canPick,
     required this.collectedOnly,
     required this.onChanged,
   });
+
+  /// 칸을 키우는 배율(폭 360 화면에서 1).
+  final double cellScale;
+
+  /// 칸 줄 창의 높이([_PickerColumn.window]).
+  final double? window;
 
   /// 고른 꾸밈(불꽃이만 본다).
   final RecordShareStyle selected;
@@ -653,9 +671,8 @@ class _FlamePicker extends StatelessWidget {
             (badge, flame),
     ];
     return _PickerColumn(
-      tile: AppSizes.sharePickerFlameTile,
-      gap: AppSizes.sharePickerFlameGap,
-      windowed: collectedOnly,
+      tile: AppSizes.sharePickerFlameTile * cellScale,
+      window: window,
       selectedIndex: choices.indexWhere((c) => c.$2.sameFlame(selected)),
       children: [
         for (final (badge, flame) in choices)
@@ -678,22 +695,22 @@ RecordShareStyle? _flameOf(FlameBadge badge) => switch (badge.group) {
   FlameBadgeGroup.recordDays => null,
 };
 
-/// 고르기 칸 세로 줄. [windowed]면 놓인 높이에 드는 '몇 칸 반' 창 안에서 위아래로
-/// 스크롤하고, 처음 열 때 고른 칸이 창 가운데 오도록 스크롤해 둔다. 아니면 창 없이
-/// 다 놓는다.
+/// 고르기 칸 세로 줄. [window]를 주면 그 높이에 5.5칸이 딱 들게 칸 사이를 벌려
+/// 위아래로 스크롤하고, 처음 열 때 고른 칸이 창 가운데 오도록 스크롤해 둔다. 비우면
+/// 창 없이 다 놓는다.
 class _PickerColumn extends StatefulWidget {
   const _PickerColumn({
     required this.tile,
-    required this.gap,
-    required this.windowed,
+    required this.window,
     required this.selectedIndex,
     required this.children,
   });
 
-  /// 칸 하나의 높이와 칸 사이.
+  /// 칸 하나의 높이. [children]은 이 높이에 맞춰 통째로 키운다.
   final double tile;
-  final double gap;
-  final bool windowed;
+
+  /// 스크롤 창의 높이.
+  final double? window;
 
   /// 고른 칸의 차례. 없으면 -1.
   final int selectedIndex;
@@ -711,7 +728,7 @@ class _PickerColumnState extends State<_PickerColumn> {
     if (!mounted || !_scroll.hasClients || widget.selectedIndex < 0) return;
     final position = _scroll.position;
     final target =
-        widget.selectedIndex * (widget.tile + widget.gap) -
+        widget.selectedIndex * (widget.tile + _gap) -
         (position.viewportDimension - widget.tile) / 2;
     _scroll.jumpTo(
       target.clamp(position.minScrollExtent, position.maxScrollExtent),
@@ -724,42 +741,44 @@ class _PickerColumnState extends State<_PickerColumn> {
     super.dispose();
   }
 
-  /// [height] 안에 드는 가장 큰 '몇 칸 반' 창 높이. 마지막 칸이 반쯤 잘려 보여야
-  /// 아래에 더 있는 것을 알 수 있다.
-  double _window(double height) {
-    final room = height - AppSizes.sharePickerWindowInset * 2 - widget.tile / 2;
-    final pitch = widget.tile + widget.gap;
-    return (room / pitch).floor() * pitch + widget.tile / 2;
-  }
+  /// 창에 온전히 보이는 칸 수. 다음 칸이 반쯤 잘려 보여야 아래에 더 있는 것을 알
+  /// 수 있다.
+  static const int _wholeCells = 5;
+
+  double get _gap => switch (widget.window) {
+    final window? => (window - widget.tile * (_wholeCells + 0.5)) / _wholeCells,
+    null =>
+      widget.tile *
+          AppSizes.sharePickerFlameGap /
+          AppSizes.sharePickerFlameTile,
+  };
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 화면을 돌리거나 창 크기를 바꾸면 창이 짧아져 고른 칸이 밖으로 밀릴 수 있다.
+    // 화면을 돌리거나 창 크기를 바꾸면 칸 크기가 바뀌어 고른 칸이 밖으로 밀릴 수
+    // 있다.
     MediaQuery.sizeOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: widget.windowed
-              ? _window(constraints.maxHeight)
-              : double.infinity,
-        ),
-        child: SingleChildScrollView(
-          controller: _scroll,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, child) in widget.children.indexed) ...[
-                if (i > 0) SizedBox(height: widget.gap),
-                child,
-              ],
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.window ?? double.infinity),
+      child: SingleChildScrollView(
+        controller: _scroll,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, child) in widget.children.indexed) ...[
+              if (i > 0) SizedBox(height: _gap),
+              SizedBox.square(
+                dimension: widget.tile,
+                child: FittedBox(child: child),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -829,17 +848,24 @@ class _FlameOption extends StatelessWidget {
 /// 바탕색 고르기: 색 원을 세로로 놓는다. 밝은 색 원에는 옅은 테를 둘러 흰 시트와
 /// 가르고, 계절 그림을 그리는 색 원에는 그 표시를 찍는다.
 ///
-/// 불꽃이 칸 줄처럼 '몇 칸 반' 창([_PickerColumn]) 안에서
-/// 스크롤한다. [locked]면(무료 사용자) 창 없이 [RecordSharePalette.samples] 여섯만
-/// 놓는다.
+/// 불꽃이 칸 줄처럼 5.5칸 창([_PickerColumn]) 안에서 스크롤한다. [locked]면(무료
+/// 사용자) 창 없이 [RecordSharePalette.samples] 여섯만 놓는다.
 class _PalettePicker extends StatelessWidget {
   const _PalettePicker({
+    required this.cellScale,
+    required this.window,
     required this.selected,
     required this.arts,
     required this.month,
     required this.locked,
     required this.onChanged,
   });
+
+  /// 칸을 키우는 배율(폭 360 화면에서 1).
+  final double cellScale;
+
+  /// 칸 줄 창의 높이([_PickerColumn.window]).
+  final double? window;
 
   final RecordSharePalette selected;
 
@@ -858,9 +884,8 @@ class _PalettePicker extends StatelessWidget {
         ? RecordSharePalette.samples
         : RecordSharePalette.values;
     return _PickerColumn(
-      tile: AppSizes.minTouchCompact,
-      gap: AppSpacing.xs,
-      windowed: !locked,
+      tile: AppSizes.sharePickerFlameTile * cellScale,
+      window: window,
       selectedIndex: palettes.indexOf(selected),
       children: [
         for (final palette in palettes)
@@ -871,12 +896,12 @@ class _PalettePicker extends StatelessWidget {
             inMutuallyExclusiveGroup: true,
             label: '${palette.label} 바탕',
             child: _PickerCell(
-              size: AppSizes.minTouchCompact,
+              size: AppSizes.sharePickerFlameTile,
               selected: palette == selected,
               onTap: onChanged == null ? null : () => onChanged(palette),
               child: Ink(
-                width: AppSizes.sharePickerSwatch,
-                height: AppSizes.sharePickerSwatch,
+                width: AppSizes.sharePickerFlameDisc,
+                height: AppSizes.sharePickerFlameDisc,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: palette.background,

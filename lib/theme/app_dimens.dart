@@ -291,26 +291,30 @@ abstract final class AppSizes {
   static const double sharePreviewMaxScreenFraction = 0.46;
 
   /// 공유 미리보기 시트의 꾸미기 고르기 칸(구독 전용, Figma 20절 시트 가 291:903).
-  /// 불꽃이 칸: 누르는 칸 [sharePickerFlameTile](48) 안에 원 [sharePickerFlameDisc]
-  /// (40), 그 안 불꽃이 높이 [sharePickerMascotHeight](24), 칸 사이
-  /// [sharePickerFlameGap](6). 바탕색 칸: 누르는 칸은 `minTouchCompact`(44), 그 안
-  /// 색 원 [sharePickerSwatch](36), 칸 사이 `AppSpacing.xs`(48 칸이면 여섯 줄이
-  /// 328이라 미리보기 높이를 넘는다). 고른 칸은 누르는 칸 안쪽에
-  /// [sharePickerRing](2) 테를 두른다. 바탕색 여덟 칸 줄은 미리보기 높이(320)를
-  /// 넘고 불꽃이 칸 줄도 모은 만큼 길어져, 둘 다 창 안에서 스크롤한다. 창은
-  /// 미리보기 위아래를 [sharePickerWindowInset](13)씩 뺀 높이에 드는 '몇 칸 반'
-  /// (320에서 5.5칸, 395에서 6.5칸)이라, 마지막 칸이 반쯤 잘려 보여 아래에 더 있는
-  /// 것을 알린다(Figma 42절 571:3985). 칸 줄이 놓이는 옆 자리 폭은
+  /// 두 줄 모두 누르는 칸 [sharePickerFlameTile](48) 안에 원 [sharePickerFlameDisc]
+  /// (40)이고, 불꽃이는 높이 [sharePickerMascotHeight](24)다. 고른 칸은 누르는 칸
+  /// 안쪽에 [sharePickerRing](2) 테를 두른다. 바탕색 여덟 칸 줄은 미리보기 높이를
+  /// 넘고 불꽃이 칸 줄도 모은 만큼 길어져, 둘 다 창 안에서 스크롤한다. 창은 전체 화면
+  /// 미리보기와 위아래 끝이 같고, 그 안에 5.5칸이 딱 들게 칸 사이를 벌린다(360폭 약
+  /// 11, 402폭 약 14). 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma
+  /// 42절 571:3985). 창 없는 잠긴 칸은 칸 사이가 [sharePickerFlameGap](6)이다.
+  ///
+  /// 위 크기는 폭 360 화면 값이고, 넓은 화면은 미리보기를 키운 만큼 칸과 테를 함께
+  /// 키운다(폭 402에서 약 1.23배: 누르는 칸 59). 칸 줄이 놓이는 옆 자리 폭은
   /// [sharePickerSideWidth](66)를 넘지 않는다: 폭 360 화면에서 미리보기(180) 양옆에
-  /// 남는 폭이라, 넓은 시트(iPad 560)에서도 칸이 미리보기 곁에 붙는다.
+  /// 남는 폭이라, 넓은 시트(iPad 560)에서도 칸이 미리보기 곁에 붙는다. 그래서 칸도
+  /// [sharePickerMaxCellScale]배(누르는 칸 60)까지만 키운다.
+  ///
+  /// [sharePickerSwatch](36)는 구독 화면 예시의 색 원 지름이자, 색 칸 그림을 그리는
+  /// 판의 크기다.
   static const double sharePickerFlameTile = 48;
   static const double sharePickerFlameDisc = 40;
   static const double sharePickerMascotHeight = 24;
   static const double sharePickerFlameGap = 6;
-  static const double sharePickerWindowInset = 13;
   static const double sharePickerSwatch = 36;
   static const double sharePickerRing = 2;
   static const double sharePickerSideWidth = 66;
+  static const double sharePickerMaxCellScale = 1.25;
 
   /// 기록 탭 달 요약 카드(구독 전용): 머리줄("N월 리포트") 최소 높이와 말풍선 옆
   /// 불꽃이 높이. Figma 시안 '가'(폭 320에서 카드 높이 약 168). Figma 변수 없음.
