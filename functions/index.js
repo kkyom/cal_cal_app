@@ -25,9 +25,8 @@ const { loadDataset } = require("./food-dataset");
 const { MAX_QUERY_LENGTH, searchFoodForClient } = require("./food-search");
 const {
   POPULAR_FOODS_SCHEDULE,
-  createFoodRecordTally,
   createPopularFoodsCache,
-  windowStart,
+  findPopularFoods,
   withRecordBadges,
 } = require("./popular-foods");
 
@@ -145,31 +144,20 @@ exports.updatePopularFoods = functions
   .runWith({ timeoutSeconds: 540, memory: "512MB" })
   .pubsub.schedule(POPULAR_FOODS_SCHEDULE)
   .timeZone("Asia/Seoul")
+  // 새로 세는 일이라 두 번 돌아도 결과가 같다.
+  .retryConfig({ retryCount: 1 })
   .onRun(async () => {
-    const since = windowStart(new Date());
-    const sinceKey = seoulDateKey(since);
-    const tally = createFoodRecordTally();
-    let days = 0;
-    // 저장 시각으로 읽을 문서를 줄이고, 옛날 기록을 최근에 고친 날은 날짜로 뺀다.
-    const recentMeals = admin
-      .firestore()
-      .collectionGroup("meals")
-      .where("updatedAt", ">=", since)
-      .select("entries")
-      .stream();
-    for await (const doc of recentMeals) {
-      if (doc.id < sinceKey) continue;
-      tally.add(doc.ref.parent.parent.id, doc.data());
-      days += 1;
-    }
-    const codes = tally.pick();
+    const { codes, days, foods } = await findPopularFoods(
+      admin.firestore(),
+      new Date()
+    );
     await popularFoodsRef().set({
       codes,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     console.log("많이 기록한 음식 집계", {
       days,
-      foods: tally.foodCount,
+      foods,
       popular: codes.length,
     });
     return null;

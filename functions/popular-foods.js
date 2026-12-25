@@ -3,7 +3,7 @@
  * 싣는지. 규칙과 이유는 docs/food-search-rules.md 7절에 있다.
  *
  * firebase 모듈을 불러오지 않는다(test/popular-foods.test.js가 이 파일만 부른다).
- * 기록 읽기와 저장은 index.js의 updatePopularFoods가 한다.
+ * Firestore는 index.js의 updatePopularFoods가 넘겨준다.
  */
 
 /** 뱃지 글자. 앱은 받은 글자를 그대로 보여 주므로 여기만 고치면 바뀐다. */
@@ -28,6 +28,7 @@ const MIN_USERS = 20;
 const MAX_POPULAR_FOODS = 100;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /**
  * 최근 기록만 세는 집계. 하루치 식사 문서를 하나씩 [add]에 넣고 [pick]으로
@@ -78,17 +79,56 @@ function createFoodRecordTally() {
   };
 }
 
-/** 세는 기간의 첫 순간. 식사 문서의 저장 시각과 날짜를 모두 이것으로 거른다. */
-function windowStart(now) {
-  return new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
+/** 식사 문서 이름과 같은 서울 기준 "YYYY-MM-DD". 서울은 서머타임이 없다. */
+function seoulDay(ms) {
+  return new Date(ms + SEOUL_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * 세는 기간. 오늘에서 30일 전 날의 0시(서울)부터 오늘까지다. 앞날로 적어 둔
+ * 기록은 아직 먹은 것이 아니라 넣지 않는다.
+ */
+function recordWindow(now) {
+  const firstDay = seoulDay(now.getTime() - WINDOW_DAYS * DAY_MS);
+  return {
+    firstDay,
+    lastDay: seoulDay(now.getTime()),
+    since: new Date(`${firstDay}T00:00:00+09:00`),
+  };
+}
+
+/** 최근 식사 기록을 모두 읽어 뱃지를 붙일 식품코드를 고른다. */
+async function findPopularFoods(firestore, now) {
+  const { firstDay, lastDay, since } = recordWindow(now);
+  const tally = createFoodRecordTally();
+  let days = 0;
+  // 저장 시각으로 읽을 문서를 줄이고, 옛날 기록을 최근에 고친 날은 날짜로 뺀다.
+  const recentMeals = firestore
+    .collectionGroup("meals")
+    .where("updatedAt", ">=", since)
+    // updatedAt은 세는 데 쓰지 않지만 빼면 안 된다. 읽다가 연결이 끊기면
+    // 라이브러리가 마지막 문서의 이 값으로 이어 읽는데, 없으면 거기서 죽는다.
+    .select("entries", "updatedAt")
+    .stream();
+  for await (const doc of recentMeals) {
+    if (doc.id < firstDay || doc.id > lastDay) continue;
+    tally.add(doc.ref.parent.parent.id, doc.data());
+    days += 1;
+  }
+  return { codes: tally.pick(), days, foods: tally.foodCount };
 }
 
 /**
  * 뱃지 목록을 인스턴스 메모리에 두고 쓴다. 검색은 이 값을 기다리느라 느려지거나
  * 실패하면 안 되므로 [get]은 절대 던지지 않고, 목록이 없으면 빈 묶음을 준다.
- * - 처음: 최대 maxWaitMs만 기다린다. 늦으면 이번 응답에는 뱃지가 없다.
+ * - 처음: 최대 maxWaitMs만 기다린다. 늦으면 이번 응답에는 뱃지가 없고, 그 읽기가
+ *   끝날 때까지 다음 요청도 기다리지 않는다(Firestore가 막혔을 때 검색마다
+ *   늦어지지 않게).
  * - 오래됨(ttlMs 지남): 옛 목록을 바로 주고 뒤에서 새로 읽는다.
  * - 읽기 실패: retryMs 뒤에 다시 읽는다. 그동안은 가진 목록을 쓴다.
+ *
+ * 읽기에 따로 제한 시간을 두지 않는다. 인스턴스는 응답한 뒤 다음 요청까지 거의
+ * 멈춰 있어서, 시계로 재면 멀쩡한 읽기도 늘 늦은 것이 된다.
  */
 function createPopularFoodsCache({
   load,
@@ -100,6 +140,7 @@ function createPopularFoodsCache({
   let codes = null;
   let nextLoadAt = 0;
   let loading = null;
+  let gaveUpWaiting = false;
 
   function refresh() {
     loading ??= (async () => {
@@ -111,6 +152,7 @@ function createPopularFoodsCache({
         onError(error);
       } finally {
         loading = null;
+        gaveUpWaiting = false;
       }
     })();
     return loading;
@@ -119,12 +161,15 @@ function createPopularFoodsCache({
   return {
     async get(maxWaitMs) {
       const pending = loading ?? (now() >= nextLoadAt ? refresh() : null);
-      if (codes === null && pending !== null) {
+      if (codes === null && pending !== null && !gaveUpWaiting) {
         let timer;
         await Promise.race([
           pending,
           new Promise((resolve) => {
-            timer = setTimeout(resolve, maxWaitMs);
+            timer = setTimeout(() => {
+              gaveUpWaiting = loading !== null;
+              resolve();
+            }, maxWaitMs);
           }),
         ]);
         clearTimeout(timer);
@@ -153,6 +198,7 @@ module.exports = {
   WINDOW_DAYS,
   createFoodRecordTally,
   createPopularFoodsCache,
-  windowStart,
+  findPopularFoods,
+  recordWindow,
   withRecordBadges,
 };

@@ -9,7 +9,8 @@ const {
   RECORD_BADGE_LABEL,
   createFoodRecordTally,
   createPopularFoodsCache,
-  windowStart,
+  findPopularFoods,
+  recordWindow,
   withRecordBadges,
 } = require("../popular-foods.js");
 
@@ -54,11 +55,45 @@ test("식품코드가 없거나 모양이 다른 기록은 건너뛴다", () => 
   assert.deepEqual(tally.pick({ minRecords: 1, minUsers: 1 }), []);
 });
 
-test("최근 30일을 센다", () => {
-  assert.equal(
-    windowStart(new Date("2026-12-31T04:00:00+09:00")).toISOString(),
-    new Date("2026-12-01T04:00:00+09:00").toISOString()
+test("서울 날짜로 30일 전 0시부터 오늘까지 센다", () => {
+  assert.deepEqual(recordWindow(new Date("2026-12-31T04:00:00+09:00")), {
+    firstDay: "2026-12-01",
+    lastDay: "2026-12-31",
+    since: new Date("2026-12-01T00:00:00+09:00"),
+  });
+});
+
+test("기간 안의 식사 문서만 세고, 이어 읽는 데 필요한 저장 시각도 함께 읽는다", async () => {
+  const calls = [];
+  const doc = (uid, id, code) => ({
+    id,
+    ref: { parent: { parent: { id: uid } } },
+    data: () => day(food(code)),
+  });
+  const docs = [];
+  for (let i = 0; i < 100; i += 1) {
+    docs.push(doc(`u${i % 20}`, "2026-12-01", "첫날"));
+    docs.push(doc(`u${i % 20}`, "2026-12-31", "오늘"));
+    docs.push(doc(`u${i % 20}`, "2026-11-30", "기간 전"));
+    docs.push(doc(`u${i % 20}`, "2027-01-01", "앞날"));
+  }
+  const query = {
+    where: (...args) => (calls.push(["where", ...args]), query),
+    select: (...args) => (calls.push(["select", ...args]), query),
+    stream: async function* () {
+      yield* docs;
+    },
+  };
+  const result = await findPopularFoods(
+    { collectionGroup: (name) => (calls.push(["group", name]), query) },
+    new Date("2026-12-31T04:00:00+09:00")
   );
+  assert.deepEqual(result, { codes: ["오늘", "첫날"], days: 200, foods: 2 });
+  assert.deepEqual(calls, [
+    ["group", "meals"],
+    ["where", "updatedAt", ">=", new Date("2026-12-01T00:00:00+09:00")],
+    ["select", "entries", "updatedAt"],
+  ]);
 });
 
 test("고른 음식에만 뱃지 글자를 싣고, 순서와 다른 값은 그대로 둔다", () => {
@@ -97,6 +132,20 @@ test("읽기가 늦으면 정해진 시간만 기다린다", async () => {
   const start = Date.now();
   assert.equal((await cache.get(20)).size, 0);
   assert.ok(Date.now() - start < 1000);
+});
+
+test("한 번 늦은 읽기는 다시 기다리지 않고, 끝나면 그 목록을 쓴다", async () => {
+  let finish;
+  const cache = createPopularFoodsCache({
+    load: () => new Promise((resolve) => (finish = resolve)),
+  });
+  await cache.get(20);
+  const start = Date.now();
+  assert.equal((await cache.get(5000)).size, 0);
+  assert.ok(Date.now() - start < 1000);
+  finish(["A"]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([...(await cache.get(20))], ["A"]);
 });
 
 test("한꺼번에 불러도 한 번만 읽고, 오래되면 옛 목록을 바로 주며 새로 읽는다", async () => {
