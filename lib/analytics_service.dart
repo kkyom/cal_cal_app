@@ -253,8 +253,8 @@ class AnalyticsService {
   );
 
   /// 구독 화면에서 새로 구독했다. 구매 복원, 상품 변경 예약, 승인 대기는 보내지
-  /// 않는다. 승인 대기가 나중에 풀린 구독은 빠지므로 정확한 매출은 App Store
-  /// Connect 에서 본다. 가격과 거래 번호는 보내지 않는다.
+  /// 않는다. 나중에 반영된 구독(승인 대기가 풀림, 서버 확인이 늦어짐)은 빠지므로
+  /// 정확한 매출은 App Store Connect 에서 본다. 가격과 거래 번호는 보내지 않는다.
   static Future<void> logPaywallSubscribed({
     required String from,
     required String plan,

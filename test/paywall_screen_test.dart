@@ -3037,6 +3037,24 @@ void main() {
       expect(analytics.events.map((e) => e.first), ['paywall_opened']);
     });
 
+    for (final (name, result, count) in [
+      ('구매', _purchase(PurchaseFlowStatus.success), 1),
+      ('복원', _restore(PurchaseFlowStatus.success), 0),
+    ]) {
+      testWidgets('열기 전에 시작된 $name 처리가 끝나면 구독을 $count번 센다', (tester) async {
+        final analytics = FakeAnalytics.install();
+        final purchases = _FakePurchases();
+        purchases.flow.value = _purchase(PurchaseFlowStatus.processing);
+        final host = await _open(tester, purchases);
+        purchases.flow.value = result;
+        await tester.pumpAndSettle();
+
+        expect(host.result, isTrue);
+        expect(analytics.named('paywall_buy_tap'), isEmpty);
+        expect(analytics.named('paywall_subscribed'), hasLength(count));
+      });
+    }
+
     for (final (name, result) in [
       ('자동 복원', _restore(PurchaseFlowStatus.success)),
       ('변경 예약', _purchase(PurchaseFlowStatus.changeScheduled)),
