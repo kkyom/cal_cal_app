@@ -415,7 +415,7 @@ void main() {
   group('페이월 화면', () {
     for (final (fromReport, title) in [
       (false, '사진은 무제한, 내 기록을 리포트로'),
-      (true, '불꽃이가 찾은 리포트, 마저 볼까요?'),
+      (true, '불꽃이가 쓴 리포트, 마저 볼까요?'),
     ]) {
       testWidgets('리포트 미리보기에서 열었는지($fromReport)에 따라 제목은 "$title"', (tester) async {
         final semantics = tester.ensureSemantics();

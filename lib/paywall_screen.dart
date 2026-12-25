@@ -253,7 +253,7 @@ typedef _HeadlinePart = ({String text, bool accent});
 /// 평소 제목을 쓴다.
 List<_HeadlinePart> _headlineParts({required bool fromReport}) => fromReport
     ? const [
-        (text: '불꽃이가 찾은 ', accent: false),
+        (text: '불꽃이가 쓴 ', accent: false),
         (text: '리포트', accent: true),
         (text: ',\n마저 볼까요?', accent: false),
       ]
