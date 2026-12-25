@@ -1106,6 +1106,9 @@ class _RecordedFoodList extends StatelessWidget {
             children: [
               Expanded(
                 child: _FoodLines(
+                  // 직접 기록처럼 음식 정보가 없는 기록에는 브랜드가 없다.
+                  brand:
+                      (food.sourceFoodItemJson?['brand'] ?? '').toString(),
                   name: food.name,
                   serving: amountLabel,
                   kcal: kcalNumber(food.kcal),
