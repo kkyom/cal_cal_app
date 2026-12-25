@@ -16,6 +16,13 @@ const {
   uidsSharingTokens,
 } = require("./meal-reminder");
 const {
+  NICKNAME_MAX_LEN,
+  claimNickname,
+  isUsableNicknameId,
+  nicknameReservationsOf,
+  normalizeNickname,
+} = require("./nickname");
+const {
   decideScanQuota,
   isSubscriptionActive,
   shouldApplyTransaction,
@@ -244,20 +251,10 @@ exports.kakaoSignIn = functions
     return { customToken };
   });
 
-const NICKNAME_MAX_LEN = 20;
-
-/** 닉네임 중복확인/저장용 정규화: 트림 + 소문자 + 공백 제거. */
-function normalizeNickname(nickname) {
-  return String(nickname ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "");
-}
-
 /**
  * 닉네임 수정.
  * `nicknames/{normalized}` 컬렉션을 고유 인덱스로 써서 트랜잭션으로
- * 원자적 중복확인 + 반영을 하고, 기존 닉네임의 인덱스는 해제한다.
+ * 원자적 중복확인 + 반영을 하고, 기존 닉네임의 인덱스는 해제한다(nickname.js).
  * 클라이언트는 타이핑 중엔 `nicknames/{normalized}` 문서를 직접 읽어
  * (firestore.rules에서 읽기 허용) 가벼운 실시간 중복 힌트를 보여주고,
  * 실제 저장은 항상 이 함수를 거쳐 경합 상황에서도 중복을 막는다.
@@ -279,46 +276,25 @@ exports.updateNickname = functions
         `닉네임을 1~${NICKNAME_MAX_LEN}자로 입력해 주세요.`
       );
     }
-    const normalized = normalizeNickname(nickname);
-    if (!normalized) {
+    if (!isUsableNicknameId(normalizeNickname(nickname))) {
       throw new functions.https.HttpsError(
         "invalid-argument",
-        "닉네임을 입력해 주세요."
+        "닉네임에 쓸 수 없는 글자가 있어요."
       );
     }
 
-    const db = admin.firestore();
-    const userRef = db.collection("users").doc(uid);
-    const nicknameRef = db.collection("nicknames").doc(normalized);
-
     try {
-      await db.runTransaction(async (tx) => {
-        const [nicknameSnap, userSnap] = await Promise.all([
-          tx.get(nicknameRef),
-          tx.get(userRef),
-        ]);
-        if (nicknameSnap.exists && nicknameSnap.data().uid !== uid) {
-          throw new functions.https.HttpsError(
-            "already-exists",
-            "이미 사용 중인 닉네임이에요."
-          );
-        }
-
-        const oldNickname = userSnap.exists ? userSnap.data().nickname : null;
-        if (oldNickname) {
-          const oldNormalized = normalizeNickname(oldNickname);
-          if (oldNormalized && oldNormalized !== normalized) {
-            tx.delete(db.collection("nicknames").doc(oldNormalized));
-          }
-        }
-
-        tx.set(nicknameRef, {
-          uid,
-          nickname,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        tx.set(userRef, { nickname }, { merge: true });
+      const claimed = await claimNickname(admin.firestore(), {
+        uid,
+        nickname,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
+      if (!claimed) {
+        throw new functions.https.HttpsError(
+          "already-exists",
+          "이미 사용 중인 닉네임이에요."
+        );
+      }
 
       await admin.auth().updateUser(uid, { displayName: nickname });
       console.log("닉네임 수정 완료", { uid });
@@ -462,9 +438,10 @@ exports.deleteAccount = functions
     const userRef = db.collection("users").doc(uid);
 
     try {
-      const [mealsSnap, dataSnap, userSnap] = await Promise.all([
+      const [mealsSnap, dataSnap, nicknamesSnap, userSnap] = await Promise.all([
         userRef.collection("meals").get(),
         userRef.collection("data").get(),
+        nicknameReservationsOf(db, uid).get(),
         userRef.get(),
       ]);
       const userData = userSnap.data();
@@ -480,23 +457,14 @@ exports.deleteAccount = functions
         ops = 0;
       };
 
-      for (const doc of [...mealsSnap.docs, ...dataSnap.docs]) {
+      for (const doc of [
+        ...mealsSnap.docs,
+        ...dataSnap.docs,
+        ...nicknamesSnap.docs,
+      ]) {
         batch.delete(doc.ref);
         ops += 1;
         await commitIfNeeded();
-      }
-
-      const nickname = userData?.nickname;
-      if (nickname) {
-        const nicknameRef = db
-          .collection("nicknames")
-          .doc(normalizeNickname(nickname));
-        const nicknameSnap = await nicknameRef.get();
-        if (nicknameSnap.exists && nicknameSnap.data()?.uid === uid) {
-          batch.delete(nicknameRef);
-          ops += 1;
-          await commitIfNeeded();
-        }
       }
 
       const appAccountToken = userData?.appAccountToken;
