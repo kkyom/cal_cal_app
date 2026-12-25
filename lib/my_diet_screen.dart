@@ -454,8 +454,9 @@ class _MyDietScreenState extends State<MyDietScreen> {
   }
 }
 
-/// 마이 식단 카드 한 장(Figma 20절 A): 이름(직접 입력이면 꼬리표) / 기준량 +
-/// kcal / 탄단지(점 없이 간격으로 가른다), 오른쪽 '⋯'. 카드를 누르면
+/// 마이 식단 카드 한 장(Figma 20절 A, 45절 가-2): (브랜드 작게) /
+/// 이름(직접 입력이면 꼬리표) / 기준량 + kcal / 탄단지(점 없이 간격으로
+/// 가른다), 오른쪽 '⋯'. 브랜드가 없는 음식은 그 줄을 만들지 않는다. 카드를 누르면
 /// [onTap](상세에서 양을 정해 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에
 /// 카드 자리(전역 좌표)를 넘긴다. [onMenu]가 null 이면(게스트 예시 카드) '⋯'를 두지 않는다.
 class _MyDietCard extends StatelessWidget {
@@ -522,6 +523,8 @@ class _MyDietCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 이름이 같은 다른 회사 상품을 가른다.
+                        if (food.brand.isNotEmpty) FoodBrandLine(food.brand),
                         // 이름이 길면 꼬리표는 다음 줄로 내려간다.
                         Wrap(
                           spacing: AppSpacing.xs,
@@ -550,7 +553,7 @@ class _MyDietCard extends StatelessWidget {
                           carb: _fmt(food.carb),
                           protein: _fmt(food.protein),
                           fat: _fmt(food.fat),
-                          style: AppTextStyles.small,
+                          style: AppTextStyles.caption,
                         ),
                       ],
                     ),

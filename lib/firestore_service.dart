@@ -869,10 +869,10 @@ class FirestoreService {
     _writeDataDoc(_myDietDocId, _myDietDoc);
   }
 
-  /// 같은 음식([MyDietItem.sameFood])이 이미 있는가. [exceptId]는 고치는 중인
+  /// 같은 음식([FoodItem.isSameFood])이 이미 있는가. [exceptId]는 고치는 중인
   /// 그 항목이라 빼고 본다.
   static bool isInMyDiet(FoodItem item, {String? exceptId}) => loadMyDiet().any(
-        (e) => e.id != exceptId && MyDietItem.sameFood(e.food, item),
+        (e) => e.id != exceptId && e.food.isSameFood(item),
       );
 
   /// 이미 저장된 음식이면 아무 것도 하지 않는다(중복 방지). 새로 넣었으면 true.
@@ -881,15 +881,23 @@ class FirestoreService {
     MyDietSource source = MyDietSource.search,
   }) {
     final items = loadMyDiet();
-    if (items.any((e) => MyDietItem.sameFood(e.food, item))) return false;
+    if (items.any((e) => e.food.isSameFood(item))) return false;
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     _writeMyDiet([...items, MyDietItem(id: id, food: item, source: source)]);
     return true;
   }
 
+  /// [item]과 같은 음식을 뺀다. [item]에 식품코드가 없으면(예전 기록) 이름과
+  /// 영양이 같은 여러 회사 상품이 걸릴 수 있어 처음 것 하나만 뺀다.
   static void removeFromMyDietMatching(FoodItem item) {
-    final items = loadMyDiet()
-      ..removeWhere((e) => MyDietItem.sameFood(e.food, item));
+    final items = loadMyDiet();
+    if (item.foodCode.isEmpty) {
+      final index = items.indexWhere((e) => e.food.isSameFood(item));
+      if (index < 0) return;
+      items.removeAt(index);
+    } else {
+      items.removeWhere((e) => e.food.isSameFood(item));
+    }
     _writeMyDiet(items);
   }
 
@@ -952,9 +960,9 @@ class FirestoreService {
 
   // --- 알림 설정 ---
 
-  /// 설정 > 알림 설정의 "하루 기록 리마인더"(매일 저녁 8시 고정) on/off.
-  /// 로컬이 아니라 서버(Cloud Functions 예약 함수)가 이 값을 보고 그날 기록
-  /// 여부를 직접 확인한 뒤 FCM 푸시를 보낸다.
+  /// 설정 > 알림 설정의 "식사 기록 리마인더"(매일 낮 12시 반·저녁 6시 반
+  /// 고정) on/off. 로컬이 아니라 서버(Cloud Functions 예약 함수)가 이 값을 보고
+  /// 그 끼니를 기록했는지 직접 확인한 뒤 FCM 푸시를 보낸다.
   static bool loadDailyReminderEnabled() =>
       _userDoc['dailyReminderEnabled'] as bool? ?? false;
 
@@ -963,7 +971,7 @@ class FirestoreService {
     _writeUser({'dailyReminderEnabled': enabled});
   }
 
-  /// 하루 기록 리마인더 푸시를 받을 기기의 FCM 토큰 목록(멀티 기기 지원).
+  /// 식사 기록 리마인더 푸시를 받을 기기의 FCM 토큰 목록(멀티 기기 지원).
   /// 로컬 캐시([_userDoc])는 서버 전용 필드라 굳이 갱신하지 않는다.
   static void addFcmToken(String token) {
     final uid = _uid;
@@ -1189,12 +1197,12 @@ class FirestoreService {
     }
   }
 
-  // --- 하루 기록 리마인더 동의 화면 ---
+  // --- 식사 기록 리마인더 동의 화면 ---
 
   static bool loadReminderPromptSeen() =>
       _userDoc['reminderPromptSeen'] as bool? ?? false;
 
-  /// 하루 기록 리마인더 알림 동의 화면을 봤다고 표시한다. 다시 안 뜨는 게
+  /// 식사 기록 리마인더 알림 동의 화면을 봤다고 표시한다. 다시 안 뜨는 게
   /// 중요하므로(앱을 곧바로 종료해도) 서버 반영까지 기다린다.
   static Future<void> markReminderPromptSeen() async {
     _userDoc = {..._userDoc, 'reminderPromptSeen': true};
