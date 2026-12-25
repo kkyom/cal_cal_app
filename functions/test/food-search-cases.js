@@ -2084,6 +2084,156 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  // 음식의 용량 단위(food-units.js). 고체와 국, 소스는 g, 음료와 빙수는 mL
+  {
+    query: "계란빵",
+    title: "계란빵 → mL로 등록된 음식 행이 g으로 보임",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      // D402와 D702 중 무엇을 남길지는 결정 대기(2-1)라 어느 쪽이든 받는다.
+      {
+        anyOf: [
+          { code: "D402-077000000-0001", name: "계란빵" },
+          { code: "D702-077000000-0001", name: "계란빵" },
+        ],
+        within: 2,
+        fields: { SERVING_SIZE: "100g", Z10500: "150.000g" },
+      },
+    ],
+  },
+  {
+    query: "코다리찜",
+    title: "코다리찜 → mL로 등록된 음식 행이 g으로 보임",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D407-345000000-0001",
+        name: "코다리찜",
+        within: 3,
+        fields: { SERVING_SIZE: "100g", Z10500: "200.000g" },
+      },
+    ],
+  },
+  {
+    query: "된장찌개",
+    title: "된장찌개 → g 행과 mL 행이 모두 g으로 보임",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D106-275000000-0001",
+        name: "된장찌개",
+        within: 3,
+        fields: { SERVING_SIZE: "100g", Z10500: "200.000g" },
+      },
+      {
+        code: "D606-275000000-0001",
+        name: "된장찌개",
+        within: 3,
+        fields: { SERVING_SIZE: "100g", Z10500: "167.780g" },
+      },
+    ],
+  },
+  {
+    query: "카레소스",
+    title: "카레소스 → mL로 등록된 소스가 g으로 보임",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D418-707000000-0001",
+        name: "카레소스",
+        within: 5,
+        fields: { SERVING_SIZE: "100g", Z10500: "290.000g" },
+      },
+    ],
+  },
+  {
+    query: "딸기 쿠키앤크림 크레이프",
+    title: "카페 음료 묶음(D2)에 섞인 케이크가 g으로 보임",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D202-110000000-0556",
+        name: "케이크_딸기 쿠키앤크림 크레이프",
+        within: 5,
+        fields: { SERVING_SIZE: "100g", Z10500: "163.000g" },
+      },
+    ],
+  },
+  {
+    query: "아메리카노",
+    title: "아메리카노 → 음식 행도 가공식품 행도 mL 그대로",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "P109-201020000-0215",
+        name: "아메리카노",
+        within: 3,
+        fields: { SERVING_SIZE: "100mL", Z10500: "500.000mL" },
+      },
+      {
+        code: "D320-748080000-0002",
+        name: "커피_아메리카노",
+        within: 15,
+        fields: { SERVING_SIZE: "100mL", Z10500: "355.000mL" },
+      },
+    ],
+  },
+  {
+    query: "팥빙수",
+    title: "팥빙수 → mL로 등록된 빙수는 mL 그대로",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D419-716000000-0001",
+        name: "팥빙수",
+        within: 5,
+        fields: { SERVING_SIZE: "100mL", Z10500: "300.000mL" },
+      },
+    ],
+  },
+  {
+    query: "수박화채",
+    title: "수박화채 → mL 그대로(음료로 분류된 떠먹는 음식)",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D420-758000000-0001",
+        name: "수박화채",
+        within: 3,
+        fields: { SERVING_SIZE: "100mL", Z10500: "200.000mL" },
+      },
+    ],
+  },
+  // 단위를 합치기 전에 바꾸면 드림엘푸드 상품이 음식 행(D714)에 합쳐져 사라진다.
+  {
+    query: "오이지무침",
+    title: "오이지무침 → 단위를 바꿔도 가공식품과 합쳐지지 않음",
+    status: "pass",
+    issue: "음식 단위",
+    expect: [
+      {
+        code: "D714-646000000-0001",
+        name: "오이지무침",
+        within: 10,
+        fields: { SERVING_SIZE: "100g", Z10500: "100.000g" },
+      },
+      {
+        code: "P114-201020100-0047",
+        name: "오이지무침",
+        within: 20,
+        fields: { SERVING_SIZE: "100g", Z10500: "100.000g" },
+      },
+    ],
+  },
+
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
 
   {
