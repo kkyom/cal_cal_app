@@ -7,6 +7,7 @@ const {
   findVerifiedTransaction,
   verifyNotification,
 } = require("./app-store");
+const { createKakaoUser } = require("./kakao-user");
 const {
   MEAL_REMINDER_SCHEDULE,
   assignTokenOwners,
@@ -226,28 +227,30 @@ exports.kakaoSignIn = functions
     }
 
     const uid = `kakao:${kakaoId}`;
-    const email = kakaoUser?.kakao_account?.email;
-    const nickname = kakaoUser?.kakao_account?.profile?.nickname;
-
+    const auth = admin.auth();
     try {
-      await admin.auth().getUser(uid);
-    } catch (error) {
-      if (error.code === "auth/user-not-found") {
-        await admin.auth().createUser({
+      const exists = await auth.getUser(uid).then(
+        () => true,
+        (error) => {
+          if (error.code === "auth/user-not-found") return false;
+          throw error;
+        }
+      );
+      if (!exists) {
+        await createKakaoUser(auth, {
           uid,
-          email: email || undefined,
-          displayName: nickname || undefined,
+          kakaoAccount: kakaoUser.kakao_account,
         });
-      } else {
-        console.error("카카오 Firebase 사용자 조회/생성 실패:", error);
-        throw new functions.https.HttpsError(
-          "internal",
-          "사용자 생성 중 문제가 발생했습니다."
-        );
       }
+    } catch (error) {
+      console.error("카카오 Firebase 사용자 조회/생성 실패:", error);
+      throw new functions.https.HttpsError(
+        "internal",
+        "사용자 생성 중 문제가 발생했습니다."
+      );
     }
 
-    const customToken = await admin.auth().createCustomToken(uid);
+    const customToken = await auth.createCustomToken(uid);
     return { customToken };
   });
 
