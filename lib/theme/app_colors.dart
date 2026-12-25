@@ -316,9 +316,9 @@ abstract final class AppColors {
   /// (시안 39절 값 #FFD24A).
   static const Color flameCostumeGold = Color(0xFFFFD24A);
 
-  /// 기본 불꽃이(넘음·어제 없음 빼고)·차려입은 불꽃이·기록한 날 뱃지의 볼터치와
-  /// 벌린 입의 혀. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
-  /// (시안 39·40절 값 #FF7A59).
+  /// 기본 불꽃이(넘음·어제 없음 빼고)·차려입은 불꽃이·기록한 날 뱃지·웰컴 그림
+  /// '불꽃이 식당'의 볼터치와 벌린 입의 혀. 불꽃이 그림 안에서만 쓴다.
+  /// Figma 변수 없음(시안 39·40절 값 #FF7A59).
   static const Color flameBlush = Color(0xFFFF7A59);
 
   // --- 도감 '기록한 날' 뱃지(Figma 43절, 변수 없음) ---
@@ -351,17 +351,21 @@ abstract final class AppColors {
   static const Color onFlameBandYear = Color(0xFFA66000);
 
   /// `flame/cushion` "기록 전" 불꽃이가 앉은 베개. 웰컴 그림 '불꽃이 식당'의
-  /// 식탁보·접시 안쪽·감자튀김·닭다리 윤기처럼 가장 옅은 남색 면에도 쓴다.
+  /// 벽·접시 안쪽·뒤집개 홈처럼 가장 옅은 남색 면에도 쓴다.
   static const Color flameCushion = Color(0xFFD9E0F5);
 
-  /// `navy/300` 불꽃이 그림 안 남색 면: 웰컴 그림 '불꽃이 식당'의 식탁 상판·빵·
-  /// 감자튀김 통·닭다리 뼈·경찰 모자 띠 줄과 땀·속도선·패티 뒤집는 선. 음식이
+  /// `navy/300` 불꽃이 그림 안 남색 면: 웰컴 그림 '불꽃이 식당'의 카운터 앞면·
+  /// 차양 그늘·빵·닭다리 뼈·경찰 모자 띠·셰프 모자 주름·발밑 그림자. 음식이
   /// 주황(불꽃이 몸)과 섞이지 않게 남색으로 그린다. 불꽃이 그림 안에서만 쓴다.
   static const Color flameScene = Color(0xFFB5BDD8);
 
-  /// `navy/500` 불꽃이 그림 안 짙은 남색 면: 패티·닭다리 살. 불꽃이 그림
-  /// 안에서만 쓴다.
+  /// `navy/500` 불꽃이 그림 안 짙은 남색 면: 웰컴 그림의 차양 줄무늬·카운터
+  /// 상판·패티·닭다리 살·감자튀김 통·땀방울. 불꽃이 그림 안에서만 쓴다.
   static const Color flameSceneDeep = Color(0xFF65709C);
+
+  /// `navy/200` 웰컴 그림 '불꽃이 식당'의 땅바닥 면. 화면 바탕([bgApp])과 발밑
+  /// 그림자([flameScene]) 사이의 밝기다. 불꽃이 그림 안에서만 쓴다.
+  static const Color flameGround = Color(0xFFDCE1EF);
 
   /// `flame/empty-dot` Flame Mark "기록 없음" 점.
   static const Color flameEmptyDot = Color(0xFFA9B4C2);
