@@ -245,6 +245,11 @@ void main() {
       expect(find.text('200g'), findsOneWidget);
     });
 
+    test('마이 식단에서 이름이나 기준량을 고쳐도 봉지 용량은 남는다', () {
+      expect(chicken().withServing(name: '내 닭안심', amount: 100).packAmount, 800);
+      expect(chicken().withServing(name: '내 닭안심', amount: 150).packAmount, 800);
+    });
+
     testWidgets('한 봉지를 통째로 저장한 마이 식단에는 없다', (tester) async {
       final record = chicken().toRecord(800);
       await _open(
