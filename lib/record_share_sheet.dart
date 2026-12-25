@@ -10,8 +10,8 @@ import 'flame_dex.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
 import 'record_share_image.dart';
+import 'record_share_scenes.dart';
 import 'record_share_style.dart';
-import 'record_share_winter.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -59,7 +59,7 @@ class RecordShareDecor {
     this.costumes = const {},
     this.initial = RecordShareStyle.standard,
     this.onChanged,
-    this.winter = false,
+    this.arts = const {},
   });
 
   /// 도감 장부에서 모은 오늘의 불꽃이(기록을 지워도 남는다).
@@ -79,9 +79,9 @@ class RecordShareDecor {
   /// 않게).
   final ValueChanged<RecordShareStyle>? onChanged;
 
-  /// 겨울 꾸밈을 켰는지(Remote Config `share_winter_decor`). 켜면 겨울 바탕
-  /// 미리보기에 가랜드·전구·눈을 그리고 그 색 칸에 땡땡이를 찍는다.
-  final bool winter;
+  /// 켜 둔 계절 그림(Remote Config). 그 그림을 얹는 바탕의 미리보기에 그리고 색
+  /// 칸에 표시를 찍는다([recordShareSwatchPainter]).
+  final Set<RecordShareArt> arts;
 
   /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다.
   bool canPick(FlameState state) =>
@@ -95,13 +95,13 @@ class RecordShareDecor {
 }
 
 /// 구독자 시트에 넘길 꾸미기를 만든다: 도감 장부([dex])에서 모은 오늘의
-/// 불꽃이·비밀의 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈, 겨울 꾸밈을 켰는지
-/// ([readWinter], 기기에 받아 둔 Remote Config 값). [dex]가 아직 없으면 모은
+/// 불꽃이·비밀의 불꽃이와, 이 기기에 [uid] 계정으로 기억해 둔 꾸밈, 켜 둔 계절 그림
+/// ([readArts], 기기에 받아 둔 Remote Config 값). [dex]가 아직 없으면 모은
 /// 불꽃이가 없는 것으로 본다. [uid]가 없으면 기본 꾸밈으로 열고 기억하지 않는다.
 Future<RecordShareDecor> loadRecordShareDecor({
   required FlameDexSnapshot? dex,
   required String? uid,
-  Future<bool> Function() readWinter = readShareWinterDecor,
+  Future<Set<RecordShareArt>> Function() readArts = readShareArts,
 }) async {
   final today = dex?.of(FlameBadgeGroup.today) ?? const <FlameDexEntry>[];
   final secret = dex?.of(FlameBadgeGroup.secret) ?? const <FlameDexEntry>[];
@@ -118,7 +118,7 @@ Future<RecordShareDecor> loadRecordShareDecor({
         ? RecordShareStyle.standard
         : await loadRecordShareStyle(uid),
     onChanged: uid == null ? null : (style) => saveRecordShareStyle(uid, style),
-    winter: await readWinter(),
+    arts: await readArts(),
   );
 }
 
@@ -287,7 +287,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                 summary: widget.summary,
                 shape: _shape,
                 style: _style,
-                winter: _decor?.winter ?? false,
+                arts: _decor?.arts ?? const {},
               ),
             ),
           ),
@@ -298,12 +298,16 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
 
   /// 미리보기 양옆에 고르기 칸을 둔다(Figma 20절 시트 가). 칸 줄은 옆 자리의
   /// 가운데에 오고, 옆 자리는 [AppSizes.sharePickerSideWidth]를 넘지 않아 넓은
-  /// 시트에서도 미리보기 곁에 붙는다. 폭이 모자란 화면은 미리보기를 줄여 칸 자리를
-  /// 지킨다.
+  /// 시트에서도 미리보기 곁에 붙는다.
   ///
   /// [locked]면 칸을 옅게 두고, 칸을 눌러도 고르지 않고 [_unlock]을 부른다. 읽기
   /// 도구에는 칸 대신 아래 안내 글자 버튼이 읽힌다.
-  Widget _decoratedPreview(RecordShareDecor decor, {bool locked = false}) {
+  Widget _decoratedPreview(
+    RecordShareDecor decor, {
+    required double width,
+    required double scale,
+    bool locked = false,
+  }) {
     final onChanged = _busy || locked ? null : _pickStyle;
     Widget lockable(Widget picker) => !locked
         ? picker
@@ -316,55 +320,70 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
               ),
             ),
           );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = math.min(
-          AppSizes.sharePreviewScale,
-          (constraints.maxWidth - AppSizes.sharePickerFlameTile * 2) /
-              AppSizes.shareImageWidth,
-        );
-        final side = math.min(
-          AppSizes.sharePickerSideWidth,
-          (constraints.maxWidth - AppSizes.shareImageWidth * scale) / 2,
-        );
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: side,
-              child: Center(
-                child: lockable(
-                  _FlamePicker(
-                    selected: _style,
-                    canPick: decor.canPickFlameOf,
-                    // 잠긴 칸은 고를 수 있는 것을 보여 주는 맛보기라 여섯 칸을
-                    // 다 둔다. 구독자에게는 모은 불꽃이만 보인다.
-                    collectedOnly: !locked,
-                    onChanged: onChanged == null
-                        ? null
-                        : (f) => onChanged(_style.withFlameOf(f)),
-                  ),
-                ),
+    final side = math.min(
+      AppSizes.sharePickerSideWidth,
+      (width - AppSizes.shareImageWidth * scale) / 2,
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: side,
+          child: Center(
+            child: lockable(
+              _FlamePicker(
+                selected: _style,
+                canPick: decor.canPickFlameOf,
+                // 잠긴 칸은 고를 수 있는 것을 보여 주는 맛보기라 여섯 칸을
+                // 다 둔다. 구독자에게는 모은 불꽃이만 보인다.
+                collectedOnly: !locked,
+                onChanged: onChanged == null
+                    ? null
+                    : (f) => onChanged(_style.withFlameOf(f)),
               ),
             ),
-            _preview(scale),
-            SizedBox(
-              width: side,
-              child: Center(
-                child: lockable(
-                  _PalettePicker(
-                    selected: _style.palette,
-                    winter: decor.winter,
-                    onChanged: onChanged == null
-                        ? null
-                        : (p) => onChanged(_style.withPalette(p)),
-                  ),
-                ),
+          ),
+        ),
+        _preview(scale),
+        SizedBox(
+          width: side,
+          child: Center(
+            child: lockable(
+              _PalettePicker(
+                selected: _style.palette,
+                arts: decor.arts,
+                month: widget.summary.month,
+                // 잠긴 칸은 끌 수 없어 창에 다 드는 여섯만 보인다.
+                locked: locked,
+                onChanged: onChanged == null
+                    ? null
+                    : (p) => onChanged(_style.withPalette(p)),
               ),
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 시트 내용 폭이 [width]일 때 미리보기 배율. 양옆 칸 자리를 뺀 폭을 다 쓰되
+  /// 시트가 화면을 덮지 않을 만큼만 키우고, 폭이 모자란 화면(320폭)은 칸 자리를
+  /// 지키도록 줄인다.
+  double _previewScale(double width) {
+    final maxScale = math.min(
+      AppSizes.sharePreviewMaxScale,
+      MediaQuery.sizeOf(context).height *
+          AppSizes.sharePreviewMaxScreenFraction /
+          AppSizes.shareStoryHeight,
+    );
+    final fit =
+        (width - AppSizes.sharePickerSideWidth * 2) / AppSizes.shareImageWidth;
+    if (fit > AppSizes.sharePreviewScale) {
+      return math.max(AppSizes.sharePreviewScale, math.min(fit, maxScale));
+    }
+    return math.min(
+      AppSizes.sharePreviewScale,
+      (width - AppSizes.sharePickerFlameTile * 2) / AppSizes.shareImageWidth,
     );
   }
 
@@ -390,17 +409,28 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
             const SizedBox(width: double.infinity),
             AppSheetHeader(title: title, centered: true),
             const SizedBox(height: AppSpacing.xs),
-            // 모양을 바꿔도 시트 높이가 변하지 않게 자리를 고정한다.
-            SizedBox(
-              height: AppSizes.sharePreviewHeight,
-              child: decor != null
-                  ? _decoratedPreview(decor)
-                  : locked
-                  ? _decoratedPreview(
-                      const RecordShareDecor(collected: {}),
-                      locked: true,
-                    )
-                  : Center(child: _preview(AppSizes.sharePreviewScale)),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final scale = _previewScale(width);
+                // 모양을 바꿔도 시트 높이가 변하지 않게 전체 화면 높이로 자리를
+                // 고정한다. 미리보기를 줄인 좁은 화면에서도 칸 줄 자리는 지킨다.
+                return SizedBox(
+                  height:
+                      AppSizes.shareStoryHeight *
+                      math.max(scale, AppSizes.sharePreviewScale),
+                  child: decor != null
+                      ? _decoratedPreview(decor, width: width, scale: scale)
+                      : locked
+                      ? _decoratedPreview(
+                          const RecordShareDecor(collected: {}),
+                          width: width,
+                          scale: scale,
+                          locked: true,
+                        )
+                      : Center(child: _preview(scale)),
+                );
+              },
             ),
             if (locked) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -445,9 +475,7 @@ class _UnlockLink extends StatelessWidget {
       style: TextButton.styleFrom(
         foregroundColor: AppColors.brandPrimary,
         minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouchCompact),
-        textStyle: AppTextStyles.small.copyWith(
-          fontWeight: AppFontWeight.bold,
-        ),
+        textStyle: AppTextStyles.small.copyWith(fontWeight: AppFontWeight.bold),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -591,12 +619,12 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
 /// 놓고 못 모은 것은 옅은 원에 옅게 그려 누를 수 없게 한다(무료 사용자에게 보이는
 /// 잠긴 칸. 비밀의 불꽃이는 비밀이라 넣지 않는다).
 ///
-/// 구독자 칸 줄은 [AppSizes.sharePickerFlameWindow](5.5칸) 창 안에서 위아래로
-/// 스크롤한다. 여섯 칸부터는 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
+/// 구독자 칸 줄은 '몇 칸 반' 창([_PickerColumn]) 안에서 위아래로
+/// 스크롤한다. 다 들지 않으면 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
 /// 알린다(Figma 42절 42-3 나, 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록
 /// 스크롤해 둔다. 잠긴 칸은 누를 수도 끌 수도 없어 창을 두지 않는다(여섯 칸
 /// 318이 미리보기 높이 안에 다 든다).
-class _FlamePicker extends StatefulWidget {
+class _FlamePicker extends StatelessWidget {
   const _FlamePicker({
     required this.selected,
     required this.canPick,
@@ -614,7 +642,33 @@ class _FlamePicker extends StatefulWidget {
   final ValueChanged<RecordShareStyle>? onChanged;
 
   @override
-  State<_FlamePicker> createState() => _FlamePickerState();
+  Widget build(BuildContext context) {
+    final onChanged = this.onChanged;
+    final choices = [
+      for (final badge in FlameBadge.all)
+        if (_flameOf(badge) case final flame?)
+          if (collectedOnly
+              ? canPick(flame)
+              : badge.group == FlameBadgeGroup.today)
+            (badge, flame),
+    ];
+    return _PickerColumn(
+      tile: AppSizes.sharePickerFlameTile,
+      gap: AppSizes.sharePickerFlameGap,
+      windowed: collectedOnly,
+      selectedIndex: choices.indexWhere((c) => c.$2.sameFlame(selected)),
+      children: [
+        for (final (badge, flame) in choices)
+          _FlameOption(
+            badge: badge,
+            flame: flame,
+            selected: flame.sameFlame(selected),
+            collected: canPick(flame),
+            onTap: onChanged == null ? null : () => onChanged(flame),
+          ),
+      ],
+    );
+  }
 }
 
 /// 뱃지의 불꽃이를 꾸밈에 담는다. 기록한 날 뱃지는 따로 그린 그림이 없어 null.
@@ -624,34 +678,41 @@ RecordShareStyle? _flameOf(FlameBadge badge) => switch (badge.group) {
   FlameBadgeGroup.recordDays => null,
 };
 
-class _FlamePickerState extends State<_FlamePicker> {
-  final ScrollController _scroll = ScrollController();
+/// 고르기 칸 세로 줄. [windowed]면 놓인 높이에 드는 '몇 칸 반' 창 안에서 위아래로
+/// 스크롤하고, 처음 열 때 고른 칸이 창 가운데 오도록 스크롤해 둔다. 아니면 창 없이
+/// 다 놓는다.
+class _PickerColumn extends StatefulWidget {
+  const _PickerColumn({
+    required this.tile,
+    required this.gap,
+    required this.windowed,
+    required this.selectedIndex,
+    required this.children,
+  });
 
-  List<(FlameBadge, RecordShareStyle)> get _choices => [
-    for (final badge in FlameBadge.all)
-      if (_flameOf(badge) case final flame?)
-        if (widget.collectedOnly
-            ? widget.canPick(flame)
-            : badge.group == FlameBadgeGroup.today)
-          (badge, flame),
-  ];
+  /// 칸 하나의 높이와 칸 사이.
+  final double tile;
+  final double gap;
+  final bool windowed;
+
+  /// 고른 칸의 차례. 없으면 -1.
+  final int selectedIndex;
+  final List<Widget> children;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
-  }
+  State<_PickerColumn> createState() => _PickerColumnState();
+}
+
+class _PickerColumnState extends State<_PickerColumn> {
+  final ScrollController _scroll = ScrollController();
 
   /// 고른 칸을 창 가운데로 스크롤한다. 칸 줄이 창에 다 들면 그대로다.
   void _revealSelected() {
-    if (!mounted || !_scroll.hasClients) return;
-    final index = _choices.indexWhere((c) => c.$2.sameFlame(widget.selected));
-    if (index < 0) return;
-    const pitch = AppSizes.sharePickerFlameTile + AppSizes.sharePickerFlameGap;
+    if (!mounted || !_scroll.hasClients || widget.selectedIndex < 0) return;
     final position = _scroll.position;
     final target =
-        index * pitch -
-        (position.viewportDimension - AppSizes.sharePickerFlameTile) / 2;
+        widget.selectedIndex * (widget.tile + widget.gap) -
+        (position.viewportDimension - widget.tile) / 2;
     _scroll.jumpTo(
       target.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
@@ -663,31 +724,42 @@ class _FlamePickerState extends State<_FlamePicker> {
     super.dispose();
   }
 
+  /// [height] 안에 드는 가장 큰 '몇 칸 반' 창 높이. 마지막 칸이 반쯤 잘려 보여야
+  /// 아래에 더 있는 것을 알 수 있다.
+  double _window(double height) {
+    final room = height - AppSizes.sharePickerWindowInset * 2 - widget.tile / 2;
+    final pitch = widget.tile + widget.gap;
+    return (room / pitch).floor() * pitch + widget.tile / 2;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 화면을 돌리거나 창 크기를 바꾸면 창이 짧아져 고른 칸이 밖으로 밀릴 수 있다.
+    MediaQuery.sizeOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+  }
+
   @override
   Widget build(BuildContext context) {
-    final onChanged = widget.onChanged;
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: widget.collectedOnly
-            ? AppSizes.sharePickerFlameWindow
-            : double.infinity,
-      ),
-      child: SingleChildScrollView(
-        controller: _scroll,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, (badge, flame)) in _choices.indexed) ...[
-              if (i > 0) const SizedBox(height: AppSizes.sharePickerFlameGap),
-              _FlameOption(
-                badge: badge,
-                flame: flame,
-                selected: flame.sameFlame(widget.selected),
-                collected: widget.canPick(flame),
-                onTap: onChanged == null ? null : () => onChanged(flame),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: widget.windowed
+              ? _window(constraints.maxHeight)
+              : double.infinity,
+        ),
+        child: SingleChildScrollView(
+          controller: _scroll,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, child) in widget.children.indexed) ...[
+                if (i > 0) SizedBox(height: widget.gap),
+                child,
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -754,30 +826,44 @@ class _FlameOption extends StatelessWidget {
   }
 }
 
-/// 바탕색 고르기: 여섯 색 원을 세로로 놓는다. 밝은 색 원에는 옅은 테를 둘러
-/// 흰 시트와 가르고, 겨울 꾸밈을 켜면 겨울 색 원에 땡땡이를 찍는다.
+/// 바탕색 고르기: 색 원을 세로로 놓는다. 밝은 색 원에는 옅은 테를 둘러 흰 시트와
+/// 가르고, 계절 그림을 그리는 색 원에는 그 표시를 찍는다.
+///
+/// 불꽃이 칸 줄처럼 '몇 칸 반' 창([_PickerColumn]) 안에서
+/// 스크롤한다. [locked]면(무료 사용자) 창 없이 [RecordSharePalette.samples] 여섯만
+/// 놓는다.
 class _PalettePicker extends StatelessWidget {
   const _PalettePicker({
     required this.selected,
-    required this.winter,
+    required this.arts,
+    required this.month,
+    required this.locked,
     required this.onChanged,
   });
 
   final RecordSharePalette selected;
 
-  /// 겨울 꾸밈을 켰으면 겨울 색 원에 흰 땡땡이를 찍는다(꺼져 있으면 무늬 없음).
-  final bool winter;
+  /// 켜 둔 계절 그림과 공유하는 달. 미리보기에 그림이 나오는 칸에만 표시를 찍는다.
+  final Set<RecordShareArt> arts;
+  final DateTime month;
+  final bool locked;
 
   /// null 이면 누를 수 없다(이미지를 만드는 중).
   final ValueChanged<RecordSharePalette>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final onChanged = this.onChanged;
+    final palettes = locked
+        ? RecordSharePalette.samples
+        : RecordSharePalette.values;
+    return _PickerColumn(
+      tile: AppSizes.minTouchCompact,
+      gap: AppSpacing.xs,
+      windowed: !locked,
+      selectedIndex: palettes.indexOf(selected),
       children: [
-        for (final (i, palette) in RecordSharePalette.values.indexed) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.xs),
+        for (final palette in palettes)
           Semantics(
             button: true,
             selected: palette == selected,
@@ -787,7 +873,7 @@ class _PalettePicker extends StatelessWidget {
             child: _PickerCell(
               size: AppSizes.minTouchCompact,
               selected: palette == selected,
-              onTap: onChanged == null ? null : () => onChanged!(palette),
+              onTap: onChanged == null ? null : () => onChanged(palette),
               child: Ink(
                 width: AppSizes.sharePickerSwatch,
                 height: AppSizes.sharePickerSwatch,
@@ -798,13 +884,15 @@ class _PalettePicker extends StatelessWidget {
                       ? Border.all(color: AppColors.divider)
                       : null,
                 ),
-                child: winter && palette.winter != null
-                    ? const CustomPaint(painter: RecordShareWinterDotsPainter())
-                    : null,
+                child: switch (recordShareSwatchPainter(
+                  palette.artFor(arts, month),
+                )) {
+                  null => null,
+                  final painter => CustomPaint(painter: painter),
+                },
               ),
             ),
           ),
-        ],
       ],
     );
   }

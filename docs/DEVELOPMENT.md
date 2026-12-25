@@ -43,6 +43,7 @@ firestore.rules       # Firestore 보안 규칙
 | `updateNickname` | 닉네임 중복 확인 및 변경 |
 | `deleteAccount` | 회원 탈퇴 (데이터 삭제 + Apple 토큰 revoke) |
 | `sendDailyReminderPush` | 매일 12:30·18:30(KST) 식사 기록 리마인더 푸시. 그 끼니 칸이 빈 사용자에게만 보낸다 |
+| `updatePopularFoods` | 매일 04:00(KST) 최근 30일 식사 기록을 세어 "많이 기록한 음식" 뱃지를 붙일 식품코드 목록 갱신 (운영 배포 전) |
 | `getOrCreateAppAccountToken` / `verifyPurchase` / `appStoreServerNotifications` | 인앱결제 구독 검증 (운영 배포 전) |
 
 ## 개발 환경 설정

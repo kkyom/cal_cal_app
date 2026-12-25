@@ -38,6 +38,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // "많이 기록한 음식" 뱃지를 붙일 식품코드 목록: Cloud Functions(Admin SDK)만
+    // 접근. 앱은 검색 응답에 실린 뱃지만 받는다.
+    match /foodStats/{docId} {
+      allow read, write: if false;
+    }
+
     // 음식 검색 화면의 "검색 결과가 이상해요" 문의. 앱은 만들기만 하고, 읽기는
     // 운영자가 콘솔(Admin)에서 한다. 누가 보냈는지는 담지 않는다(uid 없음):
     // 받는 필드를 아래 목록으로 묶어 다른 값이 섞이지 않게 한다. 길이 제한은

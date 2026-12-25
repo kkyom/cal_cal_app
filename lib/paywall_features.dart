@@ -1027,7 +1027,7 @@ class _ShareSample extends StatelessWidget {
             summary: _sampleMonth,
             shape: RecordShareShape.story,
             style: style,
-            winter: winter,
+            arts: winter ? const {RecordShareArt.winter} : const {},
           ),
         ),
       ),
@@ -1108,7 +1108,7 @@ class _PickerExample extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final (i, palette)
-                    in RecordSharePalette.values.indexed) ...[
+                    in RecordSharePalette.samples.indexed) ...[
                   if (i > 0) const SizedBox(width: AppSpacing.xs),
                   _SwatchCell(
                     palette: palette,

@@ -6,6 +6,22 @@ import 'flame_status.dart';
 import 'theme/theme.dart';
 import 'widgets/flame_mascot.dart' show FlameCostume;
 
+/// 바탕색에 얹는 계절 그림(구독 전용). 저마다 Remote Config 키로 켜고 끈다
+/// (`AppConfigKeys`). 꺼져 있으면 그 바탕은 무늬 없는 색이다.
+enum RecordShareArt {
+  /// 가랜드·전구·눈(겨울 초록·버건디, Figma 20절). 크리스마스 느낌이라 연말에만.
+  winter,
+
+  /// 눈 온 날(겨울 파랑, Figma 44절). 크리스마스가 지나도 겨울 내내.
+  snowDay,
+
+  /// 2027 새해(새벽 보라, Figma 46절). 그림에 연도가 있어 2027년 달에만 그린다.
+  newYear2027;
+
+  /// [month] 달의 공유 이미지에 그려도 되는지.
+  bool fits(DateTime month) => this != newYear2027 || month.year == 2027;
+}
+
 /// 공유 이미지 바탕색(Figma 20절 291:902). 순서는 미리보기 시트 고르기 칸의
 /// 위→아래다. 밤(기본)은 누구나 쓰고 나머지는 구독자가 고른다.
 enum RecordSharePalette {
@@ -27,6 +43,7 @@ enum RecordSharePalette {
       berryLight: AppColors.shareWinterBerryLightOnGreen,
       hill: AppColors.shareWinterHillOnGreen,
     ),
+    art: RecordShareArt.winter,
   ),
   winterBurgundy(
     '겨울 버건디',
@@ -39,6 +56,23 @@ enum RecordSharePalette {
       berryLight: AppColors.shareWinterBerryLightOnBurgundy,
       hill: AppColors.shareWinterHillOnBurgundy,
     ),
+    art: RecordShareArt.winter,
+  ),
+  winterBlue(
+    '겨울 파랑',
+    AppColors.shareWinterBlue,
+    bubble: AppColors.bgSurface,
+    onBubble: AppColors.shareInkOnLight,
+    appName: AppColors.shareWinterBlueName,
+    art: RecordShareArt.snowDay,
+  ),
+  dawnViolet(
+    '새벽 보라',
+    AppColors.shareDawnViolet,
+    bubble: AppColors.bgSurface,
+    onBubble: AppColors.shareInkOnLight,
+    appName: AppColors.textOnDark,
+    art: RecordShareArt.newYear2027,
   ),
   pink(
     '분홍',
@@ -73,7 +107,19 @@ enum RecordSharePalette {
     required this.appName,
     this.isLight = false,
     this.winter,
+    this.art,
   });
+
+  /// 칸을 다 보일 수 없는 맛보기(구독 화면의 예시, 무료 사용자의 잠긴 칸)에 놓는
+  /// 여섯. 철이 지나면 빠지는 그림보다 늘 쓰는 색을 보인다.
+  static const List<RecordSharePalette> samples = [
+    night,
+    winterGreen,
+    winterBurgundy,
+    pink,
+    mint,
+    sky,
+  ];
 
   /// 고르기 칸을 읽기 도구에 읽힐 때 쓰는 이름.
   final String label;
@@ -92,10 +138,18 @@ enum RecordSharePalette {
   /// (`FlameMascot.onLightSurface`), 고르기 칸의 색 원에 옅은 테를 두른다.
   final bool isLight;
 
-  /// 겨울 꾸밈 색(겨울 초록·버건디만). 꾸밈을 켜면(Remote Config
-  /// `share_winter_decor`) 이 바탕에 가랜드·전구·눈을 그리고 고르기 칸에
-  /// 땡땡이를 찍는다. 꺼져 있으면 무늬 없는 색이다.
+  /// 가랜드·전구 꾸밈([RecordShareArt.winter]) 색. 겨울 초록·버건디만 있다.
   final RecordShareWinterColors? winter;
+
+  /// 이 바탕에 얹는 계절 그림. 없으면 늘 무늬 없는 색이다.
+  final RecordShareArt? art;
+
+  /// [month] 달의 이미지에 실제로 그릴 그림. 켠 그림([arts])에 없거나 그 달에
+  /// 맞지 않으면 null(무늬 없는 색)이다.
+  RecordShareArt? artFor(Set<RecordShareArt> arts, DateTime month) {
+    final art = this.art;
+    return art != null && arts.contains(art) && art.fits(month) ? art : null;
+  }
 }
 
 /// 겨울 바탕마다 다른 꾸밈 색. 가랜드 줄·잎·전구, 카드 둘레 전구 줄, 눈은 두

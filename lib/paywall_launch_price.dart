@@ -119,7 +119,7 @@ class PaywallLaunchPrice {
 /// 구독 화면 출시 가격 안내 값([AppConfigKeys.paywallLaunchPrice]).
 ///
 /// 네트워크를 기다리지 않고 기기에 받아 둔 값으로 바로 판단한다(겨울 꾸밈
-/// [readShareWinterDecor]와 같다). 못 읽거나 모양이 틀리면 null이라 안내가 없다.
+/// [readShareArts]와 같다). 못 읽거나 모양이 틀리면 null이라 안내가 없다.
 Future<PaywallLaunchPrice?> readPaywallLaunchPrice() async {
   if (kIsWeb) return null;
   try {
