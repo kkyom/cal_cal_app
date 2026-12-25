@@ -9,6 +9,8 @@ import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'flame_dashboard.dart';
+import 'flame_report.dart';
+import 'flame_report_open.dart';
 import 'flame_status.dart';
 import 'food_merge.dart';
 import 'food_photo_analysis_screen.dart';
@@ -28,8 +30,10 @@ import 'nutrition_scan_quota.dart';
 import 'onboarding_goal_calculator.dart';
 import 'onboarding_screen.dart';
 import 'paywall_screen.dart';
+import 'pro_access.dart';
 import 'record_reveal.dart';
 import 'reminder_permission_screen.dart';
+import 'report_ready.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
 import 'theme/theme.dart';
@@ -176,8 +180,13 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   void initState() {
     super.initState();
     _noticeLifecycle = AppLifecycleListener(
-      onResume: () => unawaited(NoticeService.refreshUnread()),
+      onResume: () {
+        unawaited(NoticeService.refreshUnread());
+        // 켜 둔 채 달이나 날이 바뀌었으면 월초 리포트 안내를 다시 따진다.
+        setState(() {});
+      },
     );
+    ReportReadySeen.instance.addListener(_onReportReadySeen);
     unawaited(NoticeService.refreshUnread());
     _scroll.addListener(_onScroll);
     _dateNotifier.addListener(_onSelectedDateChanged);
@@ -221,6 +230,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   @override
   void dispose() {
     _noticeLifecycle.dispose();
+    ReportReadySeen.instance.removeListener(_onReportReadySeen);
     _syncSub?.cancel();
     _dateNotifier.removeListener(_onSelectedDateChanged);
     widget.homeController?.detach(this);
@@ -229,6 +239,10 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     _scroll.dispose();
     _headerScrolled.dispose();
     super.dispose();
+  }
+
+  void _onReportReadySeen() {
+    if (mounted) setState(() {});
   }
 
   /// 날짜가 바뀌면(머리줄 이동, 캘린더 탭, 홈 재탭, 위젯) 그 날의 식단을 읽는다.
@@ -252,6 +266,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       _photoAiIntroDone = FirestoreService.loadPhotoAiIntroDone();
     });
 
+    unawaited(ReportReadySeen.instance.load(FirestoreService.currentUid));
     _refreshAutoMacroGoalsIfNeeded();
   }
 
@@ -718,6 +733,37 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     setState(FirestoreService.dismissBackupNudge);
   }
 
+  /// 월초 안내 배너로 알릴 지난달. 이 계정이 이미 열었거나 닫았으면 null.
+  DateTime? _reportReadyMonth() {
+    final month = reportReadyMonth(
+      now: reportReadyNow(),
+      canOpen: isProUser() || paywallAvailable(),
+      hasRecord: FirestoreService.hasRecordForDate,
+    );
+    if (month == null) return null;
+    final uid = FirestoreService.currentUid;
+    return ReportReadySeen.instance.canShow(uid, month) ? month : null;
+  }
+
+  void _openReadyReport(DateTime month) {
+    openFlameReport(
+      context,
+      FlameReport.of(
+        month,
+        today: reportReadyNow(),
+        dayFor: recordedReportDay,
+        goals: currentReportGoals(),
+      ),
+      isPro: isProUser(),
+    );
+  }
+
+  void _dismissReportReady(DateTime month) {
+    unawaited(
+      ReportReadySeen.instance.markSeen(FirestoreService.currentUid, month),
+    );
+  }
+
   void _dismissPhotoAiBanner() {
     setState(() => _photoAiIntroDone = true);
     FirestoreService.markPhotoAiIntroDone();
@@ -1026,8 +1072,12 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
       intakeKcal: _meals.fold<double>(0, (sum, m) => sum + m.kcal),
       totalKcal: _totalKcal,
     );
-    // 안내 배너는 한 번에 하나만: 사진 AI 배너가 끝난 뒤에 백업 배너를 보여준다.
+    // 안내 배너는 한 번에 하나만: 월초에만 뜨는 리포트 안내가 먼저고, 그다음이
+    // 사진 AI 배너, 백업 배너다.
+    final reportReady = _reportReadyMonth();
+    final showPhotoAiBanner = reportReady == null && !_photoAiIntroDone;
     final showBackupBanner =
+        reportReady == null &&
         _photoAiIntroDone &&
         shouldShowBackupNudge(
           isGuest: AuthService.isGuest,
@@ -1175,7 +1225,16 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                           onSetGoal: _openGoalSetup,
                         ),
 
-                      if (!_photoAiIntroDone) ...[
+                      if (reportReady != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        ReportReadyBanner(
+                          month: reportReady,
+                          onTap: () => _openReadyReport(reportReady),
+                          onDismiss: () => _dismissReportReady(reportReady),
+                        ),
+                      ],
+
+                      if (showPhotoAiBanner) ...[
                         const SizedBox(height: 16),
                         _PhotoAiBanner(
                           onTap: _openPhotoAi,
