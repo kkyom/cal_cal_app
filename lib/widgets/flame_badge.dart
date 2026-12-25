@@ -1,8 +1,12 @@
 part of 'flame_mascot.dart';
 
-/// 도감 뱃지에서 불꽃이가 입는 차림. 홈 6상태 그림이 아닌 뱃지(비밀의 불꽃이)에
-/// 쓴다. 공유 이미지에도 모은 차림을 넣을 수 있다([FlameMascot.costume]).
+/// 홈 6상태 그림이 아닌 불꽃이 차림. 도감 뱃지(비밀의 불꽃이)에 쓰고, 공유
+/// 이미지에도 모은 차림을 넣을 수 있다([FlameMascot.costume]).
 enum FlameCostume {
+  /// 기본 불꽃이: 볼터치와 손이 없는 예전 '자라는 중' 그림. 도감 뱃지가 아니라
+  /// 공유 이미지 꾸미기에서만 고른다.
+  plain,
+
   /// 산타 불꽃이(꼬마 산타): 빨간 모자, 털 깃과 금색 방울이 달린 빨간 옷, 볼터치,
   /// 옆에 놓인 선물 상자와 반짝임.
   santa,
@@ -294,6 +298,12 @@ void _drawCostume(
   bool onLight = false,
 }) {
   switch (costume) {
+    case FlameCostume.plain:
+      canvas.drawPath(
+        _scaledBody(_fixedBodyScale, const Offset(_bodyCenterX, _bodyBottom)),
+        p.fill(AppColors.flameBody),
+      );
+      _drawFace(canvas, _Face.growing, p);
     case FlameCostume.santa:
       if (onLight) _drawSantaEdge(canvas, p);
       _drawSanta(canvas, p);

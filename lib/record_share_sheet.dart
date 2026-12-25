@@ -82,14 +82,19 @@ class RecordShareDecor {
   /// 칸에 표시를 찍는다([recordShareSwatchPainter]).
   final Set<RecordShareArt> arts;
 
-  /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다.
+  /// 자라는 중은 기본 그림이라 모으지 않았어도 고를 수 있다(예전 그림인
+  /// [FlameCostume.plain]도 같다, [canPickFlameOf]).
   bool canPick(FlameState state) =>
       state == FlameState.growing || collected.contains(state);
 
   /// [style]의 불꽃이(오늘의 불꽃이나 차림)를 고를 수 있는지.
   bool canPickFlameOf(RecordShareStyle style) {
     final costume = style.costume;
-    return costume == null ? canPick(style.flame) : costumes.contains(costume);
+    return switch (costume) {
+      null => canPick(style.flame),
+      FlameCostume.plain => true,
+      _ => costumes.contains(costume),
+    };
   }
 }
 
@@ -205,7 +210,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
 
   /// 구독해야 공유할 수 있는 꾸밈인지. 워터마크·안내·공유 버튼과 공유를 막는 것이
   /// 모두 이 값 하나를 본다.
-  bool get _needsSubscription => _free && _style != RecordShareStyle.standard;
+  bool get _needsSubscription => _free && !_style.isFree;
 
   RecordShareStyle _initialStyle() {
     final decor = _decor;
@@ -606,7 +611,11 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
   ),
 );
 
-/// 불꽃이 고르기: 오늘의 불꽃이와 비밀의 불꽃이를 도감 순서대로 세로로 놓는다.
+/// 맨 위 칸의 이름(읽기 도구). 도감에 없는 예전 기본 그림이라 따로 붙인다.
+const String recordSharePlainFlameName = '기본 불꽃이';
+
+/// 불꽃이 고르기: 맨 위에 예전 기본 그림([FlameCostume.plain], 늘 있다), 그
+/// 아래에 오늘의 불꽃이와 비밀의 불꽃이를 도감 순서대로 세로로 놓는다.
 /// 모은 것은 밤색 원(도감 뱃지와 같은 문법)이다. 불꽃이는 공유 이미지와 같은 크기
 /// 고정 그림이고, 비밀의 불꽃이는 차림 그대로다.
 ///
@@ -615,7 +624,7 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
 ///
 /// 칸 줄은 5.5칸 창([_PickerColumn]) 안에서 위아래로 스크롤한다. 다 들지
 /// 않으면 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma 42절 42-3 나,
-/// 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록 스크롤해 둔다.
+/// 571:3985).
 class _FlamePicker extends StatelessWidget {
   const _FlamePicker({
     required this.cellScale,
@@ -643,18 +652,22 @@ class _FlamePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final onChanged = this.onChanged;
     final choices = [
+      (
+        recordSharePlainFlameName,
+        const RecordShareStyle(costume: FlameCostume.plain),
+      ),
       for (final badge in FlameBadge.all)
         if (_flameOf(badge) case final flame?)
-          if (canPick(flame)) (badge, flame),
+          if (canPick(flame)) (badge.name, flame),
     ];
     return _PickerColumn(
       tile: AppSizes.sharePickerFlameTile * cellScale,
       window: window,
       selectedIndex: choices.indexWhere((c) => c.$2.sameFlame(selected)),
       children: [
-        for (final (badge, flame) in choices)
+        for (final (name, flame) in choices)
           _FlameOption(
-            badge: badge,
+            name: name,
             flame: flame,
             selected: flame.sameFlame(selected),
             onTap: onChanged == null ? null : () => onChanged(flame),
@@ -672,7 +685,8 @@ RecordShareStyle? _flameOf(FlameBadge badge) => switch (badge.group) {
 };
 
 /// 고르기 칸 세로 줄. [window] 높이에 5.5칸이 딱 들게 칸 사이를 벌려 위아래로
-/// 스크롤하고, 처음 열 때 고른 칸이 창 가운데 오도록 스크롤해 둔다.
+/// 스크롤한다. 처음 열 때는 맨 위에서 시작하고, 고른 칸이 거기서 다 보이지 않을
+/// 때만 그 칸이 창 가운데 오도록 스크롤해 둔다.
 class _PickerColumn extends StatefulWidget {
   const _PickerColumn({
     required this.tile,
@@ -698,13 +712,16 @@ class _PickerColumn extends StatefulWidget {
 class _PickerColumnState extends State<_PickerColumn> {
   final ScrollController _scroll = ScrollController();
 
-  /// 고른 칸을 창 가운데로 스크롤한다. 칸 줄이 창에 다 들면 그대로다.
+  /// 고른 칸이 맨 위에서도 다 보이면 맨 위로, 아니면 그 칸을 창 가운데로
+  /// 스크롤한다. 맨 위 칸을 까닭 없이 가리지 않는다.
   void _revealSelected() {
     if (!mounted || !_scroll.hasClients || widget.selectedIndex < 0) return;
     final position = _scroll.position;
-    final target =
-        widget.selectedIndex * (widget.tile + _gap) -
-        (position.viewportDimension - widget.tile) / 2;
+    final top = widget.selectedIndex * (widget.tile + _gap);
+    final fitsAtTop = top + widget.tile <= position.viewportDimension;
+    final target = fitsAtTop
+        ? 0.0
+        : top - (position.viewportDimension - widget.tile) / 2;
     _scroll.jumpTo(
       target.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
@@ -757,13 +774,13 @@ class _PickerColumnState extends State<_PickerColumn> {
 
 class _FlameOption extends StatelessWidget {
   const _FlameOption({
-    required this.badge,
+    required this.name,
     required this.flame,
     required this.selected,
     required this.onTap,
   });
 
-  final FlameBadge badge;
+  final String name;
   final RecordShareStyle flame;
   final bool selected;
   final VoidCallback? onTap;
@@ -783,7 +800,7 @@ class _FlameOption extends StatelessWidget {
       selected: selected,
       enabled: onTap != null,
       inMutuallyExclusiveGroup: true,
-      label: badge.name,
+      label: name,
       child: _PickerCell(
         size: AppSizes.sharePickerFlameTile,
         selected: selected,
