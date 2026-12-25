@@ -71,6 +71,10 @@ abstract final class FlameReportThresholds {
   /// 한 번으로 다 채우지 못해도 '한 번에 N g 채울 수 있어요'로 권할 만한 단백질 g.
   /// 이보다 적은 음식뿐이면 권하지 않는다.
   static const int proteinSuggestMinGrams = 10;
+
+  /// 단백질이 하루 이만큼 이상 모자라고 한 번으로 채울 음식이 없으면 세 끼에 나눠
+  /// 챙길 양을 말한다.
+  static const int proteinSplitMinGrams = 30;
 }
 
 /// 코칭 규칙. 위가 우선이고, 앞 6개는 짚는 규칙, 뒤 7개는 칭찬하는 규칙이다.

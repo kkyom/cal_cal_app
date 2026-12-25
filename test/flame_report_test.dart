@@ -281,7 +281,7 @@ void main() {
       expect(line.sub, '닭가슴살 샐러드 한 번이면 채워져요');
 
       // 단백질이 적은 음식뿐이면 고르지 않는다.
-      final weak = _novMacros(protein: 50);
+      final weak = _novMacros(protein: 71);
       for (var i = 0; i < _novDays.length; i++) {
         _setNov(weak, i, (o) => _with(o, foods: [_food('바나나', protein: 9)]));
       }
@@ -290,7 +290,28 @@ void main() {
       expect(flameReportLine(none, FlameReportRule.proteinLow).sub, isNull);
     });
 
-    test('1. 단백질: 한 번으로 모자라면 한 번에 채우는 g을 말한다', () {
+    test('1. 단백질: 한 번으로 모자라고 30g 아래면 한 번에 채우는 g을 말한다', () {
+      String? sub(double protein, double foodProtein) {
+        final days = _novMacros(protein: protein);
+        for (var i = 0; i < _novDays.length; i++) {
+          _setNov(
+            days,
+            i,
+            (o) => _with(o, foods: [_food('두부', protein: foodProtein)]),
+          );
+        }
+        return flameReportLine(_report(days), FlameReportRule.proteinLow).sub;
+      }
+
+      // 29g 모자람 / 30g 모자람.
+      expect(sub(71, 18), '두부 한 번에 18g 채울 수 있어요');
+      expect(sub(70, 18), '세 끼에 10g씩 더 챙겨보세요\n두부 한 번이 18g이에요');
+      expect(sub(70, 30), '두부 한 번이면 채워져요');
+      // 권할 음식이 없어도 나눠 챙길 양은 말한다. 한 끼 몫은 올림이다(31 → 11).
+      expect(sub(69, 9), '세 끼에 11g씩 더 챙겨보세요');
+    });
+
+    test('1. 단백질: 많이 모자라면 세 끼에 나눈 양과 음식 한 번 분량을 말한다', () {
       // 27g 드링크 세 병을 한 끼에 담으면 기록 한 건(81g)으로 합쳐진다.
       final days = _novMacros(protein: 21);
       for (final i in [0, 1, 2]) {
@@ -298,10 +319,9 @@ void main() {
       }
       final r = _report(days);
       expect(r.proteinShortfall, 79);
-      expect(
-        flameReportLine(r, FlameReportRule.proteinLow).sub,
-        '단백질 드링크 한 번에 27g 채울 수 있어요',
-      );
+      final line = flameReportLine(r, FlameReportRule.proteinLow);
+      expect(line.sub, '세 끼에 27g씩 더 챙겨보세요\n단백질 드링크 한 번이 27g이에요');
+      expect(line.subLabel, '세 끼에 27g씩 더 챙겨보세요, 단백질 드링크 한 번이 27g이에요');
     });
 
     test('한 번 먹는 단백질: 1개 용량과 기록한 양 가운데 적은 쪽', () {

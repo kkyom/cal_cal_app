@@ -29,8 +29,9 @@ class FlameReportLine {
   final String text;
   final String? sub;
 
-  /// 읽기 도구에 넘길 보조 줄. 화살표(→)를 "에서"로 읽힌다.
-  String? get subLabel => sub?.replaceAll(' → ', '에서 ');
+  /// 읽기 도구에 넘길 보조 줄. 화살표(→)를 "에서"로 읽히고, 줄바꿈에서는 쉬어
+  /// 읽힌다.
+  String? get subLabel => sub?.replaceAll(' → ', '에서 ').replaceAll('\n', ', ');
 }
 
 /// 한마디 카드에 보이는 줄 수의 최대.
@@ -95,6 +96,21 @@ List<FlameReportLine> flameReportFacts(FlameReport report) {
   ];
 }
 
+/// 단백질이 모자란 줄의 보조 줄. 한 번으로 채워지는 음식이 있으면 그 음식을, 많이
+/// 모자라면 세 끼에 나눠 챙길 양(올림)과 한 번 분량을 견줄 음식을, 그 밖에는 한
+/// 번에 채울 수 있는 만큼을 말한다. 할 말이 없으면 null.
+String? _proteinLowSub(FlameReport report) {
+  final shortfall = report.proteinShortfall ?? 0;
+  final food = report.proteinSuggestion;
+  final grams = food?.protein.round() ?? 0;
+  if (food != null && grams >= shortfall) return '${food.name} 한 번이면 채워져요';
+  if (shortfall >= FlameReportThresholds.proteinSplitMinGrams) {
+    final perMeal = '세 끼에 ${(shortfall / 3).ceil()}g씩 더 챙겨보세요';
+    return food == null ? perMeal : '$perMeal\n${food.name} 한 번이 ${grams}g이에요';
+  }
+  return food == null ? null : '${food.name} 한 번에 ${grams}g 채울 수 있어요';
+}
+
 /// 규칙 하나의 본문·보조 줄.
 FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
   final m = report.current;
@@ -105,16 +121,9 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
   final goals = report.goals;
   switch (rule) {
     case FlameReportRule.proteinLow:
-      final shortfall = report.proteinShortfall ?? 0;
-      final food = report.proteinSuggestion;
-      final grams = food?.protein.round() ?? 0;
       return FlameReportLine(
-        '단백질이 목표보다 하루 ${shortfall}g 모자라요',
-        food == null
-            ? null
-            : grams >= shortfall
-            ? '${food.name} 한 번이면 채워져요'
-            : '${food.name} 한 번에 ${grams}g 채울 수 있어요',
+        '단백질이 목표보다 하루 ${report.proteinShortfall ?? 0}g 모자라요',
+        _proteinLowSub(report),
       );
     case FlameReportRule.underMany:
       return const FlameReportLine(
