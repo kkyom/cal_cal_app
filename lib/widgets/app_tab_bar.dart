@@ -58,7 +58,8 @@ class AppTabBar extends StatelessWidget {
   /// 메뉴가 펼쳐져 있으면 셸이 "닫기"를 넘긴다.
   final String recordLabel;
 
-  /// 기록 버튼 메뉴(`RecordMenu`)가 펼쳐져 있는지. 펼쳐지면 + 가 × 로 돈다.
+  /// 기록 버튼 메뉴(`RecordMenu`)가 펼쳐져 있는지. 펼쳐지면 + 가 × 로 돌고
+  /// 면이 흰색으로 바뀐다.
   final bool recordOpen;
 
   /// 기록 버튼을 보일지. false 면 버튼이 줄며 사라지고(동작 줄이기에서는 바로)
@@ -699,7 +700,8 @@ class _TabItem extends StatelessWidget {
   }
 }
 
-/// 바 위에 뜬 주황 원. 화면을 바꾸지 않고 기록 메뉴만 펼치고 접는다.
+/// 바 위에 뜬 주황 원. 화면을 바꾸지 않고 기록 메뉴만 펼치고 접는다. 펼친 동안은
+/// 선택지 알약과 같은 흰 면에 × 다.
 class _RecordButton extends StatelessWidget {
   const _RecordButton({
     required this.label,
@@ -720,34 +722,54 @@ class _RecordButton extends StatelessWidget {
         child: Tooltip(
           message: label,
           excludeFromSemantics: true,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.recordButton,
-              shape: BoxShape.circle,
-              boxShadow: AppShadows.floatingButton,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onTap,
-                customBorder: const CircleBorder(),
-                child: SizedBox.square(
-                  dimension: AppSizes.recordButton,
-                  // 펼치면 + 가 45도 돌아 × 가 된다. 동작 줄이기에서는 바로 바뀐다.
-                  child: AnimatedRotation(
-                    turns: open ? 0.125 : 0,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : AppMotion.recordMenu,
-                    curve: AppMotion.settle,
-                    child: const Icon(
-                      LucideIcons.plus,
-                      size: AppSizes.iconLg,
-                      color: AppColors.onRecordButton,
+          // 펼친 정도(0~1) 하나로 + 의 회전과 면 색을 함께 옮긴다. 도중에 다시
+          // 눌러도 그 자리에서 거꾸로 간다. 동작 줄이기에서는 바로 바뀐다.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: open ? 1 : 0),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.recordButtonTurn,
+            curve: AppMotion.recordButtonTurnCurve,
+            builder: (context, opened, icon) => DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color.lerp(
+                  AppColors.recordButton,
+                  AppColors.recordButtonOpen,
+                  opened,
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Color.lerp(
+                    AppColors.recordButton,
+                    AppColors.recordButtonOpenBorder,
+                    opened,
+                  )!,
+                ),
+                boxShadow: AppShadows.floatingButton,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  customBorder: const CircleBorder(),
+                  // 물결·눌림 면을 그리지 않는다. 눌렸다는 것은 면 색으로 보인다.
+                  splashFactory: NoSplash.splashFactory,
+                  overlayColor:
+                      const WidgetStatePropertyAll(Colors.transparent),
+                  child: SizedBox.square(
+                    dimension: AppSizes.recordButton,
+                    child: Transform.rotate(
+                      angle: opened * AppMotion.recordButtonTurns * 2 * math.pi,
+                      child: icon,
                     ),
                   ),
                 ),
               ),
+            ),
+            child: const Icon(
+              LucideIcons.plus,
+              size: AppSizes.iconLg,
+              color: AppColors.onRecordButton,
             ),
           ),
         ),
