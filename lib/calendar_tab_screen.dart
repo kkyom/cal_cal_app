@@ -365,7 +365,10 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
       screen: PaywallScreen(hiddenFindings: report.hiddenFindings.length),
     );
     final unlocked = subscribed || isProUser();
-    if (unlocked) unawaited(AnalyticsService.logReportPreviewUnlocked());
+    // 게스트가 다른 계정으로 로그인해 미리보기까지 걷혔으면 열린 것이 아니다.
+    if (unlocked && reportContext.mounted) {
+      unawaited(AnalyticsService.logReportPreviewUnlocked());
+    }
     return unlocked;
   }
 

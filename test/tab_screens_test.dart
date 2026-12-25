@@ -537,6 +537,29 @@ void main() {
         expect(find.text(flameReportUnlockLabel), findsNothing);
       });
 
+      testWidgets('구독 화면이 열린 동안 구독이 확인되면 그냥 닫아도 리포트가 전부 열린다', (tester) async {
+        debugPaywallAvailableOverride = true;
+        addTearDown(() => debugPaywallAvailableOverride = null);
+        addTearDown(() => debugProOverride.value = false);
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(previewScreen(selected));
+        await tester.tap(find.byType(RecordSummaryCard));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(flameReportUnlockLabel));
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsOneWidget);
+
+        debugProOverride.value = true;
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('닫기'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsNothing);
+        expect(find.byType(FlameReportScreen), findsOneWidget);
+        expect(find.text(flameReportUnlockLabel), findsNothing);
+      });
+
       testWidgets('구독을 열 수 없는 기기의 무료 사용자에게는 미리보기 카드도 없다', (tester) async {
         useTallNarrowView(tester);
         final selected = SelectedDateNotifier(lastMonth);
