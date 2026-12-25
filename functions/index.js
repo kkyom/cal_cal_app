@@ -42,6 +42,13 @@ if (!admin.apps.length) {
   admin.initializeApp();
 }
 
+// 로그인 전에도 부를 수 있는 함수의 인스턴스 상한. 정하지 않으면 3,000개까지 늘어,
+// 누가 반복해서 부르면 요금이 크게 나온다. 1세대 함수는 인스턴스 하나가 요청을
+// 하나씩 처리하므로 이 값이 곧 동시에 처리하는 요청 수다. 넘친 요청은 자리가 날
+// 때까지 기다리다 실패하니(429), 사용자가 늘어 429가 보이면 올린다.
+const SEARCH_FOOD_MAX_INSTANCES = 20;
+const KAKAO_SIGN_IN_MAX_INSTANCES = 10;
+
 // --- 음식 검색 ---
 // 검색 로직(고정 → 순위 → 같은 식품 합치기)은 food-search.js에 있다.
 // 여기에는 함수 등록과 요청 처리만 둔다.
@@ -73,7 +80,7 @@ const BADGE_WAIT_SEARCH_MS = 300;
 exports.searchFood = functions
   .region("asia-northeast3")
   // 식품 데이터 전체(약 35만 건)를 메모리에 올리므로 기본 256MB로는 부족하다.
-  .runWith({ memory: "512MB" })
+  .runWith({ memory: "512MB", maxInstances: SEARCH_FOOD_MAX_INSTANCES })
   .https.onCall(async (data) => {
   // 미리 깨우기: 앱이 켜질 때와 검색 화면에 들어올 때 앱이 보낸다. 검색은
   // 하지 않고 데이터만 메모리에 올려, 뒤이은 첫 검색이 적재를 기다리지
@@ -183,6 +190,7 @@ exports.updatePopularFoods = functions
  */
 exports.kakaoSignIn = functions
   .region("asia-northeast3")
+  .runWith({ maxInstances: KAKAO_SIGN_IN_MAX_INSTANCES })
   .https.onCall(async (data) => {
     const accessToken = (
       data?.accessToken ??
