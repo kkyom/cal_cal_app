@@ -611,11 +611,12 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
   ),
 );
 
-/// 맨 위 칸의 이름(읽기 도구). 도감에 없는 예전 기본 그림이라 따로 붙인다.
+/// 예전 기본 그림 칸의 이름(읽기 도구). 도감에 없는 그림이라 따로 붙인다.
 const String recordSharePlainFlameName = '기본 불꽃이';
 
-/// 불꽃이 고르기: 맨 위에 예전 기본 그림([FlameCostume.plain], 늘 있다), 그
-/// 아래에 오늘의 불꽃이와 비밀의 불꽃이를 도감 순서대로 세로로 놓는다.
+/// 불꽃이 고르기: 시트를 처음 열 때 골라져 있는 자라는 중을 맨 위에, 그 아래에
+/// 예전 기본 그림([FlameCostume.plain])을 놓는다. 둘은 늘 있고 밤 바탕이면 무료로
+/// 공유한다. 나머지 오늘의 불꽃이와 비밀의 불꽃이는 도감 순서대로 세로로 놓는다.
 /// 모은 것은 밤색 원(도감 뱃지와 같은 문법)이다. 불꽃이는 공유 이미지와 같은 크기
 /// 고정 그림이고, 비밀의 불꽃이는 차림 그대로다.
 ///
@@ -652,13 +653,15 @@ class _FlamePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final onChanged = this.onChanged;
     final choices = [
+      (FlameBadge.ofState(FlameState.growing).name, const RecordShareStyle()),
       (
         recordSharePlainFlameName,
         const RecordShareStyle(costume: FlameCostume.plain),
       ),
       for (final badge in FlameBadge.all)
-        if (_flameOf(badge) case final flame?)
-          if (canPick(flame)) (badge.name, flame),
+        if (badge.state != FlameState.growing)
+          if (_flameOf(badge) case final flame?)
+            if (canPick(flame)) (badge.name, flame),
     ];
     return _PickerColumn(
       tile: AppSizes.sharePickerFlameTile * cellScale,
