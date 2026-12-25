@@ -34,8 +34,8 @@ class AppConfigKeys {
   /// 2월 말에 끈다.
   static const String shareSnowDay = 'share_snow_day';
 
-  /// 공유 이미지 새벽 보라 바탕의 2027 새해 그림을 켠다. 켜 두어도 2027년 달에만
-  /// 그린다([RecordShareArt.fits]). 새해 분위기가 지나면(2월 말) 끈다.
+  /// 공유 이미지 새벽 보라 바탕의 2027 새해 그림을 켠다. 켜 두어도 2026년 12월과
+  /// 2027년 달에만 그린다([RecordShareArt.fits]). 새해 분위기가 지나면(2월 말) 끈다.
   static const String shareNewYear2027 = 'share_new_year_2027';
 
   /// 공유 이미지 계절 그림마다 켜고 끄는 키.
