@@ -861,6 +861,22 @@ void main() {
         '%',
         '퍼센트',
       ];
+      // 흐린 글자는 줄마다 하나, 실제 문장과 상관없는 글자이고 읽히지 않는다.
+      final blurred = [
+        for (final e
+            in find
+                .descendant(
+                  of: find.byType(ImageFiltered),
+                  matching: find.byType(Text),
+                )
+                .evaluate())
+          (e.widget as Text).data!,
+      ];
+      expect(blurred, hasLength(flameReportHiddenTopics(report).length));
+      expect(blurred.first, startsWith('가나다'));
+      for (final text in spoken(tester)) {
+        expect(text, isNot(contains(blurred.first)));
+      }
       expect(spoken(tester), contains('${first.text}\n${first.sub}'));
       for (final text in [..._texts(tester), ...spoken(tester)]) {
         for (final secret in secrets) {

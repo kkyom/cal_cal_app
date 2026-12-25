@@ -228,9 +228,9 @@ abstract final class AppColors {
   static const Color reportLockedMid = Color(0xFFDCE1EF);
   static const Color reportLockedSoft = Color(0xFFE7EBF6);
 
-  /// 미리보기 한마디 카드(밤색)에서 가린 줄의 막대. 어두운 면 위 한 단계 밝은 면
-  /// [navyRaised]와 같은 값이다.
-  static const Color reportCoachHiddenBar = navyRaised;
+  /// `navy/200` 미리보기 한마디 카드(밤색)에서 가린 줄의 흐린 글자. 흐리면 어두워
+  /// 보여 보조 줄([textOnDarkMuted])보다 밝게 둔다.
+  static const Color reportCoachHiddenText = Color(0xFFDCE1EF);
 
   // 구독 화면(페이월, `lib/paywall_screen.dart`, Figma 32절 2차 안 428:219). 시선을
   // 끌어야 하는 화면이라 앱의 다른 화면보다 화려하게 간다(2026-12-16 사용자 확정):

@@ -458,6 +458,10 @@ abstract final class AppSizes {
   static const double reportLockedFoodBarHeight = 14;
   static const double reportLockedChartHeight = 100;
 
+  /// 미리보기 한마디 카드에서 가린 줄의 흐린 정도(블러 시그마, Figma 55절 아 3번).
+  /// 정해 둔 글자를 읽을 수 없되 글자가 있는 줄은 알아볼 만큼.
+  static const double reportHiddenTextBlur = 3.5;
+
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;
 

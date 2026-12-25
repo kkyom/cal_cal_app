@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -387,15 +388,10 @@ class _ReportCard extends StatelessWidget {
 
 /// 값 대신 놓는 막대(무료 미리보기). [width]가 null 이면 부모 폭만큼.
 class _HiddenBar extends StatelessWidget {
-  const _HiddenBar({
-    this.width,
-    required this.height,
-    this.color = AppColors.reportLockedSoft,
-  });
+  const _HiddenBar({this.width, required this.height});
 
   final double? width;
   final double height;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -403,7 +399,7 @@ class _HiddenBar extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: color,
+        color: AppColors.reportLockedSoft,
         borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
     );
@@ -572,7 +568,7 @@ class _CoachCard extends StatelessWidget {
 
   final FlameReport report;
 
-  /// 무료 미리보기: 첫 줄만 온전히 보이고 나머지 찾은 것은 주제와 막대만 둔다.
+  /// 무료 미리보기: 첫 줄만 온전히 보이고 나머지 찾은 것은 주제와 흐린 글자만 둔다.
   final bool preview;
 
   @override
@@ -644,7 +640,7 @@ class _CoachCard extends StatelessWidget {
         if (hidden > 0) ...[
           for (final (i, topic) in flameReportHiddenTopics(report).indexed) ...[
             const SizedBox(height: AppSpacing.sm),
-            _HiddenLine(topic: topic, barShare: i.isEven ? 0.76 : 0.65),
+            _HiddenLine(topic: topic, index: i),
           ],
           const SizedBox(height: AppSpacing.sm),
           MergeSemantics(
@@ -701,13 +697,14 @@ class _CoachLine extends StatelessWidget {
   }
 }
 
-/// 미리보기에서 가린 찾은 것 한 줄: 주제("**주말 식사**에서 찾은 것")와 막대.
-/// 무엇을 찾았는지는 넘겨받지 않는다. [barShare]는 줄 폭에서 막대가 차지하는 몫.
+/// 미리보기에서 가린 찾은 것 한 줄: 주제("**주말 식사**에서 찾은 것")와 흐린 글자.
+/// 무엇을 찾았는지는 넘겨받지 않는다. [index]는 몇 번째 가린 줄인지(글자 길이가
+/// 줄마다 다르게).
 class _HiddenLine extends StatelessWidget {
-  const _HiddenLine({required this.topic, required this.barShare});
+  const _HiddenLine({required this.topic, required this.index});
 
   final FlameReportTopic topic;
-  final double barShare;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
@@ -733,14 +730,60 @@ class _HiddenLine extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xxs),
-        FractionallySizedBox(
-          widthFactor: barShare,
-          child: const _HiddenBar(
-            height: AppSizes.skeletonLineHeight,
-            color: AppColors.reportCoachHiddenBar,
+        _BlurredText(_blurred[index % _blurred.length]),
+      ],
+    );
+  }
+
+  /// 흐리게 보일 글자. 실제로 찾은 문장이 아니고, 읽어 내도 찾은 것처럼 보이지
+  /// 않게 뜻이 없는 글자다.
+  static const List<String> _blurred = [
+    '가나다 라마 바사아자 차카타 파하가나',
+    '라마바사 아자차 카타 파하가 나다라',
+  ];
+}
+
+/// 오른쪽 끝으로 갈수록 사라지는 흐린 글자 한 줄. 앱에서 블러와 그라데이션을 쓰는
+/// 유일한 곳이다(2026-12-25 사용자 결정, DESIGN_RULES 0절 5). 읽기 도구에서 빠진다.
+class _BlurredText extends StatelessWidget {
+  const _BlurredText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        // 먼저 옅어지게 한 글자를 통째로 흐린다. 거꾸로 하면 번진 부분이 글자
+        // 상자에서 잘린다.
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: AppSizes.reportHiddenTextBlur,
+            sigmaY: AppSizes.reportHiddenTextBlur,
+            tileMode: TileMode.decal,
+          ),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              colors: [
+                AppColors.textOnDark,
+                AppColors.textOnDark,
+                Colors.transparent,
+              ],
+              stops: [0, 0.5, 1],
+            ).createShader(bounds),
+            child: Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.clip,
+              style: _bodyStyle.copyWith(
+                color: AppColors.reportCoachHiddenText,
+              ),
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
