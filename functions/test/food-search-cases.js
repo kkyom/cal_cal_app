@@ -55,6 +55,12 @@ const COKE_ZERO = [
   { code: "P109-401040100-0482", name: "코카·콜라 제로" },
   { code: "P109-401040100-2380", name: "코카·콜라 제로" },
 ];
+const PEPSI_ZERO = [
+  { code: "P109-401040100-0984", name: "펩시제로슈거" },
+  { code: "P109-401040100-0985", name: "펩시제로슈거" },
+  { code: "P109-401040100-2186", name: "펩시제로슈거" },
+  { code: "P109-401040100-2418", name: "펩시제로슈거" },
+];
 const HALLABONG = {
   code: "R108-010010001-0000",
   name: "귤, 만감류, 한라봉, 생것",
@@ -665,6 +671,193 @@ const FOOD_SEARCH_CASES = [
     status: "pass",
     issue: "기존 규칙(stripForMatch)",
     expect: [{ anyOf: COKE_ZERO, within: 3 }],
+  },
+
+  // 꾸미는 말을 앞에 붙인 검색어(LEADING_MODIFIERS). DB 이름은 꾸미는 말을 뒤에
+  // 적은 것이 많다("코카·콜라 제로").
+  {
+    query: "제로콜라",
+    title: "제로콜라 → 이름 그대로인 상품이 먼저, 코카·콜라 제로가 5위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P109-401040100-1209", name: "제로 콜라", within: 1 },
+      { code: "P109-401040100-1122", name: "제로콜라 라임향", within: 2 },
+      { anyOf: COKE_ZERO, within: 5 },
+    ],
+  },
+  {
+    query: "제로 콜라",
+    title: "제로 콜라 → 띄어 써도 코카·콜라 제로가 5위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P109-401040100-1209", name: "제로 콜라", within: 1 },
+      { anyOf: COKE_ZERO, within: 5 },
+    ],
+  },
+  {
+    query: "제로사이다",
+    title: "제로사이다 → 칠성사이다제로가 5위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      {
+        anyOf: [
+          { code: "P109-401040100-1039", name: "칠성사이다제로" },
+          { code: "P109-401040100-1040", name: "칠성사이다제로" },
+          { code: "P109-401040100-2367", name: "칠성사이다제로" },
+          { code: "P109-401040100-2815", name: "칠성사이다제로" },
+        ],
+        within: 5,
+      },
+    ],
+  },
+  {
+    query: "제로펩시",
+    title: "제로펩시 → 펩시제로슈거가 1위",
+    status: "pass",
+    issue: "1-4",
+    expect: [{ anyOf: PEPSI_ZERO, within: 1 }],
+  },
+  {
+    query: "제로환타",
+    title: "제로환타 → 환타 제로가 3위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P109-401040100-1061", name: "환타 제로 오렌지", within: 3 },
+    ],
+  },
+  {
+    query: "무설탕사탕",
+    title: "무설탕사탕 → 두 말이 떨어져 있어도(무설탕 막대사탕) 찾음",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      {
+        code: "P101-203000200-0826",
+        name: "졸리팝 무설탕 막대사탕",
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "저지방요거트",
+    title: "저지방요거트 → 플레인요거트 저지방이 5위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      {
+        code: "P119-202040200-0543",
+        name: "플레인요거트 저지방",
+        within: 5,
+      },
+    ],
+  },
+  {
+    query: "무가당두유",
+    title: "무가당두유 → 검색어로 시작하는 이름이 1위, 원재료 두유가 3위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P109-500050200-0430", name: "무가당 두유 99", within: 1 },
+      { code: "R121-029040400-0000", name: "두유, 대두, 무가당", within: 3 },
+    ],
+  },
+  {
+    query: "저당아이스크림",
+    title: "저당아이스크림 → 저당 그릭 모나카 아이스크림이 3위 안",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      {
+        code: "P102-101010300-0007",
+        name: "저당 그릭 모나카 아이스크림",
+        within: 3,
+      },
+    ],
+  },
+  {
+    query: "제로아이스티",
+    title: "제로아이스티 → 검색어로 시작하는 이름이 뒤집은 이름보다 위",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      {
+        code: "P109-103010300-0333",
+        name: "제로아이스티 레몬맛",
+        within: 1,
+      },
+      {
+        code: "P109-802080200-0491",
+        name: "제로 아이스티 피치망고맛",
+        within: 6,
+      },
+    ],
+  },
+  {
+    query: "제로초콜렛",
+    title: "제로초콜렛 → 표기 묶음과 함께 걸려도 제로 초콜릿칩 쿠키가 1위",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      {
+        code: "P101-103000400-1315",
+        name: "제로 초콜릿칩 쿠키",
+        within: 1,
+      },
+      { code: "P103-101020100-0505", name: "제로마일드초콜릿", within: 8 },
+    ],
+  },
+  {
+    query: "제로슈가",
+    title: "제로슈가 → 검색어로 시작하는 이름이 1위",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P123-217020300-0670", name: "제로슈가 떡볶이", within: 1 },
+    ],
+  },
+  {
+    query: "제로칼로리",
+    title: "제로칼로리 → 검색어로 시작하는 이름이 1위",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P109-401040100-0417", name: "제로칼로리콜라", within: 1 },
+    ],
+  },
+  {
+    query: "펩시제로",
+    title: "펩시제로 → 꾸미는 말이 뒤에 있으면 전과 같음",
+    status: "pass",
+    issue: "기존 규칙(stripForMatch)",
+    expect: [{ anyOf: PEPSI_ZERO, within: 1 }],
+  },
+  {
+    query: "저당밥",
+    title: "저당밥 → 나머지가 한 글자면 떼지 않음(저당만 든 상품이 안 섞임)",
+    status: "pass",
+    issue: "1-4",
+    expect: [
+      { code: "P123-201020300-4426", name: "파로저당밥", within: 1 },
+      { absent: [{ code: "P104-601060100-0145", name: "저당" }] },
+    ],
+  },
+  {
+    query: "저당빵 초코",
+    title: "저당빵 초코 → 한 글자('빵')를 버리고 저당 초코볼을 내지 않음",
+    status: "pass",
+    issue: "1-4",
+    expect: [{ absent: [{ code: "P103-102020500-0813", name: "저당 초코볼" }] }],
+  },
+  {
+    query: "제로심플러스",
+    title: "제로심플러스 → 꾸미는 말에 상표를 붙여 써도 simplus 상품을 찾음",
+    status: "pass",
+    issue: "1-4",
+    expect: [{ code: "P109-401040100-2291", name: "simplus 제로콜라", within: 3 }],
   },
 
   // 같은 식품 합치기(#25·#28)
@@ -1993,32 +2186,6 @@ const FOOD_SEARCH_CASES = [
         ...SINDANGDONG,
         within: 20,
         fields: { BRAND_DISPLAY: { notEmpty: true } },
-      },
-    ],
-  },
-
-  // 1-4. 붙여 쓴 검색어의 어순
-  {
-    query: "제로콜라",
-    title: "제로콜라 → 코카·콜라 제로가 결과에 있음",
-    status: "fail",
-    issue: "1-4",
-    expect: [{ anyOf: COKE_ZERO, within: 20 }],
-  },
-  {
-    query: "제로사이다",
-    title: "제로사이다 → 칠성사이다제로가 결과에 있음",
-    status: "fail",
-    issue: "1-4",
-    expect: [
-      {
-        anyOf: [
-          { code: "P109-401040100-1039", name: "칠성사이다제로" },
-          { code: "P109-401040100-1040", name: "칠성사이다제로" },
-          { code: "P109-401040100-2367", name: "칠성사이다제로" },
-          { code: "P109-401040100-2815", name: "칠성사이다제로" },
-        ],
-        within: 20,
       },
     ],
   },

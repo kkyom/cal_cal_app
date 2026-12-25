@@ -367,7 +367,11 @@ for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
 }
 
 // 표기가 다른 말의 묶음(functions/query-variants.js).
-const { QUERY_VARIANT_GROUPS, BRAND_VARIANT_GROUPS } = require(path.resolve(
+const {
+  QUERY_VARIANT_GROUPS,
+  BRAND_VARIANT_GROUPS,
+  LEADING_MODIFIERS,
+} = require(path.resolve(
   __dirname,
   "..",
   "..",
@@ -513,6 +517,69 @@ BRAND_VARIANT_GROUPS.forEach((group, row) => {
       }
     }
   });
+});
+
+// 검색어 앞에 붙여 치는 꾸미는 말(functions/query-variants.js). 떼고 남은 말과 꾸미는
+// 말이 다 든 이름을 찾으므로, 데이터에 그런 이름이 없으면 줄이 쓰이지 않는다.
+const MODIFIER_SAMPLES = 5;
+const spellingWords = [...QUERY_VARIANT_GROUPS, ...BRAND_VARIANT_GROUPS]
+  .flat()
+  .map(dataset.stripForMatch);
+LEADING_MODIFIERS.forEach(({ word, except = [] }, row) => {
+  const label = `LEADING_MODIFIERS의 "${word}" 줄`;
+  const fix = `${variantsPath}를 고치세요`;
+  if (dataset.stripForMatch(word) !== word || word.length < 2) {
+    problems.push(
+      `${label}: 띄어쓰기·특수문자 없이 두 글자 이상이어야 합니다. ${fix}`
+    );
+    return;
+  }
+  // 위에서부터 먼저 맞는 줄을 쓰므로, 첫머리가 겹치면 한쪽이 가려진다.
+  for (const { word: other } of LEADING_MODIFIERS.slice(0, row)) {
+    if (word.startsWith(other) || other.startsWith(word)) {
+      problems.push(`${label}이 "${other}" 줄과 겹칩니다. ${fix}`);
+    }
+  }
+  // 표기 묶음이 이름 속의 꾸미는 말을 바꾸면 그 이름을 놓친다.
+  const clash = spellingWords.find((w) => w.includes(word) || word.includes(w));
+  if (clash) {
+    problems.push(`${label}이 표기 묶음의 "${clash}"와 겹칩니다. ${fix}`);
+  }
+  for (const rest of except) {
+    if (dataset.stripForMatch(rest) !== rest || rest === "") {
+      problems.push(
+        `${label}: except의 "${rest}"에 띄어쓰기나 특수문자가 있습니다. ${fix}`
+      );
+    } else if (!normNames.some((name) => name.includes(word + rest))) {
+      problems.push(
+        `${label}: except의 "${word}${rest}"가 든 이름이 데이터에 없습니다. ${fix}`
+      );
+    }
+  }
+  // "환타 제로"처럼 낱말 하나 뒤에 꾸미는 말이 붙은 이름을 뒤집어 쳐 본다.
+  const foods = new Set();
+  for (let i = 0; i < loaded.rowCount && foods.size < MODIFIER_SAMPLES; i++) {
+    if (!normNames[i].endsWith(word)) continue;
+    const words = dataset.foodNameAt(i).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const food = words.at(-2);
+    if (words.at(-1) !== word || !/^\p{Script=Hangul}{2,}$/u.test(food)) continue;
+    if (!except.some((rest) => food.startsWith(rest))) foods.add(food);
+  }
+  if (foods.size === 0) {
+    problems.push(`${label}: 이 말로 끝나는 이름이 데이터에 없습니다. ${fix}`);
+  }
+  for (const food of foods) {
+    const found = searchFoodItems(word + food).some((item) => {
+      const name = dataset.stripForMatch(nameByCode.get(item.FOOD_CD) ?? "");
+      return name.includes(food + word);
+    });
+    if (!found) {
+      problems.push(
+        `${label}: "${word}${food}"로 쳐도 "${food} ${word}"가 든 상품이 ` +
+          "나오지 않습니다"
+      );
+    }
+  }
 });
 
 // 브랜드 표(functions/brand-overrides.js). 줄을 잘못 적어도 오류 없이 브랜드만

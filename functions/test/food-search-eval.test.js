@@ -8,6 +8,7 @@ const dataset = require("../food-dataset");
 const {
   MAX_RESULT_ITEMS,
   brandWordPattern,
+  splitLeadingModifier,
   searchFoodForClient,
 } = require("../food-search");
 const { BRAND_VARIANT_GROUPS } = require("../query-variants");
@@ -233,6 +234,40 @@ describe("상표의 한글·영문 표기: 어느 표기로 쳐도 같은 결과
     assert.ok(!hits("you us", "you used"));
     // 붙여 쓴 것은 이어져도 걸린다.
     assert.ok(hits("real price", "REALPriceE우유식빵"));
+  });
+});
+
+describe("검색어 맨 앞의 꾸미는 말 떼기", () => {
+  const split = (query) => {
+    const found = splitLeadingModifier(query);
+    return found && [found.modifier, found.rest.trim()];
+  };
+
+  it("붙여 쓰든 띄어 쓰든 맨 앞의 말을 뗀다", () => {
+    assert.deepEqual(split("제로콜라"), ["제로", "콜라"]);
+    assert.deepEqual(split(" 제로 콜라"), ["제로", "콜라"]);
+    assert.deepEqual(split("무설탕 딸기 사탕"), ["무설탕", "딸기 사탕"]);
+    // iOS와 macOS가 한글을 자모로 풀어 보내는 경우
+    assert.deepEqual(split("저당두유".normalize("NFD")), ["저당", "두유"]);
+  });
+
+  it("합쳐서 한 낱말인 말은 떼지 않는다", () => {
+    for (const query of ["제로슈가", "제로 슈거", "제로칼로리", "제로슈가콜라"]) {
+      assert.equal(split(query), null, query);
+    }
+  });
+
+  it("바로 뒤 낱말이 한 글자이거나 나머지가 같은 말뿐이면 떼지 않는다", () => {
+    for (const query of ["저당밥", "저당 밥", "저당빵 초코", "제로제로", "제로"]) {
+      assert.equal(split(query), null, query);
+    }
+    assert.deepEqual(split("제로 - 콜라"), ["제로", "- 콜라"]);
+  });
+
+  it("맨 앞에 있지 않거나 표에 없는 말은 떼지 않는다", () => {
+    for (const query of ["콜라제로", "고단백저당", "라이트콜라", "콜라", ""]) {
+      assert.equal(split(query), null, query);
+    }
   });
 });
 
