@@ -101,8 +101,8 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 /// 구독자([isPro])에게는 달력과 도감 줄 사이에 보고 있는 달의 요약
 /// 카드([RecordSummaryCard])를 둔다. 무료 사용자에게는 같은 자리에 평균을 가린
 /// 미리보기 카드를 두고, 누르면 리포트를 미리보기로 연다. 기록한 날이
-/// [recordSummaryReadDays]보다 적은 달은 보여 줄 찾은 것이 없어 잠긴 카드이고,
-/// 누르면 구독 화면을 연다(구독을 열 수 없는 기기면 카드도 그 여백도 없다).
+/// [recordSummaryReadDays]보다 적은 달은 보여 줄 찾은 것이 없어 잠긴 카드이고(이번
+/// 달이면 며칠 더 기록하면 미리보기가 열리는지 알려 준다), 누르면 구독 화면을 연다(구독을 열 수 없는 기기면 카드도 그 여백도 없다).
 /// [reportDayFor]가 있으면 기록한 날이 있는 달의 카드를 누를 수 있고, 누르면 그
 /// 달의 불꽃이 리포트([FlameReportScreen])를 연다. 카드 말풍선은 리포트의 코칭
 /// 첫 줄이다.
