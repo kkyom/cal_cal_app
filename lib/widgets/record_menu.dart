@@ -205,8 +205,8 @@ class _Rising extends StatelessWidget {
 }
 
 /// 선택지 위의 안내 한 줄(작은 흰 알약). 덮개 밑으로 내용이 옅게 비쳐서, 글자만
-/// 두면 겹쳐 읽기 어렵다. [strong] 이면 남색 굵은 글자(기록될 날짜처럼 꼭 봐야
-/// 하는 것).
+/// 두면 겹쳐 읽기 어렵다. 글자는 선택지 이름과 같은 진한 색이고, [strong] 이면
+/// 남색 더 굵은 글자(기록될 날짜처럼 꼭 봐야 하는 것)라 두 줄이 갈린다.
 class RecordMenuNotice extends StatelessWidget {
   const RecordMenuNotice(this.text, {super.key, this.strong = false});
 
@@ -232,7 +232,7 @@ class RecordMenuNotice extends StatelessWidget {
           child: Text(
             text,
             style: AppTextStyles.small.copyWith(
-              color: strong ? AppColors.brandPrimary : AppColors.textSecondary,
+              color: strong ? AppColors.brandPrimary : AppColors.textStrong,
               fontWeight:
                   strong ? AppFontWeight.heavy : AppFontWeight.bold,
             ),
