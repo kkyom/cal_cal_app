@@ -734,15 +734,21 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   }
 
   /// 월초 안내 배너로 알릴 지난달. 이 계정이 이미 열었거나 닫았으면 null.
-  DateTime? _reportReadyMonth() {
+  /// `pending`은 알릴 달은 있는데 본 기록을 아직 읽는 중이라는 뜻이다. 그동안 다음
+  /// 순서 배너를 그리면 잠깐 보였다가 리포트 배너로 바뀌므로 아무것도 띄우지 않는다.
+  ({DateTime? month, bool pending}) _reportReady() {
     final month = reportReadyMonth(
       now: reportReadyNow(),
       canOpen: isProUser() || paywallAvailable(),
       hasRecord: FirestoreService.hasRecordForDate,
     );
-    if (month == null) return null;
+    if (month == null) return (month: null, pending: false);
     final uid = FirestoreService.currentUid;
-    return ReportReadySeen.instance.canShow(uid, month) ? month : null;
+    final seen = ReportReadySeen.instance;
+    return (
+      month: seen.canShow(uid, month) ? month : null,
+      pending: !seen.isLoaded(uid),
+    );
   }
 
   void _openReadyReport(DateTime month) {
@@ -1074,10 +1080,11 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     );
     // 안내 배너는 한 번에 하나만: 월초에만 뜨는 리포트 안내가 먼저고, 그다음이
     // 사진 AI 배너, 백업 배너다.
-    final reportReady = _reportReadyMonth();
-    final showPhotoAiBanner = reportReady == null && !_photoAiIntroDone;
+    final (month: reportReady, pending: reportPending) = _reportReady();
+    final reportTakesSlot = reportReady != null || reportPending;
+    final showPhotoAiBanner = !reportTakesSlot && !_photoAiIntroDone;
     final showBackupBanner =
-        reportReady == null &&
+        !reportTakesSlot &&
         _photoAiIntroDone &&
         shouldShowBackupNudge(
           isGuest: AuthService.isGuest,

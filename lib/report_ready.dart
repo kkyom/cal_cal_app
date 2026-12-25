@@ -76,6 +76,9 @@ class ReportReadySeen extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// [uid] 계정의 기록을 다 읽었는지.
+  bool isLoaded(String? uid) => _seen.containsKey(uid);
+
   /// [uid] 계정에 [month]의 안내를 보일 수 있는지. 다 읽기 전에는 false라, 보였다가
   /// 사라지지 않는다.
   bool canShow(String? uid, DateTime month) =>

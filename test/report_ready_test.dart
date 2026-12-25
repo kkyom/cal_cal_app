@@ -143,9 +143,12 @@ void main() {
     final seen = ReportReadySeen.instance;
 
     test('다 읽기 전에는 보이지 않고, 앱을 다시 켜도 계정마다 따로 남는다', () async {
+      final loading = seen.load('a');
+      expect(seen.isLoaded('a'), isFalse);
       expect(seen.canShow('a', november), isFalse);
-      await seen.load('a');
+      await loading;
       await seen.load('b');
+      expect(seen.isLoaded('a'), isTrue);
       expect(seen.canShow('a', november), isTrue);
 
       await seen.markSeen('a', november);
