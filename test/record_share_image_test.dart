@@ -884,11 +884,11 @@ void main() {
         expect(snowCap, findsNothing);
       });
 
-      testWidgets('${shape.label}: 새벽 보라는 켜져 있어도 2027년 달에만 새해 그림을 그린다', (
-        tester,
-      ) async {
+      testWidgets('${shape.label}: 새벽 보라는 켜져 있어도 2026년 12월부터 2027년 달까지만 '
+          '새해 그림을 그린다', (tester) async {
         for (final (year, month, drawn) in [
-          (2026, 12, false),
+          (2026, 11, false),
+          (2026, 12, true),
           (2027, 1, true),
           (2027, 12, true),
           (2028, 1, false),
