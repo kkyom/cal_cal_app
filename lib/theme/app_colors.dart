@@ -177,6 +177,11 @@ abstract final class AppColors {
   static const Color recordButton = flameBody;
   static const Color onRecordButton = flameInk;
 
+  /// 기록 메뉴가 펼쳐진 동안(×)의 기록 버튼 면과 테두리. 위에 뜬 선택지 알약
+  /// (`MenuPill`)과 같은 흰 면·1px 선이다. × 는 [onRecordButton] 그대로다. Figma 변수 없음.
+  static const Color recordButtonOpen = bgSurface;
+  static const Color recordButtonOpenBorder = divider;
+
   // --- 불꽃이 리포트(`lib/flame_report_screen.dart`, 구독 전용) ---
   // 그림 전용 `flame*`·어두운 면 전용 [flameNight]를 화면 코드에 직접 쓰지 않도록
   // 같은 값의 별칭으로 둔다. 이 화면에만 쓴다.
