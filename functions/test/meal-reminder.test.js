@@ -9,6 +9,8 @@ const {
   MEAL_REMINDER_SCHEDULE,
   mealReminderSlotAt,
   mealSlotHasRecord,
+  uidsSharingTokens,
+  assignTokenOwners,
   mealReminderMessage,
 } = require("../meal-reminder.js");
 const { MEAL_REMINDER_BODIES, mealReminderBodyFor } = require("../reminder-copy.js");
@@ -88,4 +90,36 @@ test("날마다 다음 줄로 넘어가 모든 줄을 한 번씩 쓴다", () => 
     assert.deepEqual([...used].sort(), [...bodies].sort());
   }
   assert.equal(mealReminderBodyFor("lunch", "?"), MEAL_REMINDER_BODIES.lunch[0]);
+});
+
+test("여러 계정에 남은 토큰은 마지막으로 쓴 계정 하나만 갖는다", () => {
+  const accounts = [
+    { uid: "old", tokens: ["phone", "oldPad"] },
+    { uid: "now", tokens: ["phone"] },
+    { uid: "other", tokens: ["otherPhone"] },
+  ];
+  assert.deepEqual(uidsSharingTokens(accounts), ["old", "now"]);
+  const owners = assignTokenOwners(accounts, new Map([["old", 1000], ["now", 2000]]));
+  assert.deepEqual(Object.fromEntries(owners), {
+    now: ["phone"],
+    old: ["oldPad"],
+    other: ["otherPhone"],
+  });
+});
+
+test("마지막 사용 시각을 몰라도 토큰 하나에는 계정 하나다", () => {
+  const accounts = [
+    { uid: "a", tokens: ["phone", "phone"] },
+    { uid: "b", tokens: ["phone"] },
+  ];
+  assert.deepEqual(Object.fromEntries(assignTokenOwners(accounts, new Map())), { a: ["phone"] });
+  // 한쪽만 알면 아는 쪽이다(탈퇴해 Auth 에 없는 계정이 이기지 않는다).
+  assert.deepEqual(
+    Object.fromEntries(assignTokenOwners(accounts, new Map([["b", 1]]))),
+    { b: ["phone"] },
+  );
+});
+
+test("한 계정 안에서 되풀이된 토큰은 겹친 것으로 보지 않는다", () => {
+  assert.deepEqual(uidsSharingTokens([{ uid: "a", tokens: ["phone", "phone"] }]), []);
 });

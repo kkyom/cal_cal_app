@@ -983,10 +983,12 @@ class FirestoreService {
     });
   }
 
-  static void removeFcmToken(String token) {
+  /// 서버에 반영되면 끝난다. 오프라인이면 끝나지 않으므로 기다릴 때는 시간을
+  /// 정해 둔다.
+  static Future<void> removeFcmToken(String token) async {
     final uid = _uid;
     if (uid == null) return;
-    _userRef(uid).set({
+    await _userRef(uid).set({
       'fcmTokens': FieldValue.arrayRemove([token]),
     }, SetOptions(merge: true)).catchError((Object e) {
       debugPrint('FirestoreService: FCM 토큰 삭제 실패: $e');
