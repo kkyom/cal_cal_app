@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_analytics.dart';
+
 /// 공유 이미지 미리보기 시트. 실제 찍기·OS 공유 창은 주입한 함수로 바꿔 본다.
 
 void _useNarrowView(WidgetTester tester) {
@@ -148,6 +150,21 @@ Future<bool> _send(
 }) async => true;
 
 void main() {
+  for (final (name, sent) in [('내보내면', true), ('공유 창을 닫으면', false)]) {
+    testWidgets('$name image_shared 를 ${sent ? '한 번 보낸다' : '보내지 않는다'}', (
+      tester,
+    ) async {
+      final analytics = FakeAnalytics.install();
+      await _open(tester, send: (png, {required fileName, origin}) async => sent);
+      await tester.tap(find.text('이미지 공유하기'));
+      await tester.pumpAndSettle();
+
+      expect(analytics.events, [
+        if (sent) ['image_shared', {'content': 'month_card'}],
+      ]);
+    });
+  }
+
   for (final scale in [1.0, 1.3]) {
     testWidgets('360폭·글자 $scale배: 제목·미리보기·고르기 칸·버튼이 넘치지 않는다', (tester) async {
       await _open(

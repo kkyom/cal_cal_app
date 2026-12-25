@@ -472,6 +472,7 @@ class MainTabShellState extends State<MainTabShell> {
     // 위에 뜨도록 바 높이를 직접 넘긴다.
     await openPaywall(
       context,
+      from: PaywallFrom.loginReturn,
       toastInset: AppTabBar.heightFor(
         MediaQuery.textScalerOf(context),
         safeBottom: MediaQuery.paddingOf(context).bottom,

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'analytics_service.dart';
 import 'app_remote_config.dart';
 import 'flame_dex.dart';
 import 'flame_status.dart';
@@ -275,7 +277,13 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
         fileName: recordShareFileName(widget.summary),
         origin: origin,
       );
-      if (sent && mounted) navigator.pop();
+      if (!sent) return;
+      unawaited(
+        AnalyticsService.logImageShared(
+          content: AnalyticsService.shareContentMonthCard,
+        ),
+      );
+      if (mounted) navigator.pop();
     } catch (e, stack) {
       debugPrint('record share failed: $e\n$stack');
       toaster.show('이미지를 공유하지 못했어요. 잠시 후 다시 시도해주세요', kind: AppToastKind.error);

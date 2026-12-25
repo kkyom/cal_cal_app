@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 /// * `first_open`, `session_start`, `user_engagement` 같은 기본 이벤트는 SDK가
 ///   자동으로 수집하므로 여기서 따로 보내지 않는다. 리텐션·활성 사용자 지표는
 ///   이 자동 이벤트만으로 Firebase 콘솔에 나온다.
-/// * 여기서는 앱의 핵심 행동(로그인, 온보딩 완료, 식단 기록)만 보낸다.
+/// * 여기서는 앱의 핵심 행동(로그인, 온보딩 완료, 식단 기록, 구독, 이미지 공유)만
+///   보낸다.
 /// * 수집은 이용약관·개인정보 처리방침 동의 전에는 꺼져 있다. iOS Info.plist 의
 ///   `FIREBASE_ANALYTICS_COLLECTION_ENABLED`, Android 매니페스트의
 ///   `firebase_analytics_collection_enabled` 를 false 로 두고, 동의 직후
@@ -35,7 +36,21 @@ class AnalyticsService {
   /// 홈의 음식 사진 AI 분석으로 추가.
   static const String logMethodPhotoAi = 'photo_ai';
 
+  // --- `image_shared` 의 `content` 값(내보낸 이미지) ---
+
+  /// 기록 탭 "공유하기"의 달 기록 카드.
+  static const String shareContentMonthCard = 'month_card';
+
+  /// 불꽃이 리포트 그림.
+  static const String shareContentReport = 'report';
+
+  /// 테스트에서 보낸 이벤트를 받아 보는 가짜. 앱 코드에서는 쓰지 않는다.
+  @visibleForTesting
+  static FirebaseAnalytics? debugAnalyticsOverride;
+
   static FirebaseAnalytics? get _analytics {
+    final override = debugAnalyticsOverride;
+    if (override != null) return override;
     if (Firebase.apps.isEmpty) return null;
     return FirebaseAnalytics.instance;
   }
@@ -214,6 +229,48 @@ class AnalyticsService {
   static Future<void> logReportPreviewUnlocked() => _run(
     'report_preview_unlocked',
     (a) => a.logEvent(name: 'report_preview_unlocked'),
+  );
+
+  /// 구독 화면을 열었다. 이미 구독 중인 사용자가 연 것('내 구독')은 보내지 않는다.
+  /// [from] 은 연 자리(`PaywallFrom.analyticsValue`)다.
+  static Future<void> logPaywallOpened({required String from}) => _run(
+    'paywall_opened',
+    (a) => a.logEvent(name: 'paywall_opened', parameters: {'from': from}),
+  );
+
+  /// 구독 화면에서 구독 버튼을 눌렀다. 게스트가 눌러 로그인으로 넘어가는 경우도
+  /// 센다(`account_type` 사용자 속성으로 나뉜다). 구독 중에 상품을 바꾸는 누름은
+  /// 보내지 않는다. [plan] 은 고른 상품(`SubscriptionPlan.analyticsValue`)이다.
+  static Future<void> logPaywallBuyTap({
+    required String from,
+    required String plan,
+  }) => _run(
+    'paywall_buy_tap',
+    (a) => a.logEvent(
+      name: 'paywall_buy_tap',
+      parameters: {'from': from, 'plan': plan},
+    ),
+  );
+
+  /// 구독 화면에서 새로 구독했다. 구매 복원, 상품 변경 예약, 승인 대기는 보내지
+  /// 않는다. 승인 대기가 나중에 풀린 구독은 빠지므로 정확한 매출은 App Store
+  /// Connect 에서 본다. 가격과 거래 번호는 보내지 않는다.
+  static Future<void> logPaywallSubscribed({
+    required String from,
+    required String plan,
+  }) => _run(
+    'paywall_subscribed',
+    (a) => a.logEvent(
+      name: 'paywall_subscribed',
+      parameters: {'from': from, 'plan': plan},
+    ),
+  );
+
+  /// 이미지를 공유 창으로 내보냈다(공유 창을 그냥 닫으면 보내지 않는다).
+  /// [content] 는 `shareContent*` 상수.
+  static Future<void> logImageShared({required String content}) => _run(
+    'image_shared',
+    (a) => a.logEvent(name: 'image_shared', parameters: {'content': content}),
   );
 
   /// 경로별 추가 수([countAddedByMethod] 결과)를 경로마다 `meal_logged` 로 보낸다.

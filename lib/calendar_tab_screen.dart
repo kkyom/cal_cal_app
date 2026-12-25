@@ -319,6 +319,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     if (!isProUser()) {
       final subscribed = await openPaywall(
         sheetContext,
+        from: PaywallFrom.shareDecor,
         toastInset: AppSizes.primaryButtonHeight + AppSpacing.xl,
       );
       if (!subscribed && !isProUser()) return null;
@@ -364,7 +365,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
         bubbleCopy: preview ? flameReportCardBubble(report) : null,
         onTap: preview
             ? () => openFlameReport(context, report, isPro: false)
-            : () => openPaywall(context),
+            : () => openPaywall(context, from: PaywallFrom.summaryCard),
       );
     }
     final canOpen = report != null && report.current.recordedDays > 0;

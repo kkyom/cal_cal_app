@@ -12,6 +12,8 @@ import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_analytics.dart';
+
 /// 불꽃이 리포트 공유하기(Figma 34절 라 안 477:6148).
 
 ReportDay _day(double kcal) => ReportDay(
@@ -65,6 +67,30 @@ final Uint8List _fakePng = Uint8List.fromList([1, 2, 3]);
 Finder get _shareButton => find.widgetWithText(FilledButton, '공유하기');
 
 void main() {
+  for (final (name, sent) in [('내보내면', true), ('공유 창을 닫으면', false)]) {
+    testWidgets('$name image_shared 를 ${sent ? '한 번 보낸다' : '보내지 않는다'}', (
+      tester,
+    ) async {
+      _useTallView(tester);
+      final analytics = FakeAnalytics.install();
+      await tester.pumpWidget(
+        _app(
+          FlameReportScreen(
+            report: _report(),
+            capture: (context, image) async => _fakePng,
+            send: (png, {required fileName, origin}) async => sent,
+          ),
+        ),
+      );
+      await tester.tap(_shareButton);
+      await tester.pumpAndSettle();
+
+      expect(analytics.events, [
+        if (sent) ['image_shared', {'content': 'report'}],
+      ]);
+    });
+  }
+
   testWidgets('마지막 카드 아래 전체 폭 공유하기: 그림을 찍어 공유 창에 넘긴다', (tester) async {
     _useTallView(tester);
     Widget? captured;

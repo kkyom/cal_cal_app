@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/notice.dart';
 import 'package:cal_cal_app/notice_screen.dart';
+import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_analytics.dart';
 
 /// 공지사항 화면(Figma 36절 C): 피드, 더 보기·접기, 새 글 점, 빈 상태·오류.
 
@@ -81,6 +84,36 @@ String _bodyText(WidgetTester tester, String startsWith) {
 }
 
 void main() {
+  testWidgets('구독 화면 링크로 열면 notice 로 센다', (tester) async {
+    final analytics = FakeAnalytics.install();
+    final notice = Notice(
+      id: 'paywall',
+      title: '구독을 시작했어요',
+      body: '짧은 글',
+      publishedAt: DateTime(2026, 12, 19),
+      linkLabel: '구독 살펴보기',
+      link: const NoticeAppLink(NoticeAppTarget.paywall),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: NoticeScreen(
+          load: () async => [notice],
+          lastSeenAt: () async => null,
+          markSeen: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('구독 살펴보기'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PaywallScreen), findsOneWidget);
+    expect(analytics.named('paywall_opened'), [
+      {'from': 'notice'},
+    ]);
+  });
+
   testWidgets('글마다 이름·날짜·제목을 보이고, 연 글은 읽음으로 남긴다', (tester) async {
     final seen = <List<Notice>>[];
     await _pump(tester, load: () async => [_long, _short], seen: seen);
