@@ -212,7 +212,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
     );
   }
 
-  /// 빈 상태의 '음식 추가'(Figma 20절 B): 채운 알약. 색은 테마의
+  /// 빈 상태의 '음식 추가'(Figma 48절 가): 채운 알약. 색은 테마의
   /// 채운 주 버튼과 같은 밤색이다.
   Widget _emptyAddButton({Key? key, required VoidCallback onPressed}) {
     return FilledButton.icon(
@@ -349,10 +349,15 @@ class _MyDietScreenState extends State<MyDietScreen> {
     );
   }
 
-  /// 빈 상태. 탭은 제목 줄(오른쪽 '추가'는 숨긴다) 아래 가운데에 한 줄과
-  /// '음식 추가', 검색에서 push 한 화면은 한 줄만 둔다.
+  /// 빈 상태. 탭은 제목 줄(오른쪽 '추가'는 숨긴다) 아래 가운데에 쓰임새와
+  /// '음식 추가', 검색에서 push 한 화면은 채우는 방법(검색 결과의 별)만 둔다.
   Widget _buildEmpty(double bottomInset) {
-    if (!_inTab) return const _MyDietEmptyState();
+    if (!_inTab) {
+      return const _MyDietEmptyState(
+        headline: '아직 저장한 음식이 없어요',
+        message: '검색 결과에서 별을 누르면 여기에\u00A0모여요',
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -370,6 +375,10 @@ class _MyDietScreenState extends State<MyDietScreen> {
           child: Padding(
             padding: EdgeInsets.only(bottom: bottomInset),
             child: _MyDietEmptyState(
+              headline: _purposeHeadline,
+              // '음식 추가'로 여는 검색에는 별이 없다('+'다). 별은 식사를
+              // 기록하는 검색에 있어 "식사를 기록할 때"라고 쓴다.
+              message: '식사를 기록할 때 별을 눌러도\u00A0저장돼요',
               action: _emptyAddButton(
                 key: _emptyAddKey,
                 onPressed: () => _openAddMenu(
@@ -675,15 +684,55 @@ class _MoreDots extends StatelessWidget {
   }
 }
 
+/// 마이 식단을 왜 쓰는지 한 줄. 게스트 화면과 탭의 빈 상태가 같이 쓴다.
+///
+/// 줄바꿈은 [keepAll]이 띄어쓰기에서만 하고, 문장 가운데에 `\n`은 넣지
+/// 않는다(DESIGN_RULES 8절). "바로 기록해요"는 줄 끝에 "기록해요"만 남지
+/// 않게 줄바꿈 없는 띄어쓰기로 묶는다.
+const String _purposeHeadline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+
+/// 가운데 맞춘 제목 한 줄과 설명 한 줄. 게스트 화면과 빈 상태가 같은 모양을 쓴다.
+class _MyDietIntro extends StatelessWidget {
+  const _MyDietIntro({required this.headline, required this.message});
+
+  final String headline;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          keepAll(headline),
+          semanticsLabel: headline,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.title.copyWith(
+            color: AppColors.textStrong,
+            height: AppLineHeight.normal,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          keepAll(message),
+          semanticsLabel: message,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.body.copyWith(
+            color: AppColors.textSecondary,
+            height: AppLineHeight.normal,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _MyDietGuestLock extends StatelessWidget {
   const _MyDietGuestLock({required this.onLogin});
 
   final VoidCallback onLogin;
 
-  /// 줄바꿈은 [keepAll]이 띄어쓰기에서만 하고, 문장 가운데에 `\n`은 넣지
-  /// 않는다(DESIGN_RULES 8절). "바로 기록해요"는 줄 끝에 "기록해요"만 남지
-  /// 않게, "마이 식단"은 이름이라 줄바꿈 없는 띄어쓰기로 묶는다.
-  static const String _headline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+  /// "마이 식단"은 이름이라 줄바꿈 없는 띄어쓰기로 묶는다.
   static const String _message = '로그인하면 마이\u00A0식단을 쓸 수 있어요';
 
   @override
@@ -718,25 +767,7 @@ class _MyDietGuestLock extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        Text(
-          keepAll(_headline),
-          semanticsLabel: _headline,
-          textAlign: TextAlign.center,
-          style: AppTextStyles.title.copyWith(
-            color: AppColors.textStrong,
-            height: AppLineHeight.normal,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          keepAll(_message),
-          semanticsLabel: _message,
-          textAlign: TextAlign.center,
-          style: AppTextStyles.body.copyWith(
-            color: AppColors.textSecondary,
-            height: AppLineHeight.normal,
-          ),
-        ),
+        const _MyDietIntro(headline: _purposeHeadline, message: _message),
         const SizedBox(height: AppSpacing.lg),
         FilledButton(
           style: AppButtonStyles.primaryCta,
@@ -748,34 +779,34 @@ class _MyDietGuestLock extends StatelessWidget {
   }
 }
 
-/// 빈 상태(Figma 20절 B): 무엇이 없는지 한 줄과 채우는 버튼 하나.
+/// 빈 상태(Figma 48절 가·나, 633:10): 제목, 채우는 방법 한 줄,
+/// 채우는 버튼 하나. 글자를 키워 자리가 모자라면 스크롤한다.
 class _MyDietEmptyState extends StatelessWidget {
-  const _MyDietEmptyState({this.action});
+  const _MyDietEmptyState({
+    required this.headline,
+    required this.message,
+    this.action,
+  });
+
+  final String headline;
+  final String message;
 
   /// 탭에서는 '음식 추가'. 검색에서 push 한 화면에는 없다.
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    const message = '아직 저장한 음식이 없어요';
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.screenHorizontal,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              keepAll(message),
-              semanticsLabel: message,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
+            _MyDietIntro(headline: headline, message: message),
             if (action case final action?) ...[
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               action,
             ],
           ],

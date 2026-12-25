@@ -109,15 +109,19 @@ Future<void> _submitMyDiet(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// 탭 빈 상태의 제목(게스트 화면과 같은 문구).
+const String _emptyHeadline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+
 void main() {
   setUp(FirestoreService.debugReset);
   tearDown(FirestoreService.debugReset);
 
   group('빈 상태', () {
-    testWidgets('한 줄과 "음식 추가"만 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
+    testWidgets('쓰임새와 "음식 추가"를 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
         '가운데에 "음식 검색"·"직접 입력"이 뜬다', (tester) async {
       await _pumpTab(tester);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
+      expect(find.text(keepAll('식사를 기록할 때 별을 눌러도\u00A0저장돼요')), findsOneWidget);
       expect(find.byIcon(Icons.star_border), findsNothing);
       expect(find.text('추가'), findsNothing);
       final button = find.widgetWithText(FilledButton, '음식 추가');
@@ -141,7 +145,7 @@ void main() {
         myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
       );
       await _pumpTab(tester);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsNothing);
+      expect(find.text(keepAll(_emptyHeadline)), findsNothing);
       final add = find.widgetWithText(TextButton, '추가');
       expect(add, findsOneWidget);
       final addRect = tester.getRect(add);
@@ -548,7 +552,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(FirestoreService.loadMyDiet(), isEmpty);
       expect(find.text('회사 앞 포케를 삭제했어요'), findsOneWidget);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
       await _waitToast(tester);
     });
 
@@ -778,7 +782,7 @@ void main() {
       AuthService.debugIsGuest = false;
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
       expect(find.text('예시'), findsNothing);
     });
 
