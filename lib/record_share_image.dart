@@ -294,10 +294,10 @@ const double _flameBodyBottom = 116 / 120;
 /// Zzz·깃발은 꼬리보다 높이 있어 보지 않는다.
 /// 차림을 입은 불꽃이는 자라는 중 몸통이다. 산타는 옆에 놓인 선물 상자(128)가
 /// 말풍선 몸통 높이까지 내려와 그 오른쪽이고, 눈 맞은 불꽃이는 목도리가 몸통 안에
-/// 들고 눈송이가 꼬리보다 높아 몸통 오른쪽 그대로다.
+/// 들고 눈송이가 꼬리보다 높아 몸통 오른쪽 그대로다. 손이 없는 기본 불꽃이도 같다.
 double _flameSideRight(RecordShareStyle style) => switch (style.costume) {
   FlameCostume.santa => 128 / 120,
-  FlameCostume.snow => 104.75 / 120,
+  FlameCostume.plain || FlameCostume.snow => 104.75 / 120,
   null => switch (style.flame) {
     FlameState.beforeRecord => 119 / 120,
     FlameState.started => 120.25 / 120,

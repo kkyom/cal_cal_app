@@ -197,6 +197,21 @@ void main() {
       expect(santa.sameFlame(const RecordShareStyle()), isFalse);
     });
 
+    test('무료로 공유하는 것은 밤 바탕의 자라는 중과 기본 불꽃이뿐이다', () {
+      final free = [
+        for (final palette in RecordSharePalette.values) ...[
+          for (final flame in FlameState.values)
+            RecordShareStyle(palette: palette, flame: flame),
+          for (final costume in FlameCostume.values)
+            RecordShareStyle(palette: palette, costume: costume),
+        ],
+      ].where((style) => style.isFree);
+      expect(free, [
+        RecordShareStyle.standard,
+        const RecordShareStyle(costume: FlameCostume.plain),
+      ]);
+    });
+
     test('모든 바탕 × 불꽃이를 글자로 저장했다가 그대로 읽는다', () {
       for (final palette in RecordSharePalette.values) {
         for (final flame in FlameState.values) {

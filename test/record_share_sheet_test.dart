@@ -127,7 +127,9 @@ Finder get _paletteWindow => find
 Finder _flameCell(FlameState state) =>
     find.bySemanticsLabel(FlameBadge.ofState(state).name);
 Finder _costumeCell(FlameCostume c) => find.bySemanticsLabel(
-  FlameBadge.all.firstWhere((b) => b.costume == c).name,
+  c == FlameCostume.plain
+      ? recordSharePlainFlameName
+      : FlameBadge.all.firstWhere((b) => b.costume == c).name,
 );
 Finder _paletteCell(RecordSharePalette p) =>
     find.bySemanticsLabel('${p.label} 바탕');
@@ -479,7 +481,8 @@ void main() {
           textScale: scale,
         );
         expect(tester.takeException(), isNull);
-        expect(_pickerFlames, findsNWidgets(6));
+        // 맨 위 기본 불꽃이 + 오늘의 불꽃이 여섯.
+        expect(_pickerFlames, findsNWidgets(7));
 
         final sheet = tester.getRect(find.byType(BottomSheet));
         final preview = tester.getRect(find.byType(RecordShareImage));
@@ -499,11 +502,11 @@ void main() {
           expect(cell.right, lessThanOrEqualTo(preview.left));
         }
         // 다섯 칸이 창에 다 들고 여섯째 칸은 반쯤 잘려 아래에 더 있음을 알린다.
-        final last = tester.getRect(_flameCell(FlameState.missedYesterday));
+        final last = tester.getRect(_flameCell(FlameState.over));
         expect(last.top, lessThan(window.bottom));
         expect(last.bottom, greaterThan(window.bottom));
         expect(
-          tester.getRect(_flameCell(FlameState.over)).bottom,
+          tester.getRect(_flameCell(FlameState.reached)).bottom,
           lessThanOrEqualTo(window.bottom + 0.01),
         );
         for (final p in RecordSharePalette.values) {
@@ -523,8 +526,9 @@ void main() {
           tester.getRect(_paletteCell(RecordSharePalette.pink)).center.dy,
           moreOrLessEquals(paletteWindow.bottom, epsilon: 0.01),
         );
-        // 불꽃이 칸은 도감 순서(하루가 흘러가는 순서)로 위에서 아래로 놓인다.
+        // 불꽃이 칸은 기본 불꽃이 아래에 도감 순서(하루가 흘러가는 순서)로 놓인다.
         final tops = [
+          tester.getRect(_costumeCell(FlameCostume.plain)).top,
           for (final b in FlameBadge.all)
             if (b.group == FlameBadgeGroup.today)
               tester.getRect(_flameCell(b.state!)).top,
@@ -573,7 +577,7 @@ void main() {
           (
             _flameWindow,
             _flameCell(FlameState.growing),
-            _flameCell(FlameState.missedYesterday),
+            _flameCell(FlameState.over),
           ),
           (
             _paletteWindow,
@@ -734,18 +738,63 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('모은 불꽃이만 칸으로 놓고(자라는 중은 늘 있다) 못 모은 칸은 없다', (tester) async {
+    testWidgets('맨 위 칸은 늘 고를 수 있는 기본 불꽃이고, 자라는 중이 골라진 채 열어도 '
+        '가려지지 않는다', (tester) async {
+      final handle = tester.ensureSemantics();
+      final changes = <RecordShareStyle>[];
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(
+          collected: FlameState.values.toSet(),
+          onChanged: changes.add,
+        ),
+      );
+      final plain = _costumeCell(FlameCostume.plain);
+      expect(_previewStyle(tester), RecordShareStyle.standard);
+      expect(
+        tester.getRect(plain).top,
+        moreOrLessEquals(tester.getRect(_flameWindow).top),
+      );
+
+      await tester.tap(plain);
+      await tester.pumpAndSettle();
+      const picked = RecordShareStyle(costume: FlameCostume.plain);
+      expect(_previewStyle(tester), picked);
+      expect(changes, [picked]);
+      expect(
+        tester.getSemantics(plain).flagsCollection.isSelected.toBoolOrNull(),
+        isTrue,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('기억해 둔 기본 불꽃이는 도감을 읽기 전이어도 그대로 연다', (tester) async {
+      const plain = RecordShareStyle(
+        palette: RecordSharePalette.mint,
+        costume: FlameCostume.plain,
+      );
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(collected: const {}, initial: plain),
+      );
+      expect(_previewStyle(tester), plain);
+    });
+
+    testWidgets('모은 불꽃이만 칸으로 놓고(기본·자라는 중은 늘 있다) 못 모은 칸은 없다', (tester) async {
       final handle = tester.ensureSemantics();
       await _open(tester, send: _send, decor: decor());
-      expect(_pickerFlames, findsNWidgets(3));
+      expect(_pickerFlames, findsNWidgets(4));
       for (final state in [FlameState.started, FlameState.over]) {
         expect(_flameCell(state), findsNothing, reason: state.name);
       }
       expect(_flameCell(FlameState.missedYesterday), findsNothing);
 
-      // 도감 순서(졸린 → 자라는 → 완성한)로 위에서 아래로, 5.5칸이 창에
-      // 딱 들 만큼 벌려 놓인다.
+      // 기본 불꽃이 다음에 도감 순서(졸린 → 자라는 → 완성한)로 위에서 아래로,
+      // 5.5칸이 창에 딱 들 만큼 벌려 놓인다.
       final cells = [
+        tester.getRect(_costumeCell(FlameCostume.plain)),
         for (final state in [
           FlameState.beforeRecord,
           FlameState.growing,
@@ -851,7 +900,7 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(_pickerFlames, findsNWidgets(8));
+      expect(_pickerFlames, findsNWidgets(9));
       final window = tester.getRect(_flameWindow);
       expect(window.height, _windowHeight);
       // 맨 아래 눈 맞은 불꽃이까지 스크롤해 두어 창 안에 보인다.
@@ -859,7 +908,7 @@ void main() {
       expect(snow.top, greaterThanOrEqualTo(window.top - 0.01));
       expect(snow.bottom, lessThanOrEqualTo(window.bottom + 0.01));
       expect(
-        tester.getRect(_flameCell(FlameState.beforeRecord)).top,
+        tester.getRect(_costumeCell(FlameCostume.plain)).top,
         lessThan(window.top),
       );
 
@@ -867,7 +916,7 @@ void main() {
       await tester.drag(_flameWindow, const Offset(0, 400));
       await tester.pumpAndSettle();
       expect(
-        tester.getRect(_flameCell(FlameState.beforeRecord)).top,
+        tester.getRect(_costumeCell(FlameCostume.plain)).top,
         moreOrLessEquals(window.top),
       );
       handle.dispose();
@@ -1203,8 +1252,8 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expectLocked(tester, locked: false);
-      // 못 모은 불꽃이는 보이지 않는다(자라는 중 + 모은 하나).
-      expect(_pickerFlames, findsNWidgets(2));
+      // 못 모은 불꽃이는 보이지 않는다(기본 + 자라는 중 + 모은 하나).
+      expect(_pickerFlames, findsNWidgets(3));
       final sheet = tester.getRect(find.byType(BottomSheet));
 
       await _tapPalette(tester, RecordSharePalette.pink);
@@ -1221,6 +1270,15 @@ void main() {
       await tester.tap(_flameCell(FlameState.reached));
       await tester.pumpAndSettle();
       expect(_previewStyle(tester).flame, FlameState.reached);
+      expectLocked(tester, locked: true);
+
+      // 밤 바탕의 기본 불꽃이도 무료다. 색까지 바꾸면 잠긴다.
+      await tester.tap(_costumeCell(FlameCostume.plain));
+      await tester.pumpAndSettle();
+      expect(_previewStyle(tester).costume, FlameCostume.plain);
+      expectLocked(tester, locked: false);
+      await _tapPalette(tester, RecordSharePalette.pink);
+      await tester.pumpAndSettle();
       expectLocked(tester, locked: true);
       semantics.dispose();
     });

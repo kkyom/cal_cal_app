@@ -35,7 +35,7 @@ class FlameMascot extends StatelessWidget {
   final FlameState state;
   final double height;
 
-  /// 비밀의 불꽃이 차림. 주면 [state]·[overPose]·[prop]은 보지 않고, 자라는 중
+  /// 비밀의 불꽃이 차림이나 예전 기본 그림([FlameCostume.plain]). 주면 [state]·[overPose]·[prop]은 보지 않고, 자라는 중
   /// 크기 고정 몸통([fixedBodySize]와 같은 크기·자리)에 차림을 그린다. 몸통
   /// 자리를 맞출 때는 [FlameState.growing]으로 센다. [onLightSurface]면 흰 소품이
   /// 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 42절 라).

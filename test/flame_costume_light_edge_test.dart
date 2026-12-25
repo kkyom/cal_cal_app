@@ -101,6 +101,19 @@ void main() {
     expect(_argbAt(d, 113, 30), pink, reason: '선 바깥은 바탕');
   });
 
+  testWidgets('기본 불꽃이: 몸통과 얼굴만 있고 볼터치와 손이 없다', (tester) async {
+    for (final onLight in [true, false]) {
+      final d = await _render(tester, FlameCostume.plain, onLight: onLight);
+      expect(_argbAt(d, 49.5, 88), ink, reason: '왼쪽 눈');
+      expect(_argbAt(d, 70.3, 88), ink, reason: '오른쪽 눈');
+      // 새 자라는 중 그림의 볼터치(60±21.2, 94.4)와 손(19·101, 89) 자리.
+      expect(_argbAt(d, 38.8, 94.4), body, reason: '왼쪽 볼');
+      expect(_argbAt(d, 81.2, 94.4), body, reason: '오른쪽 볼');
+      expect(_argbAt(d, 17, 89), pink, reason: '왼손');
+      expect(_argbAt(d, 103, 89), pink, reason: '오른손');
+    }
+  });
+
   testWidgets('어두운 바탕(밝은 바탕 아님)에서는 원래 그림 그대로 선이 없다', (tester) async {
     final santa = await _render(tester, FlameCostume.santa, onLight: false);
     expect(_argbAt(santa, 114.25, 45.5), pink, reason: '모자 방울 바깥');

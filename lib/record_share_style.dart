@@ -208,8 +208,16 @@ class RecordShareStyle {
   /// (`FlameMascot.fixedBodySize`)으로 그린다. [costume]이 있으면 자라는 중이다.
   final FlameState flame;
 
-  /// 비밀의 불꽃이 차림(`FlameMascot.costume`). 차림은 자라는 중 몸통에 그린다.
+  /// 비밀의 불꽃이 차림이나 예전 기본 그림(`FlameMascot.costume`). 자라는 중
+  /// 몸통에 그린다.
   final FlameCostume? costume;
+
+  /// 누구나 공유하는 기본 그림인지: 밤 바탕의 자라는 불꽃이, 또는 그 예전 그림인
+  /// 기본 불꽃이. 나머지는 구독자가 공유한다.
+  bool get isFree =>
+      palette == RecordSharePalette.night &&
+      flame == FlameState.growing &&
+      (costume == null || costume == FlameCostume.plain);
 
   /// 바탕색만 바꾼다.
   RecordShareStyle withPalette(RecordSharePalette palette) =>
