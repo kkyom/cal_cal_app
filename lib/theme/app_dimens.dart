@@ -364,7 +364,7 @@ abstract final class AppSizes {
 
   /// 공유 꾸미기 예시(Figma 471:504): 공유 이미지 셋을 겹쳐 놓는 상자, 가운데·양옆
   /// 이미지를 줄이는 배율, 양옆을 기울이는 각도(도), 가운데 이미지 둘레의 띠 색
-  /// 테두리. 고르기 칸 두 줄은 공유 시트의 칸을 [paywallPickerScale]로 줄여 놓는다.
+  /// 테두리. 고르기 칸 두 줄은 시안 크기의 칸을 [paywallPickerScale]로 줄여 놓는다.
   static const double paywallShareSamplesWidth = 320;
   static const double paywallShareSamplesHeight = 296;
   static const double paywallShareSampleScale = 0.44;
