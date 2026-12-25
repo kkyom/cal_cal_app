@@ -1530,8 +1530,8 @@ const FOOD_SEARCH_CASES = [
     ],
   },
   {
-    query: "스타벅스",
-    title: "스타벅스 → 만든 회사가 달라도 스타벅스가 보임",
+    query: "스타벅스 쿠키",
+    title: "스타벅스 쿠키 → 만든 회사가 달라도 스타벅스가 보임",
     status: "pass",
     issue: "#141 (2-2)",
     expect: [
@@ -2675,11 +2675,17 @@ const FOOD_SEARCH_CASES = [
   },
   {
     query: "메가커피",
-    title: "메가커피 → 이름에 그 말이 든 할메가커피가 1위",
+    title: "메가커피 → 이름에 그 말이 든 할메가커피가 1위, 다른 매장 메뉴가 그 아래",
     status: "pass",
     issue: "규칙 문서 4절(제조사에만 있는 말)",
     expect: [
       { codePattern: /^D220-748000000-1662$/, note: "할메가커피", within: 1 },
+      {
+        codePattern: /^D(?!220-748000000-1662$)/,
+        note: "메가MGC커피 메뉴",
+        within: 2,
+        fields: { MAKER_NM: "메가MGC커피" },
+      },
     ],
   },
   {
@@ -2697,7 +2703,7 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
-  // 4절. 매장 이름만 치면 제조사로 찾은 메뉴가 아래 빈자리를 채운다.
+  // 4절. 매장 이름만 치면 그 매장의 메뉴가 먼저 나온다.
   {
     query: "지정환피자",
     title: "지정환피자 → 이름에 매장 이름이 없는 메뉴가 나옴",
@@ -2709,13 +2715,50 @@ const FOOD_SEARCH_CASES = [
   },
   {
     query: "파리바게뜨",
-    title: "파리바게뜨 → 이름에 든 상품이 먼저, 매장 메뉴는 그 아래",
+    title: "파리바게뜨 → 매장 메뉴가 먼저, 이름에 파리바게뜨가 든 상품은 그 아래",
     status: "pass",
     issue: "규칙 문서 4절(매장 이름만 친 검색어)",
     expect: [
-      { codePattern: /^P/, note: "이름에 파리바게뜨가 든 상품", within: 1 },
-      { codePattern: /^D/, note: "파리바게뜨 메뉴", within: 4, fields: { MAKER_NM: "파리바게뜨" } },
+      { codePattern: /^D/, note: "파리바게뜨 메뉴", within: 1, fields: { MAKER_NM: "파리바게뜨" } },
     ],
+  },
+  {
+    query: "kfc",
+    title: "kfc → 납품용 소스와 파우더가 아니라 매장 메뉴가 먼저, 매장 소스는 맨 뒤",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      {
+        codePattern: /^D(?!218-)/,
+        note: "KFC 메뉴(소스 말고)",
+        within: 1,
+        fields: { MAKER_NM: "KFC" },
+      },
+      { code: "D212-549000000-X001", name: "오리지널치킨", within: 20 },
+      {
+        absent: [
+          { code: "P113-206020400-1444", name: "KFC그레이비" },
+          { code: "D218-705000000-X007", name: "파이어칠리" },
+        ],
+      },
+    ],
+  },
+  {
+    query: "또래오래",
+    title: "또래오래 → 메뉴가 20개보다 적은 매장은 그 아래에 이름으로 찾은 상품이 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      { codePattern: /^D/, note: "또래오래 메뉴", within: 1, fields: { MAKER_NM: "또래오래" } },
+      { codePattern: /^P/, note: "이름에 또래오래가 든 상품", within: 14 },
+    ],
+  },
+  {
+    query: "달콤",
+    title: "달콤 → 카페 이름이기도 하지만 흔한 말이라 매장 메뉴를 앞세우지 않음",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [{ codePattern: /^P/, note: "이름에 달콤이 든 상품", within: 1 }],
   },
 
   {
