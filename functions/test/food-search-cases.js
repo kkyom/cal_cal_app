@@ -2572,6 +2572,34 @@ const FOOD_SEARCH_CASES = [
     ],
   },
   {
+    query: "수지스 간장 닭갈비",
+    title: "수지스 간장 닭갈비 → 600g 봉지는 1회분",
+    status: "pass",
+    issue: "규칙 문서 6절(대용량 봉지의 1회분)",
+    expect: [
+      {
+        code: "P117-501050100-8172",
+        name: "수지스 간장 닭갈비",
+        within: 3,
+        fields: { Z10500: "100g", UNIT_NAME: "회분", PACK_WEIGHT: "600g" },
+      },
+    ],
+  },
+  {
+    query: "닭갈비 떡볶이",
+    title: "닭갈비 떡볶이 → 떡볶이는 포장 무게 그대로",
+    status: "pass",
+    issue: "규칙 문서 6절(대용량 봉지의 1회분)",
+    expect: [
+      {
+        code: "P117-501050100-8423",
+        name: "간장닭갈비 떡볶이",
+        within: 20,
+        fields: { Z10500: "950.000g" },
+      },
+    ],
+  },
+  {
     query: "닭가슴살 소시지",
     title: "닭가슴살 소시지 → 소시지는 봉지 무게 그대로",
     status: "pass",
