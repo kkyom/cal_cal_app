@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -17,6 +18,9 @@ class PushNotificationService {
   static bool _initialized = false;
   static String? _lastToken;
 
+  /// 로그아웃하며 기기를 뗀 뒤인지. 다음 [register] 때 풀린다.
+  static bool _detached = false;
+
   /// 앱 시작 시 1회 호출. 포그라운드 수신 시 로컬 알림으로 즉시 표시하고,
   /// 토큰이 갱신되면(로그인 상태일 때) 자동으로 다시 저장한다.
   static Future<void> init() async {
@@ -34,7 +38,11 @@ class PushNotificationService {
 
     FirebaseMessaging.instance.onTokenRefresh.listen((token) {
       _lastToken = token;
-      if (FirestoreService.isReady) {
+      // 리마인더를 끈 계정에는 붙이지 않는다. 로그아웃하며 옛 토큰을 버리면 새
+      // 토큰이 곧바로 이리로 오는데, 떠나는 계정에 다시 붙이지 않는다.
+      if (!_detached &&
+          FirestoreService.isReady &&
+          FirestoreService.loadDailyReminderEnabled()) {
         FirestoreService.addFcmToken(token);
       }
     });
@@ -62,6 +70,7 @@ class PushNotificationService {
   /// 않는다. 기다리지 않고 뒤에서 부르는 곳(앱 시작 재등록)에서, APNs 토큰을
   /// 기다리는 몇 초 사이 사용자가 리마인더를 끄거나 계정을 바꾼 경우를 거른다.
   static Future<bool> register({bool Function()? stillWanted}) async {
+    _detached = false;
     // iOS는 권한 허용 직후 APNS 토큰이 OS로부터 비동기로 전달되는데, 그 전에
     // getToken()을 호출하면 apns-token-not-set 예외가 난다. 짧게 재시도하며 기다린다.
     if (!kIsWeb && Platform.isIOS) {
@@ -92,7 +101,60 @@ class PushNotificationService {
     final token =
         _lastToken ?? await FirebaseMessaging.instance.getToken();
     if (token != null) {
-      FirestoreService.removeFcmToken(token);
+      unawaited(FirestoreService.removeFcmToken(token));
     }
   }
+
+  /// 로그아웃하기 직전에 이 기기를 지금 계정에서 뗀다. 안 그러면 로그아웃한
+  /// 계정의 리마인더가 이 기기로 계속 온다. 실패해도 로그아웃은 막지 않는다
+  /// (남은 토큰은 서버가 마지막으로 쓴 계정 기준으로 거른다).
+  static Future<void> detachForSignOut() async {
+    if (!FirestoreService.isReady ||
+        !FirestoreService.loadDailyReminderEnabled()) {
+      return;
+    }
+    _detached = true;
+    final messaging = FirebaseMessaging.instance;
+    await detachPushDevice(
+      readToken: () async => _lastToken ?? await messaging.getToken(),
+      removeFromAccount: FirestoreService.removeFcmToken,
+      deleteToken: () async {
+        await messaging.deleteToken();
+        _lastToken = null;
+      },
+    );
+  }
+}
+
+/// 계정에서 토큰을 빼고 토큰 자체도 버린다. 토큰을 버리면 예전에 이 기기를 쓰던
+/// 다른 계정에 남은 같은 토큰도 함께 못 쓰게 된다. 하나가 실패해도 다른 하나는
+/// 하고, 예외를 던지지 않으며, [timeout]이 지나면 기다리지 않는다(오프라인).
+@visibleForTesting
+Future<void> detachPushDevice({
+  required Future<String?> Function() readToken,
+  required Future<void> Function(String token) removeFromAccount,
+  required Future<void> Function() deleteToken,
+  Duration timeout = const Duration(seconds: 2),
+}) async {
+  Future<void> attempt(Future<void> Function() step) async {
+    try {
+      await step();
+    } catch (e) {
+      debugPrint('로그아웃 전 기기 떼기 실패(무시): $e');
+    }
+  }
+
+  Future<void> run() async {
+    String? token;
+    await attempt(() async => token = await readToken());
+    await Future.wait([
+      if (token case final token?) attempt(() => removeFromAccount(token)),
+      attempt(deleteToken),
+    ]);
+  }
+
+  await run().timeout(
+    timeout,
+    onTimeout: () => debugPrint('로그아웃 전 기기 떼기: 시간이 지나 그냥 넘어감'),
+  );
 }

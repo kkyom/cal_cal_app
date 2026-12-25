@@ -9,9 +9,11 @@ const {
 } = require("./app-store");
 const {
   MEAL_REMINDER_SCHEDULE,
+  assignTokenOwners,
   mealReminderMessage,
   mealReminderSlotAt,
   mealSlotHasRecord,
+  uidsSharingTokens,
 } = require("./meal-reminder");
 const {
   decideScanQuota,
@@ -1059,12 +1061,41 @@ function seoulDateKey(date) {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
+const AUTH_GET_USERS_LIMIT = 100; // admin.auth().getUsers 1회 상한
+
+/**
+ * 계정마다 앱을 마지막으로 쓴 시각(ms). 앱을 쓰는 계정만 로그인 토큰을 새로
+ * 받으므로, 로그아웃한 계정은 이 시각이 멈춘다. 읽지 못한 계정은 빠진다.
+ */
+async function lastUsedMsByUid(uids) {
+  const result = new Map();
+  for (let i = 0; i < uids.length; i += AUTH_GET_USERS_LIMIT) {
+    const chunk = uids.slice(i, i + AUTH_GET_USERS_LIMIT);
+    try {
+      const { users } = await admin
+        .auth()
+        .getUsers(chunk.map((uid) => ({ uid })));
+      for (const { uid, metadata } of users) {
+        const times = [metadata.lastRefreshTime, metadata.lastSignInTime]
+          .map((t) => Date.parse(t ?? ""))
+          .filter(Number.isFinite);
+        if (times.length > 0) result.set(uid, Math.max(...times));
+      }
+    } catch (e) {
+      // 못 읽어도 토큰마다 한 계정으로만 보내므로 여러 번 가지는 않는다.
+      console.error("마지막 사용 시각 읽기 실패:", e?.message ?? e);
+    }
+  }
+  return result;
+}
+
 /**
  * 매일 낮 12시 30분과 저녁 6시 30분(Asia/Seoul), "식사 기록 리마인더"를 켜둔
  * 사용자 중 그 끼니(점심·저녁) 칸이 빈 사람에게만 FCM 푸시를 보낸다.
  * 언제·누구에게·무엇을 보낼지는 meal-reminder.js 가 정한다.
  * 로컬 알림이 아니라 서버가 직접 판단하므로, 앱을 그날 한 번도 열지 않았거나
  * 다른 기기로 기록했어도 정확하게 동작한다.
+ * 기기(토큰) 하나에는 마지막으로 쓴 계정 기준으로 한 번만 보낸다.
  */
 exports.sendDailyReminderPush = functions
   .region("asia-northeast3")
@@ -1087,12 +1118,21 @@ exports.sendDailyReminderPush = functions
       return null;
     }
 
+    const accounts = usersSnap.docs.map((userDoc) => {
+      const tokens = userDoc.data().fcmTokens;
+      return { uid: userDoc.id, tokens: Array.isArray(tokens) ? tokens : [] };
+    });
+    const tokensByUid = assignTokenOwners(
+      accounts,
+      await lastUsedMsByUid(uidsSharingTokens(accounts))
+    );
+
     const messages = [];
 
     await Promise.all(
       usersSnap.docs.map(async (userDoc) => {
-        const tokens = userDoc.data().fcmTokens;
-        if (!Array.isArray(tokens) || tokens.length === 0) return;
+        const tokens = tokensByUid.get(userDoc.id);
+        if (tokens === undefined) return;
 
         const mealDoc = await userDoc.ref
           .collection("meals")
