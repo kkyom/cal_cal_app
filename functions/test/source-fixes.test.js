@@ -5,6 +5,7 @@ const {
   SOURCE_FIXES,
   SOURCE_FIX_ENTRIES,
   isSourceFixApplied,
+  recodedFixOf,
   sourceFixOf,
   withSourceFix,
 } = require("../../tool/food_dataset/source_fixes.js");
@@ -89,6 +90,14 @@ test("천 단위 쉼표가 있는 봉지 무게도 읽는다", () => {
     AMT_NUM6: "0.66",
   };
   assert.equal(withSourceFix(hamburg, sourceFixOf(hamburg)).AMT_NUM1, "160.00");
+});
+
+test("식품코드만 바뀌어 다시 들어온 틀린 값을 찾는다", () => {
+  const recoded = { ...truffle, FOOD_CD: "P117-501050100-X999" };
+  assert.equal(recodedFixOf(recoded), truffle.FOOD_CD);
+  assert.equal(recodedFixOf(truffle), null);
+  assert.equal(recodedFixOf({ ...recoded, AMT_NUM1: "110.000" }), null);
+  assert.equal(recodedFixOf({ ...recoded, FOOD_NM_KR: "다른 상품" }), null);
 });
 
 test("식품코드를 두 번 적지 않는다", () => {

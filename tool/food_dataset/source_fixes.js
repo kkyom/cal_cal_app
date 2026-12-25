@@ -74,6 +74,7 @@ const SOURCE_FIX_ENTRIES = [
   ...packFixes(WHOLE_PACK, (pack) => 100 / pack),
 ];
 const SOURCE_FIXES = Object.fromEntries(SOURCE_FIX_ENTRIES);
+const FIXES_BY_NAME = Map.groupBy(SOURCE_FIX_ENTRIES, ([, { name }]) => name);
 
 /** 원본에 적힌 봉지 무게. "1,000.000g"처럼 천 단위 쉼표가 있다. */
 const packWeightOf = (row) => Number.parseFloat(String(row.Z10500 ?? "").replaceAll(",", ""));
@@ -89,6 +90,18 @@ function sourceFixOf(row) {
     (fix.pack === undefined || packWeightOf(row) === fix.pack) &&
     WRONG_FIELDS.every((field, i) => row[field] === fix.wrong[i]);
   return isSame ? fix : "stale";
+}
+
+/**
+ * 표에는 없는 코드인데 이름, 무게, 틀린 값이 표의 줄과 모두 같으면 그 줄의 식품코드.
+ * 아니면 null. 식약처가 상품의 식품코드를 바꾸면 틀린 값이 새 코드로 다시 들어온다.
+ */
+function recodedFixOf(row) {
+  if (sourceFixOf(row) !== null) return null;
+  const same = (FIXES_BY_NAME.get(row?.FOOD_NM_KR) ?? []).find(
+    ([code]) => sourceFixOf({ ...row, FOOD_CD: code }) !== "stale"
+  );
+  return same ? same[0] : null;
 }
 
 /** 영양값에 times를 곱한 행. 빈 값은 그대로 둔다. */
@@ -116,6 +129,7 @@ module.exports = {
   SOURCE_FIXES,
   SOURCE_FIX_ENTRIES,
   isSourceFixApplied,
+  recodedFixOf,
   sourceFixOf,
   withSourceFix,
 };
