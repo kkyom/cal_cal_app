@@ -187,4 +187,21 @@ describe("deleteAuthEmail", () => {
     assert.deepEqual(body, { localId: "kakao:1", deleteAttribute: ["EMAIL"] });
     assert.equal(options.headers.Authorization, "Bearer token");
   });
+
+  it("에뮬레이터를 쓸 때는 운영으로 보내지 않는다", async () => {
+    const calls = [];
+    const http = { post: async (...args) => calls.push(args) };
+    await deleteAuthEmail(http, {
+      projectId: "demo",
+      accessToken: "token",
+      uid: "kakao:1",
+      emulatorHost: "127.0.0.1:9099",
+    });
+    const [[url, , options]] = calls;
+    assert.equal(
+      url,
+      "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo/accounts:update"
+    );
+    assert.equal(options.headers.Authorization, "Bearer owner");
+  });
 });

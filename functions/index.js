@@ -260,13 +260,17 @@ exports.kakaoSignIn = functions
               projectId: process.env.GCLOUD_PROJECT,
               accessToken,
               uid,
+              emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST,
             });
           },
         });
         if (removed) console.log("인증 안 된 카카오 이메일 삭제", { uid });
       } catch (error) {
         // 로그인은 막지 않는다. 다음 로그인 때 다시 시도한다.
-        console.error("카카오 이메일 정리 실패:", error?.message ?? error);
+        console.error(
+          "카카오 이메일 정리 실패:",
+          error?.response?.data?.error?.message ?? error?.message ?? error
+        );
       }
     }
 

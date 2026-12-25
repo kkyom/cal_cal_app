@@ -88,12 +88,22 @@ async function removeUntrustedEmail(user, { kakaoAccount, removeEmail }) {
 /**
  * Firebase 계정의 이메일을 지운다. Admin SDK의 updateUser는 이메일을 바꿀 수만
  * 있고 지우지 못해 REST API를 바로 부른다. [http]는 axios이고, 테스트가 바꿔 넣는다.
+ *
+ * [emulatorHost]가 있으면 Auth 에뮬레이터로 보낸다. 계정은 에뮬레이터에서 읽고
+ * 이메일은 운영에서 지우는 일을 막는다.
  */
-async function deleteAuthEmail(http, { projectId, accessToken, uid }) {
+async function deleteAuthEmail(
+  http,
+  { projectId, accessToken, uid, emulatorHost }
+) {
+  const api = "identitytoolkit.googleapis.com/v1";
+  const base = emulatorHost ? `http://${emulatorHost}/${api}` : `https://${api}`;
+  // 에뮬레이터는 "owner"를 관리자 토큰으로 받는다.
+  const token = emulatorHost ? "owner" : accessToken;
   await http.post(
-    `https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:update`,
+    `${base}/projects/${projectId}/accounts:update`,
     { localId: uid, deleteAttribute: ["EMAIL"] },
-    { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 5000 }
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 5000 }
   );
 }
 
