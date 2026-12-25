@@ -2558,6 +2558,39 @@ const FOOD_SEARCH_CASES = [
     ],
   },
   {
+    query: "동물복지 IFF 큐브닭가슴살 트러플맛",
+    title: "트러플맛 큐브닭가슴살 → 22kcal로 적힌 정읍공장 행을 고쳐 본사 행에 합침",
+    status: "pass",
+    issue: "규칙 문서 1절(틀린 영양값 고치기)",
+    expect: [
+      {
+        code: "P117-501050100-2907",
+        name: "동물복지 IFF 큐브닭가슴살 트러플맛",
+        within: 1,
+        fields: { AMT_NUM1: "110.000" },
+      },
+      {
+        absent: [
+          { code: "P117-501050100-2908", name: "동물복지 IFF 큐브닭가슴살 트러플맛" },
+        ],
+      },
+    ],
+  },
+  {
+    query: "오리지널 큐브 닭가슴살",
+    title: "오리지널 큐브 닭가슴살 → 17kcal로 적힌 값을 170kcal로 고침",
+    status: "pass",
+    issue: "규칙 문서 1절(틀린 영양값 고치기)",
+    expect: [
+      {
+        code: "P117-700050200-0057",
+        name: "오리지널 큐브 닭가슴살",
+        within: 3,
+        fields: { AMT_NUM1: "170.00", AMT_NUM3: "16.10", Z10500: "100g", PACK_WEIGHT: "1000g" },
+      },
+    ],
+  },
+  {
     query: "더건강한 닭가슴살 스테이크",
     title: "더건강한 닭가슴살 스테이크 → 800g 봉지는 1회분",
     status: "pass",
