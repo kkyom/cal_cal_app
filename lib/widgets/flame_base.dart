@@ -53,6 +53,10 @@ void _drawOpenMouth(Canvas canvas, _Pens p, Path mouth, Rect tongue) {
 
 const Size _blushSize = Size(12.8, 8.8);
 
+/// 기록 시작·어제 없음의 눈. 두 얼굴은 몸통의 1.08배 좌표에서 그리므로, 몸통에 대한
+/// 비율이 자라는 중(5.9)과 같도록 5.9 / 1.08 로 둔다. 기록할 때 눈 크기가 튀지 않는다.
+const double _smallEyeRadius = 5.46;
+
 final Path _growingArmsMouth = parseSvgPath(
   'M-6.5 -23.5C-3 -19 3 -19 6.5 -23.5',
 );
@@ -100,7 +104,7 @@ void _drawStartedFace(Canvas canvas, _Pens p) {
   _drawArm(canvas, p, const Offset(38, 102), const Offset(25, 95), 11);
   _onFace(canvas, p, const Offset(60, _bodyBottom), 0.7128, (pens) {
     _drawBlush(canvas, pens, 26, -27, _blushSize);
-    _drawRoundEyes(canvas, pens, 6.2);
+    _drawRoundEyes(canvas, pens, _smallEyeRadius);
     _drawOpenMouth(
       canvas,
       pens,
@@ -145,12 +149,12 @@ void _drawReachedFace(Canvas canvas, _Pens p) {
 }
 
 /// 어제 없음: 왼손을 흔들고([_drawWave]) 오른손은 달력([_drawCalendar])에 얹는다.
+/// 볼터치는 없다(2026-12-25 사용자 결정).
 void _drawMissedFace(Canvas canvas, _Pens p) {
   _drawArm(canvas, p, const Offset(43, 102), const Offset(31, 92.5), 10);
   _drawArm(canvas, p, const Offset(80, 103), const Offset(87, 102), 10);
   _onFace(canvas, p, const Offset(60, _bodyBottom), 0.5832, (pens) {
-    _drawBlush(canvas, pens, 26, -27, _blushSize);
-    _drawRoundEyes(canvas, pens, 6.2);
+    _drawRoundEyes(canvas, pens, _smallEyeRadius);
     _drawOpenMouth(
       canvas,
       pens,
