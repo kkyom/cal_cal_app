@@ -105,10 +105,16 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
   final goals = report.goals;
   switch (rule) {
     case FlameReportRule.proteinLow:
+      final shortfall = report.proteinShortfall ?? 0;
       final food = report.proteinSuggestion;
+      final grams = food?.protein.round() ?? 0;
       return FlameReportLine(
-        '단백질이 목표보다 하루 ${report.proteinShortfall ?? 0}g 모자라요',
-        food == null ? null : '${food.name} 한 번이면 채워져요',
+        '단백질이 목표보다 하루 ${shortfall}g 모자라요',
+        food == null
+            ? null
+            : grams >= shortfall
+            ? '${food.name} 한 번이면 채워져요'
+            : '${food.name} 한 번에 ${grams}g 채울 수 있어요',
       );
     case FlameReportRule.underMany:
       return const FlameReportLine(
