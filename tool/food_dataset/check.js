@@ -410,6 +410,7 @@ const {
   QUERY_VARIANT_GROUPS,
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
+  RENAMED_MAKERS,
 } = require(path.resolve(
   __dirname,
   "..",
@@ -473,6 +474,22 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
   }
 });
 
+// 이름이 바뀐 매장(RENAMED_MAKERS). 지금 이름은 제조사 칸에 있어야 하고, 앞 이름은
+// 없어야 한다. 앞 이름이 있으면 원본이 되돌아갔거나 다른 회사다.
+const makerNorms = new Set();
+for (let i = 0; i < loaded.rowCount; i++) makerNorms.add(dataset.normMakerAt(i));
+for (const [now, former] of RENAMED_MAKERS) {
+  if (
+    !makerNorms.has(dataset.stripForMatch(now)) ||
+    makerNorms.has(dataset.stripForMatch(former))
+  ) {
+    problems.push(
+      `RENAMED_MAKERS의 ${now}/${former} 줄이 데이터의 제조사와 맞지 않습니다. ` +
+        `${variantsPath}를 고치세요`
+    );
+  }
+}
+
 // 상표의 한글·영문 표기 묶음(functions/query-variants.js).
 // 표준 표기로 바꾼 검색어는 이름 안 어디서든 찾으므로, 표준 표기가 낱말
 // 중간에 든 이름은 다른 표기로 쳐도 걸린다. 그런 이름이 있는 줄은 표준 표기를
@@ -481,8 +498,6 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
 // 나온다. 첫 말을 "yorihada"로 바꾸면 "바다를 요리하다"로 이 상품을 찾지
 // 못한다.
 const KNOWN_MIDWORD_NAMES = new Set(["바다를요리하다.황토구이오징어"]);
-// 데이터에는 없지만 사람들이 치는 표기. 매장 이름이 바뀌기 전의 말이다.
-const SPOKEN_ONLY_SPELLINGS = new Set(["메가 커피"]);
 const seenBrandWords = new Map();
 BRAND_VARIANT_GROUPS.forEach((group, row) => {
   if (!Array.isArray(group) || group.length < 2) {
@@ -529,7 +544,7 @@ BRAND_VARIANT_GROUPS.forEach((group, row) => {
       else if (spacedAnywhere.test(name)) spaced.push(name);
       else if (!KNOWN_MIDWORD_NAMES.has(name)) midword.push(name);
     });
-    if (branded === 0 && !SPOKEN_ONLY_SPELLINGS.has(word)) {
+    if (branded === 0) {
       problems.push(
         `${label}의 "${word}"로 적힌 상품이 데이터에 없습니다. 쓰이지 않는 ` +
           `표기입니다. ${variantsPath}를 고치세요`

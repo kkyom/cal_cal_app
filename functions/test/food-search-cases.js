@@ -2555,11 +2555,34 @@ const FOOD_SEARCH_CASES = [
     query: "메가커피 라떼",
     title: "메가커피 라떼 → 제조사가 '메가MGC커피'로 바뀐 메뉴가 나옴",
     status: "pass",
-    issue: "규칙 문서 4절(상표 표기 묶음)",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
     expect: [
       {
         codePattern: /^D220-/,
         note: "메가MGC커피 음료",
+        within: 1,
+        fields: { MAKER_NM: "메가MGC커피" },
+      },
+    ],
+  },
+  {
+    query: "메가커피",
+    title: "메가커피 → 이름에 그 말이 든 할메가커피가 1위",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [
+      { codePattern: /^D220-748000000-1662$/, note: "할메가커피", within: 1 },
+    ],
+  },
+  {
+    query: "메가커피 크로플",
+    title: "메가커피 크로플 → 식약처 원본에서 사라진 매장 메뉴도 남아 있음",
+    status: "pass",
+    issue: "규칙 문서 1절(사라진 상품)",
+    expect: [
+      {
+        codePattern: /^D202-/,
+        note: "메가MGC커피 크로플",
         within: 1,
         fields: { MAKER_NM: "메가MGC커피" },
       },

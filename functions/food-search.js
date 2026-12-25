@@ -24,6 +24,7 @@ const {
   QUERY_VARIANT_GROUPS,
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
+  RENAMED_MAKERS,
 } = require("./query-variants");
 const { rawFoodUnitOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
@@ -562,6 +563,16 @@ function buildReorderedMatchers(modifier, rest) {
     .map((matcher) => ({ ...matcher, needles: [modifier], reordered: true }));
 }
 
+const RENAMED_MAKER_NORMS = RENAMED_MAKERS.map((names) =>
+  names.map(stripForMatch)
+);
+
+/** 이름이 바뀐 매장이면 앞 이름을 덧붙인다("메가mgc커피" → "메가mgc커피 메가커피"). */
+function withFormerMakerName(makerNorm) {
+  const renamed = RENAMED_MAKER_NORMS.find(([now]) => makerNorm === now);
+  return renamed ? renamed.join(" ") : makerNorm;
+}
+
 /** 제조사와 나눠 맞춰 볼 검색어인가. 토막이 하나면 나눌 수 없다. */
 function canMatchMaker(tokens) {
   return tokens.length >= 2 && tokens.length <= MAX_MAKER_TOKENS;
@@ -712,7 +723,7 @@ function rankFoodsByName(query, limit) {
   );
 
   const standardMaker = (makerNorm) =>
-    toStandardSpelling(makerNorm, brandNorms);
+    toStandardSpelling(withFormerMakerName(makerNorm), brandNorms);
 
   const top = [];
   forEachFoodNameMatch(needles, (index, rawNorm) => {
