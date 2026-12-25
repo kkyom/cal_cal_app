@@ -110,10 +110,14 @@ function orderStoreMenus(items, { storeNames, storeCounts }) {
     const kind = SAME_KINDS[kindNumber] ?? kindNumber;
     const key = `${kind}|${name}`;
     if (!menus.has(key)) {
-      const hasStoreName = storeNames.some((store) => core.endsWith(store));
-      menus.set(key, { name, kind, otherStores, hasStoreName, rows: [] });
+      menus.set(key, { name, kind, otherStores: 0, hasStoreName: false, rows: [] });
     }
-    menus.get(key).rows.push(item);
+    // 이름이 조금 다른 행이 한 메뉴로 묶이기도 한다("뉴욕치즈 케이크 케이크"와 "뉴욕치즈
+    // 케이크"). 어느 행이 먼저 오든 같은 점수가 되게 큰 쪽을 쓴다.
+    const menu = menus.get(key);
+    menu.otherStores = Math.max(menu.otherStores, otherStores);
+    menu.hasStoreName ||= storeNames.some((store) => core.endsWith(store));
+    menu.rows.push(item);
   }
 
   const names = [...new Set([...menus.values()].map((menu) => menu.name))];

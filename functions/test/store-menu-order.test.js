@@ -77,6 +77,18 @@ describe("매장 메뉴 순서(orderStoreMenus)", () => {
     assert.deepEqual(isCake, [false, false, true, false, false, true]);
   });
 
+  it("한 메뉴로 묶인 행의 이름이 달라도 행의 순서와 상관없이 점수가 같다", () => {
+    const rows = [
+      menu("가", CAKE, "케이크_뉴욕치즈 케이크 케이크"),
+      menu("가", CAKE, "케이크_뉴욕치즈 케이크"),
+      menu("나", CAKE, "케이크_뉴욕치즈 케이크"),
+      menu("가", CAKE, "케이크_당근 케이크"),
+    ];
+    for (const input of [rows, [...rows].reverse()]) {
+      assert.match(namesInOrder("가", input)[0], /뉴욕치즈/);
+    }
+  });
+
   it("소스는 맨 뒤다", () => {
     const rows = [
       menu("가", SAUCE, "칠리"),
