@@ -389,6 +389,17 @@ void main() {
         expect(brandRect.left, nameRect.left);
         expect(brandRect.bottom, closeTo(nameRect.top, 0.5));
       }
+      // kcal 이 탄단지보다 먼저 보이게 탄단지 줄만 한 단계 작다(45절 가-2).
+      for (final line in tester.widgetList<FoodServingKcalLine>(
+        find.byType(FoodServingKcalLine),
+      )) {
+        expect(line.style, AppTextStyles.small);
+      }
+      for (final line in tester.widgetList<FoodMacroLine>(
+        find.byType(FoodMacroLine),
+      )) {
+        expect(line.style, AppTextStyles.caption);
+      }
     });
 
     testWidgets('긴 브랜드는 한 줄에서 말줄임한다', (tester) async {
