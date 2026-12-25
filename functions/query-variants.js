@@ -132,6 +132,8 @@ const BRAND_VARIANT_GROUPS = [
   ["스타벅스", "starbucks"],
   // 공식 표기는 "써브웨이"인데 "서브웨이"로 많이 친다.
   ["써브웨이", "서브웨이", "subway"],
+  // "베스킨라빈스"로도 많이 친다. "베스킨"만 쳐도 되게 앞부분만 적는다.
+  ["배스킨", "베스킨"],
   ["얼티브", "altive"],
 ];
 
@@ -139,7 +141,7 @@ const BRAND_VARIANT_GROUPS = [
  * 위 표의 말 가운데 데이터에는 없고 사람들이 치기만 하는 표기. check.js는 데이터에
  * 없는 표기를 오타로 보고 막는데, 여기 적은 말은 지나간다.
  */
-const TYPED_ONLY_BRAND_WORDS = ["서브웨이", "subway"];
+const TYPED_ONLY_BRAND_WORDS = ["서브웨이", "subway", "베스킨"];
 
 /**
  * 이름이 바뀐 매장: [식약처 DB의 지금 제조사 이름, 사람들이 치는 앞 이름].
