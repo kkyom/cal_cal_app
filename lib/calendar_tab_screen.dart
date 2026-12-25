@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'analytics_service.dart';
 import 'app_date_picker.dart';
 import 'firestore_service.dart';
 import 'flame_dashboard.dart';
@@ -97,8 +99,10 @@ const List<CalendarMarkerLegendItem> achievementMarkLegend = [
 /// 도감([FlameDexScreen])을 연다.
 ///
 /// 구독자([isPro])에게는 달력과 도감 줄 사이에 보고 있는 달의 요약
-/// 카드([RecordSummaryCard])를 둔다. 무료 사용자에게는 같은 자리에 잠긴 카드를
-/// 두고, 누르면 구독 화면을 연다(구독을 열 수 없는 기기면 카드도 그 여백도 없다).
+/// 카드([RecordSummaryCard])를 둔다. 무료 사용자에게는 같은 자리에 평균을 가린
+/// 미리보기 카드를 두고, 누르면 리포트를 미리보기로 연다. 기록한 날이
+/// [recordSummaryReadDays]보다 적은 달은 보여 줄 찾은 것이 없어 잠긴 카드이고,
+/// 누르면 구독 화면을 연다(구독을 열 수 없는 기기면 카드도 그 여백도 없다).
 /// [reportDayFor]가 있으면 기록한 날이 있는 달의 카드를 누를 수 있고, 누르면 그
 /// 달의 불꽃이 리포트([FlameReportScreen])를 연다. 카드 말풍선은 리포트의 코칭
 /// 첫 줄이다.
@@ -346,8 +350,46 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     );
   }
 
+  /// 리포트 미리보기에서 구독 화면을 연다. 가린 찾은 것이 있으면 구독 화면 제목이
+  /// 그 수를 말한다. 그사이 구독이 다른 길로 확인됐으면 구독 화면 없이 바로 연다
+  /// ([_unlockShareDecor]와 같다).
+  Future<bool> _unlockReport(
+    BuildContext reportContext,
+    FlameReport report,
+    FlameReportUnlockFrom from,
+  ) async {
+    if (isProUser()) return true;
+    unawaited(AnalyticsService.logReportPreviewSubscribeTap(from: from.name));
+    final subscribed = await openPaywall(
+      reportContext,
+      screen: PaywallScreen(hiddenFindings: report.hiddenFindings.length),
+    );
+    final unlocked = subscribed || isProUser();
+    // 게스트가 다른 계정으로 로그인해 미리보기까지 걷혔으면 열린 것이 아니다.
+    if (unlocked && reportContext.mounted) {
+      unawaited(AnalyticsService.logReportPreviewUnlocked());
+    }
+    return unlocked;
+  }
+
+  /// 무료 사용자에게 리포트를 미리보기로 연다.
+  void _openReportPreview(BuildContext context, FlameReport report) {
+    unawaited(
+      AnalyticsService.logReportPreviewOpened(
+        hiddenFindings: report.hiddenFindings.length,
+      ),
+    );
+    Navigator.of(context).push(
+      FlameReportScreen.route(
+        report,
+        onUnlock: (reportContext, from) =>
+            _unlockReport(reportContext, report, from),
+      ),
+    );
+  }
+
   /// 보고 있는 달의 요약 카드. 계산할 기록 함수가 없거나, 무료 사용자인데 구독을
-  /// 열 수 없는 기기면 null. 무료 사용자에게는 잠긴 카드다.
+  /// 열 수 없는 기기면 null. 무료 사용자에게는 미리보기 카드나 잠긴 카드다.
   Widget? _summaryCard(BuildContext context, DateTime now) {
     final markKindFor = widget.markKindFor;
     final dayIntakeFor = widget.dayIntakeFor;
@@ -358,18 +400,11 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
       markKindFor: markKindFor,
       today: now,
     );
-    if (!widget.isPro) {
-      return RecordSummaryCard(
-        summary: summary,
-        average: MonthIntakeAverage.of(summary, intakeFor: dayIntakeFor),
-        today: now,
-        locked: true,
-        onTap: () => openPaywall(context),
-      );
-    }
     final reportDayFor = widget.reportDayFor;
-    // 기록한 날이 있는 달만 리포트를 만든다(빈 달은 누를 수 없다).
-    final report = reportDayFor == null || summary.isEmpty
+    // 구독자는 기록한 날이 있는 달만(빈 달은 누를 수 없다), 무료 사용자는 미리보기로
+    // 보여 줄 것이 있는 달만 리포트를 만든다.
+    final minDays = widget.isPro ? 1 : recordSummaryReadDays;
+    final report = reportDayFor == null || summary.recordedDays < minDays
         ? null
         : FlameReport.of(
             _month,
@@ -377,6 +412,20 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
             dayFor: reportDayFor,
             goals: widget.reportGoals,
           );
+    if (!widget.isPro) {
+      final preview = report != null && !report.isLowData;
+      return RecordSummaryCard(
+        summary: summary,
+        average: MonthIntakeAverage.of(summary, intakeFor: dayIntakeFor),
+        today: now,
+        locked: !preview,
+        preview: preview,
+        bubbleCopy: preview ? flameReportCardBubble(report) : null,
+        onTap: preview
+            ? () => _openReportPreview(context, report)
+            : () => openPaywall(context),
+      );
+    }
     final canOpen = report != null && report.current.recordedDays > 0;
     return RecordSummaryCard(
       summary: summary,

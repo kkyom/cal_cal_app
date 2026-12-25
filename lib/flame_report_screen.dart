@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,15 +23,25 @@ import 'widgets/widgets.dart';
 /// → 하루 평균(날마다 막대) → 탄단지 비율(원 그래프) → 자주 먹는 음식(시상대).
 /// 받은 [report]를 그리기만 하고 기록을 읽지 않는다. 퍼센트는 탄단지 비율에만
 /// 쓰고, 분모(/31)·기록 없는 날 수는 어디에도 쓰지 않는다.
+///
+/// [onUnlock]을 주면 무료 미리보기로 연다(Figma 55절): 찾은 것 첫 줄과 기록한 날
+/// 카드만 보이고, 나머지 찾은 것은 주제만, 나머지 카드 넷은 정해진 모양만 보인다.
+/// 잠긴 카드는 리포트 값을 받지 않는다(읽기 도구로도 새지 않는다). 구독하면 그
+/// 자리에서 전부 열린다.
 class FlameReportScreen extends StatefulWidget {
   const FlameReportScreen({
     super.key,
     required this.report,
     this.capture = captureFlameReportImage,
     this.send = sendRecordShareImage,
+    this.onUnlock,
   });
 
   final FlameReport report;
+
+  /// 미리보기에서 "구독하고 전체 보기"나 잠긴 카드를 누르면 불린다. null 이면
+  /// 처음부터 전부 보인다(구독자).
+  final FlameReportUnlock? onUnlock;
 
   /// 리포트 그림을 PNG 로 찍는다(기본 [captureFlameReportImage]). 테스트가
   /// 바꿔 끼운다.
@@ -39,9 +50,10 @@ class FlameReportScreen extends StatefulWidget {
   /// 찍은 PNG 를 OS 공유 창으로 넘긴다(기본 [sendRecordShareImage]).
   final RecordShareSender send;
 
-  static Route<void> route(FlameReport report) => MaterialPageRoute<void>(
-    builder: (_) => FlameReportScreen(report: report),
-  );
+  static Route<void> route(FlameReport report, {FlameReportUnlock? onUnlock}) =>
+      MaterialPageRoute<void>(
+        builder: (_) => FlameReportScreen(report: report, onUnlock: onUnlock),
+      );
 
   @override
   State<FlameReportScreen> createState() => _FlameReportScreenState();
@@ -50,6 +62,14 @@ class FlameReportScreen extends StatefulWidget {
 /// 리포트 그림([FlameReportShareImage])을 PNG 로 찍는 함수.
 typedef FlameReportCapture =
     Future<Uint8List> Function(BuildContext context, Widget image);
+
+/// 미리보기에서 구독 화면을 여는 함수. 구독했으면(이미 구독 중이어도) true.
+/// [from]은 누른 자리다.
+typedef FlameReportUnlock =
+    Future<bool> Function(BuildContext context, FlameReportUnlockFrom from);
+
+/// 미리보기에서 구독 화면을 여는 자리.
+enum FlameReportUnlockFrom { button, compare, average, macros, foods }
 
 /// 카드 여섯 장과 그 사이 여백. 화면과 공유 그림이 같은 목록을 쓴다. 부를
 /// 때마다 새 위젯이라, 그림에는 화면에서 눌러 둔 상태가 담기지 않는다.
@@ -67,9 +87,70 @@ List<Widget> _reportCards(FlameReport report) => [
   _FoodsCard(foods: report.topFoods),
 ];
 
+/// 무료 미리보기의 카드들. 볼 수 있는 둘(찾은 것 첫 줄, 기록한 날)을 먼저 두고
+/// 잠긴 넷을 아래에 둔다. 잠긴 카드에는 리포트 값을 넘기지 않는다.
+List<Widget> _previewCards(
+  FlameReport report,
+  ValueChanged<FlameReportUnlockFrom> onLockedTap,
+) {
+  final month = report.month;
+  final ongoing = report.isOngoing;
+  return [
+    _CoachCard(report: report, preview: true),
+    const SizedBox(height: AppSpacing.sm),
+    _DaysCard(month: report.current),
+    const SizedBox(height: AppSpacing.sm),
+    _LockedCard(
+      title: flameReportCompareTitle,
+      note: flameReportCompareNote(month, ongoing: ongoing),
+      onTap: () => onLockedTap(FlameReportUnlockFrom.compare),
+      child: _LockedCompare(month: month),
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _LockedCard(
+      title: flameReportAverageTitle,
+      note: flameReportAverageNote,
+      onTap: () => onLockedTap(FlameReportUnlockFrom.average),
+      child: const _LockedAverage(),
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _LockedCard(
+      title: flameReportMacroTitle,
+      note: flameReportMacroNote,
+      onTap: () => onLockedTap(FlameReportUnlockFrom.macros),
+      child: const _LockedMacros(),
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _LockedCard(
+      title: flameReportFoodsTitle,
+      note: flameReportFoodsNote(month, ongoing: ongoing),
+      onTap: () => onLockedTap(FlameReportUnlockFrom.foods),
+      child: const _LockedFoods(),
+    ),
+  ];
+}
+
 class _FlameReportScreenState extends State<FlameReportScreen> {
   final _shareKey = GlobalKey();
   bool _sharing = false;
+
+  /// 무료 미리보기로 보이는 중인지. 구독하면 꺼진다.
+  late bool _preview = widget.onUnlock != null;
+  bool _unlocking = false;
+
+  /// 구독 화면을 연다. 구독하고 돌아오면 전부 연다.
+  Future<void> _unlock(FlameReportUnlockFrom from) async {
+    final onUnlock = widget.onUnlock;
+    if (onUnlock == null || _unlocking) return;
+    _unlocking = true;
+    try {
+      final unlocked = await onUnlock(context, from);
+      if (!mounted || !unlocked) return;
+      setState(() => _preview = false);
+    } finally {
+      _unlocking = false;
+    }
+  }
 
   Rect? _shareButtonRect() {
     final box = _shareKey.currentContext?.findRenderObject();
@@ -121,31 +202,86 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
     final report = widget.report;
     return Scaffold(
       appBar: AppBar(title: Text('${report.month.month}월 리포트')),
+      bottomNavigationBar: _preview
+          ? _UnlockBar(onPressed: () => _unlock(FlameReportUnlockFrom.button))
+          : null,
       body: SafeArea(
         child: ResponsiveContent(
-          maxWidth: 460,
+          maxWidth: _contentMaxWidth,
           child: ListView(
+            // 구독해서 열리면 목록을 새로 만들어, 가렸던 찾은 것부터 읽게 맨 위에서
+            // 시작한다.
+            key: ValueKey(_preview),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screenHorizontal,
               AppSpacing.xs,
               AppSpacing.screenHorizontal,
               AppSpacing.lg,
             ),
-            children: [
-              ..._reportCards(report),
-              // 마지막 카드 아래 한 칸 더 띄운다(카드 사이 sm보다 넓게, Figma
-              // 477:6147).
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                key: _shareKey,
-                onPressed: _sharing ? null : _share,
-                style: _sharing
-                    ? AppButtonStyles.primaryCtaBusy
-                    : AppButtonStyles.primaryCta,
-                icon: const Icon(LucideIcons.share, size: AppSizes.iconSm),
-                label: const Text('공유하기'),
+            children: _preview
+                ? _previewCards(report, _unlock)
+                : [
+                    ..._reportCards(report),
+                    // 마지막 카드 아래 한 칸 더 띄운다(카드 사이 sm보다 넓게, Figma
+                    // 477:6147).
+                    const SizedBox(height: AppSpacing.lg),
+                    FilledButton.icon(
+                      key: _shareKey,
+                      onPressed: _sharing ? null : _share,
+                      style: _sharing
+                          ? AppButtonStyles.primaryCtaBusy
+                          : AppButtonStyles.primaryCta,
+                      icon: const Icon(
+                        LucideIcons.share,
+                        size: AppSizes.iconSm,
+                      ),
+                      label: const Text('공유하기'),
+                    ),
+                  ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 내용의 최대 폭(태블릿·가로). 카드와 아래 고정 버튼이 같은 폭을 쓴다.
+const double _contentMaxWidth = 460;
+
+/// 미리보기 아래 고정 버튼(구독 화면의 아래 고정 바와 같은 모양).
+class _UnlockBar extends StatelessWidget {
+  const _UnlockBar({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.bgApp,
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      child: SafeArea(
+        top: false,
+        // ResponsiveContent 는 받은 높이를 다 채워 아래 바에 쓸 수 없다.
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screenHorizontal,
+                vertical: AppSpacing.sm,
               ),
-            ],
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: AppButtonStyles.primaryCta,
+                  onPressed: onPressed,
+                  child: const Text(flameReportUnlockLabel),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -179,6 +315,7 @@ class _ReportCard extends StatelessWidget {
     required this.children,
     this.dark = false,
     this.ornament,
+    this.trailing,
   });
 
   final String title;
@@ -186,24 +323,38 @@ class _ReportCard extends StatelessWidget {
   final bool dark;
   final Widget? ornament;
 
+  /// 제목 줄 오른쪽 끝(잠긴 카드의 자물쇠).
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final ornament = this.ornament;
+    final trailing = this.trailing;
+    final heading = Semantics(
+      container: true,
+      header: true,
+      child: Text(
+        title,
+        style: AppTextStyles.title.copyWith(
+          color: dark ? AppColors.textOnDark : AppColors.textStrong,
+        ),
+      ),
+    );
     final content = Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            container: true,
-            header: true,
-            child: Text(
-              title,
-              style: AppTextStyles.title.copyWith(
-                color: dark ? AppColors.textOnDark : AppColors.textStrong,
-              ),
+          if (trailing == null)
+            heading
+          else
+            Row(
+              children: [
+                Expanded(child: heading),
+                const SizedBox(width: AppSpacing.xs),
+                trailing,
+              ],
             ),
-          ),
           const SizedBox(height: AppSpacing.sm),
           ...children,
         ],
@@ -230,6 +381,26 @@ class _ReportCard extends StatelessWidget {
                   content,
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// 값 대신 놓는 막대(무료 미리보기). [width]가 null 이면 부모 폭만큼.
+class _HiddenBar extends StatelessWidget {
+  const _HiddenBar({this.width, required this.height});
+
+  final double? width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.reportLockedSoft,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
     );
   }
@@ -393,9 +564,12 @@ Size _measureSpan(BuildContext context, InlineSpan span) {
 // --- 1. 불꽃이 한마디 ---
 
 class _CoachCard extends StatelessWidget {
-  const _CoachCard({required this.report});
+  const _CoachCard({required this.report, this.preview = false});
 
   final FlameReport report;
+
+  /// 무료 미리보기: 첫 줄만 온전히 보이고 나머지 찾은 것은 주제와 흐린 글자만 둔다.
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +580,9 @@ class _CoachCard extends StatelessWidget {
     final leftInset = FlamePointer.leftInset(mascotHeight);
     final rightInset = FlamePointer.rightInset(mascotHeight);
     const topCrop = AppSizes.reportMascotTopCrop;
-    final lines = flameReportLines(report);
+    final all = flameReportLines(report);
+    final lines = preview ? all.take(1) : all;
+    final hidden = preview ? report.hiddenFindings.length : 0;
     return _ReportCard(
       title: '불꽃이 한마디',
       dark: true,
@@ -443,35 +619,47 @@ class _CoachCard extends StatelessWidget {
         for (final line in lines) ...[
           const SizedBox(height: AppSpacing.sm),
           // 줄마다 본문과 보조 줄을 한 번에 읽힌다.
+          _CoachLine(
+            children: [
+              Text(
+                keepAll(line.text),
+                semanticsLabel: line.text,
+                style: _bodyStyle.copyWith(color: AppColors.textOnDark),
+              ),
+              if (line.sub case final sub?) ...[
+                const SizedBox(height: AppSpacing.xxs / 2),
+                Text(
+                  keepAll(sub),
+                  semanticsLabel: line.subLabel,
+                  style: _subStyle.copyWith(color: AppColors.textOnDarkMuted),
+                ),
+              ],
+            ],
+          ),
+        ],
+        if (hidden > 0) ...[
+          for (final (i, topic) in flameReportHiddenTopics(report).indexed) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _HiddenLine(topic: topic, index: i),
+          ],
+          const SizedBox(height: AppSpacing.sm),
           MergeSemantics(
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _LineDot(
-                  AppColors.reportCoachDot,
-                  fontSize: AppFontSize.body,
+                const Icon(
+                  LucideIcons.lock,
+                  size: AppSizes.iconXs,
+                  color: AppColors.reportCoachDot,
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: AppSpacing.xxs),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        keepAll(line.text),
-                        semanticsLabel: line.text,
-                        style: _bodyStyle.copyWith(color: AppColors.textOnDark),
-                      ),
-                      if (line.sub case final sub?) ...[
-                        const SizedBox(height: AppSpacing.xxs / 2),
-                        Text(
-                          keepAll(sub),
-                          semanticsLabel: line.subLabel,
-                          style: _subStyle.copyWith(
-                            color: AppColors.textOnDarkMuted,
-                          ),
-                        ),
-                      ],
-                    ],
+                  child: Text(
+                    keepAll(flameReportMoreFound(hidden)),
+                    semanticsLabel: flameReportMoreFound(hidden),
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textOnDark,
+                      fontWeight: AppFontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -479,6 +667,123 @@ class _CoachCard extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 찾은 것 한 줄: 줄머리 점 + 본문과 보조 줄. 한 번에 읽힌다.
+class _CoachLine extends StatelessWidget {
+  const _CoachLine({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _LineDot(AppColors.reportCoachDot, fontSize: AppFontSize.body),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 미리보기에서 가린 찾은 것 한 줄: 주제("**주말 식사**에서 찾은 것")와 흐린 글자.
+/// 무엇을 찾았는지는 넘겨받지 않는다. [index]는 몇 번째 가린 줄인지(글자 길이가
+/// 줄마다 다르게).
+class _HiddenLine extends StatelessWidget {
+  const _HiddenLine({required this.topic, required this.index});
+
+  final FlameReportTopic topic;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return _CoachLine(
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: keepAll(topic.label),
+                style: const TextStyle(
+                  color: AppColors.textOnDark,
+                  fontWeight: AppFontWeight.bold,
+                ),
+              ),
+              TextSpan(text: keepAll(topic.tail)),
+            ],
+          ),
+          semanticsLabel: '${topic.label}${topic.tail}',
+          style: AppTextStyles.body.copyWith(
+            color: AppColors.textOnDarkMuted,
+            height: AppLineHeight.normal,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        _BlurredText(_blurred[index % _blurred.length]),
+      ],
+    );
+  }
+
+  /// 흐리게 보일 글자. 실제로 찾은 문장이 아니고, 읽어 내도 찾은 것처럼 보이지
+  /// 않게 뜻이 없는 글자다.
+  static const List<String> _blurred = [
+    '가나다 라마 바사아자 차카타 파하가나',
+    '라마바사 아자차 카타 파하가 나다라',
+  ];
+}
+
+/// 오른쪽 끝으로 갈수록 사라지는 흐린 글자 한 줄. 앱에서 블러와 그라데이션을 쓰는
+/// 유일한 곳이다(2026-12-25 사용자 결정, DESIGN_RULES 0절 5). 읽기 도구에서 빠진다.
+class _BlurredText extends StatelessWidget {
+  const _BlurredText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        // 먼저 옅어지게 한 글자를 통째로 흐린다. 거꾸로 하면 번진 부분이 글자
+        // 상자에서 잘린다.
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: AppSizes.reportHiddenTextBlur,
+            sigmaY: AppSizes.reportHiddenTextBlur,
+            tileMode: TileMode.decal,
+          ),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              colors: [
+                AppColors.textOnDark,
+                AppColors.textOnDark,
+                Colors.transparent,
+              ],
+              stops: [0, 0.5, 1],
+            ).createShader(bounds),
+            child: Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.clip,
+              style: _bodyStyle.copyWith(
+                color: AppColors.reportCoachHiddenText,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -719,10 +1024,7 @@ class _CompareCell extends StatelessWidget {
           Text(
             keepAll(d.label),
             textAlign: TextAlign.center,
-            style: AppTextStyles.small.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: AppFontWeight.semibold,
-            ),
+            style: _compareLabelStyle,
           ),
           const SizedBox(height: AppSpacing.xxs),
           _ComparePair(
@@ -746,6 +1048,11 @@ class _CompareCell extends StatelessWidget {
   }
 }
 
+TextStyle get _compareLabelStyle => AppTextStyles.small.copyWith(
+  color: AppColors.textPrimary,
+  fontWeight: AppFontWeight.semibold,
+);
+
 TextStyle get _comparePreviousStyle =>
     AppTextStyles.caption.copyWith(color: AppColors.textSecondary);
 
@@ -763,12 +1070,16 @@ class _ComparePair extends StatelessWidget {
     required this.current,
     required this.previousMonth,
     required this.currentMonth,
+    this.colors = const [AppColors.reportPreviousMonth, AppColors.brandPrimary],
   });
 
   final ({String value, int raw}) previous;
   final ({String value, int raw}) current;
   final String previousMonth;
   final String currentMonth;
+
+  /// 지난달·이번 달 막대 색.
+  final List<Color> colors;
 
   @override
   Widget build(BuildContext context) {
@@ -814,7 +1125,6 @@ class _ComparePair extends StatelessWidget {
 
         final children = <Widget>[];
         final styles = [_comparePreviousStyle, _compareCurrentStyle];
-        final colors = [AppColors.reportPreviousMonth, AppColors.brandPrimary];
         final values = [previous.value, current.value];
         final months = [previousMonth, currentMonth];
         for (var i = 0; i < 2; i++) {
@@ -1042,7 +1352,7 @@ class _AverageCard extends StatelessWidget {
     final highest = month.highestDay;
     final lowest = month.lowestDay;
     return _ReportCard(
-      title: '하루 평균',
+      title: flameReportAverageTitle,
       children: [
         Semantics(
           container: true,
@@ -1795,7 +2105,7 @@ class _MacroCard extends StatelessWidget {
     final percents = macros == null ? null : macroKcalPercents(macros);
     if (macros == null || percents == null) {
       return _ReportCard(
-        title: '탄단지 비율',
+        title: flameReportMacroTitle,
         children: [
           Text(
             keepAll('탄단지가 있는 기록이 없어요'),
@@ -1829,37 +2139,10 @@ class _MacroCard extends StatelessWidget {
         goal: hasGoal ? goals.fat : null,
       ),
     ];
-    final donut = SizedBox.square(
-      dimension: AppSizes.reportDonut,
-      child: CustomPaint(
-        painter: _DonutPainter([
-          for (final r in rows) (value: r.percent, color: r.color),
-        ]),
-        child: Center(
-          // 고리 안쪽 폭 안에서, 글자가 커지면 통째로 줄인다.
-          child: SizedBox(
-            width:
-                AppSizes.reportDonut -
-                AppSizes.reportDonutStroke * 2 -
-                AppSpacing.xs,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '내 평균',
-                style: AppTextStyles.small.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: AppFontWeight.semibold,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
     return _ReportCard(
-      title: '탄단지 비율',
+      title: flameReportMacroTitle,
       children: [
-        Center(child: ExcludeSemantics(child: donut)),
+        _Donut([for (final r in rows) (value: r.percent, color: r.color)]),
         const SizedBox(height: AppSpacing.md),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1881,6 +2164,81 @@ class _MacroCard extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         Text(keepAll('탄단지가 있는 기록 기준이에요'), style: _noteStyle),
         Text(keepAll('비율은 열량으로 따져요'), style: _noteStyle),
+      ],
+    );
+  }
+}
+
+/// 카드 가운데의 원 그래프(가운데 "내 평균"). 그림이라 읽기 도구에서 빠진다.
+class _Donut extends StatelessWidget {
+  const _Donut(this.parts);
+
+  final List<({int value, Color color})> parts;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Center(
+        child: SizedBox.square(
+          dimension: AppSizes.reportDonut,
+          child: CustomPaint(
+            painter: _DonutPainter(parts),
+            child: Center(
+              // 고리 안쪽 폭 안에서, 글자가 커지면 통째로 줄인다.
+              child: SizedBox(
+                width:
+                    AppSizes.reportDonut -
+                    AppSizes.reportDonutStroke * 2 -
+                    AppSpacing.xs,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '내 평균',
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: AppFontWeight.semibold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 탄단지 칸의 이름 줄: 색 점 + 이름.
+class _MacroName extends StatelessWidget {
+  const _MacroName({required this.name, required this.color});
+
+  final String name;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _LineDot(color, fontSize: AppFontSize.small),
+        const SizedBox(width: AppSpacing.xxs),
+        // 낱말 중간에서 끊기지 않게, 칸보다 넓으면 통째로 줄인다.
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              name,
+              maxLines: 1,
+              style: AppTextStyles.small.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: AppFontWeight.semibold,
+                height: AppLineHeight.normal,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1916,29 +2274,7 @@ class _MacroColumn extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _LineDot(color, fontSize: AppFontSize.small),
-              const SizedBox(width: AppSpacing.xxs),
-              // 낱말 중간에서 끊기지 않게, 칸보다 넓으면 통째로 줄인다.
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    style: AppTextStyles.small.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: AppFontWeight.semibold,
-                      height: AppLineHeight.normal,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _MacroName(name: name, color: color),
           const SizedBox(height: AppSpacing.xxs / 2),
           _BigValue(
             number: '$percent',
@@ -2043,19 +2379,78 @@ class _DonutPainter extends CustomPainter {
 
 // --- 6. 자주 먹는 음식 ---
 
+/// 시상대에 올리는 수.
+const int _podium = 3;
+
+/// 시상대 세 칸. 왼쪽부터 2등 · 1등 · 3등이고, [count]에 없는 순위는 자리만
+/// 비운다. [build]는 순위(0부터)를 받는다.
+Widget _podiumColumns({
+  required int count,
+  required Widget Function(int index) build,
+  required CrossAxisAlignment align,
+}) => Row(
+  crossAxisAlignment: align,
+  children: [
+    for (final (slot, index) in const [1, 0, 2].indexed) ...[
+      if (slot > 0) const SizedBox(width: AppSpacing.sm),
+      Expanded(child: index < count ? build(index) : const SizedBox.shrink()),
+    ],
+  ],
+);
+
+/// 시상대 그림: 단과 불꽃이, 1등 단 둘레에 불티. 읽기 도구에서 빠진다.
+class _PodiumStand extends StatelessWidget {
+  const _PodiumStand({required this.count, this.locked = false});
+
+  final int count;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    // 1등 칸은 가운데라 칸 가운데가 폭의 가운데이고, 1등 단 윗선은 그 위 불꽃이
+    // 높이만큼 내려와 있다(가장 높은 칸이다).
+    return ExcludeSemantics(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _podiumColumns(
+            count: count,
+            build: (i) => _PodiumBlock(rank: i + 1, locked: locked),
+            align: CrossAxisAlignment.end,
+          ),
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left:
+                        constraints.maxWidth / 2 + ReportSparks.podiumOffset.dx,
+                    top:
+                        AppSizes.reportPodiumMascotHeight +
+                        ReportSparks.podiumOffset.dy,
+                    child: const ReportSparks.podium(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FoodsCard extends StatelessWidget {
   const _FoodsCard({required this.foods});
 
   final List<FrequentFood> foods;
 
-  /// 시상대에 올리는 수.
-  static const int _podium = 3;
-
   @override
   Widget build(BuildContext context) {
     if (foods.isEmpty) {
       return _ReportCard(
-        title: '자주 먹는 음식',
+        title: flameReportFoodsTitle,
         children: [
           Text(
             keepAll('이름이 있는 음식 기록이 없어요'),
@@ -2064,64 +2459,17 @@ class _FoodsCard extends StatelessWidget {
         ],
       );
     }
-    // 시상대는 왼쪽부터 2등 · 1등 · 3등이다. 없는 순위는 자리만 비운다.
-    const order = [1, 0, 2];
-    Widget columns(
-      Widget Function(int index) build,
-      CrossAxisAlignment align,
-    ) => Row(
-      crossAxisAlignment: align,
-      children: [
-        for (final (slot, index) in order.indexed) ...[
-          if (slot > 0) const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: index < foods.length
-                ? build(index)
-                : const SizedBox.shrink(),
-          ),
-        ],
-      ],
-    );
     final rest = foods.skip(_podium).toList();
     const cell = EdgeInsets.symmetric(vertical: AppSpacing.xs);
     return _ReportCard(
-      title: '자주 먹는 음식',
+      title: flameReportFoodsTitle,
       children: [
-        // 1등 단 둘레에 불티. 1등 칸은 가운데라 칸 가운데가 폭의 가운데이고, 1등
-        // 단 윗선은 그 위 불꽃이 높이만큼 내려와 있다(가장 높은 칸이다).
-        ExcludeSemantics(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              columns(
-                (i) => _PodiumBlock(rank: i + 1),
-                CrossAxisAlignment.end,
-              ),
-              Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left:
-                            constraints.maxWidth / 2 +
-                            ReportSparks.podiumOffset.dx,
-                        top:
-                            AppSizes.reportPodiumMascotHeight +
-                            ReportSparks.podiumOffset.dy,
-                        child: const ReportSparks.podium(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _PodiumStand(count: foods.length),
         const SizedBox(height: AppSpacing.xs),
-        columns(
-          (i) => _PodiumName(rank: i + 1, food: foods[i]),
-          CrossAxisAlignment.start,
+        _podiumColumns(
+          count: foods.length,
+          build: (i) => _PodiumName(rank: i + 1, food: foods[i]),
+          align: CrossAxisAlignment.start,
         ),
         if (rest.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -2196,14 +2544,17 @@ class _FoodsCard extends StatelessWidget {
 
 /// 시상대 단 하나. 단마다 불꽃이가 서고, 순위가 낮을수록 작다.
 class _PodiumBlock extends StatelessWidget {
-  const _PodiumBlock({required this.rank});
+  const _PodiumBlock({required this.rank, this.locked = false});
 
   /// 1·2·3.
   final int rank;
 
+  /// 무료 미리보기의 잠긴 시상대: 단과 숫자를 옅은 남색으로만 칠한다.
+  final bool locked;
+
   @override
   Widget build(BuildContext context) {
-    final (height, face, ink, mascot) = switch (rank) {
+    final (height, openFace, openInk, mascot) = switch (rank) {
       1 => (
         AppSizes.reportPodiumFirst,
         AppColors.reportPodiumFirst,
@@ -2223,6 +2574,14 @@ class _PodiumBlock extends StatelessWidget {
         AppSizes.reportPodiumMascotThird,
       ),
     };
+    final face = !locked
+        ? openFace
+        : switch (rank) {
+            1 => AppColors.reportLockedStrong,
+            2 => AppColors.reportLockedMid,
+            _ => AppColors.reportLockedSoft,
+          };
+    final ink = locked ? AppColors.brandPrimary : openInk;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2305,6 +2664,273 @@ class _PodiumName extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// --- 무료 미리보기의 잠긴 카드 ---
+
+/// 잠긴 카드: 제목과 자물쇠, 무엇을 보는 카드인지 한 줄, 정해진 모양의 그림. 카드
+/// 전체가 버튼이고 읽기 도구에는 제목과 설명만 읽힌다.
+///
+/// [child]들은 리포트를 받지 않는다. 막대 높이와 비율이 모두 상수라 내 기록과
+/// 상관없고, 값이 그림이나 읽기 라벨로 새지 않는다.
+class _LockedCard extends StatelessWidget {
+  const _LockedCard({
+    required this.title,
+    required this.note,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String title;
+  final String note;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$title, 구독 전용. $note',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Stack(
+        children: [
+          _ReportCard(
+            title: title,
+            trailing: const Icon(
+              LucideIcons.lock,
+              size: AppSizes.iconSm,
+              color: AppColors.reportLockedStrong,
+            ),
+            children: [
+              Text(keepAll(note), style: _noteStyle),
+              const SizedBox(height: AppSpacing.sm),
+              child,
+            ],
+          ),
+          // 카드 면이 불투명해 물결이 그 위에 그려지도록 투명한 층을 덮는다.
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                onTap: onTap,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LockedCompare extends StatelessWidget {
+  const _LockedCompare({required this.month});
+
+  final DateTime month;
+
+  /// 칸마다 지난달·이번 달 막대의 높이 비(정해진 모양).
+  static const List<({String label, int previous, int current})> _cells = [
+    (label: '기록한 날', previous: 9, current: 13),
+    (label: '하루 평균', previous: 13, current: 10),
+    (label: '목표 근처', previous: 7, current: 12),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final previous = DateTime(month.year, month.month - 1).month;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, cell) in _cells.indexed) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              children: [
+                Text(
+                  keepAll(cell.label),
+                  textAlign: TextAlign.center,
+                  style: _compareLabelStyle,
+                ),
+                _ComparePair(
+                  previous: (value: '', raw: cell.previous),
+                  current: (value: '', raw: cell.current),
+                  previousMonth: '$previous월',
+                  currentMonth: '${month.month}월',
+                  colors: const [
+                    AppColors.reportLockedSoft,
+                    AppColors.reportLockedStrong,
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                const _HiddenBar(
+                  width: AppSizes.reportLockedCompareBarWidth,
+                  height: AppSizes.skeletonLineHeight,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LockedAverage extends StatelessWidget {
+  const _LockedAverage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const _HiddenBar(
+              width: AppSizes.reportLockedAverageBarWidth,
+              height: AppSizes.reportLockedAverageBarHeight,
+            ),
+            const SizedBox(width: AppSpacing.xxs),
+            Text(
+              'kcal',
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(
+          height: AppSizes.reportLockedChartHeight,
+          child: CustomPaint(painter: _LockedChartPainter()),
+        ),
+      ],
+    );
+  }
+}
+
+/// 정해진 모양의 날마다 막대: 목표 근처 띠, 막대 아홉, 바닥 선.
+class _LockedChartPainter extends CustomPainter {
+  const _LockedChartPainter();
+
+  /// 막대 높이와 띠의 위·아래(그래프 높이에 대한 몫).
+  static const List<double> _bars = [
+    0.56, 0.88, 0.70, 0.92, 0.64, 0.80, 0.90, 0.60, 0.76, //
+  ];
+  static const double _bandTop = 0.18;
+  static const double _bandBottom = 0.44;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = AppColors.reportLockedSoft;
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        0,
+        size.height * _bandTop,
+        size.width,
+        size.height * _bandBottom,
+        const Radius.circular(AppRadius.xs),
+      ),
+      paint,
+    );
+    final slot = size.width / _bars.length;
+    final width = slot * AppSizes.reportChartBarShare;
+    paint.color = AppColors.reportLockedStrong;
+    for (final (i, share) in _bars.indexed) {
+      final height = size.height * share;
+      canvas.drawRRect(
+        _barShape(
+          Rect.fromLTWH(
+            slot * i + (slot - width) / 2,
+            size.height - height,
+            width,
+            height,
+          ),
+        ),
+        paint,
+      );
+    }
+    canvas.drawRect(
+      Rect.fromLTWH(
+        0,
+        size.height - AppSizes.reportChartLine,
+        size.width,
+        AppSizes.reportChartLine,
+      ),
+      paint..color = AppColors.divider,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LockedChartPainter old) => false;
+}
+
+class _LockedMacros extends StatelessWidget {
+  const _LockedMacros();
+
+  /// 조각의 몫(정해진 모양).
+  static const List<({String name, int value, Color color})> _parts = [
+    (name: '탄수화물', value: 49, color: AppColors.reportLockedStrong),
+    (name: '단백질', value: 19, color: AppColors.reportLockedMid),
+    (name: '지방', value: 32, color: AppColors.reportLockedSoft),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _Donut([for (final p in _parts) (value: p.value, color: p.color)]),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, p) in _parts.indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _MacroName(name: p.name, color: p.color),
+                    const SizedBox(height: AppSpacing.xs),
+                    const _HiddenBar(
+                      width: AppSizes.reportLockedMacroBarWidth,
+                      height: AppSizes.reportLockedMacroBarHeight,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LockedFoods extends StatelessWidget {
+  const _LockedFoods();
+
+  /// 1·2·3등 이름 자리 막대가 칸 폭에서 차지하는 몫.
+  static const List<double> _nameShares = [0.82, 0.68, 0.55];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const _PodiumStand(count: _podium, locked: true),
+        const SizedBox(height: AppSpacing.xs),
+        _podiumColumns(
+          count: _podium,
+          build: (i) => FractionallySizedBox(
+            widthFactor: _nameShares[i],
+            child: const _HiddenBar(height: AppSizes.reportLockedFoodBarHeight),
+          ),
+          align: CrossAxisAlignment.start,
+        ),
+      ],
     );
   }
 }

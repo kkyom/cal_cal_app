@@ -77,28 +77,50 @@ abstract final class FlameReportThresholds {
   static const int proteinSplitMinGrams = 30;
 }
 
+/// 무료 미리보기에서 가린 찾은 것의 주제. 무엇에서 찾았는지만 말하고 많고 적음과
+/// 잘잘못은 흘리지 않는다(Figma 55절 마). [label] 뒤에 [tail]을 붙여 한 줄로 읽는다.
+enum FlameReportTopic {
+  protein('단백질'),
+  carb('탄수화물'),
+  fat('지방'),
+  dailyIntake('하루 먹은 양'),
+  weekend('주말 식사'),
+  frequentFood('자주 먹는 음식'),
+  nearGoal('목표 근처인 날'),
+  streak('이어서 기록한 날'),
+  lastMonth('지난달', '과 비교해 찾은 것');
+
+  const FlameReportTopic(this.label, [this.tail = '에서 찾은 것']);
+
+  final String label;
+  final String tail;
+}
+
 /// 코칭 규칙. 위가 우선이고, 앞 6개는 짚는 규칙, 뒤 7개는 칭찬하는 규칙이다.
 /// [bubble]은 사용자 확정 문구라 고치지 않는다(숫자 없음). 본문·보조 줄은
 /// `flame_report_copy.dart`가 숫자를 넣어 만든다.
 enum FlameReportRule {
-  proteinLow('단백질 장작이 모자라'),
-  underMany('조금만 더 먹여줘'),
-  weekendOver('주말엔 불이 좀 컸지?'),
-  fatHigh('기름을 좀 많이 부었네'),
-  carbHigh('탄수화물이 좀 넘쳤어'),
-  oneFood('다양하게 먹어볼까?'),
-  nearMost('이번 달 불 조절 잘했어', praise: true),
-  longStreak('불씨를 오래 살렸어!', praise: true),
-  proteinGood('단백질 장작 든든했어', praise: true),
-  weekendSteady('주말에도 꾸준하구나?', praise: true),
-  moreDays('지난달보다 자주 봤네!', praise: true),
-  moreNear('지난달보다 잘 탔어!', praise: true),
-  proteinUp('전보다 단백질 장작이 늘었어', praise: true);
+  proteinLow('단백질 장작이 모자라', FlameReportTopic.protein),
+  underMany('조금만 더 먹여줘', FlameReportTopic.dailyIntake),
+  weekendOver('주말엔 불이 좀 컸지?', FlameReportTopic.weekend),
+  fatHigh('기름을 좀 많이 부었네', FlameReportTopic.fat),
+  carbHigh('탄수화물이 좀 넘쳤어', FlameReportTopic.carb),
+  oneFood('다양하게 먹어볼까?', FlameReportTopic.frequentFood),
+  nearMost('이번 달 불 조절 잘했어', FlameReportTopic.nearGoal, praise: true),
+  longStreak('불씨를 오래 살렸어!', FlameReportTopic.streak, praise: true),
+  proteinGood('단백질 장작 든든했어', FlameReportTopic.protein, praise: true),
+  weekendSteady('주말에도 꾸준하구나?', FlameReportTopic.weekend, praise: true),
+  moreDays('지난달보다 자주 봤네!', FlameReportTopic.lastMonth, praise: true),
+  moreNear('지난달보다 잘 탔어!', FlameReportTopic.nearGoal, praise: true),
+  proteinUp('전보다 단백질 장작이 늘었어', FlameReportTopic.protein, praise: true);
 
-  const FlameReportRule(this.bubble, {this.praise = false});
+  const FlameReportRule(this.bubble, this.topic, {this.praise = false});
 
   /// 불꽃이 말풍선(반말).
   final String bubble;
+
+  /// 무료 미리보기에서 이 규칙을 가릴 때 보이는 주제.
+  final FlameReportTopic topic;
 
   /// 칭찬하는 규칙인지(아니면 짚는 규칙).
   final bool praise;
@@ -653,6 +675,11 @@ class FlameReport {
 
   /// 찾은 것(최대 3). [bubbleRule]이 있으면 첫 줄이다.
   final List<FlameReportRule> findings;
+
+  /// 무료 미리보기가 가리는 찾은 것: 첫 줄을 뺀 나머지 [findings]. 규칙 없이 채우는
+  /// 줄(`flameReportFacts`)은 구독하고 열었을 때 기대에 못 미치므로 세지 않는다.
+  List<FlameReportRule> get hiddenFindings =>
+      isLowData ? const [] : findings.skip(1).toList();
 
   /// 단백질이 모자랄 때 권하는 음식. 없으면 null. 한 번으로 다 채워지는지는
   /// [proteinShortfall]과 견줘 본다.
