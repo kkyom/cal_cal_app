@@ -24,7 +24,7 @@ class ForceUpdateKeys {
 class AppConfigKeys {
   AppConfigKeys._();
 
-  /// 기록 공유 이미지의 겨울 꾸밈(가랜드·카드 둘레 전구·눈, 고르기 칸 땡땡이)을
+  /// 기록 공유 이미지의 겨울 꾸밈(가랜드·카드 둘레 전구·눈, 고르기 칸 가랜드)을
   /// 켠다. 크리스마스 느낌이라 12월에 켜고 1월 초에 끈다. 값을 못 받은 기기에서
   /// 여름에 눈이 내리지 않게 앱 기본값은 꺼짐이다(아래 두 그림도 같다).
   static const String shareWinterDecor = 'share_winter_decor';

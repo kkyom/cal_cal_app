@@ -832,6 +832,7 @@ class _PalettePicker extends StatelessWidget {
                       : null,
                 ),
                 child: switch (recordShareSwatchPainter(
+                  palette,
                   palette.artFor(arts, month),
                 )) {
                   null => null,

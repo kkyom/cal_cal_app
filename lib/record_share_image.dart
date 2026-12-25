@@ -95,8 +95,7 @@ class RecordShareImage extends StatelessWidget {
   /// 켜 둔 계절 그림(Remote Config). 켜져 있어도 그 그림을 얹는 바탕이고 그 달에
   /// 맞을 때만 그린다([RecordSharePalette.artFor]).
   ///
-  /// 스토리용은 풍경을 앞뒤에 덧그리고 배치는 그대로다(눈 온 날만 불꽃이와 말풍선을
-  /// 조금 옮긴다). 게시물용은 달력 카드를 줄여 아래에 풍경 자리를 낸다.
+  /// 스토리용은 풍경을 앞뒤에 덧그리고 배치는 그대로다. 게시물용은 달력 카드를 줄여 아래에 풍경 자리를 낸다.
   final Set<RecordShareArt> arts;
 
   /// 앱 이름을 사선으로 깐다(무료 사용자가 꾸며본 미리보기, Figma 50절). 화면
@@ -201,7 +200,6 @@ class RecordShareImage extends StatelessWidget {
                     _MascotLine(
                       copy: recordShareBubbleCopy(summary),
                       style: style,
-                      onSnow: art == RecordShareArt.snowDay,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
@@ -209,6 +207,7 @@ class RecordShareImage extends StatelessWidget {
                     CustomPaint(
                       foregroundPainter: const RecordShareSnowCapPainter(
                         lift: AppSizes.shareSnowCapLift,
+                        low: true,
                       ),
                       child: card,
                     )
@@ -310,27 +309,12 @@ double _flameSideRight(RecordShareStyle style) => switch (style.costume) {
 /// 불꽃이 크기([AppSizes.shareMascotHeight])는 이 맞춤에서 말풍선 가운데(꼬리)가
 /// 불꽃이 눈높이에 오도록 골랐다.
 class _MascotLine extends StatelessWidget {
-  const _MascotLine({
-    required this.copy,
-    required this.style,
-    this.onSnow = false,
-  });
+  const _MascotLine({required this.copy, required this.style});
 
   final String copy;
   final RecordShareStyle style;
 
-  /// 카드 위에 눈이 쌓였는지. 불꽃이를 눈에 살짝 묻고, 흰 말풍선은 눈에서 띄운다.
-  final bool onSnow;
-
   static const double _height = AppSizes.shareMascotHeight;
-
-  /// 말풍선을 눈에서 띄우는 높이. 달성 불꽃이는 깃발이 말풍선 위에 있어 덜 올린다.
-  double get _bubbleLift {
-    if (!onSnow) return 0;
-    return style.costume == null && style.flame == FlameState.reached
-        ? AppSizes.shareSnowBubbleLiftFlag
-        : AppSizes.shareSnowBubbleLift;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -343,15 +327,12 @@ class _MascotLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Transform.translate(
-            offset: Offset(0, onSnow ? AppSizes.shareSnowFlameDrop : 0),
-            child: FlameMascot(
-              state: style.flame,
-              costume: style.costume,
-              height: _height,
-              fixedBodySize: true,
-              onLightSurface: palette.isLight,
-            ),
+          FlameMascot(
+            state: style.flame,
+            costume: style.costume,
+            height: _height,
+            fixedBodySize: true,
+            onLightSurface: palette.isLight,
           ),
           // 자리는 그대로 두고 그림만 옮겨 줄 높이가 변하지 않는다.
           // 가로: 상자 오른쪽 여백만큼 당기고 꼬리(몸통에 1 겹쳐 그린다)와 간격만큼
@@ -362,7 +343,7 @@ class _MascotLine extends StatelessWidget {
                 -_height * rightMargin +
                     (AppSizes.bubbleTailHeight - 1) +
                     AppSpacing.xxs,
-                -_height * (1 - _flameBodyBottom) - _bubbleLift,
+                -_height * (1 - _flameBodyBottom),
               ),
               child: _SideBubble(
                 text: copy,

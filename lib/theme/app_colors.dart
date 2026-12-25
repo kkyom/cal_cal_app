@@ -454,7 +454,7 @@ abstract final class AppColors {
   static const Color shareWinterHillOnBurgundy = Color(0xFFE7D7D9);
   static const Color shareWinterHillOnBlue = Color(0xFFC3D7EA);
 
-  /// 눈: 바닥 눈 앞 언덕, 내리는 눈, 고르기 칸의 겨울 땡땡이.
+  /// 눈: 바닥 눈 앞 언덕, 내리는 눈, 고르기 칸의 눈송이.
   static const Color shareSnow = Color(0xFFFFFFFF);
 
   /// 옅은 내리는 눈(흰색 70%).

@@ -8,7 +8,6 @@ import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_share_scenes.dart';
 import 'package:cal_cal_app/record_share_sheet.dart';
 import 'package:cal_cal_app/record_share_style.dart';
-import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -84,14 +83,19 @@ RecordShareStyle _previewStyle(WidgetTester tester) =>
 Set<RecordShareArt> _previewArts(WidgetTester tester) =>
     tester.widget<RecordShareImage>(find.byType(RecordShareImage)).arts;
 
-/// 바탕색 칸 색 원 안의 겨울 땡땡이.
-Finder get _winterDots => find.byWidgetPredicate(
-  (w) => w is CustomPaint && w.painter is RecordShareWinterDotsPainter,
+/// 바탕색 칸 색 원 안의 가랜드.
+Finder get _garlandMarks => find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is RecordShareGarlandSwatchPainter,
 );
 
-/// 새벽 보라 칸 색 원 안의 떠오르는 해.
-Finder get _sunrise => find.byWidgetPredicate(
-  (w) => w is CustomPaint && w.painter is RecordShareSunriseSwatchPainter,
+/// 겨울 파랑 칸 색 원 안의 눈사람.
+Finder get _snowmanMark => find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is RecordShareSnowmanSwatchPainter,
+);
+
+/// 새벽 보라 칸 색 원 안의 2027.
+Finder get _newYearMark => find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is RecordShareNewYearSwatchPainter,
 );
 
 /// 고르기 칸 불꽃이(미리보기 속 불꽃이는 뺀다).
@@ -359,7 +363,9 @@ void main() {
       expect(_previewArts(tester), isEmpty);
     });
 
-    testWidgets('계절 그림을 켜면 미리보기에 넘기고 겨울 색 칸에만 땡땡이를 찍는다', (tester) async {
+    testWidgets('계절 그림을 켜면 미리보기에 넘기고 초록·버건디 칸에 가랜드, 파랑 칸에 눈사람을 그린다', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       const arts = {RecordShareArt.winter, RecordShareArt.snowDay};
       await _open(
@@ -369,21 +375,31 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(_previewArts(tester), arts);
-      final dots = _winterDots.evaluate().toList();
-      expect(dots, hasLength(3));
-      final rects = [
-        for (var i = 0; i < dots.length; i++) tester.getRect(_winterDots.at(i)),
-      ];
-      for (final (i, p) in [
-        RecordSharePalette.winterGreen,
-        RecordSharePalette.winterBurgundy,
-        RecordSharePalette.winterBlue,
-      ].indexed) {
+      expect(_garlandMarks, findsNWidgets(2));
+      // 열매 색은 바탕을 따른다.
+      expect(
+        [
+          for (final w in tester.widgetList<CustomPaint>(_garlandMarks))
+            (w.painter! as RecordShareGarlandSwatchPainter).colors,
+        ],
+        [
+          RecordSharePalette.winterGreen.winter,
+          RecordSharePalette.winterBurgundy.winter,
+        ],
+      );
+      expect(_snowmanMark, findsOneWidget);
+      expect(_newYearMark, findsNothing);
+      for (final (p, mark) in [
+        (RecordSharePalette.winterGreen, _garlandMarks.at(0)),
+        (RecordSharePalette.winterBurgundy, _garlandMarks.at(1)),
+        (RecordSharePalette.winterBlue, _snowmanMark),
+      ]) {
         final cell = tester.getRect(_paletteCell(p));
-        // 땡땡이는 그 칸 색 원(지름 36) 자리에 꼭 맞는다.
-        expect(rects[i].center, cell.center, reason: p.label);
+        final rect = tester.getRect(mark);
+        // 표시는 그 칸 색 원(지름 36) 자리에 꼭 맞는다.
+        expect(rect.center, cell.center, reason: p.label);
         expect(
-          rects[i].size,
+          rect.size,
           const Size.square(AppSizes.sharePickerSwatch),
           reason: p.label,
         );
@@ -399,19 +415,20 @@ void main() {
 
     testWidgets('계절 그림을 끄면 표시 없이 무늬 없는 색 원이고 미리보기에도 끈다', (tester) async {
       await _open(tester, send: _send, decor: decor());
-      expect(_winterDots, findsNothing);
-      expect(_sunrise, findsNothing);
+      expect(_garlandMarks, findsNothing);
+      expect(_snowmanMark, findsNothing);
+      expect(_newYearMark, findsNothing);
       expect(_previewArts(tester), isEmpty);
     });
 
-    testWidgets('새벽 보라 칸의 해는 켜져 있고 2027년 달을 공유할 때만 찍는다', (tester) async {
+    testWidgets('새벽 보라 칸의 2027은 켜져 있고 2027년 달을 공유할 때만 찍는다', (tester) async {
       const arts = {RecordShareArt.newYear2027};
       await _open(
         tester,
         send: _send,
         decor: decor(arts: arts),
       );
-      expect(_sunrise, findsNothing);
+      expect(_newYearMark, findsNothing);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
@@ -425,8 +442,8 @@ void main() {
           today: DateTime(2027, 2),
         ),
       );
-      expect(_sunrise, findsOneWidget);
-      expect(_winterDots, findsNothing);
+      expect(_newYearMark, findsOneWidget);
+      expect(_garlandMarks, findsNothing);
     });
 
     testWidgets('고른 바탕색이 창 밖에 있으면 처음부터 보이게 스크롤해 둔다', (tester) async {

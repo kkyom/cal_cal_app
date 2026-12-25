@@ -267,15 +267,10 @@ abstract final class AppSizes {
   static const double shareWinterNameGap = 23;
   static const double shareWinterContentBottom = 37;
 
-  /// 눈 온 날 꾸밈(Figma 44절). 스토리용은 불꽃이를 [shareSnowFlameDrop] 내려 카드
-  /// 위에 쌓인 눈에 살짝 묻고, 흰 말풍선이 흰 눈에 붙어 보이지 않게
-  /// [shareSnowBubbleLift] 올린다(깃발을 든 달성 불꽃이는 말풍선이 깃발에 닿지 않게
-  /// [shareSnowBubbleLiftFlag]만). 쌓인 눈은 카드 머리 글자에 닿지 않게 카드 폭 312
-  /// 기준으로 스토리용 [shareSnowCapLift] / 게시물용 [shareSnowCapLiftCompact]
-  /// 올린다. 게시물용 자리는 겨울 꾸밈과 같다.
-  static const double shareSnowFlameDrop = 4;
-  static const double shareSnowBubbleLift = 6;
-  static const double shareSnowBubbleLiftFlag = 2;
+  /// 눈 온 날 꾸밈(Figma 44절). 카드 위에 쌓인 눈은 카드 머리 글자에 닿지 않게
+  /// 카드 폭 312 기준으로 스토리용 [shareSnowCapLift] / 게시물용
+  /// [shareSnowCapLiftCompact] 올린다. 불꽃이·말풍선 자리는 다른 바탕과 같고,
+  /// 게시물용 자리는 겨울 꾸밈과 같다.
   static const double shareSnowCapLift = 2;
   static const double shareSnowCapLiftCompact = 5.8;
 

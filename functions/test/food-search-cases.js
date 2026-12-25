@@ -2223,7 +2223,7 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
-  // 3. 1개 무게 표 넓히기(무게 값은 정해지지 않아 "개" 표시만 본다)
+  // 원재료 1개 무게(raw-food-unit-weights.js)
   {
     query: "양파",
     title: "양파 → 양파 생것이 1위, 1개 200g",
@@ -2247,6 +2247,62 @@ const FOOD_SEARCH_CASES = [
         ...HALLABONG,
         within: 1,
         fields: { FOOD_NM_KR: "한라봉", Z10500: "200g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "가지",
+    title: "가지 → 생 가지가 1위, 1개 120g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R106-003000001-0000",
+        name: "가지, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "가지", Z10500: "120g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "망고",
+    title: "망고 → 생 망고가 1위, 1개 200g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R108-028000001-0000",
+        name: "망고, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "망고", Z10500: "200g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "두부",
+    title: "두부 → 원재료 두부가 1위, 1모 300g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R121-043020300-0000",
+        name: "두부",
+        within: 1,
+        fields: { FOOD_NM_KR: "두부", Z10500: "300g", UNIT_NAME: "모" },
+      },
+    ],
+  },
+  {
+    query: "단호박",
+    title: "단호박 → 생 단호박이 1위, 1조각 130g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R106-198040001-0000",
+        name: "호박, 단호박, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "단호박", Z10500: "130g", UNIT_NAME: "조각" },
       },
     ],
   },
@@ -2422,6 +2478,53 @@ const FOOD_SEARCH_CASES = [
       { code: "P108-003000300-0159", name: "신라면건면", within: 10 },
       { code: "P108-003000300-0160", name: "신라면건면", within: 10 },
     ],
+  },
+
+  // 4절. 회사 이름이 상품 이름에 없고 제조사 칸에만 있어도 찾는다.
+  {
+    query: "하림 한입쏙",
+    title: "하림 한입쏙 → 이름에 '하림'이 없는 하림 상품이 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [
+      { code: "P117-501050100-0661", name: "IFF한입쏙 닭안심 불고기", within: 20 },
+      { codePattern: /^P117-501050100-837[23]$/, note: "한입쏙 닭가슴살 청양고추", within: 20 },
+    ],
+  },
+  {
+    query: "코카콜라 제로",
+    title: "코카콜라 제로 → 제조사로 맞은 환타는 이름으로 맞은 코카콜라 아래",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [
+      { anyOf: COKE_ZERO, within: 1 },
+      { code: "P109-401040100-0480", name: "코카-콜라 제로 MARSHMELLO", within: 11 },
+      { code: "P109-401040100-2437", name: "환타 포도 제로", within: 20 },
+    ],
+  },
+  {
+    query: "건강 식품",
+    title: "건강 식품 → 회사 이름에 흔한 '식품'은 제조사에서 찾지 않음",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [
+      { absent: [{ code: "P101-405000400-0083", name: "건강한호밀빵" }] },
+    ],
+  },
+
+  {
+    query: "홈플러스 고구마파이",
+    title: "홈플러스 고구마파이 → 제조사의 상표도 표준 표기로 맞춰 찾음",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [{ code: "P101-412000400-0421", name: "쁘띠고구마파이", within: 20 }],
+  },
+  {
+    query: "삶은 대두",
+    title: "삶은 대두 → 음식 이름이기도 한 '대두'는 제조사(대두식품)에서 찾지 않음",
+    status: "pass",
+    issue: "규칙 문서 4절(제조사에만 있는 말)",
+    expect: [{ absent: [{ code: "P114-300030000-0814", name: "저당 삶은통팥" }] }],
   },
 
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────

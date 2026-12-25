@@ -25,7 +25,7 @@ const {
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
 } = require("./query-variants");
-const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
+const { rawFoodUnitOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
 const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
 const {
@@ -62,6 +62,48 @@ const MAX_QUERY_LENGTH = 100;
 // (1000+4500)"이 "이름이 검색어로 시작하는 제품(5000)"보다 위, "이름이
 // 정확히 같은 제품(10000)"보다는 아래가 되도록 잡았다.
 const GENERIC_FOOD_BONUS = 4500;
+// 토막 일부가 이름이 아니라 제조사에만 있는 행("하림 한입쏙" → 이름 "한입쏙
+// 닭가슴살", 제조사 "(주)하림")의 점수. 이름만으로 맞은 행은 아무리 낮아도 98점
+// (모든 토막 100 - 이름 길이 최대 2)이라, 언제나 그 아래에 붙는다.
+const MAKER_MATCH_SCORE = 50;
+// 토막이 이보다 많으면 제조사에서는 찾지 않는다. 토막마다 전체 이름을 훑으므로,
+// 낱말만 늘어놓은 긴 검색어가 CPU를 오래 붙잡지 못하게 한다.
+const MAX_MAKER_TOKENS = 8;
+// 제조사에서 찾지 않는 토막. 수많은 회사 이름에 들어 있는 말이라, 찾으면 "건강
+// 식품"에 "○○식품"이 만든 상관없는 상품이 걸린다. 음식 이름이기도 한 말도 넣는다
+// ("소금 커피"에 "○○커피"의 소금빵). 토막 전체가 같을 때만 보므로 "메가커피"나
+// "서울우유"는 찾는다.
+const COMMON_MAKER_WORDS = new Set([
+  "식품",
+  "푸드",
+  "푸드시스템",
+  "음료",
+  "제과",
+  "제빵",
+  "유업",
+  "농장",
+  "농업",
+  "농산",
+  "수산",
+  "축산",
+  "공장",
+  "회사",
+  "주식회사",
+  "법인",
+  "협동조합",
+  "농협",
+  "산업",
+  "코리아",
+  "커피",
+  "카페",
+  "베이커리",
+  "우유",
+  "치킨",
+  "피자",
+  "김치",
+  "두부",
+  "대두",
+]);
 // 이름을 단어로 나누는 구분자. 가점을 줄 때 일치 위치가 단어 경계에
 // 닿는지 볼 때 쓴다.
 const WORD_SEPARATORS = /[\s_,()/]+/;
@@ -157,16 +199,16 @@ function sanitizeItemForDisplay(item) {
 /**
  * 원재료 행에 1개 무게(식품중량 Z10500)를 채운다. 원재료 행은 이 값이 비어
  * 있어 앱이 100g을 1개로 보여 주기 때문이다(raw-food-unit-weights.js).
- * UNIT_NAME은 이 무게가 "1개"라는 표시로, 앱 목록이 "1개(55g)"로 보여
- * 준다(예전 앱은 무시하고 "55g"으로 보여 준다).
+ * UNIT_NAME은 이 무게를 세는 말("개", 두부는 "모")로, 앱 목록이 "1개(55g)"로
+ * 보여 준다(예전 앱은 무시하고 "55g"으로 보여 준다).
  * 같은 식품 합치기는 Z10500을 비교하므로, 합친 뒤의 결과에만 적용한다.
  */
 function withRawUnitWeight(item) {
   if (!isRawIngredient(item)) return item;
   if (String(item.Z10500 ?? "").trim() !== "") return item;
-  const grams = rawFoodUnitGramsOf(item.FOOD_CD);
-  if (grams == null) return item;
-  return { ...item, Z10500: `${grams}g`, UNIT_NAME: "개" };
+  const rawUnit = rawFoodUnitOf(item.FOOD_CD);
+  if (rawUnit == null) return item;
+  return { ...item, Z10500: `${rawUnit.grams}g`, UNIT_NAME: rawUnit.unit };
 }
 
 function itemDedupeKey(row) {
@@ -418,9 +460,11 @@ function toStandardBrand(text, brandGroups) {
  * - normalize: 이름·제조사를 비교하기 전에 거칠 변환(없으면 그대로)
  * - needles: 이 검색어에 맞을 수 있는 행을 모두 훑어 낼 말
  *
- * needles는 "전체 문장 + 가장 긴 토막" 둘로 충분하다: 통과하는 항목은 전체
- * 문장을 포함하거나 모든 토막을 포함하는데, 후자는 반드시 가장 긴 토막도
+ * needles는 "전체 문장 + 가장 긴 토막" 둘로 충분하다: 이름만으로 통과하는 항목은
+ * 전체 문장을 포함하거나 모든 토막을 포함하는데, 후자는 반드시 가장 긴 토막도
  * 포함한다. 건수 제한 없이 전체를 훑으므로 둘의 합집합이 통과 가능한 전부다.
+ * 토막 일부가 제조사에 있는 항목은 이름에 어느 토막이 있을지 모르므로 따로
+ * 훑는다(makerNeedlesOf).
  */
 function buildNameMatcher(query) {
   return {
@@ -518,33 +562,69 @@ function buildReorderedMatchers(modifier, rest) {
     .map((matcher) => ({ ...matcher, needles: [modifier], reordered: true }));
 }
 
+/** 제조사와 나눠 맞춰 볼 검색어인가. 토막이 하나면 나눌 수 없다. */
+function canMatchMaker(tokens) {
+  return tokens.length >= 2 && tokens.length <= MAX_MAKER_TOKENS;
+}
+
+/**
+ * 토막 일부가 제조사에 있는 행을 훑어 낼 말. 그런 행도 이름에 토막이 하나는
+ * 있어야 하므로 토막을 모두 훑는다.
+ * 이름은 원래 표기로 색인돼 있어 표기 묶음의 말은 표기마다 늘린다.
+ */
+function makerNeedlesOf({ tokens }) {
+  if (!canMatchMaker(tokens)) return [];
+  return tokens.flatMap((token) => spellingsOf(token, variantGroupsIn(token)));
+}
+
+/**
+ * 토막이 이름과 제조사에 나뉘어 모두 들어 있는가("하림 한입쏙"). 적어도 하나는
+ * 이름에 있어야 한다. 제조사만 맞으면 그 회사의 모든 상품이 걸린다.
+ */
+function matchesWithMaker(tokens, nNorm, makerNorm) {
+  if (!canMatchMaker(tokens) || makerNorm === "") return false;
+  const rest = tokens.filter((t) => !nNorm.includes(t));
+  return (
+    rest.length < tokens.length &&
+    rest.every((t) => !COMMON_MAKER_WORDS.has(t) && makerNorm.includes(t))
+  );
+}
+
 /**
  * 이름이 검색어에 맞으면 점수, 아니면 null.
  * - 맞는 조건: 정규화 전체 검색어가 이름에 포함, 또는 모든 토큰이 이름에 포함.
- *   부분 토큰만 맞는 항목은 제외한다.
+ *   이름에 없는 토큰이 모두 제조사에 있으면 MAKER_MATCH_SCORE로 맨 아래에
+ *   붙인다(matchesWithMaker). 그 밖에 부분 토큰만 맞는 항목은 제외한다.
  * - 점수: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
  *   꾸미는 말을 뒤로 보낸 검색어(reordered)는 포함까지만 친다.
  *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
  *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
  * rawNorm은 name을 비교용으로 정리한 이름이다. 상표를 표준 표기로 바꾼
- * 이름을 견줄 때는 둘 다 바꾼 것을 받는다.
+ * 이름을 견줄 때는 둘 다 바꾼 것을 받는다. standardMaker는 제조사의 상표도 같은
+ * 표기로 바꾼다("홈플러스주식회사" → "homeplus주식회사"). 제조사 가점에는 쓰지
+ * 않는다. 쓰면 이름으로 맞은 행의 순서가 바뀐다.
  */
 function scoreNameMatch(
   { qNorm, tokens, normalize, reordered },
   index,
   rawNorm,
-  name
+  name,
+  standardMaker = (makerNorm) => makerNorm
 ) {
   const nNorm = normalize(rawNorm);
   const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
   const allTokens = tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
-  if (!fullHit && !allTokens) return null;
+  const makerNorm = normalize(normMakerAt(index));
+  if (!fullHit && !allTokens) {
+    return matchesWithMaker(tokens, nNorm, standardMaker(makerNorm))
+      ? MAKER_MATCH_SCORE
+      : null;
+  }
 
   // 순서를 바꾼 말(reordered)은 이름이 그 말로 시작해도 "들어 있다"로 친다.
   const inOrder = qNorm.length > 0 && !reordered;
   const exact = inOrder && nNorm === qNorm;
   const prefix = !exact && inOrder && nNorm.startsWith(qNorm);
-  const makerNorm = normalize(normMakerAt(index));
   const makerFullHit = qNorm.length > 0 && makerNorm.includes(qNorm);
   const makerTokenHits = tokens.filter((t) => makerNorm.includes(t)).length;
 
@@ -566,6 +646,17 @@ function scoreNameMatch(
 }
 
 /**
+ * 겹친 말과, 다른 말을 품은 말을 뺀다. "제로콜라"가 든 행은 "제로"를 훑을 때
+ * 이미 나온다.
+ */
+function dropCoveredWords(list) {
+  const words = [...new Set(list)].filter(Boolean);
+  return words.filter(
+    (word) => !words.some((w) => w !== word && word.includes(w))
+  );
+}
+
+/**
  * 이름으로 찾아 특수문자 무시 기준으로 엄격 필터·정렬한 상위 limit건.
  * 맞는 조건과 점수는 scoreNameMatch에 있다.
  *
@@ -583,6 +674,9 @@ function scoreNameMatch(
  *
  * 검색어가 꾸미는 말로 시작하면("제로콜라") 그 말을 뒤로 보낸 "콜라제로"로도
  * 견준다(buildReorderedMatchers). 이때도 행마다 높은 점수를 쓴다.
+ *
+ * 토막 일부가 이름이 아니라 제조사에만 있는 행("하림 한입쏙")은 이름만으로 맞은
+ * 행 아래에 붙인다(matchesWithMaker).
  */
 function rankFoodsByName(query, limit) {
   // 상표는 낱말 첫머리에서만 찾으므로 꾸미는 말을 먼저 떼고 본다("제로헤이루").
@@ -603,14 +697,22 @@ function rankFoodsByName(query, limit) {
   // 참치김밥")이 없다.
   const brandNorms = brandGroups.map(({ norms }) => norms);
   const typed = buildNameMatcher(query).needles.map(stripForMatch);
-  const expanded = matchers
-    .flatMap((matcher) => matcher.needles)
-    .flatMap((needle) => spellingsOf(stripForMatch(needle), brandNorms));
-  // 다른 말을 품은 말은 훑지 않는다. "제로콜라"가 든 행은 "제로"로 이미 나온다.
-  const words = [...new Set([...typed, ...expanded])].filter(Boolean);
-  const needles = words
-    .filter((word) => !words.some((w) => w !== word && word.includes(w)))
-    .slice(0, MAX_NEEDLES);
+  const expand = (needles) =>
+    needles.flatMap((needle) => spellingsOf(stripForMatch(needle), brandNorms));
+  const byName = [
+    ...typed,
+    ...expand(matchers.flatMap((matcher) => matcher.needles)),
+  ];
+  const byMaker = expand(matchers.flatMap(makerNeedlesOf));
+  // 이름으로 찾을 말을 먼저 채우고, 제조사로 찾을 말은 남은 자리에만 넣는다.
+  // 상한을 넘겨도 이름으로 맞는 행은 빠지지 않는다.
+  const nameNeedles = dropCoveredWords(byName).slice(0, MAX_NEEDLES);
+  const needles = dropCoveredWords(
+    [...new Set([...nameNeedles, ...byMaker])].slice(0, MAX_NEEDLES)
+  );
+
+  const standardMaker = (makerNorm) =>
+    toStandardSpelling(makerNorm, brandNorms);
 
   const top = [];
   forEachFoodNameMatch(needles, (index, rawNorm) => {
@@ -627,7 +729,13 @@ function rankFoodsByName(query, limit) {
     }
     let score = null;
     for (const matcher of matchers) {
-      const matched = scoreNameMatch(matcher, index, nNorm, name);
+      const matched = scoreNameMatch(
+        matcher,
+        index,
+        nNorm,
+        name,
+        standardMaker
+      );
       if (matched !== null && (score === null || matched > score)) {
         score = matched;
       }
