@@ -42,6 +42,7 @@ enum RecordSharePalette {
       berry: AppColors.shareWinterBerryOnGreen,
       berryLight: AppColors.shareWinterBerryLightOnGreen,
       hill: AppColors.shareWinterHillOnGreen,
+      scene: RecordShareWinterScene.deerAndTree,
     ),
     art: RecordShareArt.winter,
   ),
@@ -55,6 +56,7 @@ enum RecordSharePalette {
       berry: AppColors.shareWinterBerryOnBurgundy,
       berryLight: AppColors.shareWinterBerryLightOnBurgundy,
       hill: AppColors.shareWinterHillOnBurgundy,
+      scene: RecordShareWinterScene.gingerbread,
     ),
     art: RecordShareArt.winter,
   ),
@@ -152,7 +154,16 @@ enum RecordSharePalette {
   }
 }
 
-/// 겨울 바탕마다 다른 꾸밈 색. 가랜드 줄·잎·전구, 카드 둘레 전구 줄, 눈은 두
+/// 크리스마스 꾸밈의 눈밭 장면(Figma 52절).
+enum RecordShareWinterScene {
+  /// 사슴, 꾸민 트리, 선물 상자.
+  deerAndTree,
+
+  /// 진저브레드 집과 사람, 지팡이 사탕.
+  gingerbread,
+}
+
+/// 겨울 바탕마다 다른 꾸밈 색과 장면. 가랜드 줄·잎·전구, 카드 둘레 전구 줄, 눈은 두
 /// 바탕이 같다.
 @immutable
 class RecordShareWinterColors {
@@ -160,14 +171,18 @@ class RecordShareWinterColors {
     required this.berry,
     required this.berryLight,
     required this.hill,
+    required this.scene,
   });
 
-  /// 가랜드 열매(짙은 것 / 밝은 것).
+  /// 가랜드 열매(짙은 것 / 밝은 것). 매단 공과 트리 방울, 사탕 줄무늬, 사슴 코도 이
+  /// 빨강이다.
   final Color berry;
   final Color berryLight;
 
   /// 바닥 눈의 뒤 언덕.
   final Color hill;
+
+  final RecordShareWinterScene scene;
 }
 
 /// 공유 이미지 꾸밈: 바탕색과 불꽃이. 기본([standard])은 지금까지의 그림(밤 +

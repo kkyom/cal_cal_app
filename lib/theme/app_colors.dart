@@ -423,17 +423,19 @@ abstract final class AppColors {
   /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
   static const Color shareFlameLockedTile = Color(0xFFE7EBF6);
 
-  // 겨울 꾸밈(Figma 20절 마-2·3 303:1531·305:1589, 바-1·2 353:1705·357:1647).
-  // 겨울 초록·버건디 바탕에 그리는 가랜드·전구 줄·눈 그림 안에서만 쓴다.
+  // 크리스마스 꾸밈(Figma 20절·52절 646:5929). 겨울 초록·버건디 바탕에 그리는
+  // 가랜드·전구 줄·눈밭 장면 안에서만 쓴다.
 
   /// 가랜드 줄, 카드 둘레 전구 줄 전선과 전구 소켓.
   static const Color shareWinterWire = Color(0xFF3F8463);
 
-  /// 가랜드 잎(위 잎 / 아래 잎).
+  /// 가랜드 잎(위 잎과 꾸민 트리 / 아래 잎 / 뒷잎과 초록 바탕의 뒤 나무).
   static const Color shareWinterLeaf = Color(0xFF4E9A76);
   static const Color shareWinterLeafLight = Color(0xFF7CC29B);
+  static const Color shareWinterLeafDeep = Color(0xFF2F6B53);
 
-  /// 가랜드 전구와 카드 둘레 전구 몸통.
+  /// 가랜드 전구와 카드 둘레 전구 몸통. 금색 장식(별·공·리본·불 켜진 창)과 사슴
+  /// 목도리도 이 색이다.
   static const Color shareWinterBulb = Color(0xFFFFD777);
 
   /// 가랜드 열매(짙은 것 / 밝은 것). 버건디 바탕에서는 묻히지 않게 더 밝다.
@@ -441,6 +443,19 @@ abstract final class AppColors {
   static const Color shareWinterBerryLightOnGreen = Color(0xFFEE6A5E);
   static const Color shareWinterBerryOnBurgundy = Color(0xFFFF4F45);
   static const Color shareWinterBerryLightOnBurgundy = Color(0xFFFF7468);
+
+  /// 매단 공과 트리 띠의 크림색.
+  static const Color shareWinterCream = Color(0xFFFFF3DC);
+
+  /// 사슴: 털 / 뿔·다리 / 주둥이·배, 목도리 자락.
+  static const Color shareWinterDeer = Color(0xFFC08552);
+  static const Color shareWinterDeerDeep = Color(0xFF8E5A38);
+  static const Color shareWinterDeerLight = Color(0xFFF0D3B0);
+  static const Color shareWinterScarfDeep = Color(0xFFD9952B);
+
+  /// 진저브레드 과자 / 지붕·굴뚝·문.
+  static const Color shareWinterCookie = Color(0xFFC98D55);
+  static const Color shareWinterCookieDeep = Color(0xFF9A6236);
 
   /// 바닥 눈의 뒤 언덕(앞 언덕은 [shareSnow]).
   static const Color shareWinterHillOnGreen = Color(0xFFCFE3DA);
@@ -459,7 +474,7 @@ abstract final class AppColors {
   static const Color shareSnowShade = Color(0xFFD6E4F1);
   static const Color shareSnowCloud = Color(0xFF4F7DA9);
 
-  /// 나뭇잎 / 나무 밑동.
+  /// 나뭇잎 / 나무 밑동(크리스마스 눈밭의 나무도 같은 밑동이다).
   static const Color shareSnowTree = Color(0xFF234F78);
   static const Color shareSnowTrunk = Color(0xFF6B4A3A);
 
