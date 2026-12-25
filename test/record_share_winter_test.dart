@@ -234,6 +234,31 @@ void main() {
       }
     });
 
+    test('눈밭 주인공은 이미지 가장자리에 잘리지 않는다', () async {
+      // 뒤 나무는 일부러 옆으로 걸치므로 뺀다. 여유를 둔 판에 그려 넘친 곳을 본다.
+      const pad = 40.0;
+      for (final colors in [green, burgundy]) {
+        for (final (story, size) in [
+          (true, const Size(360, 640)),
+          (false, const Size(360, 450)),
+        ]) {
+          final (bounds, _, _) = await _ink(
+            _Paint((canvas) {
+              canvas.translate(pad, pad);
+              paintShareWinterFigures(canvas, colors, story: story);
+              paintShareWinterForeground(canvas, colors, story: story);
+            }),
+            Size(size.width + pad * 2, size.height + pad * 2),
+          );
+          final ink = bounds.shift(const Offset(-pad, -pad));
+          final reason = '${colors.scene.name} $story $ink';
+          expect(ink.left, greaterThan(0), reason: reason);
+          expect(ink.right, lessThan(size.width), reason: reason);
+          expect(ink.bottom, lessThan(size.height), reason: reason);
+        }
+      }
+    });
+
     test('두 바탕의 장면이 다르다', () {
       expect(green.scene, RecordShareWinterScene.deerAndTree);
       expect(burgundy.scene, RecordShareWinterScene.gingerbread);

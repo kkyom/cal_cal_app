@@ -759,6 +759,23 @@ void main() {
                 : AppColors.shareWinterBulb,
             true,
           ),
+          // 오른쪽 주인공: 트리 꼭대기 별 / 진저브레드 사람 이마.
+          (
+            '트리 별',
+            const Offset(317, 542.5),
+            (p) => p == RecordSharePalette.winterGreen
+                ? AppColors.shareWinterBulb
+                : p.background,
+            true,
+          ),
+          (
+            '진저브레드 사람',
+            const Offset(281, 568),
+            (p) => p == RecordSharePalette.winterBurgundy
+                ? AppColors.shareWinterCookie
+                : p.background,
+            true,
+          ),
           // 바닥 눈: 뒤 언덕(위끝 592)과 앞 언덕(위끝 618) 사이, 앞 언덕 안.
           ('뒤 언덕', const Offset(250, 605), (p) => p.winter!.hill, true),
           ('앞 언덕', const Offset(250, 635), (_) => AppColors.shareSnow, true),
@@ -784,6 +801,23 @@ void main() {
             (p) => p == RecordSharePalette.winterGreen
                 ? AppColors.shareWinterDeer
                 : AppColors.shareWinterBulb,
+            false,
+          ),
+          // 오른쪽 주인공: 트리 꼭대기 별 / 진저브레드 사람 이마.
+          (
+            '트리 별',
+            const Offset(316, 384.5),
+            (p) => p == RecordSharePalette.winterGreen
+                ? AppColors.shareWinterBulb
+                : p.background,
+            false,
+          ),
+          (
+            '진저브레드 사람',
+            const Offset(290, 405.5),
+            (p) => p == RecordSharePalette.winterBurgundy
+                ? AppColors.shareWinterCookie
+                : p.background,
             false,
           ),
           // 바닥 눈(0.6배): 뒤 언덕 위끝 421, 앞 언덕 위끝 437.
