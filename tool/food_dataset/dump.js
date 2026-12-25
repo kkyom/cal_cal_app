@@ -510,6 +510,19 @@ function build({ totalCount, totalPages, lastPage }) {
     });
   };
 
+  /** 원본의 틀린 영양값을 고쳐 넣는다. 되살릴 수 없는 상품은 넣지 않는다. */
+  const addFixedRow = (row) => {
+    const fix = sourceFixOf(row);
+    if (fix === null || fix === "stale") {
+      addRow(row);
+    } else if (fix.exclude) {
+      excludedBroken++;
+    } else {
+      addRow(withSourceFix(row, fix));
+      sourceFixed++;
+    }
+  };
+
   for (let p = 1; p <= lastPage; p++) {
     if (!fs.existsSync(pagePath(p))) {
       throw new Error(
@@ -536,16 +549,8 @@ function build({ totalCount, totalPages, lastPage }) {
       if (extra) registeredExtras.push([extra, row]);
       if (code.startsWith("D")) menuKeys.add(menuKey(row));
       nameByCode.set(code, String(row.FOOD_NM_KR ?? ""));
-      const fix = sourceFixOf(row);
-      if (fix === "stale") staleFixes.push(row);
-      if (fix === null || fix === "stale") {
-        addRow(row);
-      } else if (fix.exclude) {
-        excludedBroken++;
-      } else {
-        addRow(withSourceFix(row, fix));
-        sourceFixed++;
-      }
+      if (sourceFixOf(row) === "stale") staleFixes.push(row);
+      addFixedRow(row);
     }
   }
 
@@ -570,7 +575,10 @@ function build({ totalCount, totalPages, lastPage }) {
   const retained = partial ? [] : retainedFoods(seenCodes, menuKeys, current);
   const renamedCount = writeRenamedFoods(nameByCode, current);
   const extras = partial ? [] : EXTRA_FOODS.map(({ row }) => row);
-  for (const row of [...retained, ...extras]) addRow(row);
+  // 남긴 상품에는 고치기 전의 값과 이미 고친 값이 다 있을 수 있다. 고친 값은 표의 틀린
+  // 값과 달라 다시 곱하지 않는다.
+  for (const row of retained) addFixedRow(row);
+  for (const row of extras) addRow(row);
   const rowCount = columns[0].length;
 
   // 머리말 한 줄 뒤에 열별 구역을 이어 붙인다(형식 설명은 로더 상단).
@@ -658,8 +666,9 @@ function build({ totalCount, totalPages, lastPage }) {
   }
   for (const row of staleFixes) {
     console.log(
-      `⚠ source_fixes.js의 ${row.FOOD_CD}는 원본의 이름이나 열량이 달라져 고치지 않았습니다` +
-        `("${row.FOOD_NM_KR}" ${row.AMT_NUM1}kcal). 값이 바로잡혔으면 그 줄을 지우세요.`
+      `⚠ source_fixes.js의 ${row.FOOD_CD}는 원본의 이름이나 값이 달라져 고치지 않았습니다` +
+        `("${row.FOOD_NM_KR}" ${row.AMT_NUM1}kcal). 값이 바로잡혔으면 줄을 지우고, ` +
+        `이름만 바뀌었으면 name을 고치세요.`
     );
   }
   for (const [extra, row] of registeredExtras) {

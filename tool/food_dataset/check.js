@@ -164,23 +164,18 @@ for (const [code, name] of unitWeightNames) {
 
 // 원본의 틀린 영양값을 바로잡는 표(source_fixes.js)는 데이터 파일을 만들 때 쓴다. 고친
 // 뒤 다시 만들지 않았거나, 원본이 바뀌어 dump.js가 고치지 않은 줄을 잡는다.
-const { SOURCE_FIXES, withSourceFix } = require("./source_fixes.js");
+const { SOURCE_FIXES, isSourceFixApplied } = require("./source_fixes.js");
 const sourceFixRows = new Map();
 for (let i = 0; i < loaded.rowCount; i++) {
   const code = dataset.foodCodeAt(i);
   if (Object.hasOwn(SOURCE_FIXES, code)) sourceFixRows.set(code, dataset.foodAt(i));
 }
 for (const [code, fix] of Object.entries(SOURCE_FIXES)) {
-  const row = sourceFixRows.get(code);
-  const isApplied = fix.exclude
-    ? row === undefined
-    : row?.FOOD_NM_KR === fix.name &&
-      row.AMT_NUM1 === withSourceFix({ AMT_NUM1: fix.kcal }, fix).AMT_NUM1;
-  if (!isApplied) {
+  if (!isSourceFixApplied(sourceFixRows.get(code), fix)) {
     problems.push(
       `source_fixes.js의 "${fix.name}"(${code}) 줄이 데이터에 들어 있지 않습니다. ` +
-        "node tool/food_dataset/dump.js --build-only로 다시 만들고, 원본이 달라졌다고 " +
-        "나오면 그 줄을 지우세요"
+        "node tool/food_dataset/dump.js --build-only로 다시 만드세요. 원본이 달라졌다고 " +
+        "나오면, 값이 바로잡혔을 때만 줄을 지우고 이름만 바뀌었으면 name을 고치세요"
     );
   }
 }
