@@ -421,7 +421,8 @@ void main() {
       expect(_previewArts(tester), isEmpty);
     });
 
-    testWidgets('새벽 보라 칸의 2027은 켜져 있고 2027년 달을 공유할 때만 찍는다', (tester) async {
+    testWidgets('새벽 보라 칸의 2027은 켜져 있고 2026년 12월이나 2027년 달을 공유할 때만 '
+        '찍는다', (tester) async {
       const arts = {RecordShareArt.newYear2027};
       await _open(
         tester,
@@ -429,21 +430,23 @@ void main() {
         decor: decor(arts: arts),
       );
       expect(_newYearMark, findsNothing);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
 
-      await _open(
-        tester,
-        send: _send,
-        decor: decor(arts: arts),
-        summary: MonthRecordSummary.of(
-          DateTime(2027),
-          markKindFor: (_) => FlameMarkKind.big,
-          today: DateTime(2027, 2),
-        ),
-      );
-      expect(_newYearMark, findsOneWidget);
-      expect(_garlandMarks, findsNothing);
+      for (final month in [DateTime(2026, 12), DateTime(2027)]) {
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        await _open(
+          tester,
+          send: _send,
+          decor: decor(arts: arts),
+          summary: MonthRecordSummary.of(
+            month,
+            markKindFor: (_) => FlameMarkKind.big,
+            today: DateTime(2027, 2),
+          ),
+        );
+        expect(_newYearMark, findsOneWidget, reason: '$month');
+        expect(_garlandMarks, findsNothing, reason: '$month');
+      }
     });
 
     testWidgets('고른 바탕색이 창 밖에 있으면 처음부터 보이게 스크롤해 둔다', (tester) async {
