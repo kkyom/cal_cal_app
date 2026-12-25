@@ -15,11 +15,15 @@ enum RecordShareArt {
   /// 눈 온 날(겨울 파랑, Figma 44절). 크리스마스가 지나도 겨울 내내.
   snowDay,
 
-  /// 2027 새해(새벽 보라, Figma 46절). 그림에 연도가 있어 2027년 달에만 그린다.
+  /// 2027 새해(새벽 보라, Figma 46절). 그림에 연도가 있어 2027년 달과, 새해를
+  /// 맞이하는 2026년 12월에만 그린다.
   newYear2027;
 
   /// [month] 달의 공유 이미지에 그려도 되는지.
-  bool fits(DateTime month) => this != newYear2027 || month.year == 2027;
+  bool fits(DateTime month) =>
+      this != newYear2027 ||
+      month.year == 2027 ||
+      (month.year == 2026 && month.month == DateTime.december);
 }
 
 /// 공유 이미지 바탕색(Figma 20절 291:902). 순서는 미리보기 시트 고르기 칸의

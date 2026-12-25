@@ -83,7 +83,8 @@ void main() {
       }
     });
 
-    test('계절 그림은 켜져 있고 그 바탕일 때만, 2027 그림은 2027년 달에만 그린다', () {
+    test('계절 그림은 켜져 있고 그 바탕일 때만, 2027 그림은 2026년 12월부터 2027년 달까지만 '
+        '그린다', () {
       const all = {...RecordShareArt.values};
       final august = DateTime(2026, 8);
       final arts = {
@@ -97,7 +98,9 @@ void main() {
       }
       const dawn = RecordSharePalette.dawnViolet;
       for (final (month, drawn) in [
-        (DateTime(2026, 12), false),
+        (DateTime(2025, 12), false),
+        (DateTime(2026, 11), false),
+        (DateTime(2026, 12), true),
         (DateTime(2027), true),
         (DateTime(2027, 12), true),
         (DateTime(2028), false),
