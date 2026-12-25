@@ -69,6 +69,10 @@ String recordSummaryEmptyCopy(DateTime month, DateTime today) {
 /// '구독 전용' 꼬리표, 숫자 자리에 회색 막대를 두고 값은 그리지도 읽히지도 않는다.
 /// 말풍선은 [recordSummaryBubbleCopy], 빈 달은 구독자 빈 카드와 같은 문구다. 빈
 /// 달이어도 카드 어디를 누르든 [onTap](구독 화면)이 불린다.
+///
+/// [preview]면 무료 사용자가 리포트 미리보기를 여는 카드다(Figma 55절 가): 말풍선과
+/// 기록한 날은 구독자 카드와 같고 평균만 회색 막대로 가린다. 꺾쇠 앞에 '미리보기'
+/// 꼬리표를 둔다. [locked]와 함께 쓰지 않는다.
 class RecordSummaryCard extends StatelessWidget {
   const RecordSummaryCard({
     super.key,
@@ -78,7 +82,8 @@ class RecordSummaryCard extends StatelessWidget {
     this.bubbleCopy,
     this.onTap,
     this.locked = false,
-  });
+    this.preview = false,
+  }) : assert(!locked || !preview);
 
   final MonthRecordSummary summary;
 
@@ -98,6 +103,9 @@ class RecordSummaryCard extends StatelessWidget {
 
   /// 구독 전에 보이는 잠긴 카드인지.
   final bool locked;
+
+  /// 무료 사용자가 리포트 미리보기를 여는 카드인지.
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -142,13 +150,16 @@ class RecordSummaryCard extends StatelessWidget {
         copy: recordSummaryBubbleCopy(summary, today),
         recordedDays: 31,
         averageKcal: 9999,
-        locked: true,
+        hideDays: true,
+        hideAverage: true,
       );
     } else {
       body = _SummaryBody(
         copy: bubbleCopy ?? recordSummaryBubbleCopy(summary, today),
         recordedDays: summary.recordedDays,
-        averageKcal: average.kcal,
+        // 미리보기에는 평균 값을 넘기지 않는다(막대만 그린다).
+        averageKcal: preview ? 9999 : average.kcal,
+        hideAverage: preview,
       );
     }
     final content = Padding(
@@ -178,13 +189,18 @@ class RecordSummaryCard extends StatelessWidget {
                 ),
                 // 꺾쇠(24)는 머리줄 최소 높이(24)를 넘지 않아 카드 높이가 그대로다.
                 if (locked)
-                  const _LockedTag()
-                else if (onTap != null)
+                  const _HeadTag('구독 전용', icon: LucideIcons.lock)
+                else if (onTap != null) ...[
+                  if (preview) ...[
+                    const _HeadTag('미리보기'),
+                    const SizedBox(width: AppSpacing.xxs),
+                  ],
                   const Icon(
                     LucideIcons.chevronRight,
                     size: AppSizes.iconNav,
                     color: AppColors.textTertiary,
                   ),
+                ],
               ],
             ),
           ),
@@ -206,10 +222,13 @@ class RecordSummaryCard extends StatelessWidget {
   }
 }
 
-/// 잠긴 카드 머리줄 오른쪽의 '구독 전용' 꼬리표(자물쇠 + 글자). 따로 노드를
-/// 둬야 말풍선 글자와 합쳐져 읽히지 않는다.
-class _LockedTag extends StatelessWidget {
-  const _LockedTag();
+/// 머리줄 오른쪽 꼬리표: 잠긴 카드의 '구독 전용'(자물쇠 + 글자), 미리보기 카드의
+/// '미리보기'. 따로 노드를 둬야 말풍선 글자와 합쳐져 읽히지 않는다.
+class _HeadTag extends StatelessWidget {
+  const _HeadTag(this.label, {this.icon});
+
+  final String label;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -227,14 +246,12 @@ class _LockedTag extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              LucideIcons.lock,
-              size: AppSizes.iconXs,
-              color: AppColors.brandPrimary,
-            ),
-            const SizedBox(width: AppSpacing.xxs),
+            if (icon != null) ...[
+              Icon(icon, size: AppSizes.iconXs, color: AppColors.brandPrimary),
+              const SizedBox(width: AppSpacing.xxs),
+            ],
             Text(
-              '구독 전용',
+              label,
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.brandPrimary,
                 fontWeight: AppFontWeight.bold,
@@ -247,19 +264,22 @@ class _LockedTag extends StatelessWidget {
   }
 }
 
-/// 불꽃이 줄 + 숫자 줄. [locked]면 숫자 대신 회색 막대를 두고 라벨만 읽힌다.
+/// 불꽃이 줄 + 숫자 줄. [hideDays]·[hideAverage]면 그 숫자 대신 회색 막대를 두고
+/// 라벨만 읽힌다.
 class _SummaryBody extends StatelessWidget {
   const _SummaryBody({
     required this.copy,
     required this.recordedDays,
     required this.averageKcal,
-    this.locked = false,
+    this.hideDays = false,
+    this.hideAverage = false,
   });
 
   final String copy;
   final int recordedDays;
   final double averageKcal;
-  final bool locked;
+  final bool hideDays;
+  final bool hideAverage;
 
   @override
   Widget build(BuildContext context) {
@@ -298,13 +318,13 @@ class _SummaryBody extends StatelessWidget {
             TableRow(
               children: [
                 Semantics(
-                  label: locked ? '기록한 날' : '기록한 날 $recordedDays일',
+                  label: hideDays ? '기록한 날' : '기록한 날 $recordedDays일',
                   excludeSemantics: true,
                   child: Text(keepAll('기록한 날'), style: label),
                 ),
                 const SizedBox.shrink(),
                 Semantics(
-                  label: locked ? '기록한 날 평균' : '기록한 날 평균 $kcal 킬로칼로리',
+                  label: hideAverage ? '기록한 날 평균' : '기록한 날 평균 $kcal 킬로칼로리',
                   excludeSemantics: true,
                   child: Text(keepAll('기록한 날 평균'), style: label),
                 ),
@@ -315,7 +335,7 @@ class _SummaryBody extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                   child: ExcludeSemantics(
-                    child: locked
+                    child: hideDays
                         ? const _LockedValue()
                         : _StatValue(number: '$recordedDays', unit: '일'),
                   ),
@@ -324,7 +344,7 @@ class _SummaryBody extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                   child: ExcludeSemantics(
-                    child: locked
+                    child: hideAverage
                         ? const _LockedValue()
                         : _StatValue(number: withThousands(kcal), unit: ' kcal'),
                   ),

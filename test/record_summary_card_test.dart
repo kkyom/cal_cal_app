@@ -476,4 +476,53 @@ void main() {
       semantics.dispose();
     });
   });
+
+  group('미리보기 카드(무료 사용자)', () {
+    final recorded = _summary(DateTime(2026, 11), 9);
+
+    RecordSummaryCard card({bool preview = true, VoidCallback? onTap}) =>
+        RecordSummaryCard(
+          summary: recorded,
+          average: _average(recorded, 1840.4),
+          today: _today,
+          bubbleCopy: '단백질 장작이 모자라',
+          preview: preview,
+          onTap: onTap ?? () {},
+        );
+
+    testWidgets('말풍선과 기록한 날은 보이고 평균만 그리지도 읽히지도 않는다', (tester) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(_app(card(onTap: () => taps++), 1));
+      expect(find.text('미리보기'), findsOneWidget);
+      expect(find.text('구독 전용'), findsNothing);
+      expect(find.byIcon(LucideIcons.lock), findsNothing);
+      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+      expect(find.bySemanticsLabel('단백질 장작이 모자라'), findsOneWidget);
+      expect(find.bySemanticsLabel('기록한 날 9일'), findsOneWidget);
+      expect(find.bySemanticsLabel('기록한 날 평균'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('1840|9999')), findsNothing);
+      for (final text in _texts(tester)) {
+        expect(text, isNot(contains('1,840')));
+        expect(text, isNot(contains('9,999')));
+      }
+      await tester.tap(find.byType(RecordSummaryCard));
+      expect(taps, 1);
+      semantics.dispose();
+    });
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('글자 $scale배: 넘치지 않는다. 1배에서는 구독자 카드와 높이가 같다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(card(), scale));
+        expect(tester.takeException(), isNull);
+        final height = tester.getSize(find.byType(RecordSummaryCard)).height;
+        await tester.pumpWidget(_app(card(preview: false), scale));
+        if (scale == 1) {
+          expect(tester.getSize(find.byType(RecordSummaryCard)).height, height);
+        }
+      });
+    }
+  });
 }

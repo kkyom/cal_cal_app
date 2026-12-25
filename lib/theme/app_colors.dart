@@ -220,6 +220,18 @@ abstract final class AppColors {
   /// `navy/100` 탄단지 칸 아래 '목표까지' 막대의 빈 바탕. 채움은 `macro*OnLight`.
   static const Color reportMacroTrack = Color(0xFFE7EBF6);
 
+  /// 무료 미리보기의 잠긴 카드(Figma 55절 다): 정해진 모양의 막대·원·시상대와 값
+  /// 자리 막대를 칠하는 `navy/300`·`200`·`100`. 자물쇠도 [reportLockedStrong]이다.
+  /// 실제 값의 색(묶음 색·탄단지 색)을 쓰지 않아 내 기록으로 읽히지 않는다. 글자를
+  /// 얹지 않는다(시상대 숫자는 [brandPrimary], 읽기 도구에서 빠진다).
+  static const Color reportLockedStrong = Color(0xFFB5BDD8);
+  static const Color reportLockedMid = Color(0xFFDCE1EF);
+  static const Color reportLockedSoft = Color(0xFFE7EBF6);
+
+  /// 미리보기 한마디 카드(밤색)에서 가린 줄의 막대. 어두운 면 위 한 단계 밝은 면
+  /// [navyRaised]와 같은 값이다.
+  static const Color reportCoachHiddenBar = navyRaised;
+
   // 구독 화면(페이월, `lib/paywall_screen.dart`, Figma 32절 2차 안 428:219). 시선을
   // 끌어야 하는 화면이라 앱의 다른 화면보다 화려하게 간다(2026-12-16 사용자 확정):
   // 밤색 머리 블록([flameNight]) + 주황 강조. 이 화면과 혜택 아이콘에만 쓴다.

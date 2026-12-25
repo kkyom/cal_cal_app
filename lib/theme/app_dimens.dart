@@ -447,6 +447,17 @@ abstract final class AppSizes {
   static const double reportPodiumMascotSecond = 36;
   static const double reportPodiumMascotThird = 28;
 
+  /// 무료 미리보기의 잠긴 카드(Figma 55절 다, Figma 변수 없음): 비교 칸 아래 값
+  /// 자리, 하루 평균 값 자리(높이는 단위 글자 줄에 맞춘 24), 탄단지 칸 값 자리,
+  /// 시상대 이름 자리의 막대 폭과 높이. 정해진 막대 그래프의 높이.
+  static const double reportLockedCompareBarWidth = 48;
+  static const double reportLockedAverageBarWidth = 88;
+  static const double reportLockedAverageBarHeight = 24;
+  static const double reportLockedMacroBarWidth = 56;
+  static const double reportLockedMacroBarHeight = 18;
+  static const double reportLockedFoodBarHeight = 14;
+  static const double reportLockedChartHeight = 100;
+
   /// 주간 줄 한 칸의 최소 높이(탭 영역). 글자를 키우면 늘어난다.
   static const double weekDayCellMinHeight = 60;
 

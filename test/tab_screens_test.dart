@@ -3,6 +3,7 @@ import 'package:cal_cal_app/calendar_tab_screen.dart';
 import 'package:cal_cal_app/flame_dex.dart';
 import 'package:cal_cal_app/flame_dex_screen.dart';
 import 'package:cal_cal_app/flame_report.dart';
+import 'package:cal_cal_app/flame_report_copy.dart';
 import 'package:cal_cal_app/flame_report_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/home_tab.dart';
@@ -460,6 +461,88 @@ void main() {
         await tester.tap(card);
         await tester.pumpAndSettle();
         expect(find.byType(PaywallScreen), findsOneWidget);
+      });
+
+      // 지난달 1~9일, 단백질과 지방이 목표에서 벗어난 기록.
+      Widget previewScreen(SelectedDateNotifier selected) => _app(
+        CalendarTabScreen(
+          selectedDate: selected,
+          onDaySelected: (_) {},
+          markKindFor: (d) => inLastMonth(d) && d.day <= 9
+              ? FlameMarkKind.big
+              : FlameMarkKind.empty,
+          intakeKcalFor: (_) => null,
+          dex: dex,
+          dayIntakeFor: (d) => inLastMonth(d) && d.day <= 9
+              ? DayIntake(kcal: 1810, carb: 250, protein: 20, fat: 90)
+              : null,
+          reportDayFor: (d) => inLastMonth(d) && d.day <= 9
+              ? ReportDay(
+                  intake: DayIntake(
+                    kcal: 1810,
+                    carb: 250,
+                    protein: 20,
+                    fat: 90,
+                  ),
+                  goalKcal: 2000,
+                )
+              : null,
+          reportGoals: const ReportGoals(carb: 250, protein: 80, fat: 60),
+        ),
+      );
+
+      testWidgets('무료 사용자: 7일 이상 기록한 달은 미리보기를 열고, 버튼은 찾은 수를 말하는 구독 화면을 연다',
+          (tester) async {
+        debugPaywallAvailableOverride = true;
+        addTearDown(() => debugPaywallAvailableOverride = null);
+        addTearDown(() => debugProOverride.value = false);
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(previewScreen(selected));
+        final card = find.byType(RecordSummaryCard);
+        expect(tester.widget<RecordSummaryCard>(card).preview, isTrue);
+        expect(tester.widget<RecordSummaryCard>(card).bubbleCopy, '단백질 장작이 모자라');
+        expect(find.text('미리보기'), findsOneWidget);
+
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(FlameReportScreen), findsOneWidget);
+        expect(find.byType(PaywallScreen), findsNothing);
+        final hidden = tester
+            .widget<FlameReportScreen>(find.byType(FlameReportScreen))
+            .report
+            .hiddenFindings
+            .length;
+        expect(hidden, greaterThan(0));
+
+        await tester.tap(find.text(flameReportUnlockLabel));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<PaywallScreen>(find.byType(PaywallScreen)).hiddenFindings,
+          hidden,
+        );
+
+        // 구독하지 않고 닫으면 미리보기 그대로다.
+        await tester.tap(find.byTooltip('닫기'));
+        await tester.pumpAndSettle();
+        expect(find.text(flameReportUnlockLabel), findsOneWidget);
+
+        // 그사이 구독이 확인됐으면 구독 화면 없이 바로 열린다.
+        debugProOverride.value = true;
+        await tester.tap(find.text(flameReportUnlockLabel));
+        await tester.pumpAndSettle();
+        expect(find.byType(PaywallScreen), findsNothing);
+        expect(find.byType(FlameReportScreen), findsOneWidget);
+        expect(find.text(flameReportUnlockLabel), findsNothing);
+      });
+
+      testWidgets('구독을 열 수 없는 기기의 무료 사용자에게는 미리보기 카드도 없다', (tester) async {
+        useTallNarrowView(tester);
+        final selected = SelectedDateNotifier(lastMonth);
+        addTearDown(selected.dispose);
+        await tester.pumpWidget(previewScreen(selected));
+        expect(find.byType(RecordSummaryCard), findsNothing);
       });
 
       testWidgets('"공유하기": 무료 사용자도 꾸며보고, 꾸민 이미지를 공유하려면 시트 위로 구독 화면을 연다',

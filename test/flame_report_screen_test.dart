@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cal_cal_app/flame_report.dart';
 import 'package:cal_cal_app/flame_report_copy.dart';
 import 'package:cal_cal_app/flame_report_screen.dart';
@@ -772,6 +774,210 @@ void main() {
         closeTo(FlameTally.itemSize.height, 0.01),
       );
       expect(_text('가장 많이 먹은 날'), findsNothing);
+    });
+  });
+
+  group('무료 미리보기', () {
+    Widget preview(
+      FlameReport report, {
+      FlameReportUnlock? onUnlock,
+      double scale = 1,
+    }) => _app(
+      FlameReportScreen(
+        report: report,
+        onUnlock: onUnlock ?? (_, _) async => false,
+      ),
+      scale,
+    );
+
+    /// 읽기 도구가 차례로 읽는 글자 전부.
+    List<String> spoken(WidgetTester tester) => [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        ...[node.label, node.value, node.hint].where((l) => l.isNotEmpty),
+    ];
+
+    for (final (width, scale) in [
+      (360.0, 1.0),
+      (360.0, 1.3),
+      (320.0, 1.25),
+      (320.0, 2.0),
+      (800.0, 1.0),
+    ]) {
+      testWidgets('$width폭·글자 $scale배: 넘치지 않고 버튼은 화면 아래에 붙는다', (tester) async {
+        _useTallView(tester, width);
+        await tester.pumpWidget(preview(_report(), scale: scale));
+        expect(tester.takeException(), isNull);
+        final button = find.widgetWithText(
+          FilledButton,
+          flameReportUnlockLabel,
+        );
+        final screen = tester.getRect(find.byType(FlameReportScreen));
+        expect(
+          tester.getRect(button).bottom,
+          moreOrLessEquals(screen.bottom - AppSpacing.sm),
+        );
+        // 아래 바는 버튼만큼만 높다(화면을 덮지 않는다).
+        expect(tester.getRect(button).height, lessThan(120));
+        expect(find.text(flameReportFoodsTitle), findsOneWidget);
+      });
+    }
+
+    testWidgets('찾은 것 첫 줄과 기록한 날은 보이고, 나머지 값은 그리지도 읽히지도 않는다', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      final report = _report(previousDays: 10);
+      expect(report.hiddenFindings, isNotEmpty);
+      await tester.pumpWidget(preview(report));
+
+      final first = flameReportLines(report).first;
+      expect(_text(flameReportBubble(report)), findsOneWidget);
+      expect(_text(first.text), findsOneWidget);
+      expect(_text(first.sub!), findsOneWidget);
+      expect(find.byType(FlameTally), findsOneWidget);
+      expect(
+        _text(flameReportMoreFound(report.hiddenFindings.length)),
+        findsOneWidget,
+      );
+      for (final topic in flameReportHiddenTopics(report)) {
+        expect(
+          _texts(tester).where((t) => t == '${topic.label}${topic.tail}'),
+          hasLength(1),
+        );
+      }
+
+      final secrets = <String>[
+        for (final line in flameReportLines(report).skip(1)) ...[
+          line.text,
+          ?line.sub,
+        ],
+        withThousands(report.current.average!.kcal.round()),
+        '${report.current.average!.kcal.round()}',
+        withThousands(report.comparison.averageKcal.previous),
+        '현미밥',
+        '김치찌개',
+        '가장 많이 먹은 날',
+        '%',
+        '퍼센트',
+      ];
+      expect(spoken(tester), contains('${first.text}\n${first.sub}'));
+      for (final text in [..._texts(tester), ...spoken(tester)]) {
+        for (final secret in secrets) {
+          expect(text, isNot(contains(secret)));
+        }
+      }
+      // 미리보기에서는 공유할 수 없다.
+      expect(find.text('공유하기'), findsNothing);
+      expect(
+        find.bySemanticsLabel(
+          '$flameReportAverageTitle, 구독 전용. $flameReportAverageNote',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('찾은 것이 하나뿐인 달은 주제 줄과 더 찾은 수를 뺀다', (tester) async {
+      _useTallNarrowView(tester);
+      // 이어지지 않은 평일 7일: 단백질이 모자란 것 말고는 걸리는 규칙이 없다.
+      const days = [2, 4, 6, 10, 12, 16, 18];
+      final report = FlameReport.of(
+        DateTime(2026, 11),
+        today: _today,
+        dayFor: (d) => d.year == 2026 && d.month == 11 && days.contains(d.day)
+            ? _day(d.day < 11 ? 2000 : 2500)
+            : null,
+        goals: _goals,
+      );
+      expect(report.findings, [FlameReportRule.proteinLow]);
+      expect(report.hiddenFindings, isEmpty);
+      await tester.pumpWidget(preview(report));
+      expect(_text(flameReportLines(report).first.text), findsOneWidget);
+      expect(
+        _texts(tester).where(
+          (t) => t.contains('더 찾았어요') || t.contains('찾은 것'),
+        ),
+        isEmpty,
+      );
+    });
+
+    testWidgets('버튼과 잠긴 카드 넷이 저마다 누른 자리를 알리고, 구독하지 않으면 그대로다', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      final from = <FlameReportUnlockFrom>[];
+      await tester.pumpWidget(
+        preview(
+          _report(),
+          onUnlock: (_, f) async {
+            from.add(f);
+            return false;
+          },
+        ),
+      );
+      for (final target in [
+        flameReportUnlockLabel,
+        flameReportCompareTitle,
+        flameReportAverageTitle,
+        flameReportMacroTitle,
+        flameReportFoodsTitle,
+      ]) {
+        // '하루 평균'은 비교 카드의 칸 이름으로도 있어 카드 제목(뒤쪽)을 누른다.
+        await tester.tap(find.text(target).last);
+        await tester.pumpAndSettle();
+      }
+      expect(from, FlameReportUnlockFrom.values);
+      expect(find.text(flameReportUnlockLabel), findsOneWidget);
+    });
+
+    testWidgets('구독하면 그 자리에서 전부 열리고 맨 위로 올라간다', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final report = _report();
+      await tester.pumpWidget(preview(report, onUnlock: (_, _) async => true));
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(flameReportUnlockLabel));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(flameReportUnlockLabel), findsNothing);
+      for (final line in flameReportLines(report)) {
+        expect(_text(line.text), findsOneWidget);
+      }
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      expect(position.pixels, 0);
+      await tester.scrollUntilVisible(
+        find.text('공유하기'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('공유하기'), findsOneWidget);
+    });
+
+    testWidgets('구독 화면이 열려 있는 동안 또 눌러도 한 번만 연다', (tester) async {
+      _useTallNarrowView(tester);
+      var opened = 0;
+      final gate = Completer<bool>();
+      await tester.pumpWidget(
+        preview(
+          _report(),
+          onUnlock: (_, _) {
+            opened++;
+            return gate.future;
+          },
+        ),
+      );
+      await tester.tap(find.text(flameReportUnlockLabel));
+      await tester.tap(find.text(flameReportUnlockLabel));
+      expect(opened, 1);
+      gate.complete(false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(flameReportUnlockLabel));
+      expect(opened, 2);
     });
   });
 }
