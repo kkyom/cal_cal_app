@@ -1051,7 +1051,9 @@ class _ShareSample extends StatelessWidget {
 }
 
 /// 고르기 칸 예시(Figma 471:1175): 흰 카드에 '모은 불꽃이' 여섯 칸과 '배경색'
-/// 여섯 칸. 공유 시트의 칸을 [AppSizes.paywallPickerScale]로 줄여 가로로 놓는다.
+/// 여섯 칸. 시안 크기(불꽃이 원 40, 색 원 36)로 짠 칸을
+/// [AppSizes.paywallPickerScale]로 줄여 가로로 놓는다. 공유 시트의 칸은 화면 폭을
+/// 따라 커지고 색 원도 불꽃이 원과 크기가 같지만, 예시는 따라 키우지 않는다.
 /// 불꽃이는 앞의 넷을 모은 것으로, 뒤의 둘을 아직 못 모은 것으로 보인다.
 class _PickerExample extends StatelessWidget {
   const _PickerExample({required this.winter});
@@ -1066,7 +1068,7 @@ class _PickerExample extends StatelessWidget {
       if (b.group == FlameBadgeGroup.today) b.state!,
   ];
 
-  /// 공유 시트 크기로 짠 칸 줄을 줄여 놓는다.
+  /// 시안 크기로 짠 칸 줄을 줄여 놓는다.
   static Widget _scaled({required double height, required Widget row}) {
     return SizedBox(
       height: height * AppSizes.paywallPickerScale,
@@ -1171,7 +1173,7 @@ class _FlameCell extends StatelessWidget {
   }
 }
 
-/// 바탕색 칸 하나. 공유 시트의 바탕색 칸과 같은 모양이다: 밝은 색 원에는 옅은
+/// 바탕색 칸 하나. 크기만 작고 공유 시트의 바탕색 칸과 같은 모양이다: 밝은 색 원에는 옅은
 /// 테, 겨울 꾸밈을 켰으면 겨울 색 원에 가랜드.
 class _SwatchCell extends StatelessWidget {
   const _SwatchCell({

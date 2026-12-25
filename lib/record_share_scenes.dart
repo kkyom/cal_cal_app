@@ -564,8 +564,8 @@ class RecordShareNewYearPainter extends _ScenePainter {
 
 // --- 고르기 칸 표시 ---
 
-/// 고르기 칸 색 원(지름 [AppSizes.sharePickerSwatch] 36 판) 안에 그리는 작은 그림.
-/// 원 밖으로 나간 부분은 자른다.
+/// 고르기 칸 색 원 안에 그리는 작은 그림. 지름 [AppSizes.sharePickerSwatch](36)
+/// 판에 그리고 색 원의 실제 크기에 맞춰 키운다. 원 밖으로 나간 부분은 자른다.
 abstract class _SwatchPainter extends CustomPainter {
   const _SwatchPainter();
 
