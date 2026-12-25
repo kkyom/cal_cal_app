@@ -8,8 +8,8 @@ import 'firestore_service.dart';
 import 'notification_permission.dart';
 import 'notification_service.dart';
 
-/// FCM 기반 서버 푸시("하루 기록 리마인더")를 위한 토큰 등록·수신 처리.
-/// 실제로 그날 기록했는지 확인하는 로직은 서버(Cloud Functions 예약 함수)에
+/// FCM 기반 서버 푸시("식사 기록 리마인더")를 위한 토큰 등록·수신 처리.
+/// 실제로 그 끼니를 기록했는지 확인하는 로직은 서버(Cloud Functions 예약 함수)에
 /// 있고, 클라이언트는 토큰을 등록해두고 도착한 메시지를 표시하기만 한다.
 class PushNotificationService {
   PushNotificationService._();

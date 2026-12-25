@@ -42,7 +42,7 @@ firestore.rules       # Firestore 보안 규칙
 | `registerAppleRefreshToken` | Apple 로그인 refresh token 저장 (탈퇴 시 revoke용) |
 | `updateNickname` | 닉네임 중복 확인 및 변경 |
 | `deleteAccount` | 회원 탈퇴 (데이터 삭제 + Apple 토큰 revoke) |
-| `sendDailyReminderPush` | 매일 20:00(KST) 리마인더 푸시 |
+| `sendDailyReminderPush` | 매일 12:30·18:30(KST) 식사 기록 리마인더 푸시. 그 끼니 칸이 빈 사용자에게만 보낸다 |
 | `getOrCreateAppAccountToken` / `verifyPurchase` / `appStoreServerNotifications` | 인앱결제 구독 검증 (현재 비활성) |
 
 ## 개발 환경 설정

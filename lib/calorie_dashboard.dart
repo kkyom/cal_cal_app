@@ -648,7 +648,7 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     await recordFood(record, method: AnalyticsService.logMethodLabelScan);
   }
 
-  /// 음식을 기록한 직후. 아직 묻지 않았다면 하루 기록 리마인더를 받을지 묻는다.
+  /// 음식을 기록한 직후. 아직 묻지 않았다면 식사 기록 리마인더를 받을지 묻는다.
   /// 홈이 보여 기록 직후 연출이 돌거나 곧 돌면 끝난 뒤에 묻는다(창이 불꽃이가
   /// 바뀌는 장면을 가리지 않게). 홈이 안 보이거나 연출이 없으면 바로 묻는다.
   Future<void> _afterMealLogged() async {
