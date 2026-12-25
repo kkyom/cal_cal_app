@@ -111,10 +111,14 @@ flutter run
 ### Cloud Functions 배포
 
 ```bash
-cd functions && npm install
-firebase deploy --only functions
+cd functions && npm install && cd ..
+firebase deploy --only functions:searchFood   # 바꾼 함수 이름만 적는다. 여럿이면 쉼표로 잇는다(functions:a,functions:b)
 firebase deploy --only firestore:rules,firestore:indexes
 ```
+
+`--only functions`로 전체를 배포하지 않습니다. 아직 운영에 올리지 않은 함수
+(저녁 리마인더 푸시, 구독 검증)까지 함께 올라갑니다. 운영에 있는 함수는
+`firebase functions:list`로 확인합니다.
 
 `functions/data/foods.bin.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
 없거나 깨져 있으면 음식 검색이 전부 `unavailable` 오류를 내므로, 함수 배포 전에
