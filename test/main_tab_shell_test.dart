@@ -1283,7 +1283,6 @@ void main() {
         expect(_recordButtonDegrees(tester), moreOrLessEquals(135));
         expect(_recordButtonFace(tester), AppColors.recordButtonOpen);
 
-        // 도는 도중에 닫아도 그 자리에서 거꾸로 돌아온다.
         await tester.tap(_recordButton());
         await tester.pump();
         await tester.pump(AppMotion.recordButtonTurn ~/ 3);
@@ -1291,6 +1290,47 @@ void main() {
         await tester.pumpAndSettle();
         expect(_recordButtonDegrees(tester), 0);
         expect(_recordButtonFace(tester), AppColors.recordButton);
+      });
+
+      testWidgets('기록 버튼: 도는 도중에 다시 누르면 그 자리에서 거꾸로 돌아온다', (tester) async {
+        _useNarrowView(tester);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        await tester.tap(_recordButton());
+        await tester.pump();
+        await tester.pump(AppMotion.recordButtonTurn ~/ 3);
+        final turned = _recordButtonDegrees(tester);
+        expect(turned, inExclusiveRange(0, 135));
+
+        await tester.tap(_recordButton());
+        await tester.pump();
+        expect(_recordButtonDegrees(tester), moreOrLessEquals(turned));
+        await tester.pump(AppMotion.recordButtonTurn ~/ 3);
+        expect(_recordButtonDegrees(tester), inExclusiveRange(0, turned));
+        await tester.pumpAndSettle();
+        expect(_recordButtonDegrees(tester), 0);
+        expect(_recordButtonFace(tester), AppColors.recordButton);
+      });
+
+      testWidgets('기록 버튼: 키보드 포커스가 오면 테마의 포커스 색을 그린다', (tester) async {
+        _useNarrowView(tester);
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic);
+        await tester.pumpWidget(_app(_shell(_Calls())));
+        final icon = tester.element(find.descendant(
+          of: _recordButton(),
+          matching: find.byIcon(LucideIcons.plus),
+        ));
+        final focused = paints..rect(color: Theme.of(icon).focusColor);
+        final surface = find
+            .ancestor(of: _recordButton(), matching: find.byType(Material))
+            .first;
+        expect(surface, isNot(focused));
+
+        Focus.of(icon).requestFocus();
+        await tester.pumpAndSettle();
+        expect(surface, focused);
       });
 
       testWidgets('기록 버튼: 누르는 동안 물결·눌림 면을 그리지 않는다', (tester) async {
