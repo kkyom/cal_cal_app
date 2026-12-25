@@ -114,16 +114,24 @@ void _drawStartedFace(Canvas canvas, _Pens p) {
   });
 }
 
+/// 자라는 중의 벌린 두 팔(몸통 안 끝, 손끝).
+const (Offset, Offset) _growingArmLeft = (Offset(32, 97), Offset(19, 89));
+const (Offset, Offset) _growingArmRight = (Offset(88, 97), Offset(101, 89));
+
 /// 자라는 중: 두 팔을 벌리고 웃는다.
 void _drawGrowingFace(Canvas canvas, _Pens p) {
-  _drawArm(canvas, p, const Offset(32, 97), const Offset(19, 89), 12);
-  _drawArm(canvas, p, const Offset(88, 97), const Offset(101, 89), 12);
-  _onFace(canvas, p, const Offset(60, _bodyBottom), 0.80, (pens) {
-    _drawBlush(canvas, pens, 26.5, -27, _blushSize);
-    _drawRoundEyes(canvas, pens, 5.9);
-    canvas.drawPath(_growingArmsMouth, pens.line(AppColors.flameInk, 3.9));
-  });
+  _drawArm(canvas, p, _growingArmLeft.$1, _growingArmLeft.$2, 12);
+  _drawArm(canvas, p, _growingArmRight.$1, _growingArmRight.$2, 12);
+  _drawGrowingFeatures(canvas, p);
 }
+
+/// 자라는 중의 볼터치·눈·입(팔 없음). 식당 주인공([_paintHero])은 팔만 다르다.
+void _drawGrowingFeatures(Canvas canvas, _Pens p) =>
+    _onFace(canvas, p, const Offset(60, _bodyBottom), 0.80, (pens) {
+      _drawBlush(canvas, pens, 26.5, -27, _blushSize);
+      _drawRoundEyes(canvas, pens, 5.9);
+      canvas.drawPath(_growingArmsMouth, pens.line(AppColors.flameInk, 3.9));
+    });
 
 /// 목표 달성: 웃는 눈과 활짝 벌린 입, 오른손은 깃대([_drawFlag])를 쥔다.
 void _drawReachedFace(Canvas canvas, _Pens p) {

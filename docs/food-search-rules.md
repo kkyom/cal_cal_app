@@ -129,8 +129,8 @@
 ### 검색어 받기 (`index.js`)
 
 - `data.query`(또는 `searchQuery`)를 문자열로 바꾸고 앞뒤 공백을 뗀 뒤
-  `MAX_QUERY_LENGTH`(100)자까지만 쓴다. 누구나 부를 수 있는 함수라 긴 검색어로 CPU를
-  붙잡지 못하게 한다.
+  `MAX_QUERY_LENGTH`(100)자까지만 쓴다. App Check를 통과한 요청이라도 긴 검색어로
+  CPU를 붙잡지 못하게 한다.
 - 비면 `invalid-argument` 오류다.
 - `data.warmup === true`면 검색하지 않고 데이터만 적재한 뒤 `{ warmed: true }`를
   돌려준다(미리 깨우기, 7절).

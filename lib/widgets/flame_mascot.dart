@@ -35,10 +35,11 @@ class FlameMascot extends StatelessWidget {
   final FlameState state;
   final double height;
 
-  /// 비밀의 불꽃이 차림. 주면 [state]·[overPose]·[prop]은 보지 않고, 자라는 중
-  /// 크기 고정 몸통([fixedBodySize]와 같은 크기·자리)에 차림을 그린다. 몸통
-  /// 자리를 맞출 때는 [FlameState.growing]으로 센다. [onLightSurface]면 흰 소품이
-  /// 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 42절 라).
+  /// 비밀의 불꽃이 차림이나 예전 기본 그림([FlameCostume.plain]). 주면
+  /// [state]·[overPose]·[prop]은 보지 않고, 자라는 중 크기 고정
+  /// 몸통([fixedBodySize]와 같은 크기·자리)에 차림을 그린다. 몸통 자리를 맞출 때는
+  /// [FlameState.growing]으로 센다. [onLightSurface]면 흰 소품이 바탕에 닿는 바깥
+  /// 가장자리에 잉크 선을 두른다(Figma 42절 라).
   final FlameCostume? costume;
 
   /// 상태와 상관없이 더 드는 소품. 비우면 상태 소품(베개·깃발·달력)만.
@@ -432,7 +433,7 @@ void _scaleAbout(Canvas canvas, Offset anchor, double k) {
 
 // --- 소품·얼굴 path (시안 좌표 그대로) ---
 
-// 소품을 든 불꽃이(카메라·빼꼼·돋보기·식당·비밀 차림)가 함께 쓰는 얼굴의 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
+// 소품을 든 불꽃이(카메라·빼꼼·돋보기·비밀 차림)가 함께 쓰는 얼굴의 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
 const Offset _growingEyeLeft = Offset(49.52, 88.21);
 const Offset _growingEyeRight = Offset(70.3, 88.21);
 const double _growingEyeRadius = 4.44;

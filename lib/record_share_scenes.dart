@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 
+import 'record_share_drawing.dart';
 import 'record_share_style.dart';
 import 'record_share_winter.dart';
 import 'theme/theme.dart';
@@ -45,40 +46,11 @@ abstract class _ScenePainter extends CustomPainter {
       oldDelegate.back != back;
 }
 
-void _fill(Canvas canvas, Path path, Color color) =>
-    canvas.drawPath(path, Paint()..color = color);
-
-void _dot(Canvas canvas, double x, double y, double r, Color color) =>
-    canvas.drawCircle(Offset(x, y), r, Paint()..color = color);
-
-void _stroke(Canvas canvas, Path path, Color color, double width) =>
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
-    );
-
-/// [draw]의 원점을 ([x], [y])로 옮기고 [scale]배, [degrees]도(시계 방향)로 그린다.
-void _place(
-  Canvas canvas,
-  double x,
-  double y,
-  void Function() draw, {
-  double scale = 1,
-  double scaleY = 1,
-  double degrees = 0,
-}) {
-  canvas.save();
-  canvas.translate(x, y);
-  if (degrees != 0) canvas.rotate(degrees * math.pi / 180);
-  canvas.scale(scale, scale * scaleY);
-  draw();
-  canvas.restore();
-}
+// 이 파일에서 짧게 부르는 이름.
+const _fill = paintShareFill;
+const _dot = paintShareDot;
+const _stroke = paintShareStroke;
+const _place = paintSharePlaced;
 
 final Path _cloudPath = parseSvgPath(
   'M14 40C5 40 0 34 0 28C0 21 5 16 12 16C14 6 23 0 33 0C43 0 51 5 54 14'
@@ -90,32 +62,16 @@ void _cloud(Canvas canvas, double x, double y, double scale, Color color) =>
 
 // --- 눈 온 날 ---
 
-final Path _treeLower = parseSvgPath(
-  'M0 -44C4 -36 13 -22 19 -13C21 -10 19 -7 16 -7H-16C-19 -7 -21 -10 -19 -13'
-  'C-13 -22 -4 -36 0 -44Z',
-);
-final Path _treeUpper = parseSvgPath(
-  'M0 -62C3 -62 14 -42 15.5 -37C16.5 -33.5 14 -32 11 -32H-11'
-  'C-14 -32 -16.5 -33.5 -15.5 -37C-14 -42 -3 -62 0 -62Z',
-);
-final Path _treeSnow = parseSvgPath(
-  'M0 -62C2 -62 7.5 -53 10.5 -46.5C8.5 -43.5 6 -44 4.5 -46.5'
-  'C2.5 -43 -1 -42.5 -3 -46C-5 -43 -8.5 -43.5 -10.5 -46.5C-7.5 -53 -2 -62 0 -62Z'
-  'M-13.5 -22C-11.5 -25 -9.5 -28.5 -8 -32H8C9.5 -28.5 11.5 -25 13.5 -22'
-  'C11 -18.5 8 -19 6 -22C4 -18 -1 -17.5 -3.5 -21.5C-6 -18 -11 -18.5 -13.5 -22Z',
-);
-
-/// 눈 덮인 나무(높이 62). ([x], [base])는 밑동 가운데.
+/// 눈 덮인 파란 나무(높이 62). ([x], [base])는 밑동 가운데.
 void _tree(Canvas canvas, double x, double base, double scale) =>
-    _place(canvas, x, base, () {
-      canvas.drawRect(
-        const Rect.fromLTWH(-3, -10, 6, 12),
-        Paint()..color = AppColors.shareSnowTrunk,
-      );
-      _fill(canvas, _treeLower, AppColors.shareSnowTree);
-      _fill(canvas, _treeUpper, AppColors.shareSnowTree);
-      _fill(canvas, _treeSnow, AppColors.shareSnow);
-    }, scale: scale);
+    paintShareTree(
+      canvas,
+      x,
+      base,
+      scale,
+      leaf: AppColors.shareSnowTree,
+      snow: AppColors.shareSnow,
+    );
 
 final Path _snowmanArms = parseSvgPath(
   'M-19 -24C-25 -27 -30 -31 -35 -38M-29.5 -31.8L-36 -31.5'
@@ -608,8 +564,8 @@ class RecordShareNewYearPainter extends _ScenePainter {
 
 // --- 고르기 칸 표시 ---
 
-/// 고르기 칸 색 원(지름 [AppSizes.sharePickerSwatch] 36 판) 안에 그리는 작은 그림.
-/// 원 밖으로 나간 부분은 자른다.
+/// 고르기 칸 색 원 안에 그리는 작은 그림. 지름 [AppSizes.sharePickerSwatch](36)
+/// 판에 그리고 색 원의 실제 크기에 맞춰 키운다. 원 밖으로 나간 부분은 자른다.
 abstract class _SwatchPainter extends CustomPainter {
   const _SwatchPainter();
 

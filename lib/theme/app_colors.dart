@@ -316,9 +316,9 @@ abstract final class AppColors {
   /// (시안 39절 값 #FFD24A).
   static const Color flameCostumeGold = Color(0xFFFFD24A);
 
-  /// 기본 불꽃이(넘음·어제 없음 빼고)·차려입은 불꽃이·기록한 날 뱃지의 볼터치와
-  /// 벌린 입의 혀. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
-  /// (시안 39·40절 값 #FF7A59).
+  /// 기본 불꽃이(넘음·어제 없음 빼고)·차려입은 불꽃이·기록한 날 뱃지·웰컴 그림
+  /// '불꽃이 식당'의 볼터치와 벌린 입의 혀. 불꽃이 그림 안에서만 쓴다.
+  /// Figma 변수 없음(시안 39·40절 값 #FF7A59).
   static const Color flameBlush = Color(0xFFFF7A59);
 
   // --- 도감 '기록한 날' 뱃지(Figma 43절, 변수 없음) ---
@@ -351,17 +351,21 @@ abstract final class AppColors {
   static const Color onFlameBandYear = Color(0xFFA66000);
 
   /// `flame/cushion` "기록 전" 불꽃이가 앉은 베개. 웰컴 그림 '불꽃이 식당'의
-  /// 식탁보·접시 안쪽·감자튀김·닭다리 윤기처럼 가장 옅은 남색 면에도 쓴다.
+  /// 벽·접시 안쪽·뒤집개 홈처럼 가장 옅은 남색 면에도 쓴다.
   static const Color flameCushion = Color(0xFFD9E0F5);
 
-  /// `navy/300` 불꽃이 그림 안 남색 면: 웰컴 그림 '불꽃이 식당'의 식탁 상판·빵·
-  /// 감자튀김 통·닭다리 뼈·경찰 모자 띠 줄과 땀·속도선·패티 뒤집는 선. 음식이
+  /// `navy/300` 불꽃이 그림 안 남색 면: 웰컴 그림 '불꽃이 식당'의 카운터 앞면·
+  /// 차양 그늘·빵·닭다리 뼈·경찰 모자 띠·셰프 모자 주름·발밑 그림자. 음식이
   /// 주황(불꽃이 몸)과 섞이지 않게 남색으로 그린다. 불꽃이 그림 안에서만 쓴다.
   static const Color flameScene = Color(0xFFB5BDD8);
 
-  /// `navy/500` 불꽃이 그림 안 짙은 남색 면: 패티·닭다리 살. 불꽃이 그림
-  /// 안에서만 쓴다.
+  /// `navy/500` 불꽃이 그림 안 짙은 남색 면: 웰컴 그림의 차양 줄무늬·카운터
+  /// 상판·패티·닭다리 살·감자튀김 통·땀방울. 불꽃이 그림 안에서만 쓴다.
   static const Color flameSceneDeep = Color(0xFF65709C);
+
+  /// `navy/200` 웰컴 그림 '불꽃이 식당'의 땅바닥 면. 화면 바탕([bgApp])과 발밑
+  /// 그림자([flameScene]) 사이의 밝기다. 불꽃이 그림 안에서만 쓴다.
+  static const Color flameGround = Color(0xFFDCE1EF);
 
   /// `flame/empty-dot` Flame Mark "기록 없음" 점.
   static const Color flameEmptyDot = Color(0xFFA9B4C2);
@@ -419,21 +423,30 @@ abstract final class AppColors {
   /// 아니라 글자라 따로 둔다.
   static const Color shareInkOnLight = Color(0xFF26335F);
 
-  /// 꾸미기 고르기 칸에서 아직 못 모은 불꽃이 원 바탕(Figma 291:1127).
+  /// 무료 사용자가 꾸며본 공유 이미지의 워터마크 글자(Figma 50절 나 640:4292).
+  /// 어두운 바탕 위 흰색 15%, 밝은 바탕 위 [shareInkOnLight] 13%, 흰 달력 카드 위
+  /// [shareInkOnLight] 9%. 바탕마다 색을 섞어 두지 않고 반투명으로 둔다.
+  static const Color shareWatermarkOnDark = Color(0x26FFFFFF);
+  static const Color shareWatermarkOnLight = Color(0x2126335F);
+  static const Color shareWatermarkOnCard = Color(0x1726335F);
+
+  /// 구독 화면 고르기 칸 예시에서 못 모은 불꽃이 원 바탕(Figma 291:1127).
   /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
   static const Color shareFlameLockedTile = Color(0xFFE7EBF6);
 
-  // 겨울 꾸밈(Figma 20절 마-2·3 303:1531·305:1589, 바-1·2 353:1705·357:1647).
-  // 겨울 초록·버건디 바탕에 그리는 가랜드·전구 줄·눈 그림 안에서만 쓴다.
+  // 크리스마스 꾸밈(Figma 20절·52절 646:5929). 겨울 초록·버건디 바탕에 그리는
+  // 가랜드·전구 줄·눈밭 장면 안에서만 쓴다.
 
   /// 가랜드 줄, 카드 둘레 전구 줄 전선과 전구 소켓.
   static const Color shareWinterWire = Color(0xFF3F8463);
 
-  /// 가랜드 잎(위 잎 / 아래 잎).
+  /// 가랜드 잎(위 잎과 꾸민 트리 / 아래 잎 / 뒷잎과 초록 바탕의 뒤 나무).
   static const Color shareWinterLeaf = Color(0xFF4E9A76);
   static const Color shareWinterLeafLight = Color(0xFF7CC29B);
+  static const Color shareWinterLeafDeep = Color(0xFF2F6B53);
 
-  /// 가랜드 전구와 카드 둘레 전구 몸통.
+  /// 가랜드 전구와 카드 둘레 전구 몸통. 금색 장식(별·공·리본·불 켜진 창)과 사슴
+  /// 목도리도 이 색이다.
   static const Color shareWinterBulb = Color(0xFFFFD777);
 
   /// 가랜드 열매(짙은 것 / 밝은 것). 버건디 바탕에서는 묻히지 않게 더 밝다.
@@ -441,6 +454,19 @@ abstract final class AppColors {
   static const Color shareWinterBerryLightOnGreen = Color(0xFFEE6A5E);
   static const Color shareWinterBerryOnBurgundy = Color(0xFFFF4F45);
   static const Color shareWinterBerryLightOnBurgundy = Color(0xFFFF7468);
+
+  /// 매단 공과 트리 띠의 크림색.
+  static const Color shareWinterCream = Color(0xFFFFF3DC);
+
+  /// 사슴: 털 / 뿔·다리 / 주둥이·배, 목도리 자락.
+  static const Color shareWinterDeer = Color(0xFFC08552);
+  static const Color shareWinterDeerDeep = Color(0xFF8E5A38);
+  static const Color shareWinterDeerLight = Color(0xFFF0D3B0);
+  static const Color shareWinterScarfDeep = Color(0xFFD9952B);
+
+  /// 진저브레드 과자 / 지붕·굴뚝·문.
+  static const Color shareWinterCookie = Color(0xFFC98D55);
+  static const Color shareWinterCookieDeep = Color(0xFF9A6236);
 
   /// 바닥 눈의 뒤 언덕(앞 언덕은 [shareSnow]).
   static const Color shareWinterHillOnGreen = Color(0xFFCFE3DA);
@@ -459,7 +485,7 @@ abstract final class AppColors {
   static const Color shareSnowShade = Color(0xFFD6E4F1);
   static const Color shareSnowCloud = Color(0xFF4F7DA9);
 
-  /// 나뭇잎 / 나무 밑동.
+  /// 나뭇잎 / 나무 밑동(크리스마스 눈밭의 나무도 같은 밑동이다).
   static const Color shareSnowTree = Color(0xFF234F78);
   static const Color shareSnowTrunk = Color(0xFF6B4A3A);
 

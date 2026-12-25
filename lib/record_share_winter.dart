@@ -3,74 +3,23 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import 'record_share_christmas.dart';
+import 'record_share_drawing.dart';
 import 'record_share_style.dart';
 import 'theme/theme.dart';
 
-/// 공유 이미지 겨울 꾸밈 그림(구독 전용, Figma 20절). 겨울 초록·버건디 바탕에서
-/// Remote Config `share_winter_decor`를 켰을 때만 그린다([RecordShareArt.winter]).
+/// 공유 이미지 크리스마스 꾸밈 그림(구독 전용, Figma 20절·52절). 겨울 초록·버건디
+/// 바탕에서 Remote Config `share_winter_decor`를 켰을 때만 그린다
+/// ([RecordShareArt.winter]).
 ///
-/// - 스토리용(마-2·3, 303:1531·305:1589): 위 가랜드, 바닥 눈, 내리는 눈.
-/// - 게시물용(바-1·2, 353:1705·357:1647): 달력 카드 둘레 전구 줄
-///   ([RecordShareBulbStringPainter]), 바닥 눈, 내리는 눈.
+/// - 스토리용(52절 646:5930·646:6419): 위 가랜드와 매단 장식, 눈밭 장면, 내리는 눈.
+/// - 게시물용(52절 646:6134·646:6623): 달력 카드 둘레 전구 줄
+///   ([RecordShareBulbStringPainter]), 카드 모서리 잎 다발
+///   ([RecordShareCornerSprigPainter]), 눈밭 장면, 내리는 눈.
+/// - 눈밭 장면은 바탕마다 다르다([RecordShareWinterColors.scene]). 부품 그림은
+///   `record_share_christmas.dart`에 있다.
 ///
 /// 좌표는 Figma 값 그대로이고(이미지 논리 크기 360 기준), 그림은 평면 도형뿐이다.
-
-/// Figma 에서 내보낸 SVG 경로(절대 좌표 `M`·`L`·`H`·`V`·`C`·`Z`만)를 [Path]로.
-/// 그 밖의 명령(상대 좌표 소문자 포함)은 잘못 그리지 않게 [FormatException]을 낸다.
-Path parseSvgPath(String d) {
-  final tokens = RegExp(
-    r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)',
-  ).allMatches(d).map((m) => m[0]!).toList();
-  final path = Path();
-  var i = 0;
-  var command = '';
-  var x = 0.0;
-  var y = 0.0;
-  // 지금 조각의 시작점. Z 로 닫으면 현재 위치가 여기로 돌아간다(SVG 규칙).
-  var startX = 0.0;
-  var startY = 0.0;
-  double next() => double.parse(tokens[i++]);
-  while (i < tokens.length) {
-    if (RegExp(r'^[A-Za-z]$').hasMatch(tokens[i])) {
-      command = tokens[i++];
-      if (command == 'Z') {
-        path.close();
-        x = startX;
-        y = startY;
-        continue;
-      }
-    }
-    switch (command) {
-      case 'M':
-        x = startX = next();
-        y = startY = next();
-        path.moveTo(x, y);
-        // 이어지는 좌표 쌍은 선이다(SVG 규칙).
-        command = 'L';
-      case 'L':
-        x = next();
-        y = next();
-        path.lineTo(x, y);
-      case 'H':
-        x = next();
-        path.lineTo(x, y);
-      case 'V':
-        y = next();
-        path.lineTo(x, y);
-      case 'C':
-        final x1 = next();
-        final y1 = next();
-        final x2 = next();
-        final y2 = next();
-        x = next();
-        y = next();
-        path.cubicTo(x1, y1, x2, y2, x, y);
-      default:
-        throw FormatException('지원하지 않는 SVG 경로: $command', d);
-    }
-  }
-  return path;
-}
 
 /// 흰 눈 한 송이(중심·반지름, 옅으면 흰색 70%).
 typedef ShareSnowFlake = (double x, double y, double r, bool faint);
@@ -99,19 +48,23 @@ void paintShareSnowHill(
   canvas.restore();
 }
 
-/// 바닥 눈 두 겹(뒤 언덕은 바탕마다 다른 색, 앞 언덕은 흰색).
-void _paintGround(
+/// 눈밭 장면: 나무, 뒤 언덕(바탕마다 다른 색), 주인공, 흰 앞 언덕, 앞에 놓인 것을
+/// 차례로 쌓는다.
+void _paintScene(
   Canvas canvas,
   RecordShareWinterColors colors, {
   required bool story,
 }) {
+  paintShareWinterTrees(canvas, colors, story: story);
   paintShareSnowHill(canvas, back: true, story: story, color: colors.hill);
+  paintShareWinterFigures(canvas, colors, story: story);
   paintShareSnowHill(
     canvas,
     back: false,
     story: story,
     color: AppColors.shareSnow,
   );
+  paintShareWinterForeground(canvas, colors, story: story);
 }
 
 // 바닥 눈(360×70 판, 마-2 313:1589·313:1590).
@@ -176,6 +129,51 @@ final Path _garlandLeavesUnder = parseSvgPath(
   ].join(),
 );
 
+/// 앞잎 사이를 채우는 짙은 뒷잎이 나는 자리: 줄 위의 점과 그 자리 줄의 기울기(도).
+/// 한 자리에서 위아래로 한 장씩, 앞잎과 반대쪽으로 눕는다.
+const List<(double, double, double)> _garlandBackLeafSpots = [
+  (12.24, 19.54, 33.7),
+  (32.89, 31.91, 28.0),
+  (53.54, 41.50, 21.6),
+  (74.20, 48.29, 14.7),
+  (94.85, 52.30, 7.2),
+  (115.50, 53.52, -0.5),
+  (136.15, 51.95, -8.2),
+  (156.81, 47.60, -15.6),
+  (177.46, 40.45, -22.5),
+  (202.24, 39.05, 23.5),
+  (222.89, 46.64, 16.7),
+  (243.54, 51.44, 9.4),
+  (264.20, 53.46, 1.7),
+  (284.85, 52.68, -6.0),
+  (305.50, 49.12, -13.5),
+  (326.15, 42.77, -20.6),
+  (346.81, 33.63, -27.0),
+  (367.46, 21.70, -32.8),
+];
+const double _garlandBackLeafTilt = 118;
+final Path _garlandBackLeaves = () {
+  final path = Path();
+  for (final (x, y, slope) in _garlandBackLeafSpots) {
+    for (final tilt in const [-_garlandBackLeafTilt, _garlandBackLeafTilt]) {
+      path.addPath(shareWinterLeafPath(x, y, slope + tilt, 19, 8), Offset.zero);
+    }
+  }
+  return path;
+}();
+
+/// 가운데 마디의 잎 다발: 방향(도), 길이, 밝은 잎인지.
+const Offset _garlandKnot = Offset(191.7, 37);
+const List<(double, double, bool)> _garlandKnotLeaves = [
+  (-148, 22, false),
+  (-32, 22, false),
+  (90, 27, false),
+  (163, 25, true),
+  (17, 25, true),
+  (125, 25, true),
+  (55, 25, true),
+];
+
 /// 가랜드 위 동그라미: 전구와 열매. Figma 의 그리기 순서 그대로다.
 enum _GarlandDot { bulb, berry, berryLight }
 
@@ -201,21 +199,20 @@ const List<(double, double, double, _GarlandDot)> _garlandDots = [
 /// 스토리용 바닥 눈의 위끝(높이 70 판이 이미지 아래끝에 붙는다).
 const double _storyGroundTop = 570;
 
-/// 스토리용 내리는 눈(마-2 306:1609~1621).
+/// 스토리용 내리는 눈(52절 647:6316). 매단 장식과 눈밭 주인공을 비켜 놓는다.
 const List<ShareSnowFlake> _storyFlakes = [
-  (236, 84, 3, false),
-  (300, 104, 4, false),
-  (338, 72, 2.5, true),
-  (268, 128, 2.5, true),
   (12, 118, 3, true),
+  (212, 82, 2.5, true),
   (12, 300, 2.5, true),
   (348, 236, 3, false),
   (11, 452, 3, false),
   (349, 404, 2.5, true),
-  (52, 556, 3, false),
-  (304, 552, 3.5, false),
-  (340, 574, 2.5, true),
-  (20, 580, 2.5, true),
+  (346, 132, 2.5, true),
+  (112, 574, 2.5, true),
+  (236, 576, 3, false),
+  (18, 536, 3, false),
+  (180, 582, 2.5, true),
+  (344, 524, 2.5, true),
 ];
 
 /// 게시물용 바닥 눈: 스토리용 언덕을 세로로 0.6배 눌러(높이 42) 이미지 아래끝에
@@ -223,7 +220,7 @@ const List<ShareSnowFlake> _storyFlakes = [
 const double _postGroundTop = 408;
 const double _postGroundScaleY = 0.6;
 
-/// 게시물용 내리는 눈(바-1 353:2010): 가장자리에만 10송이.
+/// 게시물용 내리는 눈(52절 647:6420): 가장자리에만 10송이.
 const List<ShareSnowFlake> _postFlakes = [
   (13, 55, 3, false),
   (346.5, 86.5, 2.5, true),
@@ -232,13 +229,13 @@ const List<ShareSnowFlake> _postFlakes = [
   (12, 253, 3, false),
   (348.5, 294.5, 2.5, true),
   (15.5, 342.5, 2.5, true),
-  (346, 375, 3, false),
-  (65, 401, 3, false),
-  (295.5, 399.5, 3.5, false),
+  (346, 360, 3, false),
+  (112, 421, 2.5, true),
+  (242, 419, 2.5, false),
 ];
 
-/// 스토리용(360×640) 겨울 그림: 위 가랜드, 바닥 눈, 내리는 눈. 이미지 위에
-/// 덮어 그린다(Figma 에서도 꾸밈이 내용 위 층이다).
+/// 스토리용(360×640) 크리스마스 그림: 위 가랜드와 매단 장식, 눈밭 장면, 내리는 눈.
+/// 이미지 위에 덮어 그린다(Figma 에서도 꾸밈이 내용 위 층이다).
 class RecordShareWinterStoryPainter extends CustomPainter {
   const RecordShareWinterStoryPainter(this.colors);
 
@@ -247,10 +244,14 @@ class RecordShareWinterStoryPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
+    // 가랜드 잎과 나무가 이미지 밖으로 새지 않게 자른다.
+    canvas.clipRect(Offset.zero & size);
     canvas.scale(size.width / AppSizes.shareImageWidth);
 
+    paintShareWinterOrnaments(canvas, colors);
     canvas.save();
     canvas.translate(_garlandOrigin.dx, _garlandOrigin.dy);
+    paintShareFill(canvas, _garlandBackLeaves, AppColors.shareWinterLeafDeep);
     canvas.drawPath(
       _garlandWire,
       Paint()
@@ -264,6 +265,19 @@ class RecordShareWinterStoryPainter extends CustomPainter {
       _garlandLeavesUnder,
       Paint()..color = AppColors.shareWinterLeafLight,
     );
+    for (final (degrees, length, light) in _garlandKnotLeaves) {
+      paintShareFill(
+        canvas,
+        shareWinterLeafPath(
+          _garlandKnot.dx,
+          _garlandKnot.dy,
+          degrees,
+          length,
+          11,
+        ),
+        light ? AppColors.shareWinterLeafLight : AppColors.shareWinterLeaf,
+      );
+    }
     final dot = Paint();
     for (final (x, y, r, kind) in _garlandDots) {
       dot.color = switch (kind) {
@@ -275,7 +289,7 @@ class RecordShareWinterStoryPainter extends CustomPainter {
     }
     canvas.restore();
 
-    _paintGround(canvas, colors, story: true);
+    _paintScene(canvas, colors, story: true);
     paintShareSnowFlakes(canvas, _storyFlakes);
     canvas.restore();
   }
@@ -285,8 +299,9 @@ class RecordShareWinterStoryPainter extends CustomPainter {
       oldDelegate.colors != colors;
 }
 
-/// 게시물용(360×450) 겨울 그림: 바닥 눈과 내리는 눈. 카드 둘레 전구 줄은
-/// 카드 크기를 따라가야 해서 [RecordShareBulbStringPainter]가 따로 그린다.
+/// 게시물용(360×450) 크리스마스 그림: 눈밭 장면과 내리는 눈. 카드 둘레 전구 줄과
+/// 모서리 잎 다발은 카드를 따라가야 해서 [RecordShareBulbStringPainter]와
+/// [RecordShareCornerSprigPainter]가 따로 그린다.
 class RecordShareWinterPostPainter extends CustomPainter {
   const RecordShareWinterPostPainter(this.colors);
 
@@ -295,8 +310,9 @@ class RecordShareWinterPostPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
+    canvas.clipRect(Offset.zero & size);
     canvas.scale(size.width / AppSizes.shareImageWidth);
-    _paintGround(canvas, colors, story: false);
+    _paintScene(canvas, colors, story: false);
     paintShareSnowFlakes(canvas, _postFlakes);
     canvas.restore();
   }

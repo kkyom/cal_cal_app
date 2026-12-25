@@ -15,15 +15,20 @@ enum RecordShareArt {
   /// 눈 온 날(겨울 파랑, Figma 44절). 크리스마스가 지나도 겨울 내내.
   snowDay,
 
-  /// 2027 새해(새벽 보라, Figma 46절). 그림에 연도가 있어 2027년 달에만 그린다.
+  /// 2027 새해(새벽 보라, Figma 46절). 그림에 연도가 있어 2027년 달과, 새해를
+  /// 맞이하는 2026년 12월에만 그린다.
   newYear2027;
 
   /// [month] 달의 공유 이미지에 그려도 되는지.
-  bool fits(DateTime month) => this != newYear2027 || month.year == 2027;
+  bool fits(DateTime month) =>
+      this != newYear2027 ||
+      month.year == 2027 ||
+      (month.year == 2026 && month.month == DateTime.december);
 }
 
 /// 공유 이미지 바탕색(Figma 20절 291:902). 순서는 미리보기 시트 고르기 칸의
-/// 위→아래다. 밤(기본)은 누구나 쓰고 나머지는 구독자가 고른다.
+/// 위→아래다. 밤(기본)은 누구나 공유하고 나머지는 구독자가
+/// 공유한다(무료 사용자는 미리보기에서만 입혀본다).
 enum RecordSharePalette {
   night(
     '밤',
@@ -42,6 +47,7 @@ enum RecordSharePalette {
       berry: AppColors.shareWinterBerryOnGreen,
       berryLight: AppColors.shareWinterBerryLightOnGreen,
       hill: AppColors.shareWinterHillOnGreen,
+      scene: RecordShareWinterScene.deerAndTree,
     ),
     art: RecordShareArt.winter,
   ),
@@ -55,6 +61,7 @@ enum RecordSharePalette {
       berry: AppColors.shareWinterBerryOnBurgundy,
       berryLight: AppColors.shareWinterBerryLightOnBurgundy,
       hill: AppColors.shareWinterHillOnBurgundy,
+      scene: RecordShareWinterScene.gingerbread,
     ),
     art: RecordShareArt.winter,
   ),
@@ -110,8 +117,8 @@ enum RecordSharePalette {
     this.art,
   });
 
-  /// 칸을 다 보일 수 없는 맛보기(구독 화면의 예시, 무료 사용자의 잠긴 칸)에 놓는
-  /// 여섯. 철이 지나면 빠지는 그림보다 늘 쓰는 색을 보인다.
+  /// 칸을 다 보일 수 없는 맛보기(구독 화면의 예시)에 놓는 여섯.
+  /// 철이 지나면 빠지는 그림보다 늘 쓰는 색을 보인다.
   static const List<RecordSharePalette> samples = [
     night,
     winterGreen,
@@ -152,7 +159,16 @@ enum RecordSharePalette {
   }
 }
 
-/// 겨울 바탕마다 다른 꾸밈 색. 가랜드 줄·잎·전구, 카드 둘레 전구 줄, 눈은 두
+/// 크리스마스 꾸밈의 눈밭 장면(Figma 52절).
+enum RecordShareWinterScene {
+  /// 사슴, 꾸민 트리, 선물 상자.
+  deerAndTree,
+
+  /// 진저브레드 집과 사람, 지팡이 사탕.
+  gingerbread,
+}
+
+/// 겨울 바탕마다 다른 꾸밈 색과 장면. 가랜드 줄·잎·전구, 카드 둘레 전구 줄, 눈은 두
 /// 바탕이 같다.
 @immutable
 class RecordShareWinterColors {
@@ -160,14 +176,18 @@ class RecordShareWinterColors {
     required this.berry,
     required this.berryLight,
     required this.hill,
+    required this.scene,
   });
 
-  /// 가랜드 열매(짙은 것 / 밝은 것).
+  /// 가랜드 열매(짙은 것 / 밝은 것). 매단 공과 트리 방울, 사탕 줄무늬, 사슴 코도 이
+  /// 빨강이다.
   final Color berry;
   final Color berryLight;
 
   /// 바닥 눈의 뒤 언덕.
   final Color hill;
+
+  final RecordShareWinterScene scene;
 }
 
 /// 공유 이미지 꾸밈: 바탕색과 불꽃이. 기본([standard])은 지금까지의 그림(밤 +
@@ -188,8 +208,16 @@ class RecordShareStyle {
   /// (`FlameMascot.fixedBodySize`)으로 그린다. [costume]이 있으면 자라는 중이다.
   final FlameState flame;
 
-  /// 비밀의 불꽃이 차림(`FlameMascot.costume`). 차림은 자라는 중 몸통에 그린다.
+  /// 비밀의 불꽃이 차림이나 예전 기본 그림(`FlameMascot.costume`). 자라는 중
+  /// 몸통에 그린다.
   final FlameCostume? costume;
+
+  /// 누구나 공유하는 기본 그림인지: 밤 바탕의 자라는 불꽃이, 또는 그 예전 그림인
+  /// 기본 불꽃이. 나머지는 구독자가 공유한다.
+  bool get isFree =>
+      palette == RecordSharePalette.night &&
+      flame == FlameState.growing &&
+      (costume == null || costume == FlameCostume.plain);
 
   /// 바탕색만 바꾼다.
   RecordShareStyle withPalette(RecordSharePalette palette) =>
