@@ -1316,6 +1316,31 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('기본 불꽃이로 꾸미고 구독해도 그대로 남고 기억한다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final saved = <RecordShareStyle>[];
+      await _open(
+        tester,
+        send: _send,
+        decor: free,
+        onUnlock: (_) async =>
+            RecordShareDecor(collected: const {}, onChanged: saved.add),
+      );
+      await tester.tap(_costumeCell(FlameCostume.plain));
+      await _tapPalette(tester, RecordSharePalette.pink);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(recordShareSubscribeLabel));
+      await tester.pumpAndSettle();
+      const picked = RecordShareStyle(
+        palette: RecordSharePalette.pink,
+        costume: FlameCostume.plain,
+      );
+      expect(_previewStyle(tester), picked);
+      expect(saved, [picked]);
+      expect(watermark(tester), isFalse);
+      semantics.dispose();
+    });
+
     testWidgets('구독하고 돌아오면 고른 꾸밈 그대로 기억하고 공유할 수 있다', (tester) async {
       final semantics = tester.ensureSemantics();
       final unlock = Completer<RecordShareDecor?>();
