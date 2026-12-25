@@ -491,7 +491,7 @@ void main() {
         ),
       );
 
-      testWidgets('무료 사용자: 7일 이상 기록한 달은 미리보기를 열고, 버튼은 찾은 수를 말하는 구독 화면을 연다',
+      testWidgets('무료 사용자: 7일 이상 기록한 달은 미리보기를 열고, 버튼은 리포트 제목의 구독 화면을 연다',
           (tester) async {
         debugPaywallAvailableOverride = true;
         addTearDown(() => debugPaywallAvailableOverride = null);
@@ -509,18 +509,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(FlameReportScreen), findsOneWidget);
         expect(find.byType(PaywallScreen), findsNothing);
-        final hidden = tester
-            .widget<FlameReportScreen>(find.byType(FlameReportScreen))
-            .report
-            .hiddenFindings
-            .length;
-        expect(hidden, greaterThan(0));
 
         await tester.tap(find.text(flameReportUnlockLabel));
         await tester.pumpAndSettle();
         expect(
-          tester.widget<PaywallScreen>(find.byType(PaywallScreen)).hiddenFindings,
-          hidden,
+          tester.widget<PaywallScreen>(find.byType(PaywallScreen)).fromReport,
+          isTrue,
         );
 
         // 구독하지 않고 닫으면 미리보기 그대로다.
