@@ -2708,12 +2708,8 @@ const FOOD_SEARCH_CASES = [
     issue: "규칙 문서 4절(제조사에만 있는 말)",
     expect: [
       { codePattern: /^D220-748000000-1662$/, note: "할메가커피", within: 1 },
-      {
-        codePattern: /^D(?!220-748000000-1662$)/,
-        note: "메가MGC커피 메뉴",
-        within: 2,
-        fields: { MAKER_NM: "메가MGC커피" },
-      },
+      // 이름에 "메가커피"가 없는 메뉴다. 바뀌기 전 이름으로도 매장을 알아봐야 나온다.
+      { code: "D202-122000000-0026", name: "핫도그_핫도그", within: 3 },
     ],
   },
   {
@@ -2780,6 +2776,23 @@ const FOOD_SEARCH_CASES = [
       { codePattern: /^D/, note: "또래오래 메뉴", within: 1, fields: { MAKER_NM: "또래오래" } },
       { codePattern: /^P/, note: "이름에 또래오래가 든 상품", within: 14 },
     ],
+  },
+  {
+    query: "프레드피자",
+    title: "프레드피자 → 같은 회사의 포장 상품(도우)은 매장 메뉴 아래에 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      { codePattern: /^D/, note: "프레드피자 메뉴", within: 1, fields: { MAKER_NM: "프레드피자" } },
+      { absent: [{ code: "P101-424000400-0747", name: "흑미도우" }] },
+    ],
+  },
+  {
+    query: "프레시지",
+    title: "프레시지 → 매장이 아니라 밀키트 회사라 포장 상품이 먼저 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [{ codePattern: /^P/, note: "이름에 프레시지가 든 상품", within: 1 }],
   },
   {
     query: "달콤",
