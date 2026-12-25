@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -43,16 +46,13 @@ Widget _tab({Widget? trailing}) => Scaffold(
   ),
 );
 
-/// 마이 식단 '추가'와 같은 크기의 글자 버튼.
-Widget _addButton() => TextButton.icon(
+/// 마이 식단 '추가'와 같은 버튼. 버튼 글자는 화면 글꼴을 물려받지 않아, 글꼴을
+/// 바꿔 재려면 [fontFamily]로 넘긴다.
+Widget _addButton({String? fontFamily}) => TextButton.icon(
   onPressed: () {},
-  style: TextButton.styleFrom(
-    minimumSize: const Size.square(AppSizes.minTouch),
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-    textStyle: AppTextStyles.small,
-  ),
-  icon: const Icon(LucideIcons.plus, size: AppSizes.iconSm),
-  label: const Text('추가'),
+  style: AppButtonStyles.pillTonalSmall,
+  icon: const Icon(LucideIcons.plus, size: AppSizes.iconXs),
+  label: Text('추가', style: TextStyle(fontFamily: fontFamily)),
 );
 
 void main() {
@@ -88,17 +88,31 @@ void main() {
     expect(tabTitle.dy, closeTo(barTitle.dy, 0.5));
   });
 
-  testWidgets('320폭·글자 상한 배율에서 제목과 동작이 겹치지 않는다', (tester) async {
-    await _pump(
-      tester,
-      _tab(trailing: _addButton()),
-      width: 320,
-      textScale: kMaxTextScaleFactor,
-    );
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getRect(title).right,
-      lessThanOrEqualTo(tester.getRect(button).left),
-    );
-  });
+  // 테스트 기본 글꼴은 모든 글자가 1em 네모라 실제보다 넓다. 이 기기에 한글 시스템
+  // 글꼴(Apple SD Gothic Neo)이 있으면 그것으로 재고, 없으면(리눅스 CI) 건너뛴다.
+  final korean = File('/System/Library/Fonts/AppleSDGothicNeo.ttc');
+  testWidgets(
+    '320폭·글자 상한 배율에서 제목과 동작이 8 이상 떨어진다(한글 글꼴)',
+    skip: !korean.existsSync(),
+    (tester) async {
+      // 제목이 물려받는 테마 기본 글꼴 이름으로 불러온다.
+      const family = 'Roboto';
+      final loader = FontLoader(family)
+        ..addFont(
+          Future.value(ByteData.sublistView(korean.readAsBytesSync())),
+        );
+      await loader.load();
+      await _pump(
+        tester,
+        _tab(trailing: _addButton(fontFamily: family)),
+        width: 320,
+        textScale: kMaxTextScaleFactor,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(button).left - tester.getRect(title).right,
+        greaterThanOrEqualTo(AppSpacing.xs),
+      );
+    },
+  );
 }

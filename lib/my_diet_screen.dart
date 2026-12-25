@@ -165,7 +165,9 @@ class _MyDietScreenState extends State<MyDietScreen> {
     final choice = await showAnchoredMenu<_AddChoice>(
       context,
       anchor: box.localToGlobal(Offset.zero) & box.size,
-      anchorChild: button,
+      // 메뉴는 이 자리를 탭 영역(48) 크기로 꽉 채워 그린다. 그대로 넘기면 높이
+      // 32인 알약이 메뉴를 여는 순간 48로 커지므로, 제 크기로 가운데에 둔다.
+      anchorChild: Center(child: button),
       align: align,
       items: const [
         AnchoredMenuItem(
@@ -195,19 +197,15 @@ class _MyDietScreenState extends State<MyDietScreen> {
     _reload();
   }
 
-  /// 제목 줄 오른쪽 '추가'(Figma 20절 A): 채우지 않은 남색 글자 버튼, 탭 영역
-  /// 48. 읽기 도구에는 '음식 추가'로 읽힌다(빈 상태 버튼과 같은 이름).
+  /// 제목 줄 오른쪽 '추가': 옅은 남색 작은 알약(보이는 높이 32, 탭 영역 48).
+  /// 오른쪽 끝이 아래 카드와 맞는다. 읽기 도구에는 '음식 추가'로 읽힌다(빈 상태
+  /// 버튼과 같은 이름).
   Widget _titleAddButton({Key? key, required VoidCallback onPressed}) {
     return TextButton.icon(
       key: key,
       onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: AppColors.brandPrimary,
-        minimumSize: const Size.square(AppSizes.minTouch),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-        textStyle: AppTextStyles.small.copyWith(fontWeight: AppFontWeight.bold),
-      ),
-      icon: const Icon(LucideIcons.plus, size: AppSizes.iconSm),
+      style: AppButtonStyles.pillTonalSmall,
+      icon: const Icon(LucideIcons.plus, size: AppSizes.iconXs),
       label: const Text('추가', semanticsLabel: '음식 추가'),
     );
   }
