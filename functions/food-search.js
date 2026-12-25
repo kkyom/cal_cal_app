@@ -25,6 +25,7 @@ const {
   BRAND_VARIANT_GROUPS,
 } = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
+const { withGramUnit } = require("./food-units");
 const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
 const {
   stripForMatch,
@@ -207,9 +208,9 @@ function roundedNutrient(value) {
  *   - 식이섬유는 key에서 빼고 fiber로 따로 돌려준다. 한쪽이 비어 있으면
  *     같은 식품이고, 양쪽 값이 다르면 다른 식품이다(dedupeItems가 판단).
  * - 이름은 앱이 보여 주는 표시 이름(cleanDisplayText)을 그대로 비교한다.
- *   마이 식단이 같은 음식을 가리는 기준(MyDietItem.sameFood)도 표시
- *   이름 완전 일치라서, 이보다 느슨하게(특수문자·대소문자 무시) 묶으면
- *   별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
+ *   식품코드 없이 저장된 마이 식단 항목은 앱(FoodItem.isSameFood)도 표시
+ *   이름 완전 일치로 가리므로, 이보다 느슨하게(특수문자·대소문자 무시)
+ *   묶으면 별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
  */
 function productIdentity(row) {
   const hasProductWeight = hasFieldValue(row.Z10500);
@@ -938,11 +939,13 @@ function searchFoodItems(query) {
 
 /**
  * 앱에 내려 주는 모양의 검색 결과(최대 MAX_RESULT_ITEMS건).
- * 합치기가 끝난 결과에 1개 무게를 채우고, 표시 이름과 브랜드를 정리한다.
+ * 합치기가 끝난 결과에 1개 무게를 채우고, 음식의 단위(food-units.js)와 표시
+ * 이름, 브랜드를 정리한다.
  */
 function searchFoodForClient(query) {
   return searchFoodItems(query)
     .map(withRawUnitWeight)
+    .map(withGramUnit)
     .map(sanitizeItemForDisplay);
 }
 

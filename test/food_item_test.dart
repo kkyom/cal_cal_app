@@ -48,4 +48,66 @@ void main() {
       }
     });
   });
+
+  group('FoodItem.isSameFood', () {
+    FoodItem item({
+      String? code = 'P101-000000000-0001',
+      String name = '가래떡',
+      String brand = '청양농부',
+      String unit = 'g',
+      String kcal = '230',
+    }) => FoodItem.fromApiRow({
+      'FOOD_CD': ?code,
+      'FOOD_NM_KR': name,
+      'BRAND_DISPLAY': brand,
+      'SERVING_SIZE': '100$unit',
+      'Z10500': '200$unit',
+      'AMT_NUM1': kcal,
+      'AMT_NUM6': '50',
+    }, '');
+
+    test('이름과 영양이 같아도 식품코드가 다르면 다른 음식이다', () {
+      final other = item(code: 'P101-000000000-0002', brand: '윤가네떡');
+      expect(item().isSameFood(other), isFalse);
+    });
+
+    test('식품코드가 같으면 이름·브랜드·단위 표시와 영양이 바뀌어도 같은 음식이다', () {
+      final later = item(name: '우리쌀 가래떡', brand: '', unit: 'mL', kcal: '231');
+      expect(item().isSameFood(later), isTrue);
+    });
+
+    test('한쪽이라도 코드가 없으면 이름과 단위당 영양으로 보고, g과 ml는 가르지 않는다', () {
+      final old = item(code: null, unit: 'mL');
+      expect(old.isSameFood(item()), isTrue);
+      expect(item().isSameFood(old), isTrue);
+      expect(old.isSameFood(item(code: null)), isTrue);
+      expect(old.isSameFood(item(name: '떡국떡')), isFalse);
+      expect(old.isSameFood(item(kcal: '231')), isFalse);
+    });
+
+    test('코드는 저장하고 다시 읽어도 남고, 없으면 키를 쓰지 않는다', () {
+      expect(FoodItem.fromJson(item().toJson()).foodCode, 'P101-000000000-0001');
+      expect(item(code: null).toJson().containsKey('foodCode'), isFalse);
+      expect(FoodItem.fromJson(item(code: null).toJson()).foodCode, '');
+    });
+
+    test('기록했다가 먹은 양 기준으로 되살려도 코드가 남는다', () {
+      final record = item().toRecord(150);
+      expect(FoodItem.fromFoodRecord(record).foodCode, isNotEmpty);
+      expect(
+        FoodItem.fromFoodRecordAtLoggedAmount(record).isSameFood(item()),
+        isTrue,
+      );
+    });
+
+    test('마이 식단에서 양만 고치면 코드가 남고, 이름을 바꾸면 뗀다', () {
+      expect(
+        item().withServing(name: '가래떡', amount: 100).foodCode,
+        isNotEmpty,
+      );
+      final renamed = item().withServing(name: '내 가래떡', amount: 200);
+      expect(renamed.foodCode, isEmpty);
+      expect(renamed.isSameFood(item()), isFalse);
+    });
+  });
 }

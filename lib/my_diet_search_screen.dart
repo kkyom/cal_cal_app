@@ -54,7 +54,7 @@ class _MyDietSearchScreenState extends State<MyDietSearchScreen> {
   }
 
   bool _isSaved(FoodItem item) =>
-      _saved.any((e) => MyDietItem.sameFood(e.food, item));
+      _saved.any((e) => e.food.isSameFood(item));
 
   /// 저장 전이면 저장하고, '저장됨'이면 같은 음식을 마이 식단에서 뺀다. 문구는
   /// 식사 검색의 별과 같다.

@@ -309,24 +309,25 @@ class _CoachExample extends StatelessWidget {
   }
 }
 
-/// 한마디 카드의 불꽃이. 그림 상자(136×120)의 투명한 여백을 빼고 몸통만 자리를
-/// 차지하게 해, 몸통 왼쪽 끝이 글자 줄에 맞고 말풍선 아래끝이 몸통 아래끝에 온다.
+/// 한마디 카드의 불꽃이. 그림 상자(136×120)의 투명한 여백을 빼고 벌린 두 손까지만
+/// 자리를 차지하게 해, 왼손 끝이 글자 줄에 맞고 말풍선이 오른손에 겹치지 않는다.
+/// 말풍선 아래끝은 몸통 아래끝에 온다.
 class _CoachMascot extends StatelessWidget {
   const _CoachMascot();
 
   static const double _height = AppSizes.paywallCoachMascotHeight;
 
-  /// 높이 96으로 그렸을 때 몸통이 차지하는 자리(시안 471:401): 상자 왼쪽 위에서
-  /// (18.7, 20)만큼 들어온 59×74.
-  static const double _left = _height * 18.7 / 96;
+  /// 높이 96으로 그렸을 때 두 손 끝까지의 폭과 몸통 높이: 상자 왼쪽 위에서
+  /// (16.8, 20)만큼 들어온 75.2×74.
+  static const double _left = _height * 16.8 / 96;
   static const double _top = _height * 20 / 96;
-  static const double _bodyWidth = _height * 59 / 96;
+  static const double _armsWidth = _height * 75.2 / 96;
   static const double _bodyHeight = _height * 74 / 96;
 
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
-      width: _bodyWidth,
+      width: _armsWidth,
       height: _bodyHeight,
       child: Stack(
         clipBehavior: Clip.none,

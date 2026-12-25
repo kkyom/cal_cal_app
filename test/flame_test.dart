@@ -442,10 +442,10 @@ void main() {
     });
 
     test('기록 전 Zzz 는 기본이 흰색, 밝은 바탕용은 잉크색', () async {
-      // 가운데 Z 의 윗줄 한가운데(시안 좌표 96.3, 44). 몸통 가운데(60)를 폭
+      // 큰 Z 의 윗줄 한가운데(시안 좌표 118, 21). 몸통 가운데(60)를 폭
       // 가운데(68)에 두므로 x 는 8 만큼 밀리고, 4배로 그려 칸 안쪽을 읽는다.
       const scale = 4;
-      const x = (96 + 8) * scale + 1, y = 44 * scale;
+      const x = (118 + 8) * scale, y = 21 * scale;
       Future<Color> zzzColor({required bool onLightSurface}) async {
         final recorder = PictureRecorder();
         FlameMascotPainter(
@@ -572,6 +572,19 @@ void main() {
           }
         }
       }
+    });
+
+    test('성냥은 쥔 손과 함께 나타난다: 새 얼굴이 뜨기 전에는 없다', () {
+      final m = morph(
+        FlameState.beforeRecord,
+        FlameState.started,
+        FlameOverPose.tilted,
+      );
+      double matchAt(Duration d) =>
+          m.lookAt(d.inMicroseconds / m.duration.inMicroseconds).match;
+      expect(matchAt(AppMotion.mascotFaceFade * 0.45), 0);
+      expect(matchAt(AppMotion.mascotFaceFade), inExclusiveRange(0, 1));
+      expect(m.lookAt(1).match, 1);
     });
 
     testWidgets('상태 쌍 × 세 모양 × 진행 0·¼·½·¾·1 × 여러 크기: 위젯으로도 예외 없이, 비율 그대로', (

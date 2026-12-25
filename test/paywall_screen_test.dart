@@ -2663,6 +2663,28 @@ void main() {
       );
     });
 
+    testWidgets('한마디 예시의 말풍선은 불꽃이 오른손에 겹치지 않는다', (tester) async {
+      await pumpAt(tester);
+      final bubble = find.widgetWithText(LightBubble, keepAll('단백질 장작이 모자라'));
+      final mascot = find.descendant(
+        of: find.ancestor(of: bubble, matching: find.byType(Row)).first,
+        matching: find.byType(FlameMascot),
+      );
+      final box = tester.getRect(mascot);
+      // 자라는 중 그림의 두 손 끝(136×120 위젯 상자에서 x 21·115).
+      final leftHand = box.left + box.width * 21 / 136;
+      final rightHand = box.left + box.width * 115 / 136;
+      final title = find.descendant(
+        of: find.bySemanticsLabel(kPaywallReportExampleLabel),
+        matching: find.text('불꽃이 한마디'),
+      );
+      expect(leftHand, closeTo(tester.getRect(title).left, 0.5));
+      expect(
+        tester.getRect(bubble).left - rightHand,
+        closeTo(AppSpacing.xxs, 0.5),
+      );
+    });
+
     testWidgets('기준 폭보다 좁은 화면에서는 예시 그림을 통째로 줄인다', (tester) async {
       Finder example() => find.bySemanticsLabel(kPaywallReportExampleLabel);
       Finder coach() =>

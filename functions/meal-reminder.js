@@ -50,6 +50,45 @@ function mealSlotHasRecord(data, slot) {
   );
 }
 
+/** 둘 이상의 계정에 함께 등록된 토큰을 가진 계정들의 uid. */
+function uidsSharingTokens(accounts) {
+  const uidsByToken = new Map();
+  for (const { uid, tokens } of accounts) {
+    for (const token of new Set(tokens)) {
+      uidsByToken.set(token, [...(uidsByToken.get(token) ?? []), uid]);
+    }
+  }
+  const shared = [...uidsByToken.values()].filter((uids) => uids.length > 1);
+  return [...new Set(shared.flat())];
+}
+
+/**
+ * 토큰마다 주인 계정 하나를 정해 uid → 토큰 목록으로 돌려준다. 폰 하나에서
+ * 계정을 바꿔 쓰면 로그아웃한 계정에도 같은 토큰이 남을 수 있는데, 그대로 두면
+ * 한 폰에 여러 번 가고 지금 계정에 기록했어도 간다. 마지막으로 쓴 계정이
+ * 주인이다(시각이 같거나 모르면 먼저 나온 계정).
+ *
+ * @param {{uid: string, tokens: string[]}[]} accounts
+ * @param {Map<string, number>} lastUsedMs uid → 마지막으로 쓴 시각(ms)
+ */
+function assignTokenOwners(accounts, lastUsedMs) {
+  const usedAt = (uid) => lastUsedMs.get(uid) ?? -1;
+  const ownerByToken = new Map();
+  for (const { uid, tokens } of accounts) {
+    for (const token of tokens) {
+      const owner = ownerByToken.get(token);
+      if (owner === undefined || usedAt(uid) > usedAt(owner)) {
+        ownerByToken.set(token, uid);
+      }
+    }
+  }
+  const tokensByUid = new Map();
+  for (const [token, uid] of ownerByToken) {
+    tokensByUid.set(uid, [...(tokensByUid.get(uid) ?? []), token]);
+  }
+  return tokensByUid;
+}
+
 /** 기기 하나에 보낼 FCM 메시지. dateKey 는 서울 기준 "YYYY-MM-DD". */
 function mealReminderMessage({ token, slot, dateKey, now }) {
   const expiresAtSeconds = Math.floor(
@@ -73,5 +112,7 @@ module.exports = {
   MEAL_REMINDER_TTL_MS,
   mealReminderSlotAt,
   mealSlotHasRecord,
+  uidsSharingTokens,
+  assignTokenOwners,
   mealReminderMessage,
 };

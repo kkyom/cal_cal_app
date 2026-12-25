@@ -199,11 +199,11 @@ class ReminderPromptDialog extends StatelessWidget {
     return AppDialog(
       header: const _FlameSays(bubbleText),
       // 설명은 짧은 두 문장을 한 줄에 하나씩 보인다(DESIGN_RULES 8절 줄바꿈 예외).
-      // 시각은 '12시 / 반과'로 갈리지 않게 줄바꿈 없는 띄어쓰기로 묶는다.
+      // 시각은 서버가 정하므로 적지 않는다(알림 설정 카드도 같다).
       title: onlyThisDevice ? '이 기기도 알림받기' : '식사 기록 리마인더',
       message: onlyThisDevice
           ? '다른 기기에서는 알림을 받아요.\n이 기기에서도 받을까요?'
-          : '낮 12시\u00A0반과 저녁 6시\u00A0반에 알려드려요.\n알림 설정에서 언제든 끌 수 있어요.',
+          : '점심과 저녁에 알려드려요.\n알림 설정에서 언제든 끌 수 있어요.',
       actions: [
         AppDialogAction(
           label: '나중에',

@@ -23,10 +23,11 @@
  *
  * diff는 두 파일에 모두 있는 검색어 중 결과가 달라진 것이 있으면 종료 코드 1,
  * 없으면 0으로 끝난다. 한쪽에만 있는 검색어는 알려 주기만 한다.
- * 달라진 검색어는 셋으로 나눠 보여 준다.
+ * 달라진 검색어는 넷으로 나눠 보여 준다.
  *   목록이 달라짐      순위, 식품코드, 이름이 달라졌다
  *   브랜드만 달라짐    목록은 같고 브랜드(BRAND_DISPLAY)만 달라졌다. 행마다 전후 값을 보여 준다
- *   다른 값도 달라짐   목록은 같고 무게, 영양값 같은 값이 달라졌다
+ *   단위만 달라짐      목록과 브랜드, 숫자는 같고 용량의 단위(g, mL)만 달라졌다. 행마다 전후 값을 보여 준다
+ *   다른 값도 달라짐   목록은 같고 무게, 영양값 같은 값이 달라졌다(브랜드와 단위가 함께 달라진 것도 여기)
  *
  * 흐름: 검색을 고치기 시작하기 전에 before를 저장하고, 고친 뒤 after를 저장한다.
  *   node tool/food_dataset/search_snapshot.js save /tmp/before.json
@@ -40,6 +41,8 @@ const fs = require("fs");
 const path = require("path");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
+// 용량이 단위와 함께 적힌 필드.
+const { AMOUNT_FIELDS } = require(path.join(REPO_ROOT, "functions", "food-units.js"));
 const DEFAULT_QUERIES = path.join(__dirname, "search_queries.txt");
 const DEFAULT_MODULE = path.join(REPO_ROOT, "functions", "food-search.js");
 const CASES_PATH = path.join(
@@ -49,7 +52,8 @@ const CASES_PATH = path.join(
   "food-search-cases.js"
 );
 // 2: 행마다 브랜드를 담고, 브랜드를 뺀 지문을 따로 둔다.
-const SNAPSHOT_VERSION = 2;
+// 3: 행마다 용량을 담고, 용량의 단위를 뺀 지문을 따로 둔다.
+const SNAPSHOT_VERSION = 3;
 
 function fail(message) {
   console.error(`✖ ${message}`);
@@ -122,6 +126,20 @@ function fingerprintWithoutBrand(items) {
   return fingerprint(items.map(({ BRAND_DISPLAY, ...rest }) => rest));
 }
 
+/** 용량의 단위를 뺀 지문. 숫자가 하나라도 다르면 달라진다. */
+function fingerprintWithoutUnit(items) {
+  return fingerprint(
+    items.map((item) => {
+      const stripped = { ...item };
+      for (const field of AMOUNT_FIELDS) {
+        if (typeof stripped[field] !== "string") continue;
+        stripped[field] = stripped[field].replace(/(\d)\s*(?:g|ml|㎖)\s*$/i, "$1");
+      }
+      return stripped;
+    })
+  );
+}
+
 function save(args) {
   const { positional, options } = parseArgs(args, ["queries", "module"]);
   if (positional.length !== 1) usage();
@@ -152,10 +170,15 @@ function save(args) {
       results[query] = {
         fingerprint: fingerprint(items),
         fingerprintWithoutBrand: fingerprintWithoutBrand(items),
+        fingerprintWithoutUnit: fingerprintWithoutUnit(items),
         items: items.map((item) => ({
           code: String(item.FOOD_CD ?? ""),
           name: String(item.FOOD_NM_KR ?? ""),
           brand: String(item.BRAND_DISPLAY ?? ""),
+          // 기준량 / 1개 용량: "100mL / 150.000mL"
+          amount: AMOUNT_FIELDS.map((field) => item[field])
+            .filter((value) => value != null)
+            .join(" / "),
         })),
       };
     }
@@ -236,15 +259,15 @@ function describeChange(before, after) {
   return { summary: summary.join(", "), lines };
 }
 
-/** 목록(순위·코드·이름)이 같은 검색어에서 브랜드가 달라진 행들. */
-function describeBrandChange(before, after) {
+/** 목록(순위·코드·이름)이 같은 검색어에서 field(brand, amount)가 달라진 행들. */
+function describeFieldChange(before, after, field, label) {
   const lines = [];
   after.items.forEach((item, i) => {
-    const was = before.items[i].brand;
-    if (was === item.brand) return;
+    const was = before.items[i][field];
+    if (was === item[field]) return;
     lines.push(
       `  ~ ${rankLabel(i + 1)}  ${item.code}  ${item.name}   ` +
-        `← 브랜드 "${was}" → "${item.brand}"`
+        `← ${label} "${was}" → "${item[field]}"`
     );
   });
   return lines;
@@ -271,14 +294,15 @@ function diff(args) {
 
   const changed = [];
   const brandOnly = [];
+  const unitOnly = [];
   const valueOnly = [];
   for (const query of shared) {
     if (!sameItems(before[query], after[query])) changed.push(query);
     else if (before[query].fingerprint !== after[query].fingerprint) {
-      const otherValuesSame =
-        before[query].fingerprintWithoutBrand ===
-        after[query].fingerprintWithoutBrand;
-      (otherValuesSame ? brandOnly : valueOnly).push(query);
+      const sameWithout = (key) => before[query][key] === after[query][key];
+      if (sameWithout("fingerprintWithoutBrand")) brandOnly.push(query);
+      else if (sameWithout("fingerprintWithoutUnit")) unitOnly.push(query);
+      else valueOnly.push(query);
     }
   }
 
@@ -289,14 +313,21 @@ function diff(args) {
   }
   let brandRows = 0;
   for (const query of brandOnly) {
-    const lines = describeBrandChange(before[query], after[query]);
+    const lines = describeFieldChange(before[query], after[query], "brand", "브랜드");
     brandRows += lines.length;
     console.log(`\n== ${query}  (브랜드만 바뀜 ${lines.length})`);
     console.log(lines.join("\n"));
   }
+  let unitRows = 0;
+  for (const query of unitOnly) {
+    const lines = describeFieldChange(before[query], after[query], "amount", "용량");
+    unitRows += lines.length;
+    console.log(`\n== ${query}  (단위만 바뀜 ${lines.length})`);
+    console.log(lines.join("\n"));
+  }
   if (valueOnly.length > 0) {
     console.log(
-      "\n식품코드·이름·순위는 같고 브랜드 밖의 값(무게, 영양값 등)이 달라진 " +
+      "\n식품코드·이름·순위는 같고 다른 값(무게, 영양값 등)이 달라진 " +
         `검색어 ${valueOnly.length}개:\n  ${valueOnly.join(", ")}`
     );
   }
@@ -307,11 +338,12 @@ function diff(args) {
     console.log(`\n뒤 파일에만 있는 검색어: ${onlyAfter.join(", ")}`);
   }
 
-  const differing = changed.length + brandOnly.length + valueOnly.length;
+  const differing = changed.length + brandOnly.length + unitOnly.length + valueOnly.length;
   console.log(
     `\n비교한 검색어 ${shared.length}개: 같음 ${shared.length - differing}개, ` +
       `목록이 달라짐 ${changed.length}개, ` +
       `브랜드만 달라짐 ${brandOnly.length}개(${brandRows}행), ` +
+      `단위만 달라짐 ${unitOnly.length}개(${unitRows}행), ` +
       `다른 값도 달라짐 ${valueOnly.length}개`
   );
   // process.exit을 부르면 파이프로 넘긴 출력(| less 등)이 다 나가기 전에 잘린다.

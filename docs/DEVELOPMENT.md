@@ -120,6 +120,13 @@ firebase deploy --only firestore:rules,firestore:indexes
 (식사 기록 리마인더 푸시, 구독 검증)까지 함께 올라갑니다. 운영에 있는 함수는
 `firebase functions:list`로 확인합니다.
 
+식사 기록 리마인더 푸시는 배포하지 않고도 계정 하나의 기기에 시험으로 보낼 수
+있습니다. `--apply`를 빼면 보내지 않고 확인만 합니다.
+
+```bash
+node tool/meal_reminder/send-test.js --email <이메일> --slot lunch   # 저녁은 dinner
+```
+
 `functions/data/foods.bin.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
 없거나 깨져 있으면 음식 검색이 전부 `unavailable` 오류를 내므로, 함수 배포 전에
 `tool/food_dataset/check.js`가 자동으로 돌아 파일을 점검합니다(CI에서도 같은 점검).

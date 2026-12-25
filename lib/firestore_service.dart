@@ -869,10 +869,10 @@ class FirestoreService {
     _writeDataDoc(_myDietDocId, _myDietDoc);
   }
 
-  /// 같은 음식([MyDietItem.sameFood])이 이미 있는가. [exceptId]는 고치는 중인
+  /// 같은 음식([FoodItem.isSameFood])이 이미 있는가. [exceptId]는 고치는 중인
   /// 그 항목이라 빼고 본다.
   static bool isInMyDiet(FoodItem item, {String? exceptId}) => loadMyDiet().any(
-        (e) => e.id != exceptId && MyDietItem.sameFood(e.food, item),
+        (e) => e.id != exceptId && e.food.isSameFood(item),
       );
 
   /// 이미 저장된 음식이면 아무 것도 하지 않는다(중복 방지). 새로 넣었으면 true.
@@ -881,15 +881,23 @@ class FirestoreService {
     MyDietSource source = MyDietSource.search,
   }) {
     final items = loadMyDiet();
-    if (items.any((e) => MyDietItem.sameFood(e.food, item))) return false;
+    if (items.any((e) => e.food.isSameFood(item))) return false;
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     _writeMyDiet([...items, MyDietItem(id: id, food: item, source: source)]);
     return true;
   }
 
+  /// [item]과 같은 음식을 뺀다. [item]에 식품코드가 없으면(예전 기록) 이름과
+  /// 영양이 같은 여러 회사 상품이 걸릴 수 있어 처음 것 하나만 뺀다.
   static void removeFromMyDietMatching(FoodItem item) {
-    final items = loadMyDiet()
-      ..removeWhere((e) => MyDietItem.sameFood(e.food, item));
+    final items = loadMyDiet();
+    if (item.foodCode.isEmpty) {
+      final index = items.indexWhere((e) => e.food.isSameFood(item));
+      if (index < 0) return;
+      items.removeAt(index);
+    } else {
+      items.removeWhere((e) => e.food.isSameFood(item));
+    }
     _writeMyDiet(items);
   }
 
@@ -975,10 +983,12 @@ class FirestoreService {
     });
   }
 
-  static void removeFcmToken(String token) {
+  /// 서버에 반영되면 끝난다. 오프라인이면 끝나지 않으므로 기다릴 때는 시간을
+  /// 정해 둔다.
+  static Future<void> removeFcmToken(String token) async {
     final uid = _uid;
     if (uid == null) return;
-    _userRef(uid).set({
+    await _userRef(uid).set({
       'fcmTokens': FieldValue.arrayRemove([token]),
     }, SetOptions(merge: true)).catchError((Object e) {
       debugPrint('FirestoreService: FCM 토큰 삭제 실패: $e');

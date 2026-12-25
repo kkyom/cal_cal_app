@@ -259,9 +259,9 @@ class _DailyReminderCard extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   static const String _title = '식사 기록 리마인더';
-  // '12시 / 반과'로 갈리지 않게 시각은 줄바꿈 없는 띄어쓰기로 묶는다.
-  static const String _message =
-      '매일 낮 12시\u00A0반과 저녁 6시\u00A0반에 알려드려요';
+  // 시각은 적지 않는다. 서버가 정해서, 바꾸면 업데이트하지 않은 앱의 안내가
+  // 틀리게 된다.
+  static const String _message = '점심과 저녁에 기록이 없으면 알려드려요';
 
   @override
   Widget build(BuildContext context) {

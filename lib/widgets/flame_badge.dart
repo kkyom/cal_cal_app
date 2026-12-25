@@ -105,7 +105,7 @@ class _FlameBadgePainter extends CustomPainter {
   static const double _mascotHeight = 1.1;
 
   /// 타일 가운데에서 불꽃이 상자를 올리는 정도(타일 반지름에 대한 비율). 세
-  /// 상태는 몸통이 작고 상자 바닥에 붙어 있어(졸린 불꽃이는 방석까지) 가운데에
+  /// 상태는 몸통이 작고 상자 바닥에 붙어 있어(졸린 불꽃이는 베개까지) 가운데에
   /// 두면 낮아 보인다(2026-12-21 사용자 요청). 막 붙은 불꽃이는 자라는 불꽃이와
   /// 높이를 맞춘다. 못 모은 실루엣도 같이 올려 모으기 전후 몸통 자리가 같다.
   double get _lift => switch (state) {

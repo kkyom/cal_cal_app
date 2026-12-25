@@ -378,6 +378,8 @@ class AuthService {
         _auth.currentUser?.providerData.map((p) => p.providerId).toList() ??
         const [];
     debugPrint('로그아웃 시작 (uid: ${uid ?? '없음'}, providers: $providerIds)');
+    // 아직 이 계정으로 쓸 수 있을 때 리마인더 받는 기기에서 뺀다.
+    await PushNotificationService.detachForSignOut();
     // Auth가 끊기기 전에 Firestore 리스너를 먼저 해제한다.
     // (안 그러면 snapshots가 permission-denied를 낸다.)
     SubscriptionService.instance.stop();

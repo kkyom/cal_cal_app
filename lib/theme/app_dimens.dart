@@ -176,9 +176,9 @@ abstract final class AppSizes {
   // --- 강제 업데이트 화면 (Figma 27절 '불꽃이 가' 383:67) ---
 
   /// 맨 위 그림(폰 아이콘 + 둘레 불꽃이 셋)의 자리. 아래끝이 바닥선이라 폰
-  /// 그림과 불꽃이(졸린 불꽃이는 방석)의 아래끝이 여기에 닿는다. 폭은 가장
-  /// 바깥 졸린 불꽃이의 방석까지 좌우를 같게 잡았다(폰이 화면 가운데에 남는다).
-  static const double forceUpdateArtWidth = 218;
+  /// 그림과 불꽃이(졸린 불꽃이는 베개)의 아래끝이 여기에 닿는다. 폭은 가장
+  /// 바깥 졸린 불꽃이의 베개까지 좌우를 같게 잡았다(폰이 화면 가운데에 남는다).
+  static const double forceUpdateArtWidth = 224;
   static const double forceUpdateArtHeight = 72;
 
   /// 가운데 폰 아이콘(Material `system_update_rounded`) 크기.

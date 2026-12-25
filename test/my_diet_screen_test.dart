@@ -27,8 +27,15 @@ Finder _inSheet(Finder matching) =>
 
 Finder _pill(String label) => find.widgetWithText(MenuPill, label);
 
-FoodItem _item(String name, {String kcal = '77'}) => FoodItem.fromApiRow({
+FoodItem _item(
+  String name, {
+  String kcal = '77',
+  String code = '',
+  String brand = '',
+}) => FoodItem.fromApiRow({
+  'FOOD_CD': code,
   'FOOD_NM_KR': name,
+  'BRAND_DISPLAY': brand,
   'AMT_NUM1': kcal,
   'AMT_NUM6': '20',
 }, name);
@@ -102,15 +109,19 @@ Future<void> _submitMyDiet(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// 탭 빈 상태의 제목(게스트 화면과 같은 문구).
+const String _emptyHeadline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+
 void main() {
   setUp(FirestoreService.debugReset);
   tearDown(FirestoreService.debugReset);
 
   group('빈 상태', () {
-    testWidgets('한 줄과 "음식 추가"만 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
+    testWidgets('쓰임새와 "음식 추가"를 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
         '가운데에 "음식 검색"·"직접 입력"이 뜬다', (tester) async {
       await _pumpTab(tester);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
+      expect(find.text(keepAll('식사를 기록할 때 별을 눌러도\u00A0저장돼요')), findsOneWidget);
       expect(find.byIcon(Icons.star_border), findsNothing);
       expect(find.text('추가'), findsNothing);
       final button = find.widgetWithText(FilledButton, '음식 추가');
@@ -134,7 +145,7 @@ void main() {
         myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
       );
       await _pumpTab(tester);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsNothing);
+      expect(find.text(keepAll(_emptyHeadline)), findsNothing);
       final add = find.widgetWithText(TextButton, '추가');
       expect(add, findsOneWidget);
       final addRect = tester.getRect(add);
@@ -351,6 +362,71 @@ void main() {
     });
   });
 
+  group('카드 브랜드 줄 (Figma 45절 가)', () {
+    testWidgets('이름이 같은 다른 회사 상품은 이름 바로 위 브랜드로 가려진다. '
+        '브랜드가 없는 음식과 직접 입력한 음식에는 줄이 없다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          MyDietItem(
+            id: 'a',
+            food: _item('가래떡', code: 'P1', brand: '춘희네쑥개떡'),
+          ),
+          MyDietItem(
+            id: 'b',
+            food: _item('가래떡', code: 'P2', brand: '경기떡집'),
+          ),
+          MyDietItem(id: 'c', food: _item('삶은 달걀')),
+          MyDietItem(
+            id: 'd',
+            food: _item('엄마표 된장찌개'),
+            source: MyDietSource.manual,
+          ),
+        ]),
+      );
+      await _pumpTab(tester);
+
+      expect(find.text('가래떡'), findsNWidgets(2));
+      expect(find.byType(FoodBrandLine), findsNWidgets(2));
+      for (final (index, brand) in ['춘희네쑥개떡', '경기떡집'].indexed) {
+        final brandRect = tester.getRect(find.text(brand));
+        final nameRect = tester.getRect(find.text('가래떡').at(index));
+        expect(brandRect.left, nameRect.left);
+        expect(brandRect.bottom, closeTo(nameRect.top, 0.5));
+      }
+      // kcal 이 탄단지보다 먼저 보이게 탄단지 줄만 한 단계 작다(45절 가-2).
+      for (final line in tester.widgetList<FoodServingKcalLine>(
+        find.byType(FoodServingKcalLine),
+      )) {
+        expect(line.style, AppTextStyles.small);
+      }
+      for (final line in tester.widgetList<FoodMacroLine>(
+        find.byType(FoodMacroLine),
+      )) {
+        expect(line.style, AppTextStyles.caption);
+      }
+    });
+
+    testWidgets('긴 브랜드는 한 줄에서 말줄임한다', (tester) async {
+      const long = 'FAGE GREECE DAIRY INDUSTRY SINGLE MEMBER S.A.';
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          MyDietItem(id: 'a', food: _item('그릭 요거트', brand: long)),
+          MyDietItem(id: 'b', food: _item('그릭요거트', brand: '파인드')),
+        ]),
+      );
+      await _pumpTab(tester);
+      expect(
+        tester.getSize(find.text(long)).height,
+        tester.getSize(find.text('파인드')).height,
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(find.text(long)).didExceedMaxLines,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('카드 "⋯" 메뉴', () {
     MyDietItem manualPoke() => MyDietItem(
       id: 'poke',
@@ -476,7 +552,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(FirestoreService.loadMyDiet(), isEmpty);
       expect(find.text('회사 앞 포케를 삭제했어요'), findsOneWidget);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
       await _waitToast(tester);
     });
 
@@ -706,7 +782,7 @@ void main() {
       AuthService.debugIsGuest = false;
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
       expect(find.text('예시'), findsNothing);
     });
 
@@ -776,6 +852,68 @@ void main() {
     }
   });
 
+  group('빈 화면 · 큰 글자', () {
+    // 셸처럼 아래에 메뉴바와 기록 버튼 자리를 둔다. 본문이 스크롤이라 넘쳐도
+    // 예외가 나지 않으므로 자리로 확인한다.
+    const bottomInset = 160.0;
+
+    Future<void> pumpEmpty(
+      WidgetTester tester,
+      double scale, {
+      required bool inTab,
+    }) async {
+      tester.view.physicalSize = const Size(960, 1704);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              padding: const EdgeInsets.only(top: 20, bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+          home: MyDietScreen(onRecord: inTab ? (_) async {} : null),
+        ),
+      );
+    }
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('320×568·글자 $scale배: 탭은 "음식 추가"까지 보이고 메뉴가 '
+          '열린다', (tester) async {
+        await pumpEmpty(tester, scale, inTab: true);
+        final button = find.widgetWithText(FilledButton, '음식 추가');
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(button).bottom,
+          lessThanOrEqualTo(568 - bottomInset),
+        );
+        await _tapAndSettle(tester, button);
+        expect(_pill('음식 검색'), findsOneWidget);
+        expect(_pill('직접 입력'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('320×568·글자 $scale배: 검색에서 연 화면은 두 줄이 화면 안에 '
+          '다 보인다', (tester) async {
+        await pumpEmpty(tester, scale, inTab: false);
+        final headline = find.text(keepAll('아직 저장한 음식이 없어요'));
+        final message = find.text(
+          keepAll('검색 결과에서 별을 누르면 여기에\u00A0모여요'),
+        );
+        expect(
+          tester.getRect(headline).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+        );
+        expect(tester.getRect(message).bottom, lessThanOrEqualTo(568));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   group('360×640·큰 글자', () {
     Future<void> pumpSmall(
       WidgetTester tester,
@@ -818,7 +956,9 @@ void main() {
           _item('회사 앞 포케 연어 아보카도 큰 사이즈'),
           source: MyDietSource.manual,
         );
-        FirestoreService.addToMyDiet(_item('그릭요거트'));
+        FirestoreService.addToMyDiet(
+          _item('그릭요거트', brand: '아주 긴 이름의 유제품 회사 주식회사'),
+        );
         await _tapAndSettle(tester, find.text('음식 추가'));
         await _tapAndSettle(tester, _pill('음식 검색'));
         expect(tester.takeException(), isNull);
