@@ -7,6 +7,7 @@ const {
   findVerifiedTransaction,
   verifyNotification,
 } = require("./app-store");
+const { createKakaoUser, fetchKakaoUser } = require("./kakao-user");
 const {
   MEAL_REMINDER_SCHEDULE,
   assignTokenOwners,
@@ -15,6 +16,13 @@ const {
   mealSlotHasRecord,
   uidsSharingTokens,
 } = require("./meal-reminder");
+const {
+  NICKNAME_MAX_LEN,
+  claimNickname,
+  isUsableNicknameId,
+  nicknameReservationsOf,
+  normalizeNickname,
+} = require("./nickname");
 const {
   decideScanQuota,
   isSubscriptionActive,
@@ -33,6 +41,13 @@ const {
 if (!admin.apps.length) {
   admin.initializeApp();
 }
+
+// 로그인 전에도 부를 수 있는 함수의 인스턴스 상한. 정하지 않으면 3,000개까지 늘어,
+// 누가 반복해서 부르면 요금이 크게 나온다. 1세대 함수는 인스턴스 하나가 요청을
+// 하나씩 처리하므로 이 값이 곧 동시에 처리하는 요청 수다. 넘친 요청은 자리가 날
+// 때까지 기다리다 실패하니(429), 사용자가 늘어 429가 보이면 올린다.
+const SEARCH_FOOD_MAX_INSTANCES = 20;
+const KAKAO_SIGN_IN_MAX_INSTANCES = 10;
 
 // --- 음식 검색 ---
 // 검색 로직(고정 → 순위 → 같은 식품 합치기)은 food-search.js에 있다.
@@ -65,7 +80,7 @@ const BADGE_WAIT_SEARCH_MS = 300;
 exports.searchFood = functions
   .region("asia-northeast3")
   // 식품 데이터 전체(약 35만 건)를 메모리에 올리므로 기본 256MB로는 부족하다.
-  .runWith({ memory: "512MB" })
+  .runWith({ memory: "512MB", maxInstances: SEARCH_FOOD_MAX_INSTANCES })
   .https.onCall(async (data) => {
   // 미리 깨우기: 앱이 켜질 때와 검색 화면에 들어올 때 앱이 보낸다. 검색은
   // 하지 않고 데이터만 메모리에 올려, 뒤이은 첫 검색이 적재를 기다리지
@@ -168,13 +183,14 @@ exports.updatePopularFoods = functions
  *
  * Firebase Auth는 카카오를 기본 제공업체로 지원하지 않으므로, 클라이언트에서
  * 카카오 SDK로 로그인해 얻은 액세스 토큰을 이 함수로 전달하면:
- *   1) 카카오 사용자 API로 액세스 토큰을 검증하고
+ *   1) 카카오 API로 액세스 토큰이 유효하고 우리 앱에서 발급됐는지 확인하고
  *   2) 카카오 회원번호 기반의 고정 uid(`kakao:{id}`)로 Firebase 사용자를 조회/생성한 뒤
  *   3) 해당 uid의 Firebase 커스텀 토큰을 발급해 반환한다.
  * 클라이언트는 반환된 커스텀 토큰으로 `signInWithCustomToken`을 호출해 로그인한다.
  */
 exports.kakaoSignIn = functions
   .region("asia-northeast3")
+  .runWith({ maxInstances: KAKAO_SIGN_IN_MAX_INSTANCES })
   .https.onCall(async (data) => {
     const accessToken = (
       data?.accessToken ??
@@ -193,15 +209,7 @@ exports.kakaoSignIn = functions
 
     let kakaoUser;
     try {
-      const response = await axios.get("https://kapi.kakao.com/v2/user/me", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        timeout: 15000,
-        validateStatus: () => true,
-      });
-      if (response.status !== 200) {
-        throw new Error(`카카오 사용자 조회 실패 (${response.status})`);
-      }
-      kakaoUser = response.data;
+      kakaoUser = await fetchKakaoUser(axios, accessToken);
     } catch (error) {
       console.error("카카오 토큰 검증 실패:", error?.message ?? error);
       throw new functions.https.HttpsError(
@@ -219,45 +227,37 @@ exports.kakaoSignIn = functions
     }
 
     const uid = `kakao:${kakaoId}`;
-    const email = kakaoUser?.kakao_account?.email;
-    const nickname = kakaoUser?.kakao_account?.profile?.nickname;
-
+    const auth = admin.auth();
     try {
-      await admin.auth().getUser(uid);
-    } catch (error) {
-      if (error.code === "auth/user-not-found") {
-        await admin.auth().createUser({
+      const exists = await auth.getUser(uid).then(
+        () => true,
+        (error) => {
+          if (error.code === "auth/user-not-found") return false;
+          throw error;
+        }
+      );
+      if (!exists) {
+        await createKakaoUser(auth, {
           uid,
-          email: email || undefined,
-          displayName: nickname || undefined,
+          kakaoAccount: kakaoUser.kakao_account,
         });
-      } else {
-        console.error("카카오 Firebase 사용자 조회/생성 실패:", error);
-        throw new functions.https.HttpsError(
-          "internal",
-          "사용자 생성 중 문제가 발생했습니다."
-        );
       }
+    } catch (error) {
+      console.error("카카오 Firebase 사용자 조회/생성 실패:", error);
+      throw new functions.https.HttpsError(
+        "internal",
+        "사용자 생성 중 문제가 발생했습니다."
+      );
     }
 
-    const customToken = await admin.auth().createCustomToken(uid);
+    const customToken = await auth.createCustomToken(uid);
     return { customToken };
   });
-
-const NICKNAME_MAX_LEN = 20;
-
-/** 닉네임 중복확인/저장용 정규화: 트림 + 소문자 + 공백 제거. */
-function normalizeNickname(nickname) {
-  return String(nickname ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "");
-}
 
 /**
  * 닉네임 수정.
  * `nicknames/{normalized}` 컬렉션을 고유 인덱스로 써서 트랜잭션으로
- * 원자적 중복확인 + 반영을 하고, 기존 닉네임의 인덱스는 해제한다.
+ * 원자적 중복확인 + 반영을 하고, 기존 닉네임의 인덱스는 해제한다(nickname.js).
  * 클라이언트는 타이핑 중엔 `nicknames/{normalized}` 문서를 직접 읽어
  * (firestore.rules에서 읽기 허용) 가벼운 실시간 중복 힌트를 보여주고,
  * 실제 저장은 항상 이 함수를 거쳐 경합 상황에서도 중복을 막는다.
@@ -279,46 +279,25 @@ exports.updateNickname = functions
         `닉네임을 1~${NICKNAME_MAX_LEN}자로 입력해 주세요.`
       );
     }
-    const normalized = normalizeNickname(nickname);
-    if (!normalized) {
+    if (!isUsableNicknameId(normalizeNickname(nickname))) {
       throw new functions.https.HttpsError(
         "invalid-argument",
-        "닉네임을 입력해 주세요."
+        "닉네임에 쓸 수 없는 글자가 있어요."
       );
     }
 
-    const db = admin.firestore();
-    const userRef = db.collection("users").doc(uid);
-    const nicknameRef = db.collection("nicknames").doc(normalized);
-
     try {
-      await db.runTransaction(async (tx) => {
-        const [nicknameSnap, userSnap] = await Promise.all([
-          tx.get(nicknameRef),
-          tx.get(userRef),
-        ]);
-        if (nicknameSnap.exists && nicknameSnap.data().uid !== uid) {
-          throw new functions.https.HttpsError(
-            "already-exists",
-            "이미 사용 중인 닉네임이에요."
-          );
-        }
-
-        const oldNickname = userSnap.exists ? userSnap.data().nickname : null;
-        if (oldNickname) {
-          const oldNormalized = normalizeNickname(oldNickname);
-          if (oldNormalized && oldNormalized !== normalized) {
-            tx.delete(db.collection("nicknames").doc(oldNormalized));
-          }
-        }
-
-        tx.set(nicknameRef, {
-          uid,
-          nickname,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        tx.set(userRef, { nickname }, { merge: true });
+      const claimed = await claimNickname(admin.firestore(), {
+        uid,
+        nickname,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
+      if (!claimed) {
+        throw new functions.https.HttpsError(
+          "already-exists",
+          "이미 사용 중인 닉네임이에요."
+        );
+      }
 
       await admin.auth().updateUser(uid, { displayName: nickname });
       console.log("닉네임 수정 완료", { uid });
@@ -462,9 +441,10 @@ exports.deleteAccount = functions
     const userRef = db.collection("users").doc(uid);
 
     try {
-      const [mealsSnap, dataSnap, userSnap] = await Promise.all([
+      const [mealsSnap, dataSnap, nicknamesSnap, userSnap] = await Promise.all([
         userRef.collection("meals").get(),
         userRef.collection("data").get(),
+        nicknameReservationsOf(db, uid).get(),
         userRef.get(),
       ]);
       const userData = userSnap.data();
@@ -480,23 +460,14 @@ exports.deleteAccount = functions
         ops = 0;
       };
 
-      for (const doc of [...mealsSnap.docs, ...dataSnap.docs]) {
+      for (const doc of [
+        ...mealsSnap.docs,
+        ...dataSnap.docs,
+        ...nicknamesSnap.docs,
+      ]) {
         batch.delete(doc.ref);
         ops += 1;
         await commitIfNeeded();
-      }
-
-      const nickname = userData?.nickname;
-      if (nickname) {
-        const nicknameRef = db
-          .collection("nicknames")
-          .doc(normalizeNickname(nickname));
-        const nicknameSnap = await nicknameRef.get();
-        if (nicknameSnap.exists && nicknameSnap.data()?.uid === uid) {
-          batch.delete(nicknameRef);
-          ops += 1;
-          await commitIfNeeded();
-        }
       }
 
       const appAccountToken = userData?.appAccountToken;

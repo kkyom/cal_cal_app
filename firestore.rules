@@ -26,10 +26,12 @@ service cloud.firestore {
     }
 
     // 닉네임 중복확인용 고유 인덱스({normalized nickname}: uid). 실시간 중복
-    // 힌트를 위해 읽기는 로그인 사용자 모두 허용하고, 쓰기는 원자적 중복확인이
-    // 필요해 Cloud Functions(updateNickname, Admin SDK)만 하도록 막는다.
+    // 힌트를 위해 로그인 사용자 모두 한 건씩(get) 읽을 수 있다. 목록(list)은
+    // 막는다: 열면 모든 사용자의 닉네임과 uid(카카오 회원번호 포함)를 한꺼번에
+    // 내려받을 수 있다. 쓰기는 원자적 중복확인이 필요해 Cloud Functions
+    // (updateNickname, Admin SDK)만 하도록 막는다.
     match /nicknames/{nickname} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow write: if false;
     }
 
