@@ -1014,6 +1014,32 @@ void main() {
         });
       }
 
+      for (final (name, status) in [
+        ('남은 횟수', _quota),
+        (
+          '무제한',
+          const NutritionScanQuotaStatus(
+            isSubscribed: true,
+            remaining: kFreeDailyScanLimit,
+          ),
+        ),
+      ]) {
+        testWidgets('사진 인식 횟수 안내($name)는 선택지 이름과 같은 진한 글자다', (tester) async {
+          _useNarrowView(tester);
+          await tester.pumpWidget(
+            _app(_shell(_Calls(), fetchScanQuota: () async => status)),
+          );
+          await open(tester);
+          final notice =
+              tester.widget<Text>(_menuItem(scanQuotaLabel(status)));
+          expect(notice.style!.color, AppColors.textStrong);
+          expect(
+            notice.style!.color,
+            tester.widget<Text>(_menuItem('검색')).style!.color,
+          );
+        });
+      }
+
       testWidgets('검색: 메뉴를 접고 홈에 시킨다. 탭은 그대로다', (tester) async {
         _useNarrowView(tester);
         final calls = _Calls();
