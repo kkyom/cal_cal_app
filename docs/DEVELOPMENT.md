@@ -2,8 +2,8 @@
 
 앱 소개는 [README](../README.md)를 참고하세요. 이 문서는 개발·배포 환경 설정을 다룹니다.
 
-> 광고(AdMob)와 인앱결제(구독)는 무료 출시를 위해 현재 비활성화되어 있습니다.
-> 코드는 남아 있으며 `pubspec.yaml`의 주석을 해제하면 복구할 수 있습니다.
+> 광고(AdMob)는 현재 비활성화되어 있습니다. 되살리려면 `pubspec.yaml`의 `google_mobile_ads`, `lib/main.dart`, `lib/ad_banner_widget.dart`의 주석을 해제합니다.
+> 인앱결제(구독)는 앱 코드에 켜져 있습니다. 결제를 검증하는 서버 함수는 아직 운영에 배포하지 않았고, 구독을 출시할 때 배포합니다.
 
 ## 기술 스택
 
@@ -43,7 +43,7 @@ firestore.rules       # Firestore 보안 규칙
 | `updateNickname` | 닉네임 중복 확인 및 변경 |
 | `deleteAccount` | 회원 탈퇴 (데이터 삭제 + Apple 토큰 revoke) |
 | `sendDailyReminderPush` | 매일 20:00(KST) 리마인더 푸시 |
-| `getOrCreateAppAccountToken` / `verifyPurchase` / `appStoreServerNotifications` | 인앱결제 구독 검증 (현재 비활성) |
+| `getOrCreateAppAccountToken` / `verifyPurchase` / `appStoreServerNotifications` | 인앱결제 구독 검증 (운영 배포 전) |
 
 ## 개발 환경 설정
 
