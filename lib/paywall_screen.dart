@@ -1301,13 +1301,16 @@ class _Hero extends StatelessWidget {
                 SizedBox(
                   height: _tightened(_heroGapLoose, _heroGapTight, tighten),
                 ),
-                // 말풍선 끝은 불꽃이 몸통 앞에서 멈춘다.
-                const Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: AppSpacing.xs,
-                    end: width - AppSpacing.lg,
+                // 말풍선 꼬리 끝을 불꽃이 몸통 `sm` 앞에 둔다. 문구가 길어지면
+                // 왼쪽으로 늘어난다.
+                const Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      end: width - AppSpacing.lg * 2,
+                    ),
+                    child: PaywallBubble(_bubbleCopy),
                   ),
-                  child: PaywallBubble(_bubbleCopy),
                 ),
               ],
             ),
