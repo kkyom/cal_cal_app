@@ -148,32 +148,42 @@ for (const [code, name] of unitWeightNames) {
   }
 }
 
-// 대용량 봉지의 1회분 표는 제조사와 상품 이름으로 찾는다. 데이터를 새로 받아
-// 이름이 바뀌면 오류 없이 봉지 무게로 돌아가므로, 줄마다 걸리는 행이 있는지 본다.
-const { PACK_SERVINGS, packServingOf } = require(path.resolve(
-  __dirname,
-  "..",
-  "..",
-  "functions",
-  "pack-serving-sizes.js"
-));
+// 대용량 봉지의 1회분 표는 제조사, 식품 종류, 상품 이름으로 찾는다. 데이터를 새로
+// 받아 이름이 바뀌면 오류 없이 봉지 무게로 돌아가므로, 줄마다 걸리는 행이 있는지
+// 본다. 쓰이지 않는 except의 말도 잡는다.
+const { PACK_SERVINGS, exceptionsOf, matchesPackServing, packServingOf } = require(
+  path.resolve(__dirname, "..", "..", "functions", "pack-serving-sizes.js")
+);
 const packServingPath = "functions/pack-serving-sizes.js";
 const packServingRows = new Map(PACK_SERVINGS.map((row) => [row, 0]));
+const usedExceptions = new Set();
 for (let i = 0; i < loaded.rowCount; i++) {
-  const row = packServingOf(dataset.foodAt(i));
+  const food = dataset.foodAt(i);
+  const row = packServingOf(food);
   if (row !== null) packServingRows.set(row, packServingRows.get(row) + 1);
+  for (const candidate of PACK_SERVINGS) {
+    if (!matchesPackServing(candidate, food)) continue;
+    for (const pattern of exceptionsOf(candidate, food)) usedExceptions.add(pattern);
+  }
 }
-for (const [{ maker, name, minPackGrams, grams, unit }, count] of packServingRows) {
-  const label = `1회분 표의 "${maker} ${name}" 줄`;
+for (const [{ label, minPackGrams, grams, unit, except = [] }, count] of packServingRows) {
+  const line = `1회분 표의 "${label}" 줄`;
   if (!(grams > 0 && minPackGrams > grams)) {
-    problems.push(`${label}: 무게가 잘못됐습니다. ${packServingPath}를 고치세요`);
+    problems.push(`${line}: 무게가 잘못됐습니다. ${packServingPath}를 고치세요`);
   }
   // 1개 무게 표와 같이 앱이 숫자 뒤에 그대로 붙인다.
   if (!/^[가-힣]{1,2}$/.test(unit)) {
-    problems.push(`${label}: 단위가 잘못됐습니다: ${JSON.stringify(unit)}`);
+    problems.push(`${line}: 단위가 잘못됐습니다: ${JSON.stringify(unit)}`);
   }
   if (count === 0) {
-    problems.push(`${label}에 걸리는 상품이 데이터에 없습니다. ${packServingPath}를 고치세요`);
+    problems.push(`${line}에 걸리는 상품이 데이터에 없습니다. ${packServingPath}를 고치세요`);
+  }
+  for (const pattern of except) {
+    if (!usedExceptions.has(pattern)) {
+      problems.push(
+        `${line}의 except ${pattern}로 빠지는 상품이 데이터에 없습니다. ${packServingPath}를 고치세요`
+      );
+    }
   }
 }
 
@@ -914,6 +924,6 @@ console.log(
 );
 console.log(
   `✔ 대용량 봉지의 1회분: ${[...packServingRows]
-    .map(([{ maker, name }, count]) => `${maker} ${name} ${count}건`)
+    .map(([{ label }, count]) => `${label} ${count}건`)
     .join(", ")}`
 );
