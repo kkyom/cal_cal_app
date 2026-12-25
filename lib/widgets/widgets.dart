@@ -17,6 +17,7 @@ export 'dashed_add_slot.dart';
 export 'flame_mascot.dart';
 export 'food_card_lines.dart';
 export 'home_guide.dart';
+export 'home_notice_banner.dart';
 export 'keep_all.dart';
 export 'light_bubble.dart';
 export 'meal_icon.dart';
