@@ -1,10 +1,10 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +43,32 @@ Color? _background(
     find.descendant(of: button, matching: find.byType(FilledButton)),
   );
   return widget.style!.backgroundColor!.resolve(states);
+}
+
+/// [picture]를 앱 바탕 위에 그려 찍은 픽셀.
+Future<Uint8List> _shot(WidgetTester tester, Widget picture) async {
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: key,
+      child: ColoredBox(
+        color: AppColors.bgApp,
+        child: Stack(
+          textDirection: TextDirection.ltr,
+          children: [picture],
+        ),
+      ),
+    ),
+  );
+  final bytes = await tester.runAsync(() async {
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final data = await image.toByteData();
+    image.dispose();
+    return data!.buffer.asUint8List();
+  });
+  return bytes!;
 }
 
 void main() {
@@ -212,20 +238,23 @@ void main() {
     testWidgets('불꽃이 식당은 등장 연출 어느 순간에 멈춰도 그리다 깨지지 않는다', (tester) async {
       _useView(tester);
       final from = AppLoadingScreen.mascotRectFor(const Size(360, 780));
-      for (final t in [0.0, 0.3, 0.6, 1.0]) {
-        await tester.pumpWidget(
-          _app(
-            Scaffold(
-              body: Center(
-                child: FlameDiner(
-                  intro: AlwaysStoppedAnimation(t),
-                  introFrom: from,
+      // 0.45는 도둑·경찰이 옅게 나타나는 중, 0.5는 주인공이 막 도착한 순간이다.
+      for (final t in [0.0, 0.3, 0.45, 0.5, 0.6, 1.0]) {
+        for (final start in [from, null]) {
+          await tester.pumpWidget(
+            _app(
+              Scaffold(
+                body: Center(
+                  child: FlameDiner(
+                    intro: AlwaysStoppedAnimation(t),
+                    introFrom: start,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        expect(tester.takeException(), isNull);
+          );
+          expect(tester.takeException(), isNull);
+        }
       }
     });
 
@@ -233,33 +262,9 @@ void main() {
       _useView(tester);
       final from = AppLoadingScreen.mascotRectFor(const Size(360, 780));
 
-      Future<Uint8List> shot(Widget picture) async {
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: key,
-            child: ColoredBox(
-              color: AppColors.bgApp,
-              child: Stack(
-                textDirection: TextDirection.ltr,
-                children: [picture],
-              ),
-            ),
-          ),
-        );
-        final bytes = await tester.runAsync(() async {
-          final boundary =
-              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          final image = await boundary.toImage(pixelRatio: 2);
-          final data = await image.toByteData();
-          image.dispose();
-          return data!.buffer.asUint8List();
-        });
-        return bytes!;
-      }
-
       // 웰컴 그림은 화면 위쪽 아무 데나 둔다. 출발 자리는 화면 좌표로 맞춘다.
-      final diner = await shot(
+      final diner = await _shot(
+        tester,
         Positioned(
           left: 0,
           top: 120,
@@ -270,7 +275,8 @@ void main() {
           ),
         ),
       );
-      final loading = await shot(
+      final loading = await _shot(
+        tester,
         Positioned.fromRect(
           rect: from,
           child: FlameMascot(
@@ -286,6 +292,23 @@ void main() {
         if ((diner[i] - loading[i]).abs() > 8) differ++;
       }
       expect(differ, 0);
+    });
+
+    testWidgets('다 끝난 등장 연출은 정지 그림과 픽셀까지 같다', (tester) async {
+      _useView(tester);
+      Widget at(FlameDiner diner) =>
+          Positioned(left: 0, top: 120, width: 360, child: diner);
+      final ended = await _shot(
+        tester,
+        at(
+          FlameDiner(
+            intro: const AlwaysStoppedAnimation(1),
+            introFrom: AppLoadingScreen.mascotRectFor(const Size(360, 780)),
+          ),
+        ),
+      );
+      final still = await _shot(tester, at(const FlameDiner()));
+      expect(listEquals(ended, still), isTrue);
     });
 
     testWidgets('등장 연출은 welcomeIntro 동안 돌고 멈춘다', (tester) async {
