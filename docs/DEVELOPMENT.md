@@ -179,3 +179,7 @@ firebase deploy --only functions:searchFood
 - API 키·비밀키는 절대 커밋하지 않습니다. `.env*`, `*.p8`, `*.p12`, `*.jks`, Firebase 설정 파일은 `.gitignore`로 차단되어 있습니다.
 - 클라이언트는 외부 API 키를 갖지 않으며, 모든 외부 API 호출은 Cloud Functions를 거칩니다.
 - Firestore 규칙상 사용자는 본인 데이터만 접근할 수 있고, 구독 상태·스캔 한도·닉네임 인덱스는 서버(Admin SDK)만 쓸 수 있습니다.
+- Admin SDK는 Firestore 규칙을 거치지 않습니다. `users/{uid}` 문서는 규칙이 막은 필드(`appAccountToken`)를 빼면 앱이 마음대로 쓸 수 있으므로, 함수가 그런 값을 근거로 다른 문서를 지우거나 바꾸면 안 됩니다. 닉네임 예약은 예약 문서의 `uid`로 주인을 확인합니다(`functions/nickname.js`).
+- 카카오 로그인은 토큰을 발급한 앱이 우리 앱(`KAKAO_APP_ID`)인지 확인합니다. 카카오 디벨로퍼스에서 앱을 새로 만들어 옮기면 이 값도 바꿔야 합니다.
+- 카카오 이메일은 유효하고 인증된 것만 Firebase 계정에 넣습니다. 인증하지 않은 이메일은 그 주소의 진짜 주인이 Google로 로그인할 때 남의 계정으로 이어질 수 있습니다(`functions/kakao-user.js`).
+- 로그인 전에도 부를 수 있는 `searchFood`와 `kakaoSignIn`은 `maxInstances`로 동시 처리 수를 묶어 요금이 치솟지 않게 합니다. 검색이나 로그인에 429가 보이면 `functions/index.js`의 상한을 올립니다.

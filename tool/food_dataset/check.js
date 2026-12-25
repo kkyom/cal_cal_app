@@ -109,9 +109,13 @@ const { RAW_FOOD_UNIT_WEIGHTS } = require(path.resolve(
   "raw-food-unit-weights.js"
 ));
 const unitWeightNames = new Map();
-for (const { food, grams, rows } of RAW_FOOD_UNIT_WEIGHTS) {
+for (const { food, grams, unit, rows } of RAW_FOOD_UNIT_WEIGHTS) {
   if (!(Number.isFinite(grams) && grams > 0)) {
     problems.push(`1개 무게 표의 "${food}" 무게가 잘못됐습니다: ${grams}`);
+  }
+  // 앱이 "1모(300g)"처럼 숫자 뒤에 그대로 붙이므로 한글 한두 글자만 받는다.
+  if (unit !== undefined && !/^[가-힣]{1,2}$/.test(unit)) {
+    problems.push(`1개 무게 표의 "${food}" 단위가 잘못됐습니다: ${JSON.stringify(unit)}`);
   }
   for (const [code, name] of Object.entries(rows)) {
     if (unitWeightNames.has(code)) {

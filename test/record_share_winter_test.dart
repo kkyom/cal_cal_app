@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:cal_cal_app/record_share_christmas.dart';
 import 'package:cal_cal_app/record_share_drawing.dart';
+import 'package:cal_cal_app/record_share_scenes.dart';
 import 'package:cal_cal_app/record_share_style.dart';
 import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -9,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 공유 이미지 크리스마스 꾸밈 그림: SVG 경로 읽기, 카드 둘레 전구 줄, 카드 모서리
-/// 잎 다발, 눈밭 장면, 고르기 칸 땡땡이.
+/// 잎 다발, 눈밭 장면, 고르기 칸 가랜드.
 
 /// [painter]를 [size]로 그려 칠해진 점(알파 > 0)의 경계 상자, 칠한 칸 수, 칸마다
 /// 칠했는지 묻는 함수를 돌려준다.
@@ -265,20 +266,33 @@ void main() {
     });
   });
 
-  test('땡땡이는 고르기 칸 원 안에만 흰 점 12개를 찍는다', () async {
+  test('고르기 칸 가랜드는 원 안에만 그리고 바탕마다 열매 색이 다르다', () async {
     const size = Size.square(AppSizes.sharePickerSwatch);
-    final (bounds, count, painted) = await _ink(
-      const RecordShareWinterDotsPainter(),
-      size,
+    for (final palette in [
+      RecordSharePalette.winterGreen,
+      RecordSharePalette.winterBurgundy,
+    ]) {
+      final painter = RecordShareGarlandSwatchPainter(palette.winter!);
+      final (_, count, painted) = await _ink(painter, size);
+      expect(count, greaterThan(0));
+      // 가운데 열매 둘과 양옆 전구, 아래 눈송이.
+      for (final (x, y) in [(15, 17), (20, 17), (7, 13), (28, 13), (18, 30)]) {
+        expect(painted(x, y), isTrue, reason: '${palette.label} ($x, $y)');
+      }
+      // 원 밖 네 귀퉁이와 가랜드 위 빈자리는 비운다.
+      for (final (x, y) in [(1, 1), (34, 1), (1, 34), (34, 34), (18, 3)]) {
+        expect(painted(x, y), isFalse, reason: '${palette.label} ($x, $y)');
+      }
+    }
+    expect(
+      RecordShareGarlandSwatchPainter(
+        RecordSharePalette.winterGreen.winter!,
+      ).shouldRepaint(
+        RecordShareGarlandSwatchPainter(
+          RecordSharePalette.winterBurgundy.winter!,
+        ),
+      ),
+      isTrue,
     );
-    expect(count, greaterThan(0));
-    // 점 가운데는 칠하고 점 사이는 비운다.
-    expect(painted(18, 12), isTrue);
-    expect(painted(12, 12), isFalse);
-    // 원(지름 36) 안쪽: 가장자리 점 중심 6 - 반지름 1.8.
-    expect(bounds.left, greaterThanOrEqualTo(4));
-    expect(bounds.top, greaterThanOrEqualTo(4));
-    expect(bounds.right, lessThanOrEqualTo(32));
-    expect(bounds.bottom, lessThanOrEqualTo(32));
   });
 }

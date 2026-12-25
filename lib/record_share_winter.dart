@@ -18,7 +18,6 @@ import 'theme/theme.dart';
 ///   ([RecordShareCornerSprigPainter]), 눈밭 장면, 내리는 눈.
 /// - 눈밭 장면은 바탕마다 다르다([RecordShareWinterColors.scene]). 부품 그림은
 ///   `record_share_christmas.dart`에 있다.
-/// - 고르기 칸: 겨울 색 원 안의 땡땡이([RecordShareWinterDotsPainter]).
 ///
 /// 좌표는 Figma 값 그대로이고(이미지 논리 크기 360 기준), 그림은 평면 도형뿐이다.
 
@@ -486,40 +485,4 @@ class RecordShareBulbStringPainter extends CustomPainter {
   @override
   bool shouldRepaint(RecordShareBulbStringPainter oldDelegate) =>
       oldDelegate.radius != radius;
-}
-
-/// 고르기 칸의 겨울 색 원 안 땡땡이(Figma 308:1589): 지름 36 원 안에 엇갈린 흰
-/// 점 12개(가로 간격 12, 줄 간격 6, 점 지름 3.6). 원 가장자리에 걸리는 점은 뺐다.
-class RecordShareWinterDotsPainter extends CustomPainter {
-  const RecordShareWinterDotsPainter();
-
-  static const double _dotRadius = 1.8;
-
-  /// 36 원 판 좌표.
-  static const List<Offset> _dots = [
-    Offset(12, 6),
-    Offset(24, 6),
-    Offset(6, 12),
-    Offset(18, 12),
-    Offset(30, 12),
-    Offset(12, 18),
-    Offset(24, 18),
-    Offset(6, 24),
-    Offset(18, 24),
-    Offset(30, 24),
-    Offset(12, 30),
-    Offset(24, 30),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.shortestSide / AppSizes.sharePickerSwatch;
-    final paint = Paint()..color = AppColors.shareSnow;
-    for (final dot in _dots) {
-      canvas.drawCircle(dot * scale, _dotRadius * scale, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(RecordShareWinterDotsPainter oldDelegate) => false;
 }
