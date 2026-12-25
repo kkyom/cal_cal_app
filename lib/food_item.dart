@@ -43,6 +43,12 @@ class FoodItem {
   /// 따로 둔다. 이 값을 저장하지 않던 예전 항목은 false라 전과 같이 보인다.
   final bool isBasisAmount;
 
+  /// 1회분으로 보여 주는 대용량 상품의 한 봉지 용량([servingUnit] 단위). 서버가
+  /// 1회분으로 바꾼 상품에만 보내고(functions/pack-serving-sizes.js), 없으면 0이다.
+  /// 상세 화면만 "한 봉지 800g" 버튼으로 보여 준다. 기준량을 고쳐도 봉지 용량은
+  /// 그대로라 [unitName]과 달리 버리지 않는다.
+  final double packAmount;
+
   /// [servingAmount] 기준 영양소 값
   final double kcal;
   final double carb;
@@ -67,6 +73,7 @@ class FoodItem {
     required this.servingUnit,
     this.unitName = '',
     this.isBasisAmount = false,
+    this.packAmount = 0,
     required this.kcal,
     required this.carb,
     required this.protein,
@@ -153,6 +160,7 @@ class FoodItem {
         'servingUnit': servingUnit,
         'unitName': unitName,
         if (isBasisAmount) 'isBasisAmount': true,
+        if (packAmount > 0) 'packAmount': packAmount,
         'kcal': kcal,
         'carb': carb,
         'protein': protein,
@@ -176,6 +184,7 @@ class FoodItem {
       servingUnit: (m['servingUnit'] ?? 'g').toString(),
       unitName: (m['unitName'] ?? '').toString(),
       isBasisAmount: m['isBasisAmount'] == true,
+      packAmount: d('packAmount'),
       kcal: d('kcal'),
       carb: d('carb'),
       protein: d('protein'),
@@ -241,6 +250,7 @@ class FoodItem {
       servingAmount: amount,
       servingUnit: base.servingUnit,
       isBasisAmount: base.isBasisAmount,
+      packAmount: base.packAmount,
       kcal: base.kcalPerUnit * amount,
       carb: base.carbPerUnit * amount,
       protein: base.proteinPerUnit * amount,
@@ -273,6 +283,7 @@ class FoodItem {
       servingUnit: servingUnit,
       unitName: same ? unitName : '',
       isBasisAmount: isBasisAmount,
+      packAmount: packAmount,
       kcal: same ? kcal : kcalFor(amount),
       carb: same ? carb : carbFor(amount),
       protein: same ? protein : proteinFor(amount),
@@ -373,6 +384,7 @@ class FoodItem {
     // 서버가 1개 무게를 채운 원재료(withRawUnitWeight)와 1회분으로 바꾼 대용량
     // 봉지(withPackServing)에만 오는 값(functions/food-search.js). 무게 없이 오면 셀 대상이 없으니 쓰지 않는다.
     final unitName = hasProduct ? firstStr(const ['UNIT_NAME']) : '';
+    final packWeight = firstStr(const ['PACK_WEIGHT']);
     final foodCode = firstStr(const ['FOOD_CD']);
 
     // 음료 등: 기준은 ml인데 식품중량만 g로 오는 경우 → 용량 단위는 ml로 표시.
@@ -408,6 +420,7 @@ class FoodItem {
       // 식품코드가 R로 시작하면 원재료다. 가공식품(P)과 음식(D)은 용량이 비어
       // 있어도 전과 같이 보여 준다.
       isBasisAmount: !hasProduct && foodCode.startsWith('R'),
+      packAmount: packWeight.isEmpty ? 0 : parseServingSize(packWeight).amount,
       // 목록·상세 기본 표시는 상품 1개(식품중량) 기준 영양
       kcal: kcalPerUnit * servingAmount,
       carb: carbPerUnit * servingAmount,
