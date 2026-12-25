@@ -689,6 +689,11 @@ BRAND_VARIANT_GROUPS.forEach((group, row) => {
       else if (spacedAnywhere.test(name)) spaced.push(name);
       else if (!KNOWN_MIDWORD_NAMES.has(name)) midword.push(name);
     });
+    // 매장 이름은 이름이 아니라 제조사 칸에만 있을 때가 있다("배스킨라빈스").
+    dataset.forEachFoodByMaker(
+      (makerNorm) => makerNorm.startsWith(norm),
+      () => branded++
+    );
     const typedOnly = TYPED_ONLY_BRAND_WORDS.includes(word);
     if (typedOnly && branded > 0) {
       problems.push(

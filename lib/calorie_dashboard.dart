@@ -1475,46 +1475,37 @@ class _BackupBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 식사 줄과 같은 흰 면. 테두리 없이 배경과의 명도 차로 구분한다.
-    return Material(
-      color: AppColors.bgSurface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
-          child: Row(
-            children: [
-              const Icon(Icons.cloud_upload_outlined, color: AppColors.brandPrimary),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$recordedDays일치 기록이 이 기기에만 있어요',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      '로그인하고 안전하게 백업하세요',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: AppFontSize.small),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: onDismiss,
-                icon: const Icon(Icons.close, size: AppSizes.iconSm),
-                color: AppColors.textMuted,
-                tooltip: '배너 닫기',
-              ),
-            ],
+    final title = '$recordedDays일치 기록이 이 기기에만 있어요';
+    const body = '로그인하고 안전하게 백업하세요';
+    return HomeNoticeBanner(
+      onTap: onTap,
+      onDismiss: onDismiss,
+      padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
+      gap: 14,
+      leading: const Icon(
+        Icons.cloud_upload_outlined,
+        color: AppColors.brandPrimary,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            keepAll(title),
+            semanticsLabel: title,
+            style: AppTextStyles.bodyStrong.copyWith(
+              color: AppColors.textPrimary,
+            ),
           ),
-        ),
+          const SizedBox(height: 2),
+          Text(
+            keepAll(body),
+            semanticsLabel: body,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppFontSize.small,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1533,56 +1524,33 @@ class _PhotoAiBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.bgSurface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
+    const body = '음식 사진 한 장이면 칼로리를 계산해요';
+    // 그림과 글 사이가 식사 카드와 같아 글자 시작 자리가 아래 카드와 맞는다.
+    return HomeNoticeBanner(
+      onTap: onTap,
+      onDismiss: onDismiss,
+      leading: const SizedBox.square(
+        dimension: AppSizes.mealIconTile,
+        child: Center(child: FlameCameraIcon()),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '사진으로 기록',
+            style: AppTextStyles.bodyStrong.copyWith(
+              color: AppColors.textStrong,
+            ),
           ),
-          child: Row(
-            children: [
-              const SizedBox.square(
-                dimension: AppSizes.mealIconTile,
-                child: Center(child: FlameCameraIcon()),
-              ),
-              // 식사 카드와 같은 간격이라 글자 시작 자리가 아래 카드와 맞는다.
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '사진으로 기록',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: AppColors.textStrong,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '음식 사진 한 장이면 칼로리를 계산해요',
-                      style: AppTextStyles.small.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: onDismiss,
-                icon: const Icon(Icons.close, size: AppSizes.iconSm),
-                color: AppColors.textMuted,
-                tooltip: '배너 닫기',
-              ),
-            ],
+          const SizedBox(height: 2),
+          Text(
+            keepAll(body),
+            semanticsLabel: body,
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

@@ -575,6 +575,10 @@ abstract final class AppColors {
   /// 칩 테두리(푸른 회색). Figma 변수 없음.
   static const Color borderChip = Color(0xFFDDE3EB);
 
+  /// 홈 안내 배너(`HomeNoticeBanner`)의 테두리. `navy/200` — 흰 면이 화면 바탕([bgApp])에
+  /// 묻히지 않고, 테두리 없는 식사 카드와도 갈린다.
+  static const Color borderHomeNotice = Color(0xFFDCE1EF);
+
   /// 아주 옅은 테두리·손잡이(검정 12%). Figma 변수 없음.
   static const Color borderFaint = Color(0x1F000000);
 
