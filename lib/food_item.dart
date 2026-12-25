@@ -32,10 +32,16 @@ class FoodItem {
   /// 파싱된 단위 문자열 ("g" 또는 "ml")
   final String servingUnit;
 
-  /// [servingAmount]를 셀 때 쓰는 말(예: "개"). 서버가 1개 무게를 아는
-  /// 원재료(계란 등)에만 채운다. 비어 있으면 [servingAmount]는 상품 용량이나
+  /// [servingAmount]를 셀 때 쓰는 말(예: "개", "모"). 서버가 1개 무게를 아는
+  /// 원재료(계란, 두부 등)에만 채운다. 비어 있으면 [servingAmount]는 상품 용량이나
   /// 100g 기준량이라 개수로 부르지 않는다.
   final String unitName;
+
+  /// [servingAmount]가 상품 1개 용량이 아니라 기준량(100g)인지. 1개 무게를
+  /// 모르는 원재료(소고기, 쌀)만 true이고, 상세 화면이 "1개(100g)" 대신
+  /// "100g 기준"으로 보여 준다. [unitName]만으로는 포장 상품과 갈리지 않아
+  /// 따로 둔다. 이 값을 저장하지 않던 예전 항목은 false라 전과 같이 보인다.
+  final bool isBasisAmount;
 
   /// [servingAmount] 기준 영양소 값
   final double kcal;
@@ -60,6 +66,7 @@ class FoodItem {
     required this.servingAmount,
     required this.servingUnit,
     this.unitName = '',
+    this.isBasisAmount = false,
     required this.kcal,
     required this.carb,
     required this.protein,
@@ -79,6 +86,20 @@ class FoodItem {
         ? rawServingSize
         : '${servingAmount.toStringAsFixed(0)}$servingUnit';
     return unitName.isEmpty ? amount : '1$unitName($amount)';
+  }
+
+  /// 담은 양 [amount]를 목록에 보여 줄 글자. 1개 무게를 아는 원재료는
+  /// "2개(110g)", "0.5모(150g)"처럼 개수를 함께 보여 준다. 개수가 0.5 단위로
+  /// 떨어지지 않거나(계란 70g) 셀 수 없는 음식이면 "70g"처럼 양만 보여 준다.
+  String loggedLabel(double amount) {
+    final label = formatServingLabel(amount, servingUnit);
+    if (unitName.isEmpty || servingAmount <= 0) return label;
+    final halves = amount / servingAmount * 2;
+    final rounded = halves.round();
+    if (rounded < 1 || (halves - rounded).abs() > 0.001) return label;
+    final count =
+        rounded.isEven ? '${rounded ~/ 2}' : (rounded / 2).toStringAsFixed(1);
+    return '$count$unitName($label)';
   }
 
   /// 같은 음식인지. 마이 식단의 별과 중복 막기, 한 끼니의 기록 합치기가 이 기준을
@@ -131,6 +152,7 @@ class FoodItem {
         'servingAmount': servingAmount,
         'servingUnit': servingUnit,
         'unitName': unitName,
+        if (isBasisAmount) 'isBasisAmount': true,
         'kcal': kcal,
         'carb': carb,
         'protein': protein,
@@ -153,6 +175,7 @@ class FoodItem {
       servingAmount: d('servingAmount'),
       servingUnit: (m['servingUnit'] ?? 'g').toString(),
       unitName: (m['unitName'] ?? '').toString(),
+      isBasisAmount: m['isBasisAmount'] == true,
       kcal: d('kcal'),
       carb: d('carb'),
       protein: d('protein'),
@@ -217,6 +240,7 @@ class FoodItem {
       rawServingSize: formatServingLabel(amount, base.servingUnit),
       servingAmount: amount,
       servingUnit: base.servingUnit,
+      isBasisAmount: base.isBasisAmount,
       kcal: base.kcalPerUnit * amount,
       carb: base.carbPerUnit * amount,
       protein: base.proteinPerUnit * amount,
@@ -248,6 +272,7 @@ class FoodItem {
       servingAmount: amount,
       servingUnit: servingUnit,
       unitName: same ? unitName : '',
+      isBasisAmount: isBasisAmount,
       kcal: same ? kcal : kcalFor(amount),
       carb: same ? carb : carbFor(amount),
       protein: same ? protein : proteinFor(amount),
@@ -345,9 +370,10 @@ class FoodItem {
     var product = hasProduct
         ? parseServingSize(rawProduct)
         : nutrientBasis;
-    // 서버가 1개 무게를 채운 원재료에만 오는 값(functions/index.js
+    // 서버가 1개 무게를 채운 원재료에만 오는 값(functions/food-search.js
     // withRawUnitWeight). 무게 없이 오면 셀 대상이 없으니 쓰지 않는다.
     final unitName = hasProduct ? firstStr(const ['UNIT_NAME']) : '';
+    final foodCode = firstStr(const ['FOOD_CD']);
 
     // 음료 등: 기준은 ml인데 식품중량만 g로 오는 경우 → 용량 단위는 ml로 표시.
     var productUnit = product.unit;
@@ -372,13 +398,16 @@ class FoodItem {
 
     return FoodItem._(
       name: displayName,
-      foodCode: firstStr(const ['FOOD_CD']),
+      foodCode: foodCode,
       brand: brand,
       recordBadge: firstStr(const ['RECORD_BADGE']),
       rawServingSize: servingLabel,
       servingAmount: servingAmount,
       servingUnit: productUnit,
       unitName: unitName,
+      // 식품코드가 R로 시작하면 원재료다. 가공식품(P)과 음식(D)은 용량이 비어
+      // 있어도 전과 같이 보여 준다.
+      isBasisAmount: !hasProduct && foodCode.startsWith('R'),
       // 목록·상세 기본 표시는 상품 1개(식품중량) 기준 영양
       kcal: kcalPerUnit * servingAmount,
       carb: carbPerUnit * servingAmount,

@@ -196,6 +196,36 @@ void main() {
       }
     });
 
+    testWidgets('담은 음식: 1개 무게를 아는 원재료는 개수와 그램을 함께 보인다', (tester) async {
+      FoodRecord record(
+        String code,
+        String name,
+        double amount, {
+        String? weight,
+        String? unit,
+      }) => FoodItem.fromApiRow({
+            'FOOD_CD': code,
+            'FOOD_NM_KR': name,
+            'SERVING_SIZE': '100g',
+            'AMT_NUM1': '97',
+            'Z10500': ?weight,
+            'UNIT_NAME': ?unit,
+          }, name).toRecord(amount);
+      await _pushSearch(
+        tester,
+        initialFoods: [
+          record('R1', '계란', 110, weight: '55g', unit: '개'),
+          record('R2', '두부', 150, weight: '300g', unit: '모'),
+          record('R3', '소고기', 100),
+          record('P1', '신라면', 130, weight: '130g'),
+        ],
+      );
+
+      for (final label in ['2개(110g)', '0.5모(150g)', '100g', '130g']) {
+        expect(find.text(label, skipOffstage: false), findsOneWidget);
+      }
+    });
+
     testWidgets('담은 음식: 담은 양 옆에 kcal, 양을 모르면 kcal 만 둔다', (tester) async {
       const weighed = FoodRecord(
         name: '현미밥',
