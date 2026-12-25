@@ -161,7 +161,7 @@ const String kPaywallMaybeSubscribedMessage =
 ///
 /// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
 /// 위). [toastInset]은 그 화면의 아래 버튼처럼 토스트가 가리면 안 되는 높이다.
-/// [screen]은 제목을 바꿀 때([PaywallScreen.hiddenFindings])나 테스트에서 가짜 결제를
+/// [screen]은 제목을 바꿀 때([PaywallScreen.fromReport])나 테스트에서 가짜 결제를
 /// 넣을 때만 준다.
 Future<bool> openPaywall(
   BuildContext context, {
@@ -249,12 +249,12 @@ const String _headlineTail = '로';
 /// 머리 블록 제목의 조각들. [accent]인 조각만 주황이다.
 typedef _HeadlinePart = ({String text, bool accent});
 
-/// 리포트 미리보기에서 가린 찾은 것이 [hiddenFindings]개면 그 수를, 없으면 평소
-/// 제목을 쓴다.
-List<_HeadlinePart> _headlineParts(int hiddenFindings) => hiddenFindings > 0
-    ? [
+/// 리포트 미리보기에서 열었으면([fromReport]) 보던 리포트를 이어 말하고, 아니면
+/// 평소 제목을 쓴다.
+List<_HeadlinePart> _headlineParts({required bool fromReport}) => fromReport
+    ? const [
         (text: '불꽃이가 찾은 ', accent: false),
-        (text: '$hiddenFindings개', accent: true),
+        (text: '리포트', accent: true),
         (text: ',\n마저 볼까요?', accent: false),
       ]
     : const [
@@ -463,12 +463,11 @@ class PaywallScreen extends StatefulWidget {
     this.isSubscribed,
     this.winterDecor,
     this.launchPrice,
-    this.hiddenFindings = 0,
+    this.fromReport = false,
   });
 
-  /// 리포트 미리보기에서 열었을 때 거기서 가린 찾은 것의 수. 1 이상이면 제목이 그
-  /// 수를 말하고(Figma 55절 사), 나머지 화면은 같다.
-  final int hiddenFindings;
+  /// 리포트 미리보기에서 열었는지. 제목만 바뀌고(Figma 55절 사) 나머지 화면은 같다.
+  final bool fromReport;
 
   /// 결제 서비스. null 이면 [SubscriptionService.instance].
   final SubscriptionPurchases? purchases;
@@ -894,7 +893,7 @@ class _PaywallScreenState extends State<PaywallScreen>
                 children: [
                   _Hero(
                     tighten: _tighten,
-                    hiddenFindings: widget.hiddenFindings,
+                    fromReport: widget.fromReport,
                   ),
                   _BenefitsCard(tighten: _tighten, compact: launch != null),
                   Padding(
@@ -1255,10 +1254,10 @@ double paywallMaxTighten({bool launchPrice = false}) {
 /// 밤색 머리 블록. 아래끝이 혜택 카드 윗선이고, 카메라 든 불꽃이의 몸통 바닥이
 /// 거기 앉는다. 말풍선은 불꽃이 몸통 높이에 둔다.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.tighten, required this.hiddenFindings});
+  const _Hero({required this.tighten, required this.fromReport});
 
-  /// [PaywallScreen.hiddenFindings].
-  final int hiddenFindings;
+  /// [PaywallScreen.fromReport].
+  final bool fromReport;
 
   /// 0~1. 제목과 말풍선 사이를 좁힌다([_PaywallScreenState._fitPlans]).
   final double tighten;
@@ -1276,7 +1275,7 @@ class _Hero extends StatelessWidget {
       height: AppLineHeight.tight,
     );
     final accent = headline.copyWith(color: AppColors.paywallAccent);
-    final parts = _headlineParts(hiddenFindings);
+    final parts = _headlineParts(fromReport: fromReport);
     final headlineText = parts.map((p) => p.text).join();
     return _NightGround(
       child: Stack(
@@ -1308,7 +1307,7 @@ class _Hero extends StatelessWidget {
                   label: headlineText.replaceAll('\n', ' '),
                   excludeSemantics: true,
                   // 글자를 키워도 낱말 가운데서 꺾이지 않게 조각마다 keepAll 을
-                  // 걸고, 색이 바뀌는 '리포트|로'·'2개|,' 사이도 붙여 둔다.
+                  // 걸고, 색이 바뀌는 '리포트|로'·'리포트|,' 사이도 붙여 둔다.
                   child: Text.rich(
                     TextSpan(
                       style: headline,

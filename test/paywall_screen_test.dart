@@ -160,7 +160,7 @@ Future<_Host> _open(
   bool settle = true,
   TransitionBuilder? builder,
   PaywallLaunchPrice? launch,
-  int hiddenFindings = 0,
+  bool fromReport = false,
 }) async {
   _usePhoneView(tester);
   final host = _Host();
@@ -182,7 +182,7 @@ Future<_Host> _open(
                     isSubscribed: isSubscribed,
                     winterDecor: () async => false,
                     launchPrice: () async => launch,
-                    hiddenFindings: hiddenFindings,
+                    fromReport: fromReport,
                   ),
                 );
                 host.closed = true;
@@ -413,14 +413,13 @@ void main() {
   });
 
   group('페이월 화면', () {
-    for (final (hidden, title) in [
-      (0, '사진은 무제한, 내 기록을 리포트로'),
-      (1, '불꽃이가 찾은 1개, 마저 볼까요?'),
-      (2, '불꽃이가 찾은 2개, 마저 볼까요?'),
+    for (final (fromReport, title) in [
+      (false, '사진은 무제한, 내 기록을 리포트로'),
+      (true, '불꽃이가 찾은 리포트, 마저 볼까요?'),
     ]) {
-      testWidgets('리포트 미리보기에서 가린 것이 $hidden개면 제목은 "$title"', (tester) async {
+      testWidgets('리포트 미리보기에서 열었는지($fromReport)에 따라 제목은 "$title"', (tester) async {
         final semantics = tester.ensureSemantics();
-        await _open(tester, _FakePurchases(), hiddenFindings: hidden);
+        await _open(tester, _FakePurchases(), fromReport: fromReport);
         expect(find.bySemanticsLabel(title), findsOneWidget);
         // 제목 말고는 같다.
         expect(_label('사진 인식 무제한'), findsOneWidget);
