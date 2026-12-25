@@ -538,7 +538,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       a.fat == b.fat &&
       a.fiber == b.fiber &&
       a.kcalOverride == b.kcalOverride &&
-      a.sourceLoggedAmount == b.sourceLoggedAmount;
+      a.sourceLoggedAmount == b.sourceLoggedAmount &&
+      // 이름과 영양이 같은 다른 회사 상품으로 바꾼 것도 변경이다.
+      a.sourceFoodItemJson?['foodCode'] == b.sourceFoodItemJson?['foodCode'];
 
   bool get _hasChanges {
     final initial = widget.initialFoods;
@@ -925,19 +927,19 @@ class _FavoriteStarButtonState extends State<_FavoriteStarButton> {
       showAppToast(context, '마이 식단에 저장했어요', kind: AppToastKind.success);
       return;
     }
-    setState(() {
-      if (_saved) {
-        FirestoreService.removeFromMyDietMatching(widget.food);
-        _saved = false;
-      } else {
-        FirestoreService.addToMyDiet(widget.food);
-        _saved = true;
-      }
-    });
+    final saving = !_saved;
+    if (saving) {
+      FirestoreService.addToMyDiet(widget.food);
+    } else {
+      FirestoreService.removeFromMyDietMatching(widget.food);
+    }
+    // 식품코드가 없는 예전 기록은 하나만 빠지므로, 같은 음식이 더 있으면 별이
+    // 켜진 채로 남는다.
+    setState(() => _saved = FirestoreService.isInMyDiet(widget.food));
     showAppToast(
       context,
-      _saved ? '마이 식단에 저장했어요' : '마이 식단에서 삭제했어요',
-      kind: _saved ? AppToastKind.success : AppToastKind.info,
+      saving ? '마이 식단에 저장했어요' : '마이 식단에서 삭제했어요',
+      kind: saving ? AppToastKind.success : AppToastKind.info,
     );
   }
 

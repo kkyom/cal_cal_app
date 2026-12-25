@@ -9,6 +9,11 @@ import 'models.dart';
 class FoodItem {
   final String name;
 
+  /// 식약처 식품코드(예: "P109-201020000-1167"). 검색 결과에만 있다. 직접 입력,
+  /// 사진 분석, 이 값을 저장하지 않던 예전 항목은 빈 문자열이다. 같은 음식인지
+  /// 볼 때 쓴다([isSameFood]).
+  final String foodCode;
+
   /// 브랜드/제조사 표시명 (없으면 빈 문자열)
   final String brand;
 
@@ -42,6 +47,7 @@ class FoodItem {
 
   FoodItem._({
     required this.name,
+    this.foodCode = '',
     this.brand = '',
     required this.rawServingSize,
     required this.servingAmount,
@@ -68,6 +74,30 @@ class FoodItem {
     return unitName.isEmpty ? amount : '1$unitName($amount)';
   }
 
+  /// 같은 음식인지. 마이 식단의 별과 중복 막기, 한 끼니의 기록 합치기가 이 기준을
+  /// 쓴다(기록 합치기는 영양까지 같아야 한다. food_merge.dart).
+  ///
+  /// 양쪽에 식품코드가 있으면 코드만 본다. 이름, 브랜드, 단위는 서버가 다듬는
+  /// 표시 값이라 나중에 바뀔 수 있고, 다른 회사 상품이 이름과 영양까지 같을 수도
+  /// 있다. 한쪽이라도 코드가 없으면(직접 입력, 예전에 저장한 항목) 이름과 단위당
+  /// 영양으로 본다. 이때 g과 ml는 가르지 않는다. 서버가 숫자는 그대로 두고 단위만
+  /// 바꿔 보내는 음식이 있다(docs/food-search-rules.md 7절).
+  bool isSameFood(FoodItem other) {
+    if (foodCode.isNotEmpty && other.foodCode.isNotEmpty) {
+      return foodCode == other.foodCode;
+    }
+    return name == other.name && hasSameNutrition(other);
+  }
+
+  /// 단위당 열량과 탄단지가 같은지.
+  bool hasSameNutrition(FoodItem other) {
+    bool numEq(double x, double y) => (x - y).abs() < 1e-6;
+    return numEq(kcalPerUnit, other.kcalPerUnit) &&
+        numEq(carbPerUnit, other.carbPerUnit) &&
+        numEq(proteinPerUnit, other.proteinPerUnit) &&
+        numEq(fatPerUnit, other.fatPerUnit);
+  }
+
   // ── 비례 계산 ──────────────────────────────────────────────
   double kcalFor(double amount) => kcalPerUnit * amount;
   double carbFor(double amount) => carbPerUnit * amount;
@@ -88,6 +118,7 @@ class FoodItem {
 
   Map<String, dynamic> toJson() => {
         'name': name,
+        if (foodCode.isNotEmpty) 'foodCode': foodCode,
         'brand': brand,
         'rawServingSize': rawServingSize,
         'servingAmount': servingAmount,
@@ -109,6 +140,7 @@ class FoodItem {
     double d(String k) => _toDouble(m[k]);
     return FoodItem._(
       name: (m['name'] ?? '').toString(),
+      foodCode: (m['foodCode'] ?? '').toString(),
       brand: (m['brand'] ?? '').toString(),
       rawServingSize: (m['rawServingSize'] ?? '').toString(),
       servingAmount: d('servingAmount'),
@@ -173,6 +205,7 @@ class FoodItem {
     }
     return FoodItem._(
       name: base.name,
+      foodCode: base.foodCode,
       brand: base.brand,
       rawServingSize: formatServingLabel(amount, base.servingUnit),
       servingAmount: amount,
@@ -193,10 +226,15 @@ class FoodItem {
   /// 마이 식단에서 검색한 음식을 고칠 때: 이름과 기준량만 바꾸고 1g(ml)당
   /// 영양은 그대로 둔다. 기준량이 같으면 개수 이름·용량 표시([unitName]·
   /// [rawServingSize])와 영양 값도 그대로, 바뀌면 "350g"처럼 용량만 보인다.
+  ///
+  /// 이름을 바꾸면 [foodCode]는 버린다. 남기면 검색 화면에서 원래 음식의 별을
+  /// 끌 때 사용자가 이름을 붙인 이 항목이 지워지고, 원래 음식을 따로 저장할
+  /// 수도 없다.
   FoodItem withServing({required String name, required double amount}) {
     final same = amount == servingAmount;
     return FoodItem._(
       name: name,
+      foodCode: name == this.name ? foodCode : '',
       brand: brand,
       rawServingSize:
           same ? rawServingSize : formatServingLabel(amount, servingUnit),
@@ -327,6 +365,7 @@ class FoodItem {
 
     return FoodItem._(
       name: displayName,
+      foodCode: firstStr(const ['FOOD_CD']),
       brand: brand,
       rawServingSize: servingLabel,
       servingAmount: servingAmount,
@@ -391,17 +430,6 @@ class MyDietItem {
         source: MyDietSource.values.asNameMap()[map['source']] ??
             MyDietSource.search,
       );
-
-  /// 같은 음식인지 — 이름·단위·단위당 영양으로 판별 (검색 결과 병합 로직과 동일 기준).
-  static bool sameFood(FoodItem a, FoodItem b) {
-    bool numEq(double x, double y) => (x - y).abs() < 1e-6;
-    return a.name == b.name &&
-        a.servingUnit == b.servingUnit &&
-        numEq(a.kcalPerUnit, b.kcalPerUnit) &&
-        numEq(a.carbPerUnit, b.carbPerUnit) &&
-        numEq(a.proteinPerUnit, b.proteinPerUnit) &&
-        numEq(a.fatPerUnit, b.fatPerUnit);
-  }
 }
 
 // ── 내부 헬퍼 ──────────────────────────────────────────────

@@ -114,6 +114,24 @@ void main() {
       expect(FirestoreService.loadMyDiet(), isEmpty);
     });
 
+    test('이름과 영양이 같은 다른 회사 상품은 별을 따로 켜고 끈다', () {
+      FoodItem riceCake(String code) => FoodItem.fromJson({
+        ..._food('가래떡').toJson(),
+        'foodCode': code,
+      });
+      expect(FirestoreService.addToMyDiet(riceCake('P-1')), isTrue);
+      expect(FirestoreService.isInMyDiet(riceCake('P-2')), isFalse);
+      expect(FirestoreService.addToMyDiet(riceCake('P-2')), isTrue);
+
+      FirestoreService.removeFromMyDietMatching(riceCake('P-1'));
+      expect(FirestoreService.loadMyDiet().single.food.foodCode, 'P-2');
+
+      // 코드가 없는 예전 기록에서 별을 끄면 하나만 빠진다.
+      FirestoreService.addToMyDiet(riceCake('P-1'));
+      FirestoreService.removeFromMyDietMatching(_food('가래떡'));
+      expect(FirestoreService.loadMyDiet().single.food.foodCode, 'P-1');
+    });
+
     test('더할 때 들어온 길을 남기고, 이미 있으면 false', () {
       expect(
         FirestoreService.addToMyDiet(

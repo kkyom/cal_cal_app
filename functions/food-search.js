@@ -207,9 +207,9 @@ function roundedNutrient(value) {
  *   - 식이섬유는 key에서 빼고 fiber로 따로 돌려준다. 한쪽이 비어 있으면
  *     같은 식품이고, 양쪽 값이 다르면 다른 식품이다(dedupeItems가 판단).
  * - 이름은 앱이 보여 주는 표시 이름(cleanDisplayText)을 그대로 비교한다.
- *   마이 식단이 같은 음식을 가리는 기준(MyDietItem.sameFood)도 표시
- *   이름 완전 일치라서, 이보다 느슨하게(특수문자·대소문자 무시) 묶으면
- *   별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
+ *   식품코드 없이 저장된 마이 식단 항목은 앱(FoodItem.isSameFood)도 표시
+ *   이름 완전 일치로 가리므로, 이보다 느슨하게(특수문자·대소문자 무시)
+ *   묶으면 별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
  */
 function productIdentity(row) {
   const hasProductWeight = hasFieldValue(row.Z10500);
