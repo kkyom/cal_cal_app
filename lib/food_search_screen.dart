@@ -1089,11 +1089,10 @@ class _RecordedFoodList extends StatelessWidget {
         if (i == 0) return summary;
         final index = i - 1;
         final food = foods[index];
-        final unit =
-            (food.sourceFoodItemJson?['servingUnit'] as String?) ?? 'g';
         final amount = food.sourceLoggedAmount;
-        final amountLabel =
-            amount != null && amount > 0 ? '${_fmt(amount)}$unit' : '';
+        final amountLabel = amount != null && amount > 0
+            ? FoodItem.fromFoodRecord(food).loggedLabel(amount)
+            : '';
         return _WhiteCard(
           onTap: () => onTapFood(index),
           padding: const EdgeInsets.fromLTRB(

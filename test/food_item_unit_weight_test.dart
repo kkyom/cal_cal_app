@@ -1,4 +1,5 @@
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 서버(searchFood)는 1개 무게를 아는 원재료 행에 Z10500(무게)과
@@ -91,5 +92,106 @@ void main() {
     expect(bigger.kcal, closeTo(154, 0.001));
     expect(bigger.kcalPerUnit, egg.kcalPerUnit);
     expect(bigger.proteinFor(100), closeTo(12.44, 0.001));
+  });
+
+  Map<String, dynamic> row(
+    String code,
+    String name, {
+    String? unitWeight,
+    String? unitName,
+  }) => {
+        'FOOD_CD': code,
+        'FOOD_NM_KR': name,
+        'SERVING_SIZE': '100g',
+        'AMT_NUM1': '97.00',
+        'BRAND_DISPLAY': '',
+        'Z10500': ?unitWeight,
+        'UNIT_NAME': ?unitName,
+      };
+  FoodItem tofu() => FoodItem.fromApiRow(
+        row('R121-043020300-0000', '두부', unitWeight: '300g', unitName: '모'),
+        '두부',
+      );
+  FoodItem beef() =>
+      FoodItem.fromApiRow(row('R109-002000000-0000', '소고기'), '소고기');
+  FoodItem packaged({String? unitWeight = '130g'}) => FoodItem.fromApiRow(
+        row('P108-003000400-0970', '신라면', unitWeight: unitWeight),
+        '신라면',
+      );
+
+  group('담은 양 글자(loggedLabel)', () {
+    test('0.5 단위로 떨어지면 개수와 그램을 함께, 아니면 그램만 보여 준다', () {
+      final egg = FoodItem.fromApiRow(
+        eggRow(unitWeight: '55g', unitName: '개'),
+        '계란',
+      );
+      expect(egg.loggedLabel(110), '2개(110g)');
+      expect(egg.loggedLabel(82.5), '1.5개(82.5g)');
+      expect(egg.loggedLabel(27.5), '0.5개(27.5g)');
+      expect(egg.loggedLabel(70), '70g');
+      expect(egg.loggedLabel(5), '5g');
+    });
+
+    test('두부는 "개"가 아니라 "모"로 센다', () {
+      expect(tofu().servingLabel, '1모(300g)');
+      expect(tofu().loggedLabel(150), '0.5모(150g)');
+      expect(tofu().loggedLabel(600), '2모(600g)');
+    });
+
+    test('세는 말이 없는 음식은 양만 보여 준다', () {
+      expect(beef().loggedLabel(200), '200g');
+      expect(packaged().loggedLabel(260), '260g');
+    });
+
+    test('새 정보가 없는 예전 기록도 오류 없이 양만 보여 준다', () {
+      const partial = FoodRecord(
+        name: '현미밥',
+        carb: 70,
+        protein: 7,
+        fat: 1,
+        sourceFoodItemJson: {'servingUnit': 'ml'},
+        sourceLoggedAmount: 210,
+      );
+      const noSource = FoodRecord(
+        name: '계란',
+        carb: 1,
+        protein: 6,
+        fat: 5,
+        sourceLoggedAmount: 50,
+      );
+      expect(FoodItem.fromFoodRecord(partial).loggedLabel(210), '210ml');
+      expect(FoodItem.fromFoodRecord(noSource).loggedLabel(50), '50g');
+    });
+  });
+
+  group('기준량인지(isBasisAmount)', () {
+    test('1개 무게를 모르는 원재료만 true다', () {
+      expect(beef().isBasisAmount, isTrue);
+      expect(tofu().isBasisAmount, isFalse);
+      expect(packaged().isBasisAmount, isFalse);
+      // 용량이 빈 포장 상품은 전과 같이 보여 준다.
+      expect(packaged(unitWeight: null).isBasisAmount, isFalse);
+    });
+
+    test('저장했다 읽어도, 먹은 양으로 저장하거나 기준량을 고쳐도 남는다', () {
+      final saved = FoodItem.fromJson(beef().toJson());
+      expect(saved.isBasisAmount, isTrue);
+      expect(
+        FoodItem.fromFoodRecordAtLoggedAmount(beef().toRecord(200))
+            .isBasisAmount,
+        isTrue,
+      );
+      expect(
+        beef().withServing(name: '소고기', amount: 150).isBasisAmount,
+        isTrue,
+      );
+    });
+
+    test('이 값이 없는 예전 항목은 false로 읽고, 다시 저장해도 더하지 않는다', () {
+      final old = beef().toJson()..remove('isBasisAmount');
+      final read = FoodItem.fromJson(old);
+      expect(read.isBasisAmount, isFalse);
+      expect(read.toJson(), old);
+    });
   });
 }

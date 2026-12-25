@@ -122,6 +122,52 @@ void main() {
     expect(find.text('210g 기준'), findsOneWidget);
   });
 
+  FoodItem apiFood(String code, String name, {String? weight, String? unit}) =>
+      FoodItem.fromApiRow({
+        'FOOD_CD': code,
+        'FOOD_NM_KR': name,
+        'SERVING_SIZE': '100g',
+        'AMT_NUM1': '97',
+        'Z10500': ?weight,
+        'UNIT_NAME': ?unit,
+      }, name);
+
+  testWidgets('두부는 "모"로 세고 그램을 함께 보인다', (tester) async {
+    final tofu =
+        apiFood('R121-043020300-0000', '두부', weight: '300g', unit: '모');
+    await _open(tester, FoodDetailScreen(food: tofu));
+    expect(find.text('1모(300g)'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('줄이기'));
+    await tester.pumpAndSettle();
+    expect(find.text('0.5모(1모 300g)'), findsOneWidget);
+    expect(find.text('150g 기준'), findsOneWidget);
+  });
+
+  testWidgets('1개 무게를 모르는 원재료는 양을 바꿔도 "100g 기준"이고 개수가 없다',
+      (tester) async {
+    final beef = apiFood('R109-002000000-0000', '소고기');
+    await _open(tester, FoodDetailScreen(food: beef));
+    // 숫자 아래 줄과 영양성분 카드 머리.
+    expect(find.text('100g 기준'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('늘리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('100g 기준'), findsOneWidget);
+    expect(find.text('200g 기준'), findsOneWidget);
+    expect(find.textContaining('개('), findsNothing);
+  });
+
+  testWidgets('기준량 표시가 없는 예전 소고기 기록은 전과 같이 보인다', (tester) async {
+    final json = apiFood('R109-002000000-0000', '소고기').toJson()
+      ..remove('isBasisAmount');
+    await _open(
+      tester,
+      FoodDetailScreen(food: FoodItem.fromJson(json), initialInputAmount: 200),
+    );
+    expect(find.text('2개(1개 100g)'), findsOneWidget);
+  });
+
   testWidgets('양 바꾸기도 같은 밤색 주요 버튼이다', (tester) async {
     await _open(
       tester,
