@@ -16,6 +16,7 @@ import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -230,6 +231,35 @@ TextButton _restoreButton(WidgetTester tester) => tester.widget<TextButton>(
 
 Finder _toast(String message) =>
     find.descendant(of: find.byType(AppToastBar), matching: find.text(message));
+
+/// [screen]의 왼쪽 끝 세로줄에서 [top]~[bottom] 사이에 나온 색(RGBA)들.
+Future<Set<int>> _leftEdgeColors(
+  WidgetTester tester,
+  GlobalKey screen,
+  double top,
+  double bottom,
+) async {
+  const ratio = 3.0;
+  final colors = await tester.runAsync(() async {
+    final boundary =
+        screen.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: ratio);
+    final bytes = (await image.toByteData())!;
+    final found = <int>{
+      for (var y = (top * ratio).ceil(); y < (bottom * ratio).floor(); y++)
+        bytes.getUint32((y * image.width + 6) * 4),
+    };
+    image.dispose();
+    return found;
+  });
+  return colors!;
+}
+
+/// [_leftEdgeColors]와 견줄 수 있게 ARGB 를 RGBA 순서로 바꾼다.
+int _rgba(Color color) {
+  final argb = color.toARGB32();
+  return ((argb & 0xFFFFFF) << 8) | (argb >>> 24);
+}
 
 void main() {
   tearDown(() {
@@ -2289,6 +2319,84 @@ void main() {
       expect(tester.getRect(find.byType(FilledButton)), cta);
       expect(find.text(kPaywallRestoreLabel), findsOneWidget);
       expect(find.text('구독하기'), findsOneWidget);
+    });
+
+    testWidgets('맨 위에서 아무리 당겨도 머리 블록 위는 밤색으로 채워진다', (tester) async {
+      final screen = GlobalKey();
+      await _open(
+        tester,
+        _FakePurchases(),
+        builder: (context, child) =>
+            RepaintBoundary(key: screen, child: child),
+      );
+      final scroll = find.byType(SingleChildScrollView);
+      final viewport = tester.getRect(scroll);
+      final content = find
+          .descendant(of: scroll, matching: find.byType(Column))
+          .first;
+      expect(tester.getRect(content).top, viewport.top);
+
+      final gesture = await tester.startGesture(viewport.topCenter);
+      for (var i = 0; i < 8; i++) {
+        await gesture.moveBy(const Offset(0, 100));
+        await tester.pump();
+      }
+      // 예전에 깔아 둔 밤색 면 높이(138)보다 더 내려온 상태다.
+      final pulled = tester.getRect(content).top;
+      expect(pulled - viewport.top, greaterThan(138));
+
+      // 드러난 자리를 위 고정 바 끝부터 머리 블록 첫머리까지 실제 색으로 본다.
+      expect(
+        await _leftEdgeColors(tester, screen, viewport.top, pulled + 2),
+        {_rgba(AppColors.flameNight)},
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(content).top, viewport.top);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('열리는 중처럼 픽셀 사이에 놓여도 밤색 면 이음매에 밝은 줄이 없다', (tester) async {
+      final screen = GlobalKey();
+      final shift = ValueNotifier<double>(0);
+      addTearDown(shift.dispose);
+      await _open(
+        tester,
+        _FakePurchases(),
+        builder: (context, child) => RepaintBoundary(
+          key: screen,
+          child: ValueListenableBuilder(
+            valueListenable: shift,
+            builder: (context, dy, _) =>
+                Transform.translate(offset: Offset(0, dy), child: child),
+          ),
+        ),
+      );
+      // 한 픽셀은 1/3 이다. 이음매가 픽셀의 여러 자리에 걸리게 조금씩 옮긴다.
+      for (final dy in [100.0, 100.05, 100.1, 100.17, 100.25, 100.3]) {
+        shift.value = dy;
+        await tester.pump();
+        final bar = tester.getRect(find.byTooltip('닫기'));
+        final icon = tester.getRect(find.byType(PaywallBenefitIcon).first);
+        // 위 고정 바에서 혜택 카드 뒤 밤색 띠까지, 이음매 둘을 지난다.
+        expect(
+          await _leftEdgeColors(tester, screen, bar.top, icon.top - 16),
+          {_rgba(AppColors.flameNight)},
+          reason: '$dy 내려온 자리',
+        );
+      }
+    });
+
+    testWidgets('카메라 든 불꽃이는 화면 오른쪽 끝에서 xxs 안쪽에 있다', (tester) async {
+      await _open(tester, _FakePurchases());
+      final mascot = find.byWidgetPredicate(
+        (w) => w is FlameMascot && w.prop == FlameMascotProp.cameraOnDark,
+      );
+      final width = tester.getSize(find.byType(PaywallScreen)).width;
+      expect(
+        tester.getRect(mascot).right,
+        closeTo(width - AppSpacing.xxs, 0.01),
+      );
     });
 
     testWidgets('머리는 꼬리표·제목·부제이고, 꼬리표는 혜택 이름과 같은 말이다', (tester) async {

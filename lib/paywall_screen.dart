@@ -851,77 +851,84 @@ class _PaywallScreenState extends State<PaywallScreen>
     _laidOutLaunchPrice = launch != null;
     // 가격이 오거나 아래 바 높이가 바뀌면 다시 잰다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _fitPlans());
-    return Stack(
-      children: [
-        // 위로 당겨 늘어날 때 드러나는 자리도 머리 블록과 같은 밤색이다.
-        const Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: AppSizes.paywallMascotHeight,
-          child: ColoredBox(color: AppColors.flameNight),
-        ),
-        SingleChildScrollView(
-          key: _viewportKey,
-          child: ColoredBox(
-            color: AppColors.bgApp,
-            child: Column(
-              key: _contentKey,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Hero(tighten: _tighten),
-                _BenefitsCard(tighten: _tighten, compact: launch != null),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.screenHorizontal,
-                    launch == null
-                        ? _tightened(AppSpacing.md, AppSpacing.sm, _tighten)
-                        : _tightened(AppSpacing.sm, AppSpacing.xs, _tighten),
-                    AppSpacing.screenHorizontal,
-                    0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (launch != null) ...[
-                        _LaunchPriceNotice(launch.noticeSentence),
-                        const SizedBox(height: AppSpacing.xs),
+    // 위로 당기면 머리 블록 위에 빈자리가 드러난다. 머리 블록과 같은 밤색 면을
+    // 스크롤 내용 위쪽에 붙여, 얼마나 당기든 내용과 함께 내려와 자리를 채운다.
+    final overscrollFill = MediaQuery.sizeOf(context).height;
+    // 밤색 면은 내용 밖에 그리므로 위 고정 바를 덮지 않게 자른다.
+    return ClipRect(
+      child: SingleChildScrollView(
+        key: _viewportKey,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ColoredBox(
+              color: AppColors.bgApp,
+              child: Column(
+                key: _contentKey,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Hero(tighten: _tighten),
+                  _BenefitsCard(tighten: _tighten, compact: launch != null),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.screenHorizontal,
+                      launch == null
+                          ? _tightened(AppSpacing.md, AppSpacing.sm, _tighten)
+                          : _tightened(AppSpacing.sm, AppSpacing.xs, _tighten),
+                      AppSpacing.screenHorizontal,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (launch != null) ...[
+                          _LaunchPriceNotice(launch.noticeSentence),
+                          const SizedBox(height: AppSpacing.xs),
+                        ],
+                        Column(
+                          key: _plansKey,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _plans(busy, launch),
+                        ),
                       ],
-                      Column(
-                        key: _plansKey,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _plans(busy, launch),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                // 여기부터는 내려야 보인다. 첫 화면의 상품 카드 자리([_fitPlans])는
-                // 아래에 무엇이 붙든 달라지지 않는다.
-                const SizedBox(height: _featureGap),
-                _reportFeature,
-                const SizedBox(height: _featureGap),
-                _shareFeature,
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenHorizontal,
-                    AppSpacing.xl,
-                    AppSpacing.screenHorizontal,
-                    AppSpacing.xl,
+                  // 여기부터는 내려야 보인다. 첫 화면의 상품 카드 자리([_fitPlans])는
+                  // 아래에 무엇이 붙든 달라지지 않는다.
+                  const SizedBox(height: _featureGap),
+                  _reportFeature,
+                  const SizedBox(height: _featureGap),
+                  _shareFeature,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenHorizontal,
+                      AppSpacing.xl,
+                      AppSpacing.screenHorizontal,
+                      AppSpacing.xl,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _RenewalNotice(launch: launch),
+                        const SizedBox(height: AppSpacing.xs),
+                        const _LegalLinks(),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _RenewalNotice(launch: launch),
-                      const SizedBox(height: AppSpacing.xs),
-                      const _LegalLinks(),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            Positioned(
+              top: -overscrollFill,
+              left: 0,
+              right: 0,
+              // 머리 블록과 1 겹쳐 이음매에 밝은 실선이 비치지 않게 한다.
+              height: overscrollFill + 1,
+              child: const ColoredBox(color: AppColors.flameNight),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -1096,6 +1103,35 @@ class _PaywallScreenState extends State<PaywallScreen>
   }
 }
 
+/// 밤색 바탕. 아래로 1 더 그려 바로 아래 밤색 면과 겹친다. 화면이 열리며
+/// 올라오거나 당겨져 이음매가 픽셀 사이에 놓이면, 딱 맞닿은 두 면 사이로 밝은
+/// 화면 바탕이 실선으로 비친다. 크기는 [child] 그대로다.
+class _NightGround extends StatelessWidget {
+  const _NightGround({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      // 받은 폭을 [child]에 그대로 넘긴다. 기본값(loose)이면 머리 블록이 글자
+      // 폭으로 줄어, 오른쪽 끝에 붙인 불꽃이가 안쪽으로 들어온다.
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: -1,
+          child: ColoredBox(color: AppColors.flameNight),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 /// 위 고정 바: 닫기와 구매 복원. 머리 블록과 같은 밤색이라 경계가 보이지 않는다.
 class _TopBar extends StatelessWidget {
   const _TopBar({
@@ -1112,8 +1148,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.flameNight,
+    return _NightGround(
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -1213,8 +1248,7 @@ class _Hero extends StatelessWidget {
     const headlineText =
         '$_headlineLead$_headlineAccent1$_headlineMid$_headlineAccent2'
         '$_headlineTail';
-    return ColoredBox(
-      color: AppColors.flameNight,
+    return _NightGround(
       child: Stack(
         clipBehavior: Clip.none,
         children: [
