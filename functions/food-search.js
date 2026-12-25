@@ -30,6 +30,11 @@ const { withPackServing } = require("./pack-serving-sizes");
 const { rawFoodUnitOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
 const {
+  MENU_NAME_SEPARATOR,
+  OFFICIAL_MENU_NAMES,
+  withStoreMenuName,
+} = require("./store-menu-names");
+const {
   plainMakerBrand,
   resolveBrand,
   stripCorporateSuffix,
@@ -246,6 +251,12 @@ const PRODUCT_KEY_SKIPPED_FIELDS = new Set(["FOOD_CD", "MAKER_NM", "FOOD_NM_KR"]
 const NUTRIENT_FIELD = /^AMT_NUM\d+$/;
 // 식이섬유. 값이 비어 있는 행이 많아서, 한쪽만 비어 있으면 같은 식품으로 본다.
 const FIBER_FIELD = "AMT_NUM8";
+// 영양정보표와 이은 매장 메뉴를 견줄 때 빼는 필드(단백질, 지방, 탄수화물).
+const OFFICIAL_MENU_SKIPPED_FIELDS = new Set([
+  "AMT_NUM3",
+  "AMT_NUM4",
+  "AMT_NUM6",
+]);
 
 /** 앱(FoodItem.fromApiRow의 firstStr)처럼 빈 값·"null"·"-"는 값이 없다고 본다. */
 function hasFieldValue(value) {
@@ -275,15 +286,22 @@ function roundedNutrient(value) {
  *   식품코드 없이 저장된 마이 식단 항목은 앱(FoodItem.isSameFood)도 표시
  *   이름 완전 일치로 가리므로, 이보다 느슨하게(특수문자·대소문자 무시)
  *   묶으면 별을 눌러 둔 행이 다른 이름의 행에 묻혀 사라진다.
+ * - 영양정보표와 이은 매장 메뉴(OFFICIAL_MENU_NAMES)는 표의 이름, 무게, 열량만
+ *   본다. 식약처 DB에 "싸이 버거"(탄수화물 19.13g, 단백질 12.17g)와 "싸이버거"
+ *   (탄수화물 빈칸, 단백질 12.03g)가 따로 있어 똑같은 줄이 두 번 보인다. 단백질은
+ *   한 개에 0.5g이 안 되는 반올림 차이다. 무게나 열량이 다르면 리뉴얼일 수 있어
+ *   합치지 않는다.
  */
 function productIdentity(row) {
   const hasProductWeight = hasFieldValue(row.Z10500);
-  const fields = [];
+  const officialMenu = OFFICIAL_MENU_NAMES[row.FOOD_CD];
+  const fields = officialMenu ? [["MAKER_NM", makerNameOf(row)]] : [];
   let fiber = "";
   for (const key of Object.keys(row)) {
     if (PRODUCT_KEY_SKIPPED_FIELDS.has(key)) continue;
     if (!hasFieldValue(row[key])) continue;
     if (key === "NUTRI_AMOUNT_SERVING" && hasProductWeight) continue;
+    if (officialMenu && OFFICIAL_MENU_SKIPPED_FIELDS.has(key)) continue;
     const value = NUTRIENT_FIELD.test(key)
       ? roundedNutrient(row[key])
       : String(row[key]).trim();
@@ -292,7 +310,10 @@ function productIdentity(row) {
   }
   fields.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return {
-    key: JSON.stringify([cleanDisplayText(foodNameOf(row)), fields]),
+    key: JSON.stringify([
+      officialMenu?.name ?? cleanDisplayText(foodNameOf(row)),
+      fields,
+    ]),
     fiber,
   };
 }
@@ -745,9 +766,8 @@ function rankFoodsByName(query, limit) {
   const standardMaker = (makerNorm) =>
     toStandardSpelling(withFormerMakerName(makerNorm), brandNorms);
 
-  const top = [];
-  forEachFoodNameMatch(needles, (index, rawNorm) => {
-    let name = foodNameAt(index);
+  const bestScoreOf = (index, rawName, rawNorm) => {
+    let name = rawName;
     let nNorm = rawNorm;
     // 바꿀 표기가 든 이름만 바꾼다(흔한 토막은 수만 행이 걸린다).
     if (
@@ -771,10 +791,28 @@ function rankFoodsByName(query, limit) {
         score = matched;
       }
     }
-    if (score === null) return;
     // 동점이면 짧은 이름이 위로
-    score -= Math.min(nNorm.length, 200) * 0.01;
-    insertTopScore(top, index, score, limit);
+    return score === null ? null : score - Math.min(nNorm.length, 200) * 0.01;
+  };
+
+  const top = [];
+  forEachFoodNameMatch(needles, (index, norms) => {
+    // 매장 메뉴에는 영양정보표의 이름이 덧붙어 있기도 하다(matchNameOf). 이름마다
+    // 따로 견주어 높은 점수를 쓴다. 이어서 견주면 이름이 길어져 순위가 밀린다.
+    const at = norms.indexOf(MENU_NAME_SEPARATOR);
+    let score = bestScoreOf(
+      index,
+      foodNameAt(index),
+      at < 0 ? norms : norms.slice(0, at)
+    );
+    if (at >= 0) {
+      const officialNorm = norms.slice(at + 1);
+      const official = bestScoreOf(index, officialNorm, officialNorm);
+      if (official !== null && (score === null || official > score)) {
+        score = official;
+      }
+    }
+    if (score !== null) insertTopScore(top, index, score, limit);
   });
 
   return top.map((entry) => foodAt(entry.index));
@@ -810,7 +848,8 @@ function findFoodsByMaker(query, limit) {
         .split(" ")
         .some((name) => standard(name).startsWith(wanted)),
     (index) => {
-      const length = Math.min(normNameAt(index).length, 200);
+      const [rawNorm] = normNameAt(index).split(MENU_NAME_SEPARATOR);
+      const length = Math.min(rawNorm.length, 200);
       insertTopScore(top, index, -length, limit);
     }
   );
@@ -1202,14 +1241,15 @@ function fillWithMakerFoods(query, found, pinnedCount) {
 /**
  * 앱에 내려 주는 모양의 검색 결과(최대 MAX_RESULT_ITEMS건).
  * 합치기가 끝난 결과에 1개 무게를 채우고, 대용량 봉지의 1회분
- * (pack-serving-sizes.js), 음식의 단위(food-units.js), 표시 이름, 브랜드를
- * 정리한다.
+ * (pack-serving-sizes.js), 음식의 단위(food-units.js), 매장 메뉴 이름
+ * (store-menu-names.js), 표시 이름, 브랜드를 정리한다.
  */
 function searchFoodForClient(query) {
   return searchFoodItems(query)
     .map(withRawUnitWeight)
     .map(withPackServing)
     .map(withGramUnit)
+    .map(withStoreMenuName)
     .map(sanitizeItemForDisplay);
 }
 

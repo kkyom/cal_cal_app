@@ -13,7 +13,8 @@
  *       값 사전(JSON 배열) + 행별 사전 번호(1·2·4바이트 부호 없는 정수,
  *       리틀 엔디언. 폭은 번호 바이트 수 ÷ rowCount)
  *     비교용 이름 → normNameBytes
- *       stripForMatch를 거친 이름을 VALUE_SEPARATOR로 이은 글 한 덩어리
+ *       stripForMatch를 거친 이름을 VALUE_SEPARATOR로 이은 글 한 덩어리.
+ *       매장 메뉴에는 영양정보표의 이름이 덧붙기도 한다(store-menu-names.js matchNameOf)
  *
  * 이렇게 두는 이유는 인스턴스가 새로 뜰 때의 적재 시간이다. 512MB 함수의
  * CPU로는 34만 건을 JSON으로 파싱하고 이름을 하나씩 정규화하는 데 3초 넘게

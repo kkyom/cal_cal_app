@@ -24,6 +24,20 @@ const dataset = require(path.resolve(
   "food-dataset.js"
 ));
 
+const {
+  OFFICIAL_MENU_NAMES,
+  STORE_MENU_CATEGORIES,
+  matchNameOf,
+  storeMenuCategoryOf,
+  withChartValues,
+} = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "store-menu-names.js"
+));
+
 const quietLog = console.log;
 console.log = () => {};
 let loaded;
@@ -41,14 +55,14 @@ const problems = [];
 if (loaded.rowCount < MIN_ROWS) {
   problems.push(`행 수가 너무 적습니다: ${loaded.rowCount.toLocaleString()}건`);
 }
-// 파일에 든 비교용 이름은 만들 때의 stripForMatch 결과다. 그 뒤에 규칙만
-// 고치고 파일을 다시 만들지 않으면 검색어와 이름이 서로 다른 규칙으로
-// 정규화돼, 오류 없이 검색 결과만 빠진다.
+// 파일에 든 비교용 이름은 만들 때의 matchNameOf 결과다. 그 뒤에 규칙이나 영양정보표의
+// 이름(store-menu-names.js)만 고치고 파일을 다시 만들지 않으면 검색어와 이름이 서로
+// 다른 규칙으로 정규화돼, 오류 없이 검색 결과만 빠진다.
 let staleNames = 0;
 const normNames = new Array(loaded.rowCount);
 for (let i = 0; i < loaded.rowCount; i++) {
   normNames[i] = dataset.normNameAt(i);
-  if (dataset.stripForMatch(dataset.foodNameAt(i)) !== normNames[i]) {
+  if (matchNameOf(dataset.foodCodeAt(i), dataset.foodNameAt(i)) !== normNames[i]) {
     staleNames++;
   }
 }
@@ -184,6 +198,53 @@ for (const [{ label, minPackGrams, grams, unit, except = [] }, count] of packSer
         `${line}의 except ${pattern}로 빠지는 상품이 데이터에 없습니다. ${packServingPath}를 고치세요`
       );
     }
+  }
+}
+
+// 매장 메뉴 이름에서 떼는 분류는 이름 앞에 적힌 글자로 찾는다. 데이터를 새로 받아
+// 표기가 바뀌면 오류 없이 "버거 빅맥 버거"로 돌아가므로, 분류마다 걸리는 행이
+// 있는지 본다.
+// 영양정보표의 이름은 식품코드로 붙인다. 코드가 없어지거나 다른 메뉴에 다시 쓰이면
+// 엉뚱한 이름이 보이므로, 데이터의 원래 이름까지 맞는지 본다. 표의 값(chart)은 데이터
+// 파일을 만들 때 넣으므로, 고친 뒤 다시 만들지 않은 것도 잡는다.
+const officialMenuDbNames = new Map();
+const storeMenuRows = new Map(
+  Object.keys(STORE_MENU_CATEGORIES).map((category) => [category, 0])
+);
+for (let i = 0; i < loaded.rowCount; i++) {
+  const code = dataset.foodCodeAt(i);
+  if (!code.startsWith("D")) continue;
+  if (Object.hasOwn(OFFICIAL_MENU_NAMES, code)) {
+    officialMenuDbNames.set(code, dataset.foodNameAt(i));
+    const row = dataset.foodAt(i);
+    const expected = withChartValues(row);
+    if (Object.keys(expected).some((field) => expected[field] !== row[field])) {
+      problems.push(
+        `${row.FOOD_NM_KR}(${code})의 값이 OFFICIAL_MENU_NAMES의 chart와 다릅니다. ` +
+          "node tool/food_dataset/dump.js --build-only로 다시 만드세요"
+      );
+    }
+  }
+  const category = storeMenuCategoryOf(dataset.foodAt(i));
+  if (category !== null) {
+    storeMenuRows.set(category, storeMenuRows.get(category) + 1);
+  }
+}
+for (const [code, { dbName, name }] of Object.entries(OFFICIAL_MENU_NAMES)) {
+  const actual = officialMenuDbNames.get(code);
+  if (actual !== dbName) {
+    problems.push(
+      `OFFICIAL_MENU_NAMES의 "${name}"(${code})는 데이터의 이름이 "${dbName}"이어야 ` +
+        `하는데 "${actual ?? "없음"}"입니다. functions/store-menu-names.js를 고치세요`
+    );
+  }
+}
+for (const [category, count] of storeMenuRows) {
+  if (count === 0) {
+    problems.push(
+      `이름이 "${category}_"로 시작하는 매장 메뉴가 데이터에 없습니다. ` +
+        `functions/store-menu-names.js를 고치세요`
+    );
   }
 }
 
@@ -422,8 +483,12 @@ if (extraCodes.size !== EXTRA_FOODS.length) {
 }
 for (const { reportNo, row } of EXTRA_FOODS) {
   const label = `extra_foods.js의 "${row.FOOD_NM_KR}"`;
-  if (!EXTRA_CODE_PATTERN.test(row.FOOD_CD) || !/^\d+$/.test(reportNo ?? "")) {
-    problems.push(`${label}: FOOD_CD나 reportNo의 모양이 다릅니다`);
+  // 매장 메뉴(D)는 품목보고번호가 없다. 대신 어느 매장인지 있어야 한다.
+  const hasSource = row.FOOD_CD.startsWith("D")
+    ? reportNo === undefined && Boolean(row.MAKER_NM)
+    : /^\d+$/.test(reportNo ?? "");
+  if (!EXTRA_CODE_PATTERN.test(row.FOOD_CD) || !hasSource) {
+    problems.push(`${label}: FOOD_CD, reportNo, 제조사 가운데 모양이 다른 것이 있습니다`);
     continue;
   }
   const actual = extraRows.get(row.FOOD_CD) ?? {};
@@ -450,6 +515,7 @@ const {
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
   RENAMED_MAKERS,
+  TYPED_ONLY_BRAND_WORDS,
 } = require(path.resolve(
   __dirname,
   "..",
@@ -583,7 +649,14 @@ BRAND_VARIANT_GROUPS.forEach((group, row) => {
       else if (spacedAnywhere.test(name)) spaced.push(name);
       else if (!KNOWN_MIDWORD_NAMES.has(name)) midword.push(name);
     });
-    if (branded === 0) {
+    const typedOnly = TYPED_ONLY_BRAND_WORDS.includes(word);
+    if (typedOnly && branded > 0) {
+      problems.push(
+        `TYPED_ONLY_BRAND_WORDS의 "${word}"로 적힌 상품이 데이터에 있습니다. ` +
+          `${variantsPath}에서 그 말을 빼세요`
+      );
+    }
+    if (branded === 0 && !typedOnly) {
       problems.push(
         `${label}의 "${word}"로 적힌 상품이 데이터에 없습니다. 쓰이지 않는 ` +
           `표기입니다. ${variantsPath}를 고치세요`
@@ -925,5 +998,10 @@ console.log(
 console.log(
   `✔ 대용량 봉지의 1회분: ${[...packServingRows]
     .map(([{ label }, count]) => `${label} ${count}건`)
+    .join(", ")}`
+);
+console.log(
+  `✔ 분류를 떼고 보이는 매장 메뉴: ${[...storeMenuRows]
+    .map(([category, count]) => `${category} ${count}건`)
     .join(", ")}`
 );

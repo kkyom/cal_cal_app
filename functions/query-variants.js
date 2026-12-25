@@ -130,8 +130,16 @@ const BRAND_VARIANT_GROUPS = [
   // 자체 상표가 아닌 상표. "altive"는 "솔티브 정 Saltive Tab"에도 들어 있어
   // 첫 말로 두지 않는다.
   ["스타벅스", "starbucks"],
+  // 공식 표기는 "써브웨이"인데 "서브웨이"로 많이 친다.
+  ["써브웨이", "서브웨이", "subway"],
   ["얼티브", "altive"],
 ];
+
+/**
+ * 위 표의 말 가운데 데이터에는 없고 사람들이 치기만 하는 표기. check.js는 데이터에
+ * 없는 표기를 오타로 보고 막는데, 여기 적은 말은 지나간다.
+ */
+const TYPED_ONLY_BRAND_WORDS = ["서브웨이", "subway"];
 
 /**
  * 이름이 바뀐 매장: [식약처 DB의 지금 제조사 이름, 사람들이 치는 앞 이름].
@@ -169,4 +177,5 @@ module.exports = {
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
   RENAMED_MAKERS,
+  TYPED_ONLY_BRAND_WORDS,
 };
