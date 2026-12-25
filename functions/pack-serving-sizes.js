@@ -87,7 +87,7 @@ const PACK_SERVINGS = [
   {
     label: "닭갈비",
     code: /^P117-(?!2)/,
-    name: /닭갈비/,
+    name: /닭불?갈비/,
     except: [/떡볶이(?!용)/, /완조리/],
     minPackGrams: 300,
     grams: 100,
