@@ -397,6 +397,16 @@ abstract final class AppColors {
   /// 겨울 버건디 바탕 위 앱 이름(바탕에 흰색 72%를 섞음).
   static const Color shareWinterBurgundyName = Color(0xFFDAC0C4);
 
+  /// 겨울 파랑 바탕(Figma 44절). 말풍선은 눈과 어울리게 흰 면([bgSurface])에
+  /// [shareInkOnLight] 글자.
+  static const Color shareWinterBlue = Color(0xFF386896);
+
+  /// 겨울 파랑 바탕 위 앱 이름. 바탕 대비 4.9:1.
+  static const Color shareWinterBlueName = Color(0xFFE3ECF4);
+
+  /// 새벽 보라 바탕(Figma 46절). 말풍선은 겨울 파랑과 같고 앱 이름은 흰색이다.
+  static const Color shareDawnViolet = Color(0xFF51438A);
+
   /// 분홍·민트·하늘 밝은 바탕. 위 말풍선은 흰 면([bgSurface]), 글자·앱 이름은
   /// [shareInkOnLight]. Figma 변수 없음.
   static const Color sharePink = Color(0xFFFFC7D6);
@@ -433,12 +443,58 @@ abstract final class AppColors {
   /// 바닥 눈의 뒤 언덕(앞 언덕은 [shareSnow]).
   static const Color shareWinterHillOnGreen = Color(0xFFCFE3DA);
   static const Color shareWinterHillOnBurgundy = Color(0xFFE7D7D9);
+  static const Color shareWinterHillOnBlue = Color(0xFFC3D7EA);
 
   /// 눈: 바닥 눈 앞 언덕, 내리는 눈, 고르기 칸의 겨울 땡땡이.
   static const Color shareSnow = Color(0xFFFFFFFF);
 
   /// 옅은 내리는 눈(흰색 70%).
   static const Color shareSnowFaint = Color(0xB3FFFFFF);
+
+  // 눈 온 날 그림(Figma 44절 618:4060). 겨울 파랑 바탕의 풍경 안에서만 쓴다.
+
+  /// 눈의 그늘: 눈사람 옆면, 카드 위에 쌓인 눈의 아래 가장자리.
+  static const Color shareSnowShade = Color(0xFFD6E4F1);
+  static const Color shareSnowCloud = Color(0xFF4F7DA9);
+
+  /// 나뭇잎 / 나무 밑동.
+  static const Color shareSnowTree = Color(0xFF234F78);
+  static const Color shareSnowTrunk = Color(0xFF6B4A3A);
+
+  /// 목도리·모자 띠와 방울(겨자색) / 목도리 자락.
+  static const Color shareSnowScarf = Color(0xFFF2B544);
+  static const Color shareSnowScarfDeep = Color(0xFFD9952B);
+
+  /// 당근 코.
+  static const Color shareSnowCarrot = Color(0xFFF08A3C);
+
+  /// 썰매 널 / 썰매 다리·줄과 눈사람 팔.
+  static const Color shareSnowWood = Color(0xFFC98D55);
+  static const Color shareSnowWoodDeep = Color(0xFF9A6236);
+
+  // 2027 새해 그림(Figma 46절 620:4176). 새벽 보라 바탕의 풍경 안에서만 쓴다.
+
+  /// 해(방패연의 붉은 칸도) / 해 둘레 안쪽·바깥쪽 고리.
+  static const Color shareDawnSun = Color(0xFFF0654F);
+  static const Color shareDawnRingInner = Color(0xFF8A5C9E);
+  static const Color shareDawnRingOuter = Color(0xFF675098);
+
+  /// 산 / 숫자가 서는 앞 언덕 / 구름.
+  static const Color shareDawnMountain = Color(0xFF43387A);
+  static const Color shareDawnHill = Color(0xFF2E2759);
+  static const Color shareDawnCloud = Color(0xFF6456A0);
+
+  /// 숫자와 연 종이 / 연줄(55%) / 별(75%).
+  static const Color shareDawnCream = Color(0xFFFFF3DC);
+  static const Color shareDawnString = Color(0x8CFFF3DC);
+  static const Color shareDawnStar = Color(0xBFFFF3DC);
+
+  /// 반짝임과 가오리연 꼬리.
+  static const Color shareDawnGold = Color(0xFFFFCB5C);
+
+  /// 양 얼굴 / 볼.
+  static const Color shareDawnSheepFace = Color(0xFFF3B79B);
+  static const Color shareDawnCheek = Color(0xFFF0806A);
 
   // --- 상태 ---
 

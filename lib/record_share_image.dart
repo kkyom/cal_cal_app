@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'app_identity.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
+import 'record_share_scenes.dart';
 import 'record_share_style.dart';
 import 'record_share_winter.dart';
 import 'theme/theme.dart';
@@ -82,24 +83,25 @@ class RecordShareImage extends StatelessWidget {
     required this.summary,
     required this.shape,
     this.style = RecordShareStyle.standard,
-    this.winter = false,
+    this.arts = const {},
   });
 
   final MonthRecordSummary summary;
   final RecordShareShape shape;
   final RecordShareStyle style;
 
-  /// 겨울 꾸밈을 켰는지(Remote Config `share_winter_decor`). 켜져 있어도 겨울
-  /// 바탕(초록·버건디)일 때만 그린다: 스토리용은 가랜드·바닥 눈·내리는 눈을 덮고,
-  /// 게시물용은 달력 카드를 줄여 둘레에 전구 줄을 두르고 바닥 눈·내리는 눈을
-  /// 그린다(Figma 20절 마-2·3, 바-1·2).
-  final bool winter;
+  /// 켜 둔 계절 그림(Remote Config). 켜져 있어도 그 그림을 얹는 바탕이고 그 달에
+  /// 맞을 때만 그린다([RecordSharePalette.artFor]).
+  ///
+  /// 스토리용은 풍경을 앞뒤에 덧그리고 배치는 그대로다(눈 온 날만 불꽃이와 말풍선을
+  /// 조금 옮긴다). 게시물용은 달력 카드를 줄여 아래에 풍경 자리를 낸다.
+  final Set<RecordShareArt> arts;
 
   @override
   Widget build(BuildContext context) {
     final size = shape.logicalSize;
     final story = shape == RecordShareShape.story;
-    final winterColors = winter ? style.palette.winter : null;
+    final art = style.palette.artFor(arts, summary.month);
     final contentWidth = size.width - AppSpacing.xl * 2;
     final card = _CalendarCard(
       summary: summary,
@@ -124,15 +126,18 @@ class RecordShareImage extends StatelessWidget {
     );
 
     final Widget body;
-    if (!story && winterColors != null) {
-      // 겨울 게시물용: 카드를 86%로 줄이고 둘레 전구 줄 바깥에 앱 이름을 둔다.
-      // 이 묶음은 위 28·아래 37(바닥 눈 자리)을 뺀 자리 가운데에 오고, 넘치는
-      // 6주 달은 통째로 조금 줄인다(AppSizes.shareWinterCardTop 설명).
+    if (!story && art != null) {
+      // 그림이 있는 게시물용: 카드를 86%로 줄이고 그 아래 앱 이름을 둔다. 이 묶음은
+      // 위 28과 아래 풍경 자리를 뺀 자리 가운데에 오고, 넘치는 6주 달은 통째로 조금
+      // 줄인다(AppSizes.shareWinterCardTop 설명).
       const scale = AppSizes.shareWinterCardScale;
+      final (nameGap, bottom) = art == RecordShareArt.newYear2027
+          ? (AppSizes.shareNewYearNameGap, AppSizes.shareNewYearContentBottom)
+          : (AppSizes.shareWinterNameGap, AppSizes.shareWinterContentBottom);
       body = Padding(
-        padding: const EdgeInsets.only(
+        padding: EdgeInsets.only(
           top: AppSizes.shareWinterCardTop,
-          bottom: AppSizes.shareWinterContentBottom,
+          bottom: bottom,
         ),
         child: Center(
           child: FittedBox(
@@ -143,9 +148,16 @@ class RecordShareImage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   CustomPaint(
-                    painter: const RecordShareBulbStringPainter(
-                      radius: AppRadius.xl * scale,
-                    ),
+                    painter: art == RecordShareArt.winter
+                        ? const RecordShareBulbStringPainter(
+                            radius: AppRadius.xl * scale,
+                          )
+                        : null,
+                    foregroundPainter: art == RecordShareArt.snowDay
+                        ? const RecordShareSnowCapPainter(
+                            lift: AppSizes.shareSnowCapLiftCompact,
+                          )
+                        : null,
                     child: SizedBox(
                       width: contentWidth * scale,
                       child: FittedBox(
@@ -153,7 +165,7 @@ class RecordShareImage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSizes.shareWinterNameGap),
+                  SizedBox(height: nameGap),
                   appNameLine,
                 ],
               ),
@@ -181,10 +193,19 @@ class RecordShareImage extends StatelessWidget {
                     _MascotLine(
                       copy: recordShareBubbleCopy(summary),
                       style: style,
+                      onSnow: art == RecordShareArt.snowDay,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
-                  card,
+                  if (art == RecordShareArt.snowDay)
+                    CustomPaint(
+                      foregroundPainter: const RecordShareSnowCapPainter(
+                        lift: AppSizes.shareSnowCapLift,
+                      ),
+                      child: card,
+                    )
+                  else
+                    card,
                   SizedBox(height: story ? AppSpacing.sm : AppSpacing.xs),
                   appNameLine,
                 ],
@@ -205,19 +226,35 @@ class RecordShareImage extends StatelessWidget {
           size: size,
           child: ColoredBox(
             color: style.palette.background,
-            child: winterColors == null
+            child: art == null
                 ? body
-                // Figma 에서도 꾸밈이 내용 위 층이다(서로 겹치지 않는 자리).
                 : CustomPaint(
-                    foregroundPainter: story
-                        ? RecordShareWinterStoryPainter(winterColors)
-                        : RecordShareWinterPostPainter(winterColors),
+                    painter: _artPainter(art, back: true),
+                    foregroundPainter: _artPainter(art, back: false),
                     child: body,
                   ),
           ),
         ),
       ),
     );
+  }
+
+  /// [art]의 내용 뒤([back]) / 내용 위 그림.
+  CustomPainter? _artPainter(RecordShareArt art, {required bool back}) {
+    final story = shape == RecordShareShape.story;
+    switch (art) {
+      case RecordShareArt.winter:
+        // 가랜드·눈은 모두 내용 위 층이다(서로 겹치지 않는 자리).
+        final colors = style.palette.winter;
+        if (back || colors == null) return null;
+        return story
+            ? RecordShareWinterStoryPainter(colors)
+            : RecordShareWinterPostPainter(colors);
+      case RecordShareArt.snowDay:
+        return RecordShareSnowDayPainter(story: story, back: back);
+      case RecordShareArt.newYear2027:
+        return RecordShareNewYearPainter(story: story, back: back);
+    }
   }
 }
 
@@ -255,12 +292,27 @@ double _flameSideRight(RecordShareStyle style) => switch (style.costume) {
 /// 불꽃이 크기([AppSizes.shareMascotHeight])는 이 맞춤에서 말풍선 가운데(꼬리)가
 /// 불꽃이 눈높이에 오도록 골랐다.
 class _MascotLine extends StatelessWidget {
-  const _MascotLine({required this.copy, required this.style});
+  const _MascotLine({
+    required this.copy,
+    required this.style,
+    this.onSnow = false,
+  });
 
   final String copy;
   final RecordShareStyle style;
 
+  /// 카드 위에 눈이 쌓였는지. 불꽃이를 눈에 살짝 묻고, 흰 말풍선은 눈에서 띄운다.
+  final bool onSnow;
+
   static const double _height = AppSizes.shareMascotHeight;
+
+  /// 말풍선을 눈에서 띄우는 높이. 달성 불꽃이는 깃발이 말풍선 위에 있어 덜 올린다.
+  double get _bubbleLift {
+    if (!onSnow) return 0;
+    return style.costume == null && style.flame == FlameState.reached
+        ? AppSizes.shareSnowBubbleLiftFlag
+        : AppSizes.shareSnowBubbleLift;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -273,12 +325,15 @@ class _MascotLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          FlameMascot(
-            state: style.flame,
-            costume: style.costume,
-            height: _height,
-            fixedBodySize: true,
-            onLightSurface: palette.isLight,
+          Transform.translate(
+            offset: Offset(0, onSnow ? AppSizes.shareSnowFlameDrop : 0),
+            child: FlameMascot(
+              state: style.flame,
+              costume: style.costume,
+              height: _height,
+              fixedBodySize: true,
+              onLightSurface: palette.isLight,
+            ),
           ),
           // 자리는 그대로 두고 그림만 옮겨 줄 높이가 변하지 않는다.
           // 가로: 상자 오른쪽 여백만큼 당기고 꼬리(몸통에 1 겹쳐 그린다)와 간격만큼
@@ -289,7 +344,7 @@ class _MascotLine extends StatelessWidget {
                 -_height * rightMargin +
                     (AppSizes.bubbleTailHeight - 1) +
                     AppSpacing.xxs,
-                -_height * (1 - _flameBodyBottom),
+                -_height * (1 - _flameBodyBottom) - _bubbleLift,
               ),
               child: _SideBubble(
                 text: copy,

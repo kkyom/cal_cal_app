@@ -267,6 +267,24 @@ abstract final class AppSizes {
   static const double shareWinterNameGap = 23;
   static const double shareWinterContentBottom = 37;
 
+  /// 눈 온 날 꾸밈(Figma 44절). 스토리용은 불꽃이를 [shareSnowFlameDrop] 내려 카드
+  /// 위에 쌓인 눈에 살짝 묻고, 흰 말풍선이 흰 눈에 붙어 보이지 않게
+  /// [shareSnowBubbleLift] 올린다(깃발을 든 달성 불꽃이는 말풍선이 깃발에 닿지 않게
+  /// [shareSnowBubbleLiftFlag]만). 쌓인 눈은 카드 머리 글자에 닿지 않게 카드 폭 312
+  /// 기준으로 스토리용 [shareSnowCapLift] / 게시물용 [shareSnowCapLiftCompact]
+  /// 올린다. 게시물용 자리는 겨울 꾸밈과 같다.
+  static const double shareSnowFlameDrop = 4;
+  static const double shareSnowBubbleLift = 6;
+  static const double shareSnowBubbleLiftFlag = 2;
+  static const double shareSnowCapLift = 2;
+  static const double shareSnowCapLiftCompact = 5.8;
+
+  /// 게시물용 2027 새해(Figma 46-2 620:4412): 카드 크기와 위 여백은 겨울 꾸밈과
+  /// 같고, 아래에 해와 숫자가 설 자리 [shareNewYearContentBottom]을 비우려고 앱
+  /// 이름을 카드에서 [shareNewYearNameGap]만 띄운다.
+  static const double shareNewYearNameGap = 10;
+  static const double shareNewYearContentBottom = 50;
+
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
   /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.
   static const double sharePreviewScale = 0.5;
@@ -278,8 +296,9 @@ abstract final class AppSizes {
   /// [sharePickerFlameGap](6). 바탕색 칸: 누르는 칸은 `minTouchCompact`(44), 그 안
   /// 색 원 [sharePickerSwatch](36), 칸 사이 `AppSpacing.xs`(48 칸이면 여섯 줄이
   /// 328이라 미리보기 높이를 넘는다). 고른 칸은 누르는 칸 안쪽에
-  /// [sharePickerRing](2) 테를 두른다. 바탕색 여섯 칸 세로 줄(304)은 미리보기
-  /// 높이(320) 안에 든다. 불꽃이 칸 줄은 모은 만큼 길어져
+  /// [sharePickerRing](2) 테를 두른다. 바탕색 여덟 칸 줄은 미리보기 높이(320)를
+  /// 넘어 [sharePickerPaletteWindow](5.5칸, 44×5.5 + 8×5) 창 안에서 스크롤한다.
+  /// 불꽃이 칸 줄도 모은 만큼 길어져
   /// [sharePickerFlameWindow](5.5칸, 48×5.5 + 6×5) 창 안에서 스크롤한다: 여섯
   /// 칸부터 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma 42절
   /// 571:3985). 칸 줄이 놓이는 옆 자리 폭은
@@ -290,6 +309,7 @@ abstract final class AppSizes {
   static const double sharePickerMascotHeight = 24;
   static const double sharePickerFlameGap = 6;
   static const double sharePickerFlameWindow = 294;
+  static const double sharePickerPaletteWindow = 282;
   static const double sharePickerSwatch = 36;
   static const double sharePickerRing = 2;
   static const double sharePickerSideWidth = 66;
