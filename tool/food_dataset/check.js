@@ -148,6 +148,35 @@ for (const [code, name] of unitWeightNames) {
   }
 }
 
+// 대용량 봉지의 1회분 표는 제조사와 상품 이름으로 찾는다. 데이터를 새로 받아
+// 이름이 바뀌면 오류 없이 봉지 무게로 돌아가므로, 줄마다 걸리는 행이 있는지 본다.
+const { PACK_SERVINGS, packServingOf } = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "pack-serving-sizes.js"
+));
+const packServingPath = "functions/pack-serving-sizes.js";
+const packServingRows = new Map(PACK_SERVINGS.map((row) => [row, 0]));
+for (let i = 0; i < loaded.rowCount; i++) {
+  const row = packServingOf(dataset.foodAt(i));
+  if (row !== null) packServingRows.set(row, packServingRows.get(row) + 1);
+}
+for (const [{ maker, name, minPackGrams, grams, unit }, count] of packServingRows) {
+  const label = `1회분 표의 "${maker} ${name}" 줄`;
+  if (!(grams > 0 && minPackGrams > grams)) {
+    problems.push(`${label}: 무게가 잘못됐습니다. ${packServingPath}를 고치세요`);
+  }
+  // 1개 무게 표와 같이 앱이 숫자 뒤에 그대로 붙인다.
+  if (!/^[가-힣]{1,2}$/.test(unit)) {
+    problems.push(`${label}: 단위가 잘못됐습니다: ${JSON.stringify(unit)}`);
+  }
+  if (count === 0) {
+    problems.push(`${label}에 걸리는 상품이 데이터에 없습니다. ${packServingPath}를 고치세요`);
+  }
+}
+
 // 음식의 단위(food-units.js)는 식품코드의 종류 번호로 정한다. 데이터를 새로 받아
 // mL로 적힌 처음 보는 종류가 생기면 고체가 mL로 보일 수 있다. 용량 표기가 달라져
 // 단위를 바꾸지 못하는 행도 여기서 잡는다.
@@ -882,4 +911,9 @@ console.log(
 console.log(
   `✔ 음식 단위: mL로 적힌 음식 ${(gramFoodRows + mlFoodRows).toLocaleString()}건 가운데 ` +
     `g으로 보이는 것 ${gramFoodRows.toLocaleString()}건, mL 그대로 ${mlFoodRows.toLocaleString()}건`
+);
+console.log(
+  `✔ 대용량 봉지의 1회분: ${[...packServingRows]
+    .map(([{ maker, name }, count]) => `${maker} ${name} ${count}건`)
+    .join(", ")}`
 );
