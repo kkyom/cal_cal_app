@@ -25,6 +25,7 @@ const {
   BRAND_VARIANT_GROUPS,
 } = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
+const { withGramUnit } = require("./food-units");
 const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
 const {
   stripForMatch,
@@ -938,11 +939,13 @@ function searchFoodItems(query) {
 
 /**
  * 앱에 내려 주는 모양의 검색 결과(최대 MAX_RESULT_ITEMS건).
- * 합치기가 끝난 결과에 1개 무게를 채우고, 표시 이름과 브랜드를 정리한다.
+ * 합치기가 끝난 결과에 1개 무게를 채우고, 음식의 단위(food-units.js)와 표시
+ * 이름, 브랜드를 정리한다.
  */
 function searchFoodForClient(query) {
   return searchFoodItems(query)
     .map(withRawUnitWeight)
+    .map(withGramUnit)
     .map(sanitizeItemForDisplay);
 }
 

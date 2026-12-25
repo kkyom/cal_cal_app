@@ -144,6 +144,62 @@ for (const [code, name] of unitWeightNames) {
   }
 }
 
+// 음식의 단위(food-units.js)는 식품코드의 종류 번호로 정한다. 데이터를 새로 받아
+// mL로 적힌 처음 보는 종류가 생기면 고체가 mL로 보일 수 있다. 용량 표기가 달라져
+// 단위를 바꾸지 못하는 행도 여기서 잡는다.
+const {
+  GRAM_FOOD_KINDS,
+  ML_FOOD_KINDS,
+  AMOUNT_FIELDS,
+  foodKindOf,
+  withGramUnit,
+} = require(path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "functions",
+  "food-units.js"
+));
+const unitTablePath = "functions/food-units.js";
+const isMlAmount = (value) => /ml|㎖/i.test(String(value ?? ""));
+for (const kind of Object.keys(GRAM_FOOD_KINDS)) {
+  if (Object.hasOwn(ML_FOOD_KINDS, kind)) {
+    problems.push(
+      `음식 종류 ${kind}번이 g과 mL 표에 모두 있습니다. ${unitTablePath}를 고치세요`
+    );
+  }
+}
+let gramFoodRows = 0;
+let mlFoodRows = 0;
+const unknownMlKinds = new Map();
+for (let i = 0; i < loaded.rowCount; i++) {
+  const kind = foodKindOf(dataset.foodCodeAt(i));
+  if (kind === null) continue;
+  const row = dataset.foodAt(i);
+  if (!AMOUNT_FIELDS.some((field) => isMlAmount(row[field]))) continue;
+  if (Object.hasOwn(ML_FOOD_KINDS, kind)) {
+    mlFoodRows++;
+  } else if (!Object.hasOwn(GRAM_FOOD_KINDS, kind)) {
+    unknownMlKinds.set(kind, `${row.FOOD_NM_KR}(${row.FOOD_CD})`);
+  } else {
+    gramFoodRows++;
+    const shown = withGramUnit(row);
+    const left = AMOUNT_FIELDS.find((field) => isMlAmount(shown[field]));
+    if (left) {
+      problems.push(
+        `${row.FOOD_CD}(${row.FOOD_NM_KR})의 ${left} "${row[left]}"를 g으로 ` +
+          `바꾸지 못했습니다. ${unitTablePath}를 고치세요`
+      );
+    }
+  }
+}
+for (const [kind, example] of unknownMlKinds) {
+  problems.push(
+    `음식 종류 ${kind}번에 mL로 적힌 행이 있습니다(예: ${example}). g과 mL 중 ` +
+      `무엇으로 보일지 ${unitTablePath}에 적으세요`
+  );
+}
+
 // 맨 위 고정 표(raw-food-overrides.js)는 DB 이름으로 행을 찾는다. 데이터를 새로
 // 받아 이름이나 코드가 바뀌면 오류 없이 고정만 사라지므로, 표가 가리키는 행이
 // 데이터에 있는지 확인한다.
@@ -699,4 +755,8 @@ console.log(
     `${Object.keys(BRAND_OVERRIDES).length}줄. 브랜드가 비는 가공식품 ` +
     `${blankProcessedRows.toLocaleString()}건 ` +
     `(${((blankProcessedRows / processedRows) * 100).toFixed(2)}%)`
+);
+console.log(
+  `✔ 음식 단위: mL로 적힌 음식 ${(gramFoodRows + mlFoodRows).toLocaleString()}건 가운데 ` +
+    `g으로 보이는 것 ${gramFoodRows.toLocaleString()}건, mL 그대로 ${mlFoodRows.toLocaleString()}건`
 );
