@@ -2291,6 +2291,36 @@ void main() {
       expect(find.text('구독하기'), findsOneWidget);
     });
 
+    testWidgets('맨 위에서 아무리 당겨도 머리 블록 위는 밤색으로 채워진다', (tester) async {
+      await _open(tester, _FakePurchases());
+      final scroll = find.byType(SingleChildScrollView);
+      final viewport = tester.getRect(scroll);
+      final fill = find.byKey(const ValueKey('paywall-overscroll-fill'));
+      final content = find
+          .descendant(of: scroll, matching: find.byType(Column))
+          .first;
+      expect(tester.getRect(content).top, viewport.top);
+
+      final gesture = await tester.startGesture(viewport.topCenter);
+      for (var i = 0; i < 8; i++) {
+        await gesture.moveBy(const Offset(0, 100));
+        await tester.pump();
+      }
+
+      // 예전에 깔아 둔 밤색 면 높이(138)보다 더 내려온 상태다.
+      final pulled = tester.getRect(content).top;
+      expect(pulled - viewport.top, greaterThan(138));
+      final rect = tester.getRect(fill);
+      expect(rect.top, lessThanOrEqualTo(viewport.top));
+      expect(rect.bottom, greaterThanOrEqualTo(pulled));
+      expect(rect.left, viewport.left);
+      expect(rect.right, viewport.right);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(content).top, viewport.top);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('머리는 꼬리표·제목·부제이고, 꼬리표는 혜택 이름과 같은 말이다', (tester) async {
       await pumpAt(tester);
 
