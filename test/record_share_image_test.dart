@@ -9,10 +9,12 @@ import 'package:cal_cal_app/record_share_christmas.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_share_scenes.dart';
 import 'package:cal_cal_app/record_share_style.dart';
+import 'package:cal_cal_app/record_share_watermark.dart';
 import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 기록 탭 공유 이미지: 담는 것, 크기, PNG 로 찍기.
@@ -41,6 +43,7 @@ Widget _app(
   double textScale = 1,
   RecordShareStyle style = RecordShareStyle.standard,
   Set<RecordShareArt> arts = const {},
+  bool watermark = false,
 }) {
   final size = shape.logicalSize;
   return MaterialApp(
@@ -64,6 +67,7 @@ Widget _app(
                 shape: shape,
                 style: style,
                 arts: arts,
+                watermark: watermark,
               ),
             ),
           ),
@@ -1027,5 +1031,110 @@ void main() {
         }
       }
     });
+  });
+
+  group('워터마크(무료 사용자가 꾸며본 미리보기)', () {
+    for (final shape in RecordShareShape.values) {
+      testWidgets('${shape.label}: 바탕과 달력 카드에 모두 깔리고 배치는 그대로다', (tester) async {
+        const style = RecordShareStyle(palette: RecordSharePalette.pink);
+        final key = GlobalKey();
+        // 6주 달은 자리에 맞게 줄어, 카드 좌표가 이미지 좌표와 다르다.
+        Future<ByteData> capture() async => (await tester.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final picture = await boundary.toImage();
+          final bytes = await picture.toByteData();
+          picture.dispose();
+          return bytes!;
+        }))!;
+        Future<(ByteData, Rect)> shoot({required bool watermark}) async {
+          await tester.pumpWidget(
+            _app(
+              _august(20),
+              shape,
+              boundaryKey: key,
+              style: style,
+              watermark: watermark,
+            ),
+          );
+          final card = find
+              .ancestor(
+                of: find.text('2026년 8월'),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is DecoratedBox &&
+                      (w.decoration as BoxDecoration).color ==
+                          AppColors.bgSurface,
+                ),
+              )
+              .first;
+          final image = tester.getRect(find.byType(RecordShareImage));
+          final rect = tester.getRect(card).shift(-image.topLeft);
+          final data = await capture();
+          // 화면에는 절반으로 줄여 띄웠으니 이미지 좌표로 되돌린다.
+          return (
+            data,
+            Rect.fromLTRB(
+              rect.left * 2,
+              rect.top * 2,
+              rect.right * 2,
+              rect.bottom * 2,
+            ),
+          );
+        }
+
+        final (plain, plainCard) = await shoot(watermark: false);
+        expect(find.byType(RecordShareWatermark), findsNothing);
+        final (marked, markedCard) = await shoot(watermark: true);
+        expect(find.byType(RecordShareWatermark), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+        expect(markedCard, plainCard);
+
+        // 이미지 크기 한 장에 이어 그린 무늬. 카드 위 글자도 이 자리에 있어야 바탕의
+        // 사선과 이어진다.
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox.fromSize(
+                  size: shape.logicalSize / 2,
+                  child: FittedBox(
+                    child: RepaintBoundary(
+                      key: key,
+                      child: RecordShareWatermark(
+                        color: AppColors.textStrong,
+                        child: SizedBox.fromSize(size: shape.logicalSize),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final pattern = await capture();
+
+        var onCard = 0;
+        var onCardOffPattern = 0;
+        var onBackground = 0;
+        final width = shape.logicalSize.width.toInt();
+        for (var i = 0; i < plain.lengthInBytes; i += 4) {
+          if (plain.getUint32(i) == marked.getUint32(i)) continue;
+          final p = i ~/ 4;
+          final at = Offset(p % width + 0.5, (p ~/ width) + 0.5);
+          if (!markedCard.contains(at)) {
+            onBackground++;
+            continue;
+          }
+          onCard++;
+          if (pattern.getUint8(i + 3) == 0) onCardOffPattern++;
+        }
+        expect(onCard, greaterThan(1000));
+        // 줄여 그린 글자의 가장자리만 조금 어긋난다.
+        expect(onCardOffPattern / onCard, lessThan(0.05));
+        expect(onBackground, greaterThan(300));
+      });
+    }
   });
 }
