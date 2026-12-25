@@ -232,6 +232,35 @@ TextButton _restoreButton(WidgetTester tester) => tester.widget<TextButton>(
 Finder _toast(String message) =>
     find.descendant(of: find.byType(AppToastBar), matching: find.text(message));
 
+/// [screen]의 왼쪽 끝 세로줄에서 [top]~[bottom] 사이에 나온 색(RGBA)들.
+Future<Set<int>> _leftEdgeColors(
+  WidgetTester tester,
+  GlobalKey screen,
+  double top,
+  double bottom,
+) async {
+  const ratio = 3.0;
+  final colors = await tester.runAsync(() async {
+    final boundary =
+        screen.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: ratio);
+    final bytes = (await image.toByteData())!;
+    final found = <int>{
+      for (var y = (top * ratio).ceil(); y < (bottom * ratio).floor(); y++)
+        bytes.getUint32((y * image.width + 6) * 4),
+    };
+    image.dispose();
+    return found;
+  });
+  return colors!;
+}
+
+/// [_leftEdgeColors]와 견줄 수 있게 ARGB 를 RGBA 순서로 바꾼다.
+int _rgba(Color color) {
+  final argb = color.toARGB32();
+  return ((argb & 0xFFFFFF) << 8) | (argb >>> 24);
+}
+
 void main() {
   tearDown(() {
     debugPaywallAvailableOverride = null;
@@ -2317,28 +2346,46 @@ void main() {
       expect(pulled - viewport.top, greaterThan(138));
 
       // 드러난 자리를 위 고정 바 끝부터 머리 블록 첫머리까지 실제 색으로 본다.
-      final colors = await tester.runAsync(() async {
-        final boundary =
-            screen.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        final image = await boundary.toImage();
-        final bytes = (await image.toByteData())!;
-        final found = <int>{
-          for (var y = viewport.top.ceil(); y < pulled.ceil() + 2; y++)
-            for (final x in [2, image.width ~/ 2, image.width - 3])
-              bytes.getUint32((y * image.width + x) * 4),
-        };
-        image.dispose();
-        return found;
-      });
-      // 픽셀은 RGBA, toARGB32 는 ARGB 순서다.
-      final argb = AppColors.flameNight.toARGB32();
-      expect(colors, {((argb & 0xFFFFFF) << 8) | (argb >>> 24)});
+      expect(
+        await _leftEdgeColors(tester, screen, viewport.top, pulled + 2),
+        {_rgba(AppColors.flameNight)},
+      );
 
       await gesture.up();
       await tester.pumpAndSettle();
       expect(tester.getRect(content).top, viewport.top);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('열리는 중처럼 픽셀 사이에 놓여도 밤색 면 이음매에 밝은 줄이 없다', (tester) async {
+      final screen = GlobalKey();
+      final shift = ValueNotifier<double>(0);
+      addTearDown(shift.dispose);
+      await _open(
+        tester,
+        _FakePurchases(),
+        builder: (context, child) => RepaintBoundary(
+          key: screen,
+          child: ValueListenableBuilder(
+            valueListenable: shift,
+            builder: (context, dy, _) =>
+                Transform.translate(offset: Offset(0, dy), child: child),
+          ),
+        ),
+      );
+      // 한 픽셀은 1/3 이다. 이음매가 픽셀의 여러 자리에 걸리게 조금씩 옮긴다.
+      for (final dy in [100.0, 100.05, 100.1, 100.17, 100.25, 100.3]) {
+        shift.value = dy;
+        await tester.pump();
+        final bar = tester.getRect(find.byTooltip('닫기'));
+        final icon = tester.getRect(find.byType(PaywallBenefitIcon).first);
+        // 위 고정 바에서 혜택 카드 뒤 밤색 띠까지, 이음매 둘을 지난다.
+        expect(
+          await _leftEdgeColors(tester, screen, bar.top, icon.top - 16),
+          {_rgba(AppColors.flameNight)},
+          reason: '$dy 내려온 자리',
+        );
+      }
+    });
 
     testWidgets('머리는 꼬리표·제목·부제이고, 꼬리표는 혜택 이름과 같은 말이다', (tester) async {
       await pumpAt(tester);

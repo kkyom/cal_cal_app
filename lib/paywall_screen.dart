@@ -1103,6 +1103,32 @@ class _PaywallScreenState extends State<PaywallScreen>
   }
 }
 
+/// 밤색 바탕. 아래로 1 더 그려 바로 아래 밤색 면과 겹친다. 화면이 열리며
+/// 올라오거나 당겨져 이음매가 픽셀 사이에 놓이면, 딱 맞닿은 두 면 사이로 밝은
+/// 화면 바탕이 실선으로 비친다. 크기는 [child] 그대로다.
+class _NightGround extends StatelessWidget {
+  const _NightGround({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: -1,
+          child: ColoredBox(color: AppColors.flameNight),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 /// 위 고정 바: 닫기와 구매 복원. 머리 블록과 같은 밤색이라 경계가 보이지 않는다.
 class _TopBar extends StatelessWidget {
   const _TopBar({
@@ -1119,8 +1145,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.flameNight,
+    return _NightGround(
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -1220,8 +1245,7 @@ class _Hero extends StatelessWidget {
     const headlineText =
         '$_headlineLead$_headlineAccent1$_headlineMid$_headlineAccent2'
         '$_headlineTail';
-    return ColoredBox(
-      color: AppColors.flameNight,
+    return _NightGround(
       child: Stack(
         clipBehavior: Clip.none,
         children: [
