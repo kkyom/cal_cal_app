@@ -294,8 +294,9 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
 
   /// 공유 미리보기 시트를 연다. 구독자에게는 꾸미기 칸을 함께 연다: 도감 장부에서
   /// 모은 오늘의 불꽃이와 이 기기에 기억해 둔 꾸밈을 넘기고, 바꾼 꾸밈은 계정마다
-  /// 이 기기에 기억한다([loadRecordShareDecor]). 무료 사용자에게는 잠긴 칸과
-  /// 안내를 두고, 누르면 시트 위로 구독 화면을 연다([_unlockShareDecor]).
+  /// 이 기기에 기억한다([loadRecordShareDecor]). 구독을 열 수 있는 기기의 무료
+  /// 사용자도 같은 칸으로 꾸며보고, 꾸민 이미지를 공유하려면 시트 위로 구독 화면을
+  /// 연다([_unlockShareDecor]).
   Future<void> _openShareSheet(
     BuildContext context,
     MonthRecordSummary summary,
@@ -303,11 +304,13 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     if (_shareOpening) return;
     _shareOpening = true;
     try {
+      // 무료 사용자는 늘 기본 그림에서 시작하고 꾸며본 것을 기억하지 않는다.
+      final canSubscribe = !widget.isPro && paywallAvailable();
       RecordShareDecor? decor;
-      if (widget.isPro) {
+      if (widget.isPro || canSubscribe) {
         decor = await loadRecordShareDecor(
           dex: widget.dex,
-          uid: FirestoreService.currentUid,
+          uid: widget.isPro ? FirestoreService.currentUid : null,
         );
         if (!context.mounted) return;
       }
@@ -315,9 +318,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
         context,
         summary: summary,
         decor: decor,
-        onUnlock: widget.isPro || !paywallAvailable()
-            ? null
-            : _unlockShareDecor,
+        onUnlock: canSubscribe ? _unlockShareDecor : null,
       );
     } finally {
       _shareOpening = false;

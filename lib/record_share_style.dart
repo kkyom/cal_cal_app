@@ -23,7 +23,8 @@ enum RecordShareArt {
 }
 
 /// 공유 이미지 바탕색(Figma 20절 291:902). 순서는 미리보기 시트 고르기 칸의
-/// 위→아래다. 밤(기본)은 누구나 쓰고 나머지는 구독자가 고른다.
+/// 위→아래다. 밤(기본)은 누구나 공유하고 나머지는 구독자가
+/// 공유한다(무료 사용자는 미리보기에서만 입혀본다).
 enum RecordSharePalette {
   night(
     '밤',
@@ -110,8 +111,8 @@ enum RecordSharePalette {
     this.art,
   });
 
-  /// 칸을 다 보일 수 없는 맛보기(구독 화면의 예시, 무료 사용자의 잠긴 칸)에 놓는
-  /// 여섯. 철이 지나면 빠지는 그림보다 늘 쓰는 색을 보인다.
+  /// 칸을 다 보일 수 없는 맛보기(구독 화면의 예시)에 놓는 여섯.
+  /// 철이 지나면 빠지는 그림보다 늘 쓰는 색을 보인다.
   static const List<RecordSharePalette> samples = [
     night,
     winterGreen,

@@ -9,6 +9,7 @@ import 'flame_status.dart';
 import 'month_record_summary.dart';
 import 'record_share_scenes.dart';
 import 'record_share_style.dart';
+import 'record_share_watermark.dart';
 import 'record_share_winter.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -84,6 +85,7 @@ class RecordShareImage extends StatelessWidget {
     required this.shape,
     this.style = RecordShareStyle.standard,
     this.arts = const {},
+    this.watermark = false,
   });
 
   final MonthRecordSummary summary;
@@ -97,6 +99,11 @@ class RecordShareImage extends StatelessWidget {
   /// 조금 옮긴다). 게시물용은 달력 카드를 줄여 아래에 풍경 자리를 낸다.
   final Set<RecordShareArt> arts;
 
+  /// 앱 이름을 사선으로 깐다(무료 사용자가 꾸며본 미리보기, Figma 50절). 화면
+  /// 캡처로 쓰는 것을 막는 표시라 달력 카드 위까지 지나가되, 불꽃이·날짜·불꽃 표시
+  /// 아래에 깔아 그림을 가리지 않는다. 이미지 안에 그려 찍은 그림에도 남는다.
+  final bool watermark;
+
   @override
   Widget build(BuildContext context) {
     final size = shape.logicalSize;
@@ -108,6 +115,7 @@ class RecordShareImage extends StatelessWidget {
       compact: !story,
       flame: style.flame,
       costume: style.costume,
+      watermark: watermark,
     );
     // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지 붙인다. 한 줄에 색
     // 하나, 이름만 굵게 둬 로고처럼 읽힌다.
@@ -216,6 +224,13 @@ class RecordShareImage extends StatelessWidget {
       );
     }
 
+    final picture = art == null
+        ? body
+        : CustomPaint(
+            painter: _artPainter(art, back: true),
+            foregroundPainter: _artPainter(art, back: false),
+            child: body,
+          );
     return MediaQuery(
       // 나가는 이미지는 어느 기기에서 만들어도 같아야 한다.
       data: MediaQuery.of(
@@ -226,13 +241,14 @@ class RecordShareImage extends StatelessWidget {
           size: size,
           child: ColoredBox(
             color: style.palette.background,
-            child: art == null
-                ? body
-                : CustomPaint(
-                    painter: _artPainter(art, back: true),
-                    foregroundPainter: _artPainter(art, back: false),
-                    child: body,
-                  ),
+            child: watermark
+                ? RecordShareWatermark(
+                    color: style.palette.isLight
+                        ? AppColors.shareWatermarkOnLight
+                        : AppColors.shareWatermarkOnDark,
+                    child: picture,
+                  )
+                : picture,
           ),
         ),
       ),
@@ -438,6 +454,7 @@ class _CalendarCard extends StatelessWidget {
     required this.compact,
     required this.flame,
     required this.costume,
+    required this.watermark,
   });
 
   final MonthRecordSummary summary;
@@ -450,6 +467,9 @@ class _CalendarCard extends StatelessWidget {
 
   /// [flame] 대신 그리는 비밀의 불꽃이 차림.
   final FlameCostume? costume;
+
+  /// [RecordShareImage.watermark]. 흰 카드라 바탕과 따로 깐다.
+  final bool watermark;
 
   static const _weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -475,14 +495,10 @@ class _CalendarCard extends StatelessWidget {
       ),
       maxLines: 1,
     );
-    return Container(
+    final content = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: compact ? AppSpacing.sm : AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -626,6 +642,19 @@ class _CalendarCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: watermark
+          ? RecordShareWatermark(
+              color: AppColors.shareWatermarkOnCard,
+              radius: AppRadius.xl,
+              child: content,
+            )
+          : content,
     );
   }
 }

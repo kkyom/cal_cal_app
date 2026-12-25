@@ -285,6 +285,11 @@ abstract final class AppSizes {
   static const double shareNewYearNameGap = 10;
   static const double shareNewYearContentBottom = 50;
 
+  /// 무료 사용자가 꾸며본 이미지의 사선 워터마크(Figma 50절 640:4292): 줄 사이와
+  /// 한 줄 안 앱 이름 사이. 이미지 논리 크기(폭 360) 기준이다.
+  static const double shareWatermarkLineGap = 78;
+  static const double shareWatermarkTextGap = 56;
+
   /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율. 폭 360 화면에서
   /// [sharePreviewScale](0.5, 180×320)이고, 넓은 화면은 양옆 칸 자리
   /// ([sharePickerSideWidth])를 뺀 폭을 다 쓰게 키운다(폭 402에서 222×395).

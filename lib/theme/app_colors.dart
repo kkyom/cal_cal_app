@@ -419,6 +419,13 @@ abstract final class AppColors {
   /// 아니라 글자라 따로 둔다.
   static const Color shareInkOnLight = Color(0xFF26335F);
 
+  /// 무료 사용자가 꾸며본 공유 이미지의 워터마크 글자(Figma 50절 나 640:4292).
+  /// 어두운 바탕 위 흰색 15%, 밝은 바탕 위 [shareInkOnLight] 13%, 흰 달력 카드 위
+  /// [shareInkOnLight] 9%. 바탕마다 색을 섞어 두지 않고 반투명으로 둔다.
+  static const Color shareWatermarkOnDark = Color(0x26FFFFFF);
+  static const Color shareWatermarkOnLight = Color(0x2126335F);
+  static const Color shareWatermarkOnCard = Color(0x1726335F);
+
   /// 꾸미기 고르기 칸에서 아직 못 모은 불꽃이 원 바탕(Figma 291:1127).
   /// [bgBubbleLight]와 값이 같지만 뜻이 달라 따로 둔다.
   static const Color shareFlameLockedTile = Color(0xFFE7EBF6);

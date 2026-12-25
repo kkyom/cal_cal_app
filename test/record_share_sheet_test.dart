@@ -1091,107 +1091,188 @@ void main() {
     });
   });
 
-  group('무료 사용자 꾸미기 안내', () {
-    Finder unlockLink() => find.byWidgetPredicate(
-      (w) => w is Text && w.semanticsLabel == recordShareUnlockCopy,
-    );
+  group('무료 사용자 미리 꾸며보기', () {
+    Finder copy(String text) =>
+        find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == text);
+    bool watermark(WidgetTester tester) => tester
+        .widget<RecordShareImage>(find.byType(RecordShareImage))
+        .watermark;
+    const free = RecordShareDecor(collected: {FlameState.reached});
 
-    testWidgets('안내를 주지 않으면(구독을 열 수 없는 기기) 잠긴 칸도 안내도 없다', (tester) async {
+    /// 기본 그림이면 무료로 공유하고, 꾸며본 모습이면 구독을 권하는지.
+    void expectLocked(WidgetTester tester, {required bool locked}) {
+      expect(watermark(tester), locked);
+      expect(
+        copy(recordShareSubscribeCopy),
+        locked ? findsOneWidget : findsNothing,
+      );
+      expect(copy(recordShareTryCopy), locked ? findsNothing : findsOneWidget);
+      expect(
+        find.text(recordShareSubscribeLabel),
+        locked ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('이미지 공유하기'), locked ? findsNothing : findsOneWidget);
+    }
+
+    testWidgets('구독을 열 수 없는 기기에는 칸도 안내도 워터마크도 없다', (tester) async {
       await _open(tester, send: _send);
-      expect(unlockLink(), findsNothing);
       expect(_pickerFlames, findsNothing);
+      expect(copy(recordShareTryCopy), findsNothing);
+      expect(watermark(tester), isFalse);
+      expect(find.text('이미지 공유하기'), findsOneWidget);
     });
 
-    testWidgets('잠긴 칸은 옅게 두고 읽히지 않으며, 눌러도 고르지 않고 구독 화면을 부른다', (tester) async {
+    testWidgets('구독자에게는 안내도 워터마크도 없다', (tester) async {
       final semantics = tester.ensureSemantics();
-      var calls = 0;
-      await _open(
-        tester,
-        send: _send,
-        onUnlock: (_) async {
-          calls++;
-          return null;
-        },
-      );
-      expect(tester.takeException(), isNull);
-      expect(unlockLink(), findsOneWidget);
-      expect(_pickerFlames, findsNWidgets(6));
-      // 바탕색도 맛보기 여섯만 놓는다.
-      for (final p in RecordSharePalette.values) {
-        expect(
-          find.byWidgetPredicate(
-            (w) =>
-                w is Ink &&
-                (w.decoration as BoxDecoration?)?.color == p.background &&
-                w.width == AppSizes.sharePickerSwatch,
-          ),
-          RecordSharePalette.samples.contains(p)
-              ? findsOneWidget
-              : findsNothing,
-          reason: p.label,
-        );
-      }
-      // 잠긴 칸은 끌 수 없으니 스크롤 창 없이 여섯 칸이 미리보기 높이 안에 다
-      // 보인다.
-      final preview = tester.getRect(find.byType(RecordShareImage));
-      for (var i = 0; i < 6; i++) {
-        final flame = tester.getRect(_pickerFlames.at(i));
-        expect(flame.top, greaterThanOrEqualTo(preview.top - 0.01));
-        expect(flame.bottom, lessThanOrEqualTo(preview.bottom + 0.01));
-      }
-      // 읽기 도구에는 칸 대신 안내 글자 버튼만 읽힌다.
-      expect(_paletteCell(RecordSharePalette.night), findsNothing);
-      expect(_flameCell(FlameState.growing), findsNothing);
-
-      await tester.tapAt(tester.getCenter(_pickerFlames.at(2)));
+      await _open(tester, send: _send, decor: free);
+      await _tapPalette(tester, RecordSharePalette.pink);
       await tester.pumpAndSettle();
-      expect(calls, 1);
-      expect(_previewStyle(tester), RecordShareStyle.standard);
-
-      // 구독하지 않고 돌아오면 그대로 잠겨 있다.
-      await tester.tap(unlockLink());
-      await tester.pumpAndSettle();
-      expect(calls, 2);
-      expect(unlockLink(), findsOneWidget);
+      expect(watermark(tester), isFalse);
+      expect(copy(recordShareTryCopy), findsNothing);
+      expect(copy(recordShareSubscribeCopy), findsNothing);
+      expect(find.text('이미지 공유하기'), findsOneWidget);
       semantics.dispose();
     });
 
-    testWidgets('구독하고 꾸미기를 받으면 시트가 꾸미기 칸을 연 모습으로 바뀐다', (tester) async {
+    testWidgets('색이나 불꽃이를 바꾸면 바로 입혀지고 잠기며, 기본으로 돌리면 풀린다', (tester) async {
       final semantics = tester.ensureSemantics();
-      final unlock = Completer<RecordShareDecor?>();
-      var calls = 0;
       await _open(
         tester,
         send: _send,
+        decor: free,
+        onUnlock: (_) async => null,
+      );
+      expect(tester.takeException(), isNull);
+      expectLocked(tester, locked: false);
+      // 못 모은 불꽃이는 보이지 않는다(자라는 중 + 모은 하나).
+      expect(_pickerFlames, findsNWidgets(2));
+      final sheet = tester.getRect(find.byType(BottomSheet));
+
+      await _tapPalette(tester, RecordSharePalette.pink);
+      await tester.pumpAndSettle();
+      expect(_previewStyle(tester).palette, RecordSharePalette.pink);
+      expectLocked(tester, locked: true);
+      // 안내 문구가 바뀌어도 시트는 그대로 있다.
+      expect(tester.getRect(find.byType(BottomSheet)), sheet);
+
+      await _tapPalette(tester, RecordSharePalette.night);
+      await tester.pumpAndSettle();
+      expectLocked(tester, locked: false);
+
+      await tester.tap(_flameCell(FlameState.reached));
+      await tester.pumpAndSettle();
+      expect(_previewStyle(tester).flame, FlameState.reached);
+      expectLocked(tester, locked: true);
+      semantics.dispose();
+    });
+
+    testWidgets('기본 그림은 무료로 공유하고, 꾸민 이미지는 찍지 않고 구독 화면을 부른다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      var captures = 0;
+      var unlocks = 0;
+      await _open(
+        tester,
+        // 공유 창을 그냥 닫아 시트를 남긴다.
+        send: (_, {required fileName, origin}) async => false,
+        capture: (_) async {
+          captures++;
+          return _fakePng;
+        },
+        decor: free,
+        onUnlock: (_) async {
+          unlocks++;
+          return null;
+        },
+      );
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect((captures, unlocks), (1, 0));
+
+      await _tapPalette(tester, RecordSharePalette.mint);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(recordShareSubscribeLabel));
+      await tester.pumpAndSettle();
+      expect((captures, unlocks), (1, 1));
+      // 구독하지 않고 돌아오면 꾸며본 모습 그대로 잠겨 있다.
+      expect(_previewStyle(tester).palette, RecordSharePalette.mint);
+      expectLocked(tester, locked: true);
+      semantics.dispose();
+    });
+
+    testWidgets('구독하고 돌아오면 고른 꾸밈 그대로 기억하고 공유할 수 있다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final unlock = Completer<RecordShareDecor?>();
+      final saved = <RecordShareStyle>[];
+      var calls = 0;
+      var captures = 0;
+      await _open(
+        tester,
+        send: _send,
+        capture: (_) async {
+          captures++;
+          return _fakePng;
+        },
+        decor: free,
         onUnlock: (_) {
           calls++;
           return unlock.future;
         },
       );
-      await tester.tap(unlockLink());
+      await tester.tap(_flameCell(FlameState.reached));
+      await _tapPalette(tester, RecordSharePalette.pink);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(recordShareSubscribeLabel));
       await tester.pump();
       // 구독 화면이 열려 있는 동안 다시 눌러도 한 번만 부른다.
-      await tester.tap(unlockLink());
+      await tester.tap(find.text(recordShareSubscribeLabel));
       await tester.pump();
       expect(calls, 1);
 
       unlock.complete(
-        const RecordShareDecor(
-          collected: {FlameState.reached},
-          initial: RecordShareStyle(
-            flame: FlameState.reached,
-            palette: RecordSharePalette.mint,
-          ),
+        RecordShareDecor(
+          collected: const {FlameState.reached},
+          // 예전에 구독했을 때 기억한 꾸밈보다 방금 고른 것이 먼저다.
+          initial: const RecordShareStyle(palette: RecordSharePalette.mint),
+          onChanged: saved.add,
         ),
       );
       await tester.pumpAndSettle();
-      expect(unlockLink(), findsNothing);
-      expect(_previewStyle(tester).flame, FlameState.reached);
-      expect(_previewStyle(tester).palette, RecordSharePalette.mint);
-      await _tapPalette(tester, RecordSharePalette.pink);
+      const picked = RecordShareStyle(
+        flame: FlameState.reached,
+        palette: RecordSharePalette.pink,
+      );
+      expect(_previewStyle(tester), picked);
+      expect(saved, [picked]);
+      expect(watermark(tester), isFalse);
+      expect(copy(recordShareTryCopy), findsNothing);
+      expect(copy(recordShareSubscribeCopy), findsNothing);
+
+      await tester.tap(find.text('이미지 공유하기'));
       await tester.pumpAndSettle();
-      expect(_previewStyle(tester).palette, RecordSharePalette.pink);
+      expect(captures, 1);
+      expect(find.byType(BottomSheet), findsNothing);
       semantics.dispose();
     });
+
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('360폭·글자 $scale배에서도 안내와 버튼이 넘치지 않는다', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _open(
+          tester,
+          send: _send,
+          textScale: scale,
+          decor: free,
+          onUnlock: (_) async => null,
+        );
+        await tester.tap(_flameCell(FlameState.reached));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(copy(recordShareSubscribeCopy)).bottom,
+          lessThan(tester.getRect(find.text('전체 화면')).top),
+        );
+        semantics.dispose();
+      });
+    }
   });
 }
