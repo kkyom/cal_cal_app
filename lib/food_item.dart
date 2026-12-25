@@ -33,7 +33,7 @@ class FoodItem {
   final String servingUnit;
 
   /// [servingAmount]를 셀 때 쓰는 말(예: "개", "모"). 서버가 1개 무게를 아는
-  /// 원재료(계란, 두부 등)에만 채운다. 비어 있으면 [servingAmount]는 상품 용량이나
+  /// 원재료(계란, 두부 등)와 1회분으로 보여 줄 대용량 봉지("회분")에만 채운다. 비어 있으면 [servingAmount]는 상품 용량이나
   /// 100g 기준량이라 개수로 부르지 않는다.
   final String unitName;
 
@@ -370,8 +370,8 @@ class FoodItem {
     var product = hasProduct
         ? parseServingSize(rawProduct)
         : nutrientBasis;
-    // 서버가 1개 무게를 채운 원재료에만 오는 값(functions/food-search.js
-    // withRawUnitWeight). 무게 없이 오면 셀 대상이 없으니 쓰지 않는다.
+    // 서버가 1개 무게를 채운 원재료(withRawUnitWeight)와 1회분으로 바꾼 대용량
+    // 봉지(withPackServing)에만 오는 값(functions/food-search.js). 무게 없이 오면 셀 대상이 없으니 쓰지 않는다.
     final unitName = hasProduct ? firstStr(const ['UNIT_NAME']) : '';
     final foodCode = firstStr(const ['FOOD_CD']);
 

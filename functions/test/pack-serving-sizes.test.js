@@ -39,7 +39,7 @@ test("작은 포장, 다른 회사, 다른 상품, 무게를 모르는 행은 �
     { Z10500: "" },
     { Z10500: undefined },
     { Z10500: "800mL" },
-    { MAKER_NM: "(주)더난", FOOD_NM_KR: "한입쏙마카롱 18입" },
+    { MAKER_NM: "주식회사에이앤인니푸드", FOOD_NM_KR: "한입쏙츄러스" },
     { MAKER_NM: undefined },
     { FOOD_NM_KR: "하림 치킨너겟" },
   ]) {
