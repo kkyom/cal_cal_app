@@ -919,7 +919,6 @@ class _PaywallScreenState extends State<PaywallScreen>
               ),
             ),
             Positioned(
-              key: const ValueKey('paywall-overscroll-fill'),
               top: -overscrollFill,
               left: 0,
               right: 0,

@@ -16,6 +16,7 @@ import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -2292,10 +2293,15 @@ void main() {
     });
 
     testWidgets('맨 위에서 아무리 당겨도 머리 블록 위는 밤색으로 채워진다', (tester) async {
-      await _open(tester, _FakePurchases());
+      final screen = GlobalKey();
+      await _open(
+        tester,
+        _FakePurchases(),
+        builder: (context, child) =>
+            RepaintBoundary(key: screen, child: child),
+      );
       final scroll = find.byType(SingleChildScrollView);
       final viewport = tester.getRect(scroll);
-      final fill = find.byKey(const ValueKey('paywall-overscroll-fill'));
       final content = find
           .descendant(of: scroll, matching: find.byType(Column))
           .first;
@@ -2306,15 +2312,28 @@ void main() {
         await gesture.moveBy(const Offset(0, 100));
         await tester.pump();
       }
-
       // 예전에 깔아 둔 밤색 면 높이(138)보다 더 내려온 상태다.
       final pulled = tester.getRect(content).top;
       expect(pulled - viewport.top, greaterThan(138));
-      final rect = tester.getRect(fill);
-      expect(rect.top, lessThanOrEqualTo(viewport.top));
-      expect(rect.bottom, greaterThanOrEqualTo(pulled));
-      expect(rect.left, viewport.left);
-      expect(rect.right, viewport.right);
+
+      // 드러난 자리를 위 고정 바 끝부터 머리 블록 첫머리까지 실제 색으로 본다.
+      final colors = await tester.runAsync(() async {
+        final boundary =
+            screen.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await boundary.toImage();
+        final bytes = (await image.toByteData())!;
+        final found = <int>{
+          for (var y = viewport.top.ceil(); y < pulled.ceil() + 2; y++)
+            for (final x in [2, image.width ~/ 2, image.width - 3])
+              bytes.getUint32((y * image.width + x) * 4),
+        };
+        image.dispose();
+        return found;
+      });
+      // 픽셀은 RGBA, toARGB32 는 ARGB 순서다.
+      final argb = AppColors.flameNight.toARGB32();
+      expect(colors, {((argb & 0xFFFFFF) << 8) | (argb >>> 24)});
 
       await gesture.up();
       await tester.pumpAndSettle();
