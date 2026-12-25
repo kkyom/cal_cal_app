@@ -852,6 +852,68 @@ void main() {
     }
   });
 
+  group('빈 화면 · 큰 글자', () {
+    // 셸처럼 아래에 메뉴바와 기록 버튼 자리를 둔다. 본문이 스크롤이라 넘쳐도
+    // 예외가 나지 않으므로 자리로 확인한다.
+    const bottomInset = 160.0;
+
+    Future<void> pumpEmpty(
+      WidgetTester tester,
+      double scale, {
+      required bool inTab,
+    }) async {
+      tester.view.physicalSize = const Size(960, 1704);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              padding: const EdgeInsets.only(top: 20, bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+          home: MyDietScreen(onRecord: inTab ? (_) async {} : null),
+        ),
+      );
+    }
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('320×568·글자 $scale배: 탭은 "음식 추가"까지 보이고 메뉴가 '
+          '열린다', (tester) async {
+        await pumpEmpty(tester, scale, inTab: true);
+        final button = find.widgetWithText(FilledButton, '음식 추가');
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(button).bottom,
+          lessThanOrEqualTo(568 - bottomInset),
+        );
+        await _tapAndSettle(tester, button);
+        expect(_pill('음식 검색'), findsOneWidget);
+        expect(_pill('직접 입력'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('320×568·글자 $scale배: 검색에서 연 화면은 두 줄이 화면 안에 '
+          '다 보인다', (tester) async {
+        await pumpEmpty(tester, scale, inTab: false);
+        final headline = find.text(keepAll('아직 저장한 음식이 없어요'));
+        final message = find.text(
+          keepAll('검색 결과에서 별을 누르면 여기에\u00A0모여요'),
+        );
+        expect(
+          tester.getRect(headline).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+        );
+        expect(tester.getRect(message).bottom, lessThanOrEqualTo(568));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   group('360×640·큰 글자', () {
     Future<void> pumpSmall(
       WidgetTester tester,
