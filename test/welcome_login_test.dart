@@ -175,7 +175,7 @@ void main() {
       bool within(Duration start, Duration length) => start + length <= intro;
       expect(within(Duration.zero, AppMotion.welcomeFlight), isTrue);
       expect(
-        within(AppMotion.welcomeTableStart, AppMotion.welcomeTableFade),
+        within(AppMotion.welcomeShopStart, AppMotion.welcomeShopFade),
         isTrue,
       );
       // 손님 넷 중 마지막(3번째 차례).
@@ -192,10 +192,6 @@ void main() {
       );
       expect(
         within(AppMotion.welcomeHeroSettleStart, AppMotion.welcomeHeroSettle),
-        isTrue,
-      );
-      expect(
-        within(AppMotion.welcomeSparksStart, AppMotion.welcomeSparksFade),
         isTrue,
       );
       expect(
@@ -346,6 +342,17 @@ void main() {
         expect(diner.top, greaterThan(login.top - subtitle.bottom));
         expect(find.byType(FlameMascot), findsNothing);
       }
+    });
+
+    testWidgets('작은 폰(320×568)에서도 스크롤 없이 다 들어간다', (tester) async {
+      _useView(tester, width: 320, height: 568);
+      await tester.pumpWidget(_app(const WelcomeScreen()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      expect(scroll.position.maxScrollExtent, 0);
     });
 
     testWidgets('로그인하기는 채운 버튼 하나, 버튼은 홈 표시줄 위 16', (tester) async {

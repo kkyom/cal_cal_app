@@ -432,7 +432,7 @@ void _scaleAbout(Canvas canvas, Offset anchor, double k) {
 
 // --- 소품·얼굴 path (시안 좌표 그대로) ---
 
-// 소품을 든 불꽃이(카메라·빼꼼·돋보기·식당·비밀 차림)가 함께 쓰는 얼굴의 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
+// 소품을 든 불꽃이(카메라·빼꼼·돋보기·비밀 차림)가 함께 쓰는 얼굴의 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
 const Offset _growingEyeLeft = Offset(49.52, 88.21);
 const Offset _growingEyeRight = Offset(70.3, 88.21);
 const double _growingEyeRadius = 4.44;

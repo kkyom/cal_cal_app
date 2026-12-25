@@ -200,7 +200,7 @@ abstract final class AppMotion {
 
   // --- 웰컴 등장 연출(`lib/welcome_screen.dart`) ---
   // 웰컴 화면이 처음 그려진 순간(0)부터 잰다. 앱 시작 로딩 화면 불꽃이가
-  // 작아지며 '불꽃이 식당' 식탁 뒤 주인공 자리로 가고, 식탁과 손님들이 나타난
+  // 작아지며 '불꽃이 식당' 카운터 뒤 주인공 자리로 가고, 식당과 손님들이 나타난
   // 뒤 숟가락이 손에 들어온다.
 
   /// 웰컴 등장 전체 길이. 아래 구간이 모두 이 안에서 끝난다. Figma 변수 없음.
@@ -209,11 +209,12 @@ abstract final class AppMotion {
   /// 로딩 불꽃이가 주인공 자리로 날아가며 작아지는 길이(0부터). Figma 변수 없음.
   static const Duration welcomeFlight = Duration(milliseconds: 700);
 
-  /// 식탁(식탁보·상판·접시·음식)이 나타나는 시점과 길이. Figma 변수 없음.
-  static const Duration welcomeTableStart = Duration(milliseconds: 250);
-  static const Duration welcomeTableFade = Duration(milliseconds: 500);
+  /// 식당(바닥·벽·차양·간판·카운터·음식)이 나타나는 시점과 길이.
+  /// Figma 변수 없음.
+  static const Duration welcomeShopStart = Duration(milliseconds: 250);
+  static const Duration welcomeShopFade = Duration(milliseconds: 500);
 
-  /// 손님 넷(셰프·덤벨·도둑·경찰)이 차례로 튀어나오는 시작·간격·한 마리 길이와
+  /// 손님 넷(셰프·도둑·경찰·운동)이 차례로 튀어나오는 시작·간격·한 마리 길이와
   /// 시작 크기(→ 1). 숟가락이 손에 들어올 때도 같은 시작 크기를 쓴다.
   /// Figma 변수 없음.
   static const Duration welcomeGuestsStart = Duration(milliseconds: 500);
@@ -231,10 +232,6 @@ abstract final class AppMotion {
   static const Duration welcomeHeroSettleStart = Duration(milliseconds: 1000);
   static const Duration welcomeHeroSettle = Duration(milliseconds: 250);
   static const double welcomeHeroSquash = 0.95;
-
-  /// 불티가 나타나는 시점과 길이. Figma 변수 없음.
-  static const Duration welcomeSparksStart = Duration(milliseconds: 1000);
-  static const Duration welcomeSparksFade = Duration(milliseconds: 400);
 
   /// 제목·버튼이 나타나며 떠오르는 시점·길이와 떠오르는 거리(논리 픽셀).
   /// Figma 변수 없음.
