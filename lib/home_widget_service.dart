@@ -51,7 +51,7 @@ class HomeWidgetSnapshot {
   /// 대시보드 카드와 같은 기준([flameStateFor])으로 고른 불꽃이 상태.
   final FlameState flameState;
 
-  /// 중간 위젯 불꽃이 한마디. 상태의 후보 1(반말)이다.
+  /// 중간 위젯 불꽃이 한마디. 상태의 후보 1이다.
   final String flameLine;
 
   /// [date] 하루의 식사와 현재 목표로 요약을 만든다.
