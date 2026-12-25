@@ -431,16 +431,14 @@ void main() {
         expect(tip.dx - right, moreOrLessEquals(gap, epsilon: 1.5));
       });
 
-      testWidgets('눈 온 날 $name: 불꽃이를 내리고 말풍선을 올려도 그림(깃발·달력)과 겹치지 않는다', (
-        tester,
-      ) async {
-        Future<(Rect, Rect)> rects(Set<RecordShareArt> arts) async {
+      testWidgets('눈 온 날 $name: 불꽃이와 말풍선이 다른 바탕과 같은 자리다', (tester) async {
+        Future<(Rect, Rect)> rects(RecordSharePalette palette) async {
           await tester.pumpWidget(
             _app(
               _august(31),
               RecordShareShape.story,
-              style: style.withPalette(RecordSharePalette.winterBlue),
-              arts: arts,
+              style: style.withPalette(palette),
+              arts: const {...RecordShareArt.values},
             ),
           );
           return (
@@ -449,35 +447,8 @@ void main() {
           );
         }
 
-        final (plainMascot, plainBubble) = await rects(const {});
-        final (mascot, bubble) = await rects(const {RecordShareArt.snowDay});
-        final toLogical = mascot.height / AppSizes.shareMascotHeight;
-        // 눈에 살짝 묻고, 말풍선은 올린다(깃발을 든 달성만 덜).
-        expect(
-          mascot.top - plainMascot.top,
-          moreOrLessEquals(
-            AppSizes.shareSnowFlameDrop * toLogical,
-            epsilon: 0.01,
-          ),
-        );
-        final lift = style.costume == null && style.flame == FlameState.reached
-            ? AppSizes.shareSnowBubbleLiftFlag
-            : AppSizes.shareSnowBubbleLift;
-        expect(
-          plainBubble.top - bubble.top,
-          moreOrLessEquals(lift * toLogical, epsilon: 0.01),
-        );
-        expect(bubble.left, plainBubble.left);
-
-        final unit = mascot.height / 120;
-        final body = Rect.fromLTRB(
-          (bubble.left - mascot.left) / unit,
-          (bubble.top - mascot.top) / unit,
-          (bubble.right - mascot.left) / unit,
-          (bubble.bottom - mascot.top) / unit,
-        );
-        final hits = inks[name]!.where(body.contains);
-        expect(hits, isEmpty, reason: '말풍선에 걸린 그림 ${hits.take(3)}');
+        final night = await rects(RecordSharePalette.night);
+        expect(await rects(RecordSharePalette.winterBlue), night);
       });
     }
 
@@ -898,7 +869,6 @@ void main() {
 
     testWidgets('스토리용 겨울 파랑: 카드 윗변에 눈이 쌓이고, 흰 말풍선과 흰 눈 사이에 바탕이 '
         '보인다', (tester) async {
-      // 달성 불꽃이가 말풍선을 가장 적게 올린다.
       for (final flame in [FlameState.reached, FlameState.growing]) {
         final key = GlobalKey();
         await tester.pumpWidget(
@@ -921,10 +891,10 @@ void main() {
           ((x - image.left) * toPx).round(),
           ((y - image.top) * toPx).round(),
         );
-        // 말풍선 아래 1(이미지 좌표 2)만큼은 폭 전체가 바탕색이다.
+        // 말풍선 아래 2.5(이미지 좌표 5)까지는 폭 전체가 바탕색이다.
         for (var x = bubble.left; x <= bubble.right; x += 2) {
           expect(
-            at(x, bubble.bottom + 1),
+            at(x, bubble.bottom + 2.5),
             blue.palette.background,
             reason: '${flame.name} $x',
           );

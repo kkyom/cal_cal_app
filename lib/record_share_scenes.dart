@@ -307,13 +307,16 @@ class RecordShareSnowDayPainter extends _ScenePainter {
 }
 
 /// 달력 카드 위에 쌓인 눈(Figma 44-1 618:4550). 카드 폭에 맞춰 늘고 줄며, 카드
-/// 양옆으로 6.5, 위로 약 14까지 나간다. 달의 주 수에 따라 카드 자리가 바뀌므로
+/// 양옆으로 6.5, 위로 약 17(낮은 눈은 7)까지 나간다. 달의 주 수에 따라 카드 자리가 바뀌므로
 /// 이미지가 아니라 카드의 `foregroundPainter`로 그린다.
 class RecordShareSnowCapPainter extends CustomPainter {
-  const RecordShareSnowCapPainter({required this.lift});
+  const RecordShareSnowCapPainter({required this.lift, this.low = false});
 
   /// 카드 머리 글자에 닿지 않게 위로 올리는 정도(카드 폭 312 기준).
   final double lift;
+
+  /// 위에 말풍선이 있어 눈을 낮게 쌓을지(스토리용).
+  final bool low;
 
   /// 시안 카드(24, 144) 312 폭.
   static const double _cardWidth = 312;
@@ -329,20 +332,34 @@ class RecordShareSnowCapPainter extends CustomPainter {
     'C31 170 20 169 18 160Z',
   );
 
+  /// 스토리용의 낮은 눈: [_cap]에서 카드 윗변 위쪽만 0.65배로 눌렀다. 말풍선이 카드
+  /// 가까이 있어, 높으면 흰 눈과 흰 말풍선이 붙어 보인다.
+  static final Path _lowCap = parseSvgPath(
+    'M18 160C15 148.1 25 141.6 42 142.2C62 137.7 92 139.6 112 142.2'
+    'C146 137.7 184 140.2 206 142.8C236 138.3 272 138.9 296 141.6'
+    'C304 140.9 312 140.9 320 142.2C336 142.8 345 148.1 342 160'
+    'C341 168 330 168 328 160C326 153 318 152 312 154C300 158 294 153 284 152'
+    'C272 151 270 158 258 158C246 158 244 152 232 152C204 152 200 155 186 154'
+    'C172 153 170 159 156 159C142 159 142 152 128 152C108 152 104 155 90 154'
+    'C78 153 74 157 64 157C54 157 50 152 42 153C35 154 33 157 32 163'
+    'C31 170 20 169 18 160Z',
+  );
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / _cardWidth);
     canvas.translate(-_cardOrigin.dx, -_cardOrigin.dy - lift);
     // 흰 카드와 갈리게 아래로 2.5 옅은 그늘을 둔다.
-    _fill(canvas, _cap.shift(const Offset(0, 2.5)), AppColors.shareSnowShade);
-    _fill(canvas, _cap, AppColors.shareSnow);
+    final cap = low ? _lowCap : _cap;
+    _fill(canvas, cap.shift(const Offset(0, 2.5)), AppColors.shareSnowShade);
+    _fill(canvas, cap, AppColors.shareSnow);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(RecordShareSnowCapPainter oldDelegate) =>
-      oldDelegate.lift != lift;
+      oldDelegate.lift != lift || oldDelegate.low != low;
 }
 
 // --- 2027 새해 ---
