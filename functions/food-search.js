@@ -32,6 +32,7 @@ const { withGramUnit } = require("./food-units");
 const {
   MENU_NAME_SEPARATOR,
   OFFICIAL_MENU_NAMES,
+  splitStoreMenuName,
   withStoreMenuName,
 } = require("./store-menu-names");
 const {
@@ -264,6 +265,8 @@ const OFFICIAL_MENU_SKIPPED_FIELDS = new Set([
   "AMT_NUM4",
   "AMT_NUM6",
 ]);
+// 매장 메뉴에서 한쪽만 비어 있으면 같은 메뉴로 보는 필드(지방, 탄수화물).
+const STORE_MENU_BLANKABLE_FIELDS = new Set(["AMT_NUM4", "AMT_NUM6"]);
 
 /** 앱(FoodItem.fromApiRow의 firstStr)처럼 빈 값·"null"·"-"는 값이 없다고 본다. */
 function hasFieldValue(value) {
@@ -298,9 +301,16 @@ function roundedNutrient(value) {
  *   (탄수화물 빈칸, 단백질 12.03g)가 따로 있어 똑같은 줄이 두 번 보인다. 단백질은
  *   한 개에 0.5g이 안 되는 반올림 차이다. 무게나 열량이 다르면 리뉴얼일 수 있어
  *   합치지 않는다.
+ * - 그 밖의 매장 메뉴는 분류를 뗀 이름(withStoreMenuName)으로 비교한다. 배스킨라빈스의
+ *   "아이스크림_월넛"과 "아이스크림_월넛 아이스크림"이 똑같은 줄로 두 번 보이기
+ *   때문이다. 둘은 지방과 탄수화물이 한쪽만 비어 있다. 이 두 값은 key에서 빼고
+ *   macros로 돌려주며, 같은 매장이고 한쪽이 비었을 때만 같다고 본다
+ *   (isSameProduct). 양쪽 값이 다르면 리뉴얼일 수 있어 합치지 않는다.
  */
 function productIdentity(row) {
   const hasProductWeight = hasFieldValue(row.Z10500);
+  const isStoreMenu = splitStoreMenuName(row) !== null;
+  const macros = {};
   const officialMenu = OFFICIAL_MENU_NAMES[row.FOOD_CD];
   const fields = officialMenu ? [["MAKER_NM", makerNameOf(row)]] : [];
   let fiber = "";
@@ -313,16 +323,32 @@ function productIdentity(row) {
       ? roundedNutrient(row[key])
       : String(row[key]).trim();
     if (key === FIBER_FIELD) fiber = value;
+    else if (isStoreMenu && !officialMenu && STORE_MENU_BLANKABLE_FIELDS.has(key))
+      macros[key] = value;
     else fields.push([key, value]);
   }
   fields.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return {
     key: JSON.stringify([
-      officialMenu?.name ?? cleanDisplayText(foodNameOf(row)),
+      officialMenu?.name ??
+        cleanDisplayText(foodNameOf(isStoreMenu ? withStoreMenuName(row) : row)),
       fields,
     ]),
     fiber,
+    macros,
+    maker: isStoreMenu ? makerNameOf(row) : "",
   };
+}
+
+/** key가 같은 두 식품의 나머지 값도 맞는가. */
+function isSameProduct(a, b) {
+  if (a.fiber && b.fiber && a.fiber !== b.fiber) return false;
+  const mayBeBlank = a.maker !== "" && a.maker === b.maker;
+  return [...STORE_MENU_BLANKABLE_FIELDS].every((field) => {
+    const [left, right] = [a.macros[field], b.macros[field]];
+    if (left === right) return true;
+    return mayBeBlank && (left === undefined || right === undefined);
+  });
 }
 
 /** 값이 있는 내용 필드 수. 대표 행을 고를 때 빈칸이 적은 행을 고른다. */
@@ -885,8 +911,11 @@ function findFoodsByMaker(query, limit) {
  * 다른 상품을 찾는 말일 수 있고, 뒤는 이름으로 찾는다.
  * 이름에 매장 이름이 든 메뉴("할메가커피")가 먼저고, 그다음은 짧은 이름 순서다. 소스와
  * 치즈(SIDE_MENU_CODE)는 맨 뒤에 온다.
+ *
+ * 그 매장의 메뉴를 모두 돌려준다. 앞의 몇 개만 뽑으면 두 번 등록된 메뉴의 짝이 빠져,
+ * 탄수화물이 빈 행이 보일 때가 있다(배스킨라빈스 "러브미").
  */
-function findStoreMenus(query, limit) {
+function findStoreMenus(query) {
   const target = makerQueryOf(query);
   if (target === null || NOT_STORE_NAMES.has(target.wanted)) return [];
   // 매장이 아닌 검색어에서도 모든 제조사와 견주므로, 제조사 이름은 바꾸지 않고 검색어의
@@ -911,7 +940,7 @@ function findStoreMenus(query, limit) {
       // 짧은 이름 점수는 -200에서 0 사이라 이 차이를 넘지 못한다.
       const score =
         shortNameScore(index) - (isSide ? 1000 : 0) + (hasStoreName ? 500 : 0);
-      insertTopScore(top, index, score, limit);
+      insertTopScore(top, index, score, Infinity);
     }
   );
   return top.map((entry) => foodAt(entry.index));
@@ -1216,7 +1245,7 @@ function findRawVariantCandidates(rawVariant, originalQuery) {
  * 같은 식품을 한 번만 남긴다. 아래 둘 중 하나라도 맞으면 같은 식품이다.
  * - 식품코드: 고정 항목은 이름을 검색어로 바꿔 보여 주므로 내용으로는
  *   원래 행과 겹치지 않는다. 같은 행이 순위 결과에 또 나오면 코드로 거른다.
- * - 내용(productIdentity): key가 같고, 식이섬유가 같거나 한쪽이 비었다.
+ * - 내용(productIdentity): key가 같고, 나머지 값도 맞는다(isSameProduct).
  * 묶음은 가장 먼저(순위가 높게) 나온 행의 자리에 남고, 보여 줄 행은
  * isBetterRepresentative로 고른다. 앞쪽 pinnedCount개(고정 항목)가 든
  * 묶음은 고정 항목을 그대로 보여 준다.
@@ -1227,17 +1256,15 @@ function dedupeItems(items, pinnedCount = 0) {
   const slotsByProduct = new Map();
   items.forEach((item, i) => {
     const codeKey = itemDedupeKey(item);
-    const { key, fiber } = productIdentity(item);
+    const { key, ...rest } = productIdentity(item);
     const productSlots = slotsByProduct.get(key) ?? [];
     let slot = slotByCode.get(codeKey);
     if (slot === undefined) {
-      slot = productSlots.find(
-        (s) => !fiber || !groups[s].fiber || groups[s].fiber === fiber
-      );
+      slot = productSlots.find((s) => isSameProduct(groups[s].identity, rest));
     }
     if (slot === undefined) {
       slot = groups.length;
-      groups.push({ pinned: i < pinnedCount, fiber: "", rep: null });
+      groups.push({ pinned: i < pinnedCount, identity: rest, rep: null });
     }
     slotByCode.set(codeKey, slot);
     if (!productSlots.includes(slot)) {
@@ -1245,7 +1272,12 @@ function dedupeItems(items, pinnedCount = 0) {
     }
 
     const group = groups[slot];
-    if (fiber && !group.fiber) group.fiber = fiber;
+    // 비어 있던 값은 합친 행의 값으로 채워, 값이 다른 세 번째 행이 섞이지 않게 한다.
+    group.identity = {
+      ...group.identity,
+      fiber: group.identity.fiber || rest.fiber,
+      macros: { ...rest.macros, ...group.identity.macros },
+    };
     const member = {
       item,
       brand: ownBrandOf(item),
@@ -1276,9 +1308,10 @@ function searchFoodItems(query) {
   // 넉넉히 뽑는다. 그래도 모자라면 더 크게 다시 뽑는다. 뽑힌 수가 limit보다
   // 적으면 맞는 행을 다 본 것이다.
   const wanted = MAX_RESULT_ITEMS + pinned.length;
+  const storeMenus = findStoreMenus(query);
   for (let limit = wanted * RANK_OVERFETCH; ; limit *= 4) {
     const ranked = rankFoodsByName(query, limit);
-    const found = [...pinned, ...findStoreMenus(query, limit), ...ranked];
+    const found = [...pinned, ...storeMenus, ...ranked];
     const items = dedupeItems(found, pinned.length);
     if (items.length >= MAX_RESULT_ITEMS) return items.slice(0, MAX_RESULT_ITEMS);
     if (ranked.length < limit) {

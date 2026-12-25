@@ -2,24 +2,20 @@
  * 매장 메뉴의 보이는 이름. 영양정보표의 값도 여기에 함께 적는다(chart).
  *
  * 식약처 DB는 매장 메뉴(제조사가 있는 음식 D 행)의 이름을 "분류_메뉴이름"으로
- * 적는다. "버거_빅맥 버거"를 그대로 보여 주면 "버거 빅맥 버거"가 된다. 아래
- * 분류는 떼고 메뉴 이름만 보여 준다.
- *
- * 떼고 나면 무엇인지 알 수 없는 이름이 있다("햄버거_치즈", "햄버거_한우불고기").
- * 그 음식을 알려 주는 말(hints)이 이름에 하나도 없으면 뒤에 suffix를 붙인다
- * ("치즈 버거"). DB도 "버거_와퍼 버거"처럼 적는 꼴이다.
+ * 적는다. "커피_바닐라 커피"를 그대로 보여 주면 "커피 바닐라 커피"가 된다. 분류를
+ * 떼고 메뉴 이름만 보여 주되, 떼어서 무엇인지 알 수 없게 되는 이름은 살린다.
+ *   1. 메뉴 이름에 분류의 말이 있으면 뗀다("피자_불고기 피자" → "불고기 피자")
+ *   2. 그 음식을 알려 주는 다른 말(hints)이 있어도 뗀다("스프_콘 수프" → "콘 수프")
+ *   3. 둘 다 없으면 suffix를 뒤에 붙인다("아이스크림_월넛" → "월넛 아이스크림")
+ *   4. suffix를 정하지 않은 분류는 그대로 둔다("과일_하루 한 컵 RED")
  *
  * 매장의 공식 영양정보표에 있는 메뉴는 이 규칙보다 표의 이름이 먼저다
  * (OFFICIAL_MENU_NAMES). 매장 메뉴 이름은 영양정보표에 맞춘다(2026-12-25 사용자
  * 결정). 영양정보표를 받은 매장부터 하나씩 맞춘다.
  *
- * 커피, 피자 같은 다른 분류는 넣지 않았다. 매장 메뉴 약 15,000행 가운데 7,000행은
- * 메뉴 이름에 분류가 없고, "아이스크림_월넛"처럼 떼면 뜻을 잃는 이름이 섞여
- * 있다. 분류를 더할 때는 바뀌는 이름을 모두 훑고 hints를 정한다.
- *
  * 제조사가 없는 행("햄버거_치즈")은 매장 메뉴가 아니라 음식 이름이라 그대로 둔다.
  *
- * 분류마다 걸리는 행이 있는지는 tool/food_dataset/check.js가 본다.
+ * 표의 분류와 hints마다 걸리는 행이 있는지는 tool/food_dataset/check.js가 본다.
  */
 const { stripForMatch } = require("./food-dataset");
 
@@ -27,12 +23,234 @@ const BURGER = {
   hints: ["버거", "와퍼", "징거", "스낵랩", "핫도그"],
   suffix: "버거",
 };
+// 빵 이름은 분류와 다른 빵의 이름으로 끝나는 메뉴가 많다("크림빵_티라미수 크림 데니쉬").
+const BREAD = {
+  hints: [
+    "빵", "브레드", "브래드", "소보로", "소보루", "맘모스", "호두과자", "데니쉬",
+    "까눌레", "로쉐", "라우겐", "깜파뉴", "브리오슈", "포카치아", "팡도르", "산도",
+    "롤", "슈", "샌드", "뺑오",
+  ],
+  suffix: "빵",
+};
+const YOGURT = { hints: ["요거"] };
+const MILK_TEA = { hints: ["밀크", "라떼"], suffix: "밀크티" };
+const FRUIT_TEA = { hints: ["티", "차", "피나콜라다", "수정과"], suffix: "차" };
 
-/** 이름에서 뗄 분류. 키는 DB 이름의 첫 "_" 앞에 적힌 글자 그대로다. */
+/**
+ * 이름에서 뗄 때 도움말이 필요한 분류. 키는 DB 이름의 첫 "_" 앞에 적힌 글자 그대로다.
+ *   hints   이 말이 있으면 분류를 떼도 무엇인지 안다. 분류의 말은 적지 않아도 된다
+ *   suffix  모르는 이름의 뒤에 붙일 말. 빼면 그런 이름은 분류를 떼지 않는다
+ * 여기 없는 분류도 메뉴 이름에 분류의 말이 있으면 뗀다.
+ */
 const STORE_MENU_CATEGORIES = {
   버거: BURGER,
   햄버거: BURGER,
+  피자: { hints: ["포카챠", "브레드"], suffix: "피자" },
+  오븐스파게티: { hints: ["스파게티"] },
+  스파게티: {
+    hints: ["파스타", "뇨끼", "올리오", "까르보나라"],
+    suffix: "스파게티",
+  },
+  샌드위치: {
+    hints: [
+      "파니니", "샌드", "샌디", "토스트", "크로크", "랩", "빵", "치아바타", "베이글",
+      "머핀", "포카치아", "바게트", "깜빠뉴", "패스트리", "몬테크리스토", "잠봉뵈르",
+      "브리오슈",
+    ],
+    suffix: "샌드위치",
+  },
+  또띠아: {
+    hints: ["브리또", "부리또", "랩", "베이크", "퀘사디아"],
+  },
+  핫도그: { hints: ["도그"], suffix: "핫도그" },
+  떡볶이: { hints: ["닭볶이"], suffix: "떡볶이" },
+  떡강정: { hints: ["소떡"] },
+  닭튀김: {
+    hints: ["치킨", "치 킨", "닭", "윙", "텐더", "너겟"],
+    suffix: "치킨",
+  },
+  닭다리튀김: { hints: ["다리"] },
+  닭발구이: { hints: ["닭발"] },
+  감자튀김: {
+    hints: ["감자", "포테이토", "프라이", "해쉬"],
+    suffix: "감자튀김",
+  },
+  닭다리구이: { hints: ["다리"] },
+  닭모래집튀김: { hints: ["똥집"] },
+  돈가스: { hints: ["돈까스", "카츠"] },
+  새우튀김: { hints: ["새우"] },
+  오징어튀김: { hints: ["오징어"] },
+  "크로켓(고로케)": {
+    hints: ["코로케", "도로케", "고로게", "고로전"],
+    suffix: "고로케",
+  },
+  스프: { hints: ["수프"] },
+
+  커피: {
+    hints: [
+      "라떼", "모카", "아메리카노", "에스프레소", "에소프레소", "베네프레소",
+      "마키아", "마끼아", "마끼야", "카푸치노", "콜드브루", "콜드 브루", "아포가", "아포카",
+      "더치", "플랫", "비엔나", "슈페너", "리카노", "리치노", "리키토", "사케라또",
+      "카페",
+    ],
+    suffix: "커피",
+  },
+  라떼: {
+    hints: ["우유", "밀크", "모카", "마키아토", "슈페너", "미숫가루"],
+    suffix: "라떼",
+  },
+  스무디: {
+    hints: [
+      "쉐이크", "프라페", "블렌디드", "요거", "슬러시", "프로스트", "프라노베",
+      "그라니따", "치노", "쉑", "스노우", "크러쉬", "크러시", "슬러쉬",
+      "스무벨라", "블렌디모", "슬러피", "쿨러시", "소르베", "셔벗",
+      "파르페", "아이스크림",
+    ],
+    suffix: "스무디",
+  },
+  에이드: {
+    hints: ["스파클링", "탄산수", "모히또", "소다", "콕", "레이드", "네이드"],
+    suffix: "에이드",
+  },
+  "과ㆍ채주스": {
+    hints: ["주스", "쥬스", "클렌즈", "소다", "펀치", "음료"],
+    suffix: "주스",
+  },
+  아이스티: {
+    hints: ["아샷추", "아망추", "아샷망추", "아파추"],
+    suffix: "아이스티",
+  },
+  코코아: { hints: ["초코", "초콜릿"] },
+  "요구르트(액상)": YOGURT,
+  "요구르트(호상)": YOGURT,
+  "밀크티/버블티": MILK_TEA,
+  밀크티: MILK_TEA,
+  기타차: {
+    hints: ["티", "차", "캐모마일", "히비스커스"],
+    suffix: "차",
+  },
+  허브차: {
+    hints: ["티", "차", "캐모마일", "카모마일", "페퍼민트", "루이보스", "히비스커스", "얼그레이"],
+    suffix: "허브차",
+  },
+  홍차: {
+    hints: ["티", "얼그레이", "얼 그레이", "브렉퍼스트", "브랙퍼스트"],
+    suffix: "홍차",
+  },
+  자몽홍차: { hints: ["블랙티", "얼그레이"] },
+  레몬홍차: { hints: ["얼그레이"] },
+  복숭아홍차: { hints: ["얼그레이"] },
+  녹차: { hints: ["그린티"] },
+  우롱차: { hints: ["우롱"] },
+  마테차: { hints: ["마테"] },
+  유자차: FRUIT_TEA,
+  레몬차: FRUIT_TEA,
+  자몽차: FRUIT_TEA,
+  귤차: FRUIT_TEA,
+  사과차: FRUIT_TEA,
+  생강차: FRUIT_TEA,
+  오미자차: FRUIT_TEA,
+  꿀차: { hints: ["꿀과실차"] },
+
+  아이스크림: {
+    hints: [
+      "아이스드림", "젤라또", "소프트콘", "아포가토", "샤베트", "파르페", "요거트",
+      "아사이볼", "아츄", "스크림", "빙", "모찌",
+    ],
+    suffix: "아이스크림",
+  },
+  빙수: { hints: ["젤빙", "마시빙", "파르페"], suffix: "빙수" },
+  케이크: {
+    hints: [
+      "브라우니", "티라미수", "카스테라", "팡도르", "타르트", "빵", "크로넛", "바움쿠헨",
+      "갸또", "프레지에",
+    ],
+    suffix: "케이크",
+  },
+  파운드케이크: { hints: ["파운드"] },
+  카스텔라: { hints: ["카스테라"] },
+  마카롱: { hints: ["카롱", "마크론"] },
+  와플: { hints: ["크로플"] },
+  크로플: { hints: [], suffix: "크로플" },
+  도넛: {
+    hints: [
+      "도너츠", "도나쓰", "도나스", "꽈배기", "와플넛", "츄로넛", "쇼콜라넛", "버터넛", "앙넛",
+      "먼치킨", "후리터",
+    ],
+    suffix: "도넛",
+  },
+  츄러스: { hints: ["츄로"], suffix: "츄러스" },
+  머핀: {
+    hints: ["마들렌", "마드렌", "휘낭시에", "피낭시에", "까놀레"],
+    suffix: "머핀",
+  },
+  "비스킷/쿠키/크래커": {
+    hints: [
+      "사브레", "비스코티", "비스켓", "칩", "튀일", "로쉐", "오란다", "브라우니", "그래놀라바",
+      "티그레", "갈레트", "꼬끄", "크로켄트", "스낵",
+    ],
+    suffix: "쿠키",
+  },
+  "파이/만주": { hints: ["에그디쉬", "빨미까레", "버터바"], suffix: "파이" },
+  크로와상: {
+    hints: [
+      "크루아상", "크라상", "꽈루아상", "크로플", "크룽지", "크루키", "크로스트",
+    ],
+    suffix: "크로와상",
+  },
+  페이스트리: {
+    hints: [
+      "페스츄리", "페스트리", "패스트리", "데니쉬", "츄리", "뺑오", "뺑 오", "아망", "몽블랑",
+      "푀이테", "빵",
+    ],
+    suffix: "페이스트리",
+  },
+  베이글: { hints: ["타르트", "프레즐", "뺑오레젱"] },
+  토스트: { hints: ["몬테크리스토"] },
+  스콘: { hints: [], suffix: "스콘" },
+  프레즐: { hints: ["프레첼", "프렛즐"], suffix: "프레즐" },
+  바게트: {
+    hints: ["바게뜨", "빵", "깜파뉴", "깜빠뉴", "브레드", "로프"],
+    suffix: "바게트",
+  },
+  식빵: {
+    hints: ["빵", "브레드", "토스트", "롤", "러스크", "깜빠뉴", "루스틱"],
+    suffix: "식빵",
+  },
+  허니브레드: { hints: ["브레드", "브래드"], suffix: "브레드" },
+  피자빵: { hints: ["피자", "빵", "브레드"], suffix: "피자빵" },
+  크림빵: BREAD,
+  치즈빵: BREAD,
+  팥빵: BREAD,
+  앙금빵: BREAD,
+  야채빵: BREAD,
+  찰떡빵: { hints: ["빵", "브레드", "찰떡"], suffix: "빵" },
+  깨찰빵: BREAD,
+  버터빵: BREAD,
+  소금빵: BREAD,
+  감자빵: BREAD,
+  계란빵: BREAD,
+  건포도빵: BREAD,
+  소보로빵: BREAD,
+  소세지빵: BREAD,
+  모닝빵: BREAD,
+  롤빵: BREAD,
+  마늘빵: BREAD,
+  호밀빵: BREAD,
+  효모빵: BREAD,
+  번: BREAD,
+  기타빵: BREAD,
 };
+
+// "기타음료"와 "탄산음료"는 떼도 잃는 뜻이 거의 없다("탄산음료_쿨 라임 피지오").
+const ALWAYS_DROPPED_CATEGORIES = new Set(["기타음료", "탄산음료"]);
+
+// "낙지전골_간편조리세트_낙곱새"처럼 분류가 두 번 붙은 이름. 뒤가 요리 이름이라 앞은 뗀다.
+const MEAL_KIT_PREFIX = "간편조리세트_";
+
+// 이름 끝의 온도와 크기("핫(HOT) (Tall)", "빽사이즈"). suffix는 그 앞에 붙인다.
+const MENU_OPTION_TAIL =
+  /(?:\s*(?:핫|아이스)?\s*\([^()]*\)|\s+빽사이즈)+$/;
 
 /**
  * 공식 영양정보표에 적힌 이름. 키는 식품코드다.
@@ -209,15 +427,55 @@ const OFFICIAL_MENU_NAMES = {
 /** 영양정보표를 보고 직접 넣은 메뉴(extra_store_menus.js)의 식품코드. */
 const EXTRA_MENU_CODE = /^D.*-X\d{3}$/;
 
-/** 이 행의 이름에서 뗄 분류(STORE_MENU_CATEGORIES의 키). 없으면 null. */
-function storeMenuCategoryOf(item) {
+/** 매장 메뉴의 이름을 [분류, 메뉴 이름]으로 가른다. 매장 메뉴가 아니면 null. */
+function splitStoreMenuName(item) {
   if (!String(item?.FOOD_CD ?? "").startsWith("D")) return null;
   if (String(item.MAKER_NM ?? "").trim() === "") return null;
   const name = String(item.FOOD_NM_KR ?? "");
   const at = name.indexOf("_");
-  if (at < 0 || name.slice(at + 1).trim() === "") return null;
-  const category = name.slice(0, at);
-  return Object.hasOwn(STORE_MENU_CATEGORIES, category) ? category : null;
+  const menu = name.slice(at + 1).trim();
+  return at <= 0 || menu === "" ? null : [name.slice(0, at), menu];
+}
+
+// hints의 짧은 말이 우연히 든 낱말. "캐슈넛"의 "슈"를 빵 이름으로, "디카페인"의 "카페"를
+// 커피 이름으로 보지 않게 지우고 견준다.
+const HINT_LOOKALIKES = /캐슈넛|롤링넛츠|디카페인/g;
+
+/** 메뉴 이름을 [앞부분, 끝의 온도와 크기]로 가른다. 통째로 괄호인 이름은 앞부분으로 본다. */
+function splitMenuOption(menu) {
+  const tail = MENU_OPTION_TAIL.exec(menu)?.[0] ?? "";
+  return tail === menu ? [menu, ""] : [menu.slice(0, menu.length - tail.length), tail];
+}
+
+/** 메뉴 이름에 분류의 말이 있는가. */
+function hasCategoryWord(category, menu) {
+  // "비스킷/쿠키/크래커"와 "크로켓(고로케)"은 말 하나만 있어도 된다.
+  const pack = (text) => text.replace(/\s/g, "");
+  const words = pack(category).split(/[/()]/).filter((word) => word !== "");
+  return words.some((word) => pack(menu).includes(word));
+}
+
+/** 분류를 떼도 되게 해 주는 hints. 분류의 말이 이미 있으면 쓰이지 않으므로 비어 있다. */
+function menuHintsIn(category, menu) {
+  if (!Object.hasOwn(STORE_MENU_CATEGORIES, category)) return [];
+  if (hasCategoryWord(category, menu)) return [];
+  const text = splitMenuOption(menu)[0].replace(HINT_LOOKALIKES, "");
+  return STORE_MENU_CATEGORIES[category].hints.filter((hint) => text.includes(hint));
+}
+
+/** 분류를 뗀 이름. 떼면 무엇인지 알 수 없고 붙일 말도 없으면 null. */
+function menuNameWithoutCategory(category, menu) {
+  if (ALWAYS_DROPPED_CATEGORIES.has(category)) return menu;
+  if (hasCategoryWord(category, menu)) return menu;
+
+  const rule = Object.hasOwn(STORE_MENU_CATEGORIES, category)
+    ? STORE_MENU_CATEGORIES[category]
+    : null;
+  if (rule === null) return menu.startsWith(MEAL_KIT_PREFIX) ? menu : null;
+  if (menuHintsIn(category, menu).length > 0) return menu;
+  if (rule.suffix === undefined) return null;
+  const [head, tail] = splitMenuOption(menu);
+  return `${head} ${rule.suffix}${tail}`;
 }
 
 /**
@@ -232,12 +490,9 @@ function withStoreMenuName(item) {
   if (EXTRA_MENU_CODE.test(item?.FOOD_CD)) {
     return { ...item, FOOD_NM_KR: item.FOOD_NM_KR.replace(/^[^_]*_/, "") };
   }
-  const category = storeMenuCategoryOf(item);
-  if (category === null) return item;
-  const { hints, suffix } = STORE_MENU_CATEGORIES[category];
-  const menu = item.FOOD_NM_KR.slice(category.length + 1).trim();
-  const isClear = hints.some((hint) => menu.includes(hint));
-  return { ...item, FOOD_NM_KR: isClear ? menu : `${menu} ${suffix}` };
+  const parts = splitStoreMenuName(item);
+  const shown = parts === null ? null : menuNameWithoutCategory(...parts);
+  return shown === null ? item : { ...item, FOOD_NM_KR: shown };
 }
 
 // 비교용 이름에서 데이터의 이름과 영양정보표의 이름 사이에 넣는 문자. stripForMatch가
@@ -284,7 +539,8 @@ module.exports = {
   OFFICIAL_MENU_NAMES,
   STORE_MENU_CATEGORIES,
   matchNameOf,
-  storeMenuCategoryOf,
+  menuHintsIn,
+  splitStoreMenuName,
   withChartValues,
   withStoreMenuName,
 };
