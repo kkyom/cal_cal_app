@@ -7,7 +7,7 @@ const {
   findVerifiedTransaction,
   verifyNotification,
 } = require("./app-store");
-const { createKakaoUser } = require("./kakao-user");
+const { createKakaoUser, fetchKakaoUser } = require("./kakao-user");
 const {
   MEAL_REMINDER_SCHEDULE,
   assignTokenOwners,
@@ -183,7 +183,7 @@ exports.updatePopularFoods = functions
  *
  * Firebase Auth는 카카오를 기본 제공업체로 지원하지 않으므로, 클라이언트에서
  * 카카오 SDK로 로그인해 얻은 액세스 토큰을 이 함수로 전달하면:
- *   1) 카카오 사용자 API로 액세스 토큰을 검증하고
+ *   1) 카카오 API로 액세스 토큰이 유효하고 우리 앱에서 발급됐는지 확인하고
  *   2) 카카오 회원번호 기반의 고정 uid(`kakao:{id}`)로 Firebase 사용자를 조회/생성한 뒤
  *   3) 해당 uid의 Firebase 커스텀 토큰을 발급해 반환한다.
  * 클라이언트는 반환된 커스텀 토큰으로 `signInWithCustomToken`을 호출해 로그인한다.
@@ -209,15 +209,7 @@ exports.kakaoSignIn = functions
 
     let kakaoUser;
     try {
-      const response = await axios.get("https://kapi.kakao.com/v2/user/me", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        timeout: 15000,
-        validateStatus: () => true,
-      });
-      if (response.status !== 200) {
-        throw new Error(`카카오 사용자 조회 실패 (${response.status})`);
-      }
-      kakaoUser = response.data;
+      kakaoUser = await fetchKakaoUser(axios, accessToken);
     } catch (error) {
       console.error("카카오 토큰 검증 실패:", error?.message ?? error);
       throw new functions.https.HttpsError(
