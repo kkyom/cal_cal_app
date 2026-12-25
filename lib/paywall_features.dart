@@ -14,9 +14,9 @@ import 'flame_dex.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
 import 'record_share_image.dart';
+import 'record_share_scenes.dart';
 import 'record_share_sheet.dart';
 import 'record_share_style.dart';
-import 'record_share_winter.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
@@ -1172,7 +1172,7 @@ class _FlameCell extends StatelessWidget {
 }
 
 /// 바탕색 칸 하나. 공유 시트의 바탕색 칸과 같은 모양이다: 밝은 색 원에는 옅은
-/// 테, 겨울 꾸밈을 켰으면 겨울 색 원에 땡땡이.
+/// 테, 겨울 꾸밈을 켰으면 겨울 색 원에 가랜드.
 class _SwatchCell extends StatelessWidget {
   const _SwatchCell({
     required this.palette,
@@ -1199,9 +1199,13 @@ class _SwatchCell extends StatelessWidget {
           color: palette.background,
           border: palette.isLight ? Border.all(color: AppColors.divider) : null,
         ),
-        child: winter && palette.winter != null
-            ? const CustomPaint(painter: RecordShareWinterDotsPainter())
-            : null,
+        child: switch (recordShareSwatchPainter(
+          palette,
+          winter && palette.art == RecordShareArt.winter ? palette.art : null,
+        )) {
+          null => null,
+          final painter => CustomPaint(painter: painter),
+        },
       ),
     );
   }

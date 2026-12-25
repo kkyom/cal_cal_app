@@ -629,6 +629,53 @@ abstract class _SwatchPainter extends CustomPainter {
       oldDelegate.runtimeType != runtimeType;
 }
 
+// 고르기 칸 가랜드(Figma 51절 644:5966 을 4로 나눈 36 판 좌표).
+final Path _swatchGarlandWire = parseSvgPath('M-2 3C8 22 28 22 38 3');
+final Path _swatchGarlandLeaves = parseSvgPath(
+  'M22.48 16.68C21.27 13.12 22.94 10.39 26.67 9.87C27.88 13.43 26.21 16.16 22.48 16.68Z'
+  'M13.52 16.68C9.79 16.16 8.12 13.43 9.33 9.87C13.06 10.39 14.73 13.12 13.52 16.68Z'
+  'M28.94 13.69C26.57 10.76 27.2 7.63 30.51 5.84C32.88 8.77 32.25 11.91 28.94 13.69Z'
+  'M7.06 13.69C3.75 11.91 3.12 8.77 5.49 5.84C8.8 7.63 9.43 10.76 7.06 13.69Z'
+  'M34.72 8.13C31.58 6.06 31.23 2.87 33.86 0.18C37 2.25 37.34 5.43 34.72 8.13Z'
+  'M1.28 8.13C-1.34 5.43 -1 2.25 2.14 0.18C4.77 2.87 4.42 6.06 1.28 8.13Z',
+);
+final Path _swatchGarlandLeavesUnder = parseSvgPath(
+  'M22.48 16.68C25.9 15.1 28.78 16.48 29.69 20.14C26.28 21.71 23.39 20.33 22.48 16.68Z'
+  'M13.52 16.68C12.61 20.33 9.72 21.71 6.31 20.14C7.22 16.48 10.1 15.1 13.52 16.68Z'
+  'M28.94 13.69C31.6 11.02 34.78 11.32 36.9 14.43C34.24 17.1 31.06 16.8 28.94 13.69Z'
+  'M7.06 13.69C4.94 16.8 1.76 17.1 -0.9 14.43C1.22 11.32 4.4 11.02 7.06 13.69Z'
+  'M34.72 8.13C36.45 4.79 39.58 4.11 42.54 6.44C40.81 9.78 37.68 10.46 34.72 8.13Z'
+  'M1.28 8.13C-1.68 10.46 -4.81 9.78 -6.54 6.44C-3.58 4.11 -0.45 4.79 1.28 8.13Z'
+  'M18 17C21.74 17.86 23.32 20.83 21.94 24.42C18.2 23.55 16.62 20.59 18 17Z'
+  'M18 17C19.38 20.59 17.8 23.55 14.06 24.42C12.68 20.83 14.26 17.86 18 17Z',
+);
+
+/// 고르기 칸의 크리스마스 표시(겨울 초록·버건디): 공유 이미지 위에 걸리는 가랜드의
+/// 가운데 마디와 눈송이. 열매 색만 바탕을 따른다.
+class RecordShareGarlandSwatchPainter extends _SwatchPainter {
+  const RecordShareGarlandSwatchPainter(this.colors);
+
+  final RecordShareWinterColors colors;
+
+  @override
+  void paintSwatch(Canvas canvas) {
+    _stroke(canvas, _swatchGarlandWire, AppColors.shareWinterWire, 1.8);
+    _fill(canvas, _swatchGarlandLeaves, AppColors.shareWinterLeaf);
+    _fill(canvas, _swatchGarlandLeavesUnder, AppColors.shareWinterLeafLight);
+    _dot(canvas, 7.6, 13.4, 2.5, AppColors.shareWinterBulb);
+    _dot(canvas, 28.4, 13.4, 2.5, AppColors.shareWinterBulb);
+    _dot(canvas, 15.2, 17.4, 3.2, colors.berry);
+    _dot(canvas, 20.8, 17.4, 3.2, colors.berryLight);
+    _dot(canvas, 9, 26.5, 1.4, AppColors.shareSnow);
+    _dot(canvas, 18.5, 31, 1.6, AppColors.shareSnow);
+    _dot(canvas, 28, 27, 1.2, AppColors.shareSnow);
+  }
+
+  @override
+  bool shouldRepaint(covariant RecordShareGarlandSwatchPainter oldDelegate) =>
+      oldDelegate.colors != colors;
+}
+
 final Path _swatchHill = parseSvgPath(
   'M0 31.5C8 29.5 14 30 20 31C26 32 31 31.5 36 30V36H0Z',
 );
@@ -683,9 +730,16 @@ class RecordShareNewYearSwatchPainter extends _SwatchPainter {
   }
 }
 
-/// 고르기 칸 색 원에 찍는 표시. [art]를 그리는 칸에만 있다(null 이면 무늬 없음).
-CustomPainter? recordShareSwatchPainter(RecordShareArt? art) => switch (art) {
-  RecordShareArt.winter => const RecordShareWinterDotsPainter(),
+/// 고르기 칸의 [palette] 색 원에 찍는 표시. [art]를 그리는 칸에만 있다(null 이면
+/// 무늬 없음).
+CustomPainter? recordShareSwatchPainter(
+  RecordSharePalette palette,
+  RecordShareArt? art,
+) => switch (art) {
+  RecordShareArt.winter => switch (palette.winter) {
+    final colors? => RecordShareGarlandSwatchPainter(colors),
+    null => null,
+  },
   RecordShareArt.snowDay => const RecordShareSnowmanSwatchPainter(),
   RecordShareArt.newYear2027 => const RecordShareNewYearSwatchPainter(),
   null => null,

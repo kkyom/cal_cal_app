@@ -8,7 +8,6 @@ import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_share_scenes.dart';
 import 'package:cal_cal_app/record_share_sheet.dart';
 import 'package:cal_cal_app/record_share_style.dart';
-import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -84,9 +83,9 @@ RecordShareStyle _previewStyle(WidgetTester tester) =>
 Set<RecordShareArt> _previewArts(WidgetTester tester) =>
     tester.widget<RecordShareImage>(find.byType(RecordShareImage)).arts;
 
-/// 바탕색 칸 색 원 안의 겨울 땡땡이.
-Finder get _winterDots => find.byWidgetPredicate(
-  (w) => w is CustomPaint && w.painter is RecordShareWinterDotsPainter,
+/// 바탕색 칸 색 원 안의 가랜드.
+Finder get _garlandMarks => find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is RecordShareGarlandSwatchPainter,
 );
 
 /// 겨울 파랑 칸 색 원 안의 눈사람.
@@ -364,7 +363,7 @@ void main() {
       expect(_previewArts(tester), isEmpty);
     });
 
-    testWidgets('계절 그림을 켜면 미리보기에 넘기고 초록·버건디 칸에 땡땡이, 파랑 칸에 눈사람을 그린다', (
+    testWidgets('계절 그림을 켜면 미리보기에 넘기고 초록·버건디 칸에 가랜드, 파랑 칸에 눈사람을 그린다', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -376,12 +375,23 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(_previewArts(tester), arts);
-      expect(_winterDots, findsNWidgets(2));
+      expect(_garlandMarks, findsNWidgets(2));
+      // 열매 색은 바탕을 따른다.
+      expect(
+        [
+          for (final w in tester.widgetList<CustomPaint>(_garlandMarks))
+            (w.painter! as RecordShareGarlandSwatchPainter).colors,
+        ],
+        [
+          RecordSharePalette.winterGreen.winter,
+          RecordSharePalette.winterBurgundy.winter,
+        ],
+      );
       expect(_snowmanMark, findsOneWidget);
       expect(_newYearMark, findsNothing);
       for (final (p, mark) in [
-        (RecordSharePalette.winterGreen, _winterDots.at(0)),
-        (RecordSharePalette.winterBurgundy, _winterDots.at(1)),
+        (RecordSharePalette.winterGreen, _garlandMarks.at(0)),
+        (RecordSharePalette.winterBurgundy, _garlandMarks.at(1)),
         (RecordSharePalette.winterBlue, _snowmanMark),
       ]) {
         final cell = tester.getRect(_paletteCell(p));
@@ -405,7 +415,7 @@ void main() {
 
     testWidgets('계절 그림을 끄면 표시 없이 무늬 없는 색 원이고 미리보기에도 끈다', (tester) async {
       await _open(tester, send: _send, decor: decor());
-      expect(_winterDots, findsNothing);
+      expect(_garlandMarks, findsNothing);
       expect(_snowmanMark, findsNothing);
       expect(_newYearMark, findsNothing);
       expect(_previewArts(tester), isEmpty);
@@ -433,7 +443,7 @@ void main() {
         ),
       );
       expect(_newYearMark, findsOneWidget);
-      expect(_winterDots, findsNothing);
+      expect(_garlandMarks, findsNothing);
     });
 
     testWidgets('고른 바탕색이 창 밖에 있으면 처음부터 보이게 스크롤해 둔다', (tester) async {
