@@ -3,6 +3,26 @@ import 'package:flutter/material.dart';
 import '../number_text.dart';
 import '../theme/theme.dart';
 
+/// 음식 카드의 브랜드 줄: 이름 바로 위에 작은 회색 글자 한 줄로 두고, 길면
+/// 말줄임한다. 검색 결과와 마이 식단 카드가 같이 쓴다(Figma 45절 가).
+///
+/// 브랜드가 없는 음식(원재료, 일반 음식, 직접 입력)에는 호출부가 두지 않는다.
+class FoodBrandLine extends StatelessWidget {
+  const FoodBrandLine(this.brand, {super.key});
+
+  final String brand;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      brand,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+    );
+  }
+}
+
 /// 음식 카드의 기준량·kcal 줄: 기준량(회색) 옆 `sm`(12) 간격에 'N kcal'(진한
 /// 색, `semibold`). 가운데점(·)으로 값을 가르지 않는다(2026-12-18 사용자 결정).
 ///

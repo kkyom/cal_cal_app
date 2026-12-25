@@ -98,9 +98,15 @@ Future<void> _save(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-FoodRecord _searched(String name, double amount, {double kcalPerUnit = 1.2}) =>
+FoodRecord _searched(
+  String name,
+  double amount, {
+  double kcalPerUnit = 1.2,
+  String? code,
+}) =>
     FoodItem.fromJson({
       'name': name,
+      'foodCode': ?code,
       'brand': '',
       'rawServingSize': '100g',
       'servingAmount': 100,
@@ -302,6 +308,29 @@ void main() {
       expect(r.replaced, same(rice));
       expect(r.added, same(r.foods.first));
       expect(r.foods.last, same(other));
+    });
+
+    test('다른 회사 상품(식품코드가 다름)은 이름과 영양이 같아도 따로 둔다', () {
+      final r = addOrMergeFood([
+        _searched('가래떡', 100, code: 'P-1'),
+      ], _searched('가래떡', 100, code: 'P-2'));
+      expect(r.foods, hasLength(2));
+      expect(r.replaced, isNull);
+    });
+
+    test('코드가 같아도 단위당 영양이 바뀌었으면 따로 둔다(열량이 틀리지 않게)', () {
+      final r = addOrMergeFood([
+        _searched('가래떡', 100, code: 'P-1', kcalPerUnit: 1),
+      ], _searched('가래떡', 100, code: 'P-1', kcalPerUnit: 3));
+      expect(r.foods, hasLength(2));
+      expect(r.foods.fold<double>(0, (s, f) => s + f.kcal), closeTo(400, 1e-9));
+    });
+
+    test('코드가 없는 예전 기록에는 이름과 영양이 같으면 합친다', () {
+      final r = addOrMergeFood([
+        _searched('가래떡', 100),
+      ], _searched('가래떡', 50, code: 'P-1'));
+      expect(r.foods.single.sourceLoggedAmount, 150);
     });
 
     test('이름이 같아도 단위당 영양이 다르면 따로 둔다', () {

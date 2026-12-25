@@ -119,6 +119,35 @@ void main() {
       expect(_dotSeparated(), findsNothing);
     });
 
+    testWidgets('담은 음식: 이름이 같은 다른 회사 상품은 이름 바로 위 브랜드로 '
+        '가려지고, 브랜드가 없으면 줄이 없다', (tester) async {
+      FoodRecord riceCake(String code, String brand) => FoodItem.fromApiRow({
+            'FOOD_CD': code,
+            'FOOD_NM_KR': '가래떡',
+            'BRAND_DISPLAY': brand,
+            'AMT_NUM1': '213',
+            'AMT_NUM6': '48.8',
+          }, '가래떡').toRecord(100);
+      await _pushSearch(
+        tester,
+        initialFoods: [
+          riceCake('P1', '춘희네쑥개떡'),
+          riceCake('P2', '경기떡집'),
+          _egg,
+        ],
+      );
+
+      expect(find.text('가래떡'), findsNWidgets(2));
+      expect(find.text('계란'), findsOneWidget);
+      expect(find.byType(FoodBrandLine), findsNWidgets(2));
+      for (final (index, brand) in ['춘희네쑥개떡', '경기떡집'].indexed) {
+        expect(
+          tester.getRect(find.text(brand)).bottom,
+          closeTo(tester.getRect(find.text('가래떡').at(index)).top, 0.5),
+        );
+      }
+    });
+
     testWidgets('담은 음식: 담은 양 옆에 kcal, 양을 모르면 kcal 만 둔다', (tester) async {
       const weighed = FoodRecord(
         name: '현미밥',
