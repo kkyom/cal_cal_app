@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'firestore_service.dart' show GoalAchievement, goalAchievementFor;
 import 'flame_status.dart';
+import 'food_item.dart';
 import 'models.dart';
 import 'month_intake_average.dart';
 import 'month_record_summary.dart';
@@ -62,9 +65,16 @@ abstract final class FlameReportThresholds {
   /// 자주 먹는 음식 카드에 보이는 수.
   static const int topFoodCount = 5;
 
-  /// 단백질이 모자랄 때 '한 번이면 채워져요'로 고를 음식을 찾는 범위(자주 먹은
-  /// 음식 위에서 이만큼).
+  /// 단백질이 모자랄 때 권할 음식을 찾는 범위(자주 먹은 음식 위에서 이만큼).
   static const int proteinSuggestPool = 5;
+
+  /// 한 번으로 다 채우지 못해도 '한 번에 N g 채울 수 있어요', '한 번이 N g이에요'로
+  /// 말할 만한 단백질 g. 이보다 적은 음식뿐이면 음식을 말하지 않는다.
+  static const int proteinSuggestMinGrams = 10;
+
+  /// 단백질이 하루 이만큼 이상 모자라고 한 번으로 채울 음식이 없으면 세 끼에 나눠
+  /// 챙길 양을 말한다.
+  static const int proteinSplitMinGrams = 30;
 }
 
 /// 코칭 규칙. 위가 우선이고, 앞 6개는 짚는 규칙, 뒤 7개는 칭찬하는 규칙이다.
@@ -179,8 +189,27 @@ class FrequentFood {
   /// 기록한 횟수.
   final int count;
 
-  /// 한 번 기록에 든 단백질 g 평균.
+  /// 한 번 먹을 때([proteinPerServing])의 단백질 g 평균.
   final double protein;
+}
+
+/// 기록 한 건을 '한 번 먹는 양'으로 본 단백질 g. 1개 용량과 기록한 양 가운데 적은
+/// 쪽이다.
+///
+/// 한 끼에 같은 음식을 여러 번 담으면 기록 한 건으로 합쳐지므로(food_merge.dart)
+/// 기록한 양을 그대로 쓰면 세 병이 '한 번'이 된다. 거꾸로 1개 용량만 쓰면 큰 통에
+/// 든 단백질 파우더는 한 통이 '한 번'이 된다. 음식 정보가 없는 기록(직접 기록)과
+/// 100g 기준만 있는 원재료([FoodItem.isBasisAmount])는 기록한 양을 쓴다.
+///
+/// 저장된 1개 용량이 진짜 1개가 아닐 때가 있다. 용량이 빈 가공식품과 옛 원재료
+/// 기록은 100g, 양을 고친 사진 분석·직접 기록은 고치기 전 양이라 실제보다 적게
+/// 센다. 여러 개를 담은 기록을 별로 저장한 마이 식단 항목은 담은 양 전체가 1개다.
+double proteinPerServing(FoodRecord food) {
+  final source = food.sourceFoodItemJson;
+  if (source == null || source.isEmpty) return food.protein;
+  final item = FoodItem.fromJson(source);
+  if (item.isBasisAmount || item.servingAmount <= 0) return food.protein;
+  return math.min(food.protein, item.proteinFor(item.servingAmount));
 }
 
 /// 기록한 날의 탄·단·지 하루 평균 g.
@@ -367,7 +396,7 @@ class FlameReportMonth {
         final name = food.name.trim();
         if (name.isEmpty) continue;
         counts[name] = (counts[name] ?? 0) + 1;
-        proteinSums[name] = (proteinSums[name] ?? 0) + food.protein;
+        proteinSums[name] = (proteinSums[name] ?? 0) + proteinPerServing(food);
         lastSeen[name] = order++;
       }
     }
@@ -625,7 +654,8 @@ class FlameReport {
   /// 찾은 것(최대 3). [bubbleRule]이 있으면 첫 줄이다.
   final List<FlameReportRule> findings;
 
-  /// 단백질이 모자랄 때 '한 번이면 채워져요'로 드는 음식. 없으면 null.
+  /// 단백질이 모자랄 때 권하는 음식. 없으면 null. 한 번으로 다 채워지는지는
+  /// [proteinShortfall]과 견줘 본다.
   final FrequentFood? proteinSuggestion;
 
   /// 지난달과 비교 카드의 값.
@@ -786,15 +816,17 @@ List<FlameReportRule> pickFlameReportFindings(
   return [bubble, ...picked];
 }
 
-/// 단백질이 모자란 만큼을 한 번에 채우는, 이번 달 자주 먹은 음식 가운데 단백질이
-/// 가장 많은 것. 그런 음식이 없으면 null(억지로 고르지 않는다).
+/// 이번 달 자주 먹은 음식 가운데 한 번 먹을 때 단백질이 가장 많은 것. 모자란 만큼을
+/// 한 번에 채우지도 못하고 [FlameReportThresholds.proteinSuggestMinGrams]에도 못
+/// 미치면 null(억지로 고르지 않는다).
 FrequentFood? _proteinSuggestion(FlameReportMonth m, ReportGoals? goals) {
   final shortfall = _proteinShortfall(m, goals);
   if (shortfall == null || shortfall <= 0) return null;
   FrequentFood? best;
   for (final food in m.foods.take(FlameReportThresholds.proteinSuggestPool)) {
-    if (food.protein.round() < shortfall) continue;
     if (best == null || food.protein > best.protein) best = food;
   }
-  return best;
+  if (best == null) return null;
+  final grams = best.protein.round();
+  return grams >= shortfall || grams >= _T.proteinSuggestMinGrams ? best : null;
 }

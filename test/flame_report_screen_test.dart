@@ -40,6 +40,7 @@ FlameReport _report({
   DateTime? today,
   int previousDays = 0,
   double? previousGoal = 2000,
+  double protein = 70,
 }) {
   final m = month ?? DateTime(2026, 11);
   final records = <DateTime, ReportDay>{
@@ -49,6 +50,7 @@ FlameReport _report({
       DateTime(m.year, m.month, d): _day(
         d.isEven ? 1840 : (d % 3 == 0 ? 2600 : 1500),
         goal: goal,
+        protein: protein,
         foods: [
           _food('닭가슴살 샐러드', protein: 35),
           _food(d.isEven ? '현미밥' : '김치찌개'),
@@ -133,6 +135,22 @@ void main() {
         }
         expect(percents, ['53%', '16%', '31%'], reason: name);
       }
+    });
+  }
+
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('단백질이 많이 모자란 달: 보조 줄 두 줄이 넘치지 않는다(글자 $scale배)', (
+      tester,
+    ) async {
+      _useTallNarrowView(tester);
+      final report = _report(protein: 21);
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), scale));
+      expect(tester.takeException(), isNull);
+      expect(_text('단백질이 목표보다 하루 79g 모자라요'), findsOneWidget);
+      expect(
+        _text('세 끼에 27g씩 더 챙겨보세요\n닭가슴살 샐러드 한 번이 35g이에요'),
+        findsOneWidget,
+      );
     });
   }
 
