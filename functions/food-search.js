@@ -25,7 +25,7 @@ const {
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
 } = require("./query-variants");
-const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
+const { rawFoodUnitOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
 const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
 const {
@@ -157,16 +157,16 @@ function sanitizeItemForDisplay(item) {
 /**
  * 원재료 행에 1개 무게(식품중량 Z10500)를 채운다. 원재료 행은 이 값이 비어
  * 있어 앱이 100g을 1개로 보여 주기 때문이다(raw-food-unit-weights.js).
- * UNIT_NAME은 이 무게가 "1개"라는 표시로, 앱 목록이 "1개(55g)"로 보여
- * 준다(예전 앱은 무시하고 "55g"으로 보여 준다).
+ * UNIT_NAME은 이 무게를 세는 말("개", 두부는 "모")로, 앱 목록이 "1개(55g)"로
+ * 보여 준다(예전 앱은 무시하고 "55g"으로 보여 준다).
  * 같은 식품 합치기는 Z10500을 비교하므로, 합친 뒤의 결과에만 적용한다.
  */
 function withRawUnitWeight(item) {
   if (!isRawIngredient(item)) return item;
   if (String(item.Z10500 ?? "").trim() !== "") return item;
-  const grams = rawFoodUnitGramsOf(item.FOOD_CD);
-  if (grams == null) return item;
-  return { ...item, Z10500: `${grams}g`, UNIT_NAME: "개" };
+  const rawUnit = rawFoodUnitOf(item.FOOD_CD);
+  if (rawUnit == null) return item;
+  return { ...item, Z10500: `${rawUnit.grams}g`, UNIT_NAME: rawUnit.unit };
 }
 
 function itemDedupeKey(row) {

@@ -2223,7 +2223,7 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
-  // 3. 1개 무게 표 넓히기(무게 값은 정해지지 않아 "개" 표시만 본다)
+  // 원재료 1개 무게(raw-food-unit-weights.js)
   {
     query: "양파",
     title: "양파 → 양파 생것이 1위, 1개 200g",
@@ -2247,6 +2247,62 @@ const FOOD_SEARCH_CASES = [
         ...HALLABONG,
         within: 1,
         fields: { FOOD_NM_KR: "한라봉", Z10500: "200g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "가지",
+    title: "가지 → 생 가지가 1위, 1개 120g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R106-003000001-0000",
+        name: "가지, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "가지", Z10500: "120g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "망고",
+    title: "망고 → 생 망고가 1위, 1개 200g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R108-028000001-0000",
+        name: "망고, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "망고", Z10500: "200g", UNIT_NAME: "개" },
+      },
+    ],
+  },
+  {
+    query: "두부",
+    title: "두부 → 원재료 두부가 1위, 1모 300g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R121-043020300-0000",
+        name: "두부",
+        within: 1,
+        fields: { FOOD_NM_KR: "두부", Z10500: "300g", UNIT_NAME: "모" },
+      },
+    ],
+  },
+  {
+    query: "단호박",
+    title: "단호박 → 생 단호박이 1위, 1조각 130g",
+    status: "pass",
+    issue: "1개 무게",
+    expect: [
+      {
+        code: "R106-198040001-0000",
+        name: "호박, 단호박, 생것",
+        within: 1,
+        fields: { FOOD_NM_KR: "단호박", Z10500: "130g", UNIT_NAME: "조각" },
       },
     ],
   },
