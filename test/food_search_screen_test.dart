@@ -91,6 +91,34 @@ Finder _dotSeparated() => find.byWidgetPredicate(
     );
 
 void main() {
+  group('키보드가 올라올 때', () {
+    testWidgets('검색 전 안내와 기록 완료 버튼이 움직이지 않는다', (tester) async {
+      const homeIndicator = FakeViewPadding(bottom: 34 * 3);
+      // reset 은 _useNarrowView 가 건다.
+      tester.view.viewPadding = homeIndicator;
+      tester.view.padding = homeIndicator;
+      await _pushSearch(tester);
+
+      final hint = find.text(keepAll('찾고 있는 음식명을 검색해보세요'));
+      final button = find.widgetWithText(FilledButton, '기록 완료');
+      final hintBefore = tester.getRect(hint);
+      final buttonBefore = tester.getRect(button);
+
+      await tester.tap(find.byType(TextField));
+      // 키보드가 올라오는 동안 엔진은 아래 안전 영역(padding)을 키보드 높이만큼
+      // 줄이고, viewPadding 은 그대로 둔다.
+      for (final keyboard in [10.0, 34.0, 336.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard * 3);
+        tester.view.padding = FakeViewPadding(
+          bottom: keyboard < 34 ? (34 - keyboard) * 3 : 0,
+        );
+        await tester.pump();
+        expect(tester.getRect(hint), hintBefore, reason: '키보드 $keyboard');
+        expect(tester.getRect(button), buttonBefore, reason: '키보드 $keyboard');
+      }
+    });
+  });
+
   group('음식 카드 영양 줄', () {
     testWidgets('검색 결과: kcal 은 기준량 줄에 오르고 탄단지 줄은 점 없이 caption 이다',
         (tester) async {

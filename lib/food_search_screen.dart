@@ -745,6 +745,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
               if (!_hasQuery)
                 SafeArea(
                   top: false,
+                  // 키보드가 올라오면 아래 안전 영역이 0이 된다. 그대로 두면
+                  // 버튼이 그만큼 내려앉고, 위 칸이 늘어나 가운데 안내(돋보기·
+                  // 문구)까지 덜컥 내려간다.
+                  maintainBottomViewPadding: true,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.screenHorizontal,
