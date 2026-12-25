@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import 'record_share_drawing.dart';
 import 'record_share_style.dart';
 import 'theme/theme.dart';
 
@@ -15,63 +16,6 @@ import 'theme/theme.dart';
 /// - 고르기 칸: 겨울 색 원 안의 땡땡이([RecordShareWinterDotsPainter]).
 ///
 /// 좌표는 Figma 값 그대로이고(이미지 논리 크기 360 기준), 그림은 평면 도형뿐이다.
-
-/// Figma 에서 내보낸 SVG 경로(절대 좌표 `M`·`L`·`H`·`V`·`C`·`Z`만)를 [Path]로.
-/// 그 밖의 명령(상대 좌표 소문자 포함)은 잘못 그리지 않게 [FormatException]을 낸다.
-Path parseSvgPath(String d) {
-  final tokens = RegExp(
-    r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)',
-  ).allMatches(d).map((m) => m[0]!).toList();
-  final path = Path();
-  var i = 0;
-  var command = '';
-  var x = 0.0;
-  var y = 0.0;
-  // 지금 조각의 시작점. Z 로 닫으면 현재 위치가 여기로 돌아간다(SVG 규칙).
-  var startX = 0.0;
-  var startY = 0.0;
-  double next() => double.parse(tokens[i++]);
-  while (i < tokens.length) {
-    if (RegExp(r'^[A-Za-z]$').hasMatch(tokens[i])) {
-      command = tokens[i++];
-      if (command == 'Z') {
-        path.close();
-        x = startX;
-        y = startY;
-        continue;
-      }
-    }
-    switch (command) {
-      case 'M':
-        x = startX = next();
-        y = startY = next();
-        path.moveTo(x, y);
-        // 이어지는 좌표 쌍은 선이다(SVG 규칙).
-        command = 'L';
-      case 'L':
-        x = next();
-        y = next();
-        path.lineTo(x, y);
-      case 'H':
-        x = next();
-        path.lineTo(x, y);
-      case 'V':
-        y = next();
-        path.lineTo(x, y);
-      case 'C':
-        final x1 = next();
-        final y1 = next();
-        final x2 = next();
-        final y2 = next();
-        x = next();
-        y = next();
-        path.cubicTo(x1, y1, x2, y2, x, y);
-      default:
-        throw FormatException('지원하지 않는 SVG 경로: $command', d);
-    }
-  }
-  return path;
-}
 
 /// 흰 눈 한 송이(중심·반지름, 옅으면 흰색 70%).
 typedef ShareSnowFlake = (double x, double y, double r, bool faint);
