@@ -8,6 +8,7 @@ import '../flame_status.dart';
 import '../theme/theme.dart';
 
 part 'flame_badge.dart';
+part 'flame_base.dart';
 part 'flame_diner.dart';
 part 'flame_record_day.dart';
 part 'flame_study.dart';
@@ -40,7 +41,7 @@ class FlameMascot extends StatelessWidget {
   /// 바탕에 닿는 바깥 가장자리에 잉크 선을 두른다(Figma 42절 라).
   final FlameCostume? costume;
 
-  /// 상태와 상관없이 더 드는 소품. 비우면 상태 소품(쿠션·깃발·달력)만.
+  /// 상태와 상관없이 더 드는 소품. 비우면 상태 소품(베개·깃발·달력)만.
   final FlameMascotProp? prop;
 
   /// 밝은 바탕(런치 화면·앱 시작 로딩 화면, 밝은 공유 이미지)에 놓일 때 켠다.
@@ -60,8 +61,8 @@ class FlameMascot extends StatelessWidget {
   /// 홈 카드처럼 상태마다 크기가 달라야 하는 곳은 끈다.
   ///
   /// 소품은 시안 상자(136×120) 안에 들지만, 위젯은 몸통 가운데를 폭 가운데에
-  /// 두므로 오른쪽 소품은 위젯 상자 밖으로 나간다(상자 높이 120 기준: 달력 4.2,
-  /// 깃발 1.35). 위젯은 자르지 않으니 놓는 쪽이 그만큼 자리를 둔다.
+  /// 두므로 오른쪽 소품은 위젯 상자 밖으로 나간다(상자 높이 120 기준: 달력 7,
+  /// 기록 전 Zzz 6.25). 위젯은 자르지 않으니 놓는 쪽이 그만큼 자리를 둔다.
   final bool fixedBodySize;
 
   /// 선(얼굴·소품 테두리)을 화면 최소 굵기(1.6px) 없이 시안 비율 그대로 긋는다.
@@ -70,14 +71,14 @@ class FlameMascot extends StatelessWidget {
   /// 켠다(공유 이미지 꾸미기의 불꽃이 고르기 칸).
   final bool proportionalLines;
 
-  /// 소품(쿠션·Zzz·깃발·달력)을 뺀 몸통의 세로 가운데가 상자 세로 가운데보다
+  /// 소품(베개·Zzz·깃발·달력)을 뺀 몸통의 세로 가운데가 상자 세로 가운데보다
   /// 얼마나 아래에 있는지(높이 [height]로 그렸을 때). 몸통은 상자 바닥에 붙어
   /// 있어 상자를 가운데에 두면 불꽃이가 낮아 보인다. 몸통을 가운데에 두려면
   /// 상자를 이만큼 올린다. 넘음은 안 1·2의 바탕 크기로 센다.
   ///
   /// 상태마다 크기가 다른 그림 기준이라 [fixedBodySize] 그림에는 맞지 않는다.
   /// 그 그림은 몸통이 늘 자라는 중 크기이므로 [FlameState.growing]으로 부른다
-  /// (기록 전만 방석 위라 몸통이 9 높다).
+  /// (기록 전만 베개 위라 몸통이 9 높다).
   static double bodyCenterOffset(FlameState state, double height) {
     final body = _bodyFor(state);
     final center = body.bottom - body.scale * _bodyHeight / 2;
@@ -95,7 +96,7 @@ class FlameMascot extends StatelessWidget {
     _bodyBottom * 2 / _boxH - 1,
   );
 
-  /// 불꽃이가 서 있는 바닥(몸통 아래끝, 기록 전은 방석 아래끝)이 상자 위에서
+  /// 불꽃이가 서 있는 바닥(몸통 아래끝, 기록 전은 베개 아래끝)이 상자 위에서
   /// 얼마나 내려와 있는지(높이 [height]로 그렸을 때). 크기 고정 그림도 같다.
   /// 여러 불꽃이나 옆 그림과 바닥을 맞출 때 상자를 이만큼 올린다(강제 업데이트
   /// 화면). 넘음은 몸통이 기울어 바닥이 한 줄로 떨어지지 않으니 맞추지 않는다.
@@ -343,14 +344,14 @@ final Path _puffedBody = parseSvgPath(_puffedBodyData);
 
 /// 상태별 몸통 크기 비율(높이 108 기준)과 바닥 위치.
 ({double scale, double bottom}) _bodyFor(FlameState state) => switch (state) {
-  // 기록 전만 쿠션에 앉아 바닥이 107 이다.
-  FlameState.beforeRecord => (scale: 0.46, bottom: 107),
-  FlameState.started => (scale: 0.60, bottom: _bodyBottom),
+  // 기록 전은 베개에 앉아 바닥이 조금 높다(Figma 47절).
+  FlameState.beforeRecord => (scale: 0.56, bottom: 105),
+  FlameState.started => (scale: 0.66, bottom: _bodyBottom),
   FlameState.growing => (scale: 0.80, bottom: _bodyBottom),
   FlameState.reached => (scale: 1.00, bottom: _bodyBottom),
   // 넘음 몸통은 모양마다 따로 그린다(_paintOver). 0.92배가 안 1·2 의 바탕이다.
   FlameState.over => (scale: _overScale, bottom: _bodyBottom),
-  FlameState.missedYesterday => (scale: 0.42, bottom: _bodyBottom),
+  FlameState.missedYesterday => (scale: 0.54, bottom: _bodyBottom),
 };
 
 Path _scaledBody(double scale, Offset bottomCenter, {double? scaleY}) {
@@ -387,28 +388,31 @@ const double _tiltedAngle = -12 * math.pi / 180;
 
 // --- 크기 고정(Figma 25절 '불꽃이 · 크기 고정' 361:951) ---
 //
-// 상태마다 몸통·얼굴 묶음을 몸통 바닥 가운데 기준으로 [_fixedBodyScale] / 그
-// 상태 배율만큼 키우거나 줄인다(기록 전은 방석 위 (60, 107), 나머지는 (60, 116)).
-// 소품은 아래 값대로 옮기거나 키운다. 모든 변형이 시안 상자(136×120) 안에 든다.
+// 상태마다 몸통·얼굴·손 묶음을 몸통 바닥 가운데 기준으로 [_fixedBodyScale] / 그
+// 상태 배율만큼 키우거나 줄여 바닥 가운데를 [_fixedBottomOf]에 둔다(기록 전은 베개
+// 위 (60, 107), 나머지는 (60, 116)). 달성은 깃발·불티까지 한 묶음으로 줄이고,
+// 다른 소품은 아래 값대로 옮기거나 키운다. 모든 변형이 시안 상자(136×120) 안에 든다.
 
 /// 크기 고정 그림의 몸통 배율(자라는 중과 같다).
 const double _fixedBodyScale = 0.80;
 
-/// 기록 전 방석: 바닥 가운데 (60, 117) 기준 1.3배.
+double _fixedBottomOf(FlameState state) =>
+    state == FlameState.beforeRecord ? 107 : _bodyBottom;
+
+/// 기록 전 베개: 바닥 가운데 기준 1.3배.
 const double _fixedCushionScale = 1.3;
 const Offset _cushionBottomCenter = Offset(_bodyCenterX, _cushionBottom);
 
 /// 기록 전 Zzz: 키우지 않고 몸통 오른쪽 위로 옮긴다.
-const Offset _fixedZzzShift = Offset(11.5, -20.8);
+const Offset _fixedZzzShift = Offset(8, -19);
 
-/// 달성 깃발: 키우지 않고 몸통 옆으로 내린다.
-const Offset _fixedFlagShift = Offset(-6.4, 14.3);
+/// 어제 없음 달력: 바닥 가운데([_calendarBase])를 기준으로 1.1배 키워 오른쪽으로
+/// 옮긴다. 키운 손이 종이 왼쪽에 닿는다.
+const double _fixedCalendarScale = 1.1;
+const Offset _fixedCalendarShift = Offset(13, 0);
 
-/// 어제 없음 달력: 종이 왼쪽 아래(86, 116)를 기준으로 1.2배 키워 (101, 116)에
-/// 둔다. [_calendarBottomLeft]는 [_drawCalendar]의 종이 자리이기도 하다.
-const double _fixedCalendarScale = 1.2;
-const Offset _calendarBottomLeft = Offset(86, 116);
-const Offset _fixedCalendarBottomLeft = Offset(101, 116);
+/// 어제 없음 손 흔드는 선: 키우지 않고 키운 손 위로 옮긴다.
+const Offset _fixedWaveShift = Offset(-9, -14);
 
 /// 기본 몸통(1.0배) 폭. path 의 가로 범위 14.21~105.79.
 const double _bodyWidth = 91.58;
@@ -419,9 +423,6 @@ const double _bodyWidth = 91.58;
 const double _fixedTiltedScaleX = 76 / _bodyWidth;
 const double _fixedTiltedScaleY = 107 / _bodyHeight;
 
-/// 밝은 바탕의 달력 흰 종이 테두리 두께(안쪽으로 그린다).
-const double _lightPaperOutline = 1.5;
-
 /// [anchor]를 그대로 두고 [k]배로 키우거나 줄인다.
 void _scaleAbout(Canvas canvas, Offset anchor, double k) {
   canvas.translate(anchor.dx, anchor.dy);
@@ -431,84 +432,12 @@ void _scaleAbout(Canvas canvas, Offset anchor, double k) {
 
 // --- 소품·얼굴 path (시안 좌표 그대로) ---
 
-final Path _cushion = parseSvgPath(
-  'M26 107C26 100.333 29.6667 97 37 97C52.3333 101 67.6667 101 83 97'
-  'C90.3333 97 94 100.333 94 107C94 113.667 90.3333 117 83 117H37'
-  'C29.6667 117 26 113.667 26 107Z',
-);
-
-final List<Path> _zzz = [
-  parseSvgPath(
-    'M80.533 65V63.986L83.796 59.228H80.897V57.72H86.175V58.747L82.912 63.492'
-    'H86.292V65H80.533Z',
-  ),
-  parseSvgPath(
-    'M92.656 52V50.752L96.672 44.896H93.104V43.04H99.6V44.304L95.584 50.144'
-    'H99.744V52H92.656Z',
-  ),
-  parseSvgPath(
-    'M106.82 36V34.44L111.84 27.12H107.38V24.8H115.5V26.38L110.48 33.68'
-    'H115.68V36H106.82Z',
-  ),
-];
-
-final Path _reachedEyeL = parseSvgPath(
-  'M40.48 85.06C44.76 78.8333 49.04 78.8333 53.32 85.06',
-);
-final Path _reachedEyeR = parseSvgPath(
-  'M66.46 85.06C70.74 78.8333 75.02 78.8333 79.3 85.06',
-);
-final Path _reachedMouth = parseSvgPath(
-  'M52.15 92.94C56.53 99.65 63.54 99.65 67.92 92.94',
-);
-final Path _startedMouth = parseSvgPath(
-  'M58.09 103.39C59.32 104.62 60.72 104.62 61.95 103.39',
-);
-// 자라는 중 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
+// 소품을 든 불꽃이(카메라·빼꼼·돋보기·식당·비밀 차림)가 함께 쓰는 얼굴의 두 눈. 돋보기 불꽃이는 오른쪽 눈만 그린다([FlameMagnifier]).
 const Offset _growingEyeLeft = Offset(49.52, 88.21);
 const Offset _growingEyeRight = Offset(70.3, 88.21);
 const double _growingEyeRadius = 4.44;
 final Path _growingMouth = parseSvgPath(
   'M55.82 98.72C58.59 101.25 61.35 101.25 64.12 98.72',
-);
-final Path _missedMouth = parseSvgPath(
-  'M58.67 107.17C59.52 108.03 60.51 108.03 61.36 107.17',
-);
-
-final Path _flagPole = parseSvgPath(
-  'M113 6.54545C113 6.24421 112.328 6 111.5 6C110.672 6 110 6.24421 110 6.54545'
-  'V45.4545C110 45.7558 110.672 46 111.5 46C112.328 46 113 45.7558 113 45.4545'
-  'V6.54545Z',
-);
-final Path _flagKnob = parseSvgPath(
-  'M111.5 7.8C113.046 7.8 114.3 6.5464 114.3 5C114.3 3.4536 113.046 2.2 111.5 2.2'
-  'C109.954 2.2 108.7 3.4536 108.7 5C108.7 6.5464 109.954 7.8 111.5 7.8Z',
-);
-
-/// 4×3 물결 체크무늬. 짝수 칸은 흰색, 홀수 칸은 잉크.
-final List<Path> _flagCells = [
-  'M113 7L114.83 8.1L116.67 8.88L118.5 9.1V14.77L116.67 14.55L114.83 13.77L113 12.67V7Z',
-  'M118.5 9.1L120.33 8.68L122.17 7.7L124 6.4V12.07L122.17 13.37L120.33 14.35L118.5 14.77V9.1Z',
-  'M124 6.4L125.83 5.1L127.67 4.12L129.5 3.7V9.37L127.67 9.79L125.83 10.77L124 12.07V6.4Z',
-  'M129.5 3.7L131.33 3.92L133.17 4.7L135 5.8V11.47L133.17 10.37L131.33 9.59L129.5 9.37V3.7Z',
-  'M113 12.67L114.83 13.77L116.67 14.55L118.5 14.77V20.43L116.67 20.21L114.83 19.43L113 18.33V12.67Z',
-  'M118.5 14.77L120.33 14.35L122.17 13.37L124 12.07V17.73L122.17 19.03L120.33 20.01L118.5 20.43V14.77Z',
-  'M124 12.07L125.83 10.77L127.67 9.79L129.5 9.37V15.03L127.67 15.45L125.83 16.43L124 17.73V12.07Z',
-  'M129.5 9.37L131.33 9.59L133.17 10.37L135 11.47V17.13L133.17 16.03L131.33 15.25L129.5 15.03V9.37Z',
-  'M113 18.33L114.83 19.43L116.67 20.21L118.5 20.43V26.1L116.67 25.88L114.83 25.1L113 24V18.33Z',
-  'M118.5 20.43L120.33 20.01L122.17 19.03L124 17.73V23.4L122.17 24.7L120.33 25.68L118.5 26.1V20.43Z',
-  'M124 17.73L125.83 16.43L127.67 15.45L129.5 15.03V20.7L127.67 21.12L125.83 22.1L124 23.4V17.73Z',
-  'M129.5 15.03L131.33 15.25L133.17 16.03L135 17.13V22.8L133.17 21.7L131.33 20.92L129.5 20.7V15.03Z',
-].map(parseSvgPath).toList();
-
-/// 칸 순서가 행 단위(4칸씩)라 (행 + 열)이 짝수인 칸이 흰색이다.
-bool _flagCellIsWhite(int i) => (i ~/ 4 + i % 4).isEven;
-
-final Path _flagOutline = parseSvgPath(
-  'M113 7L114.83 8.1L116.67 8.88L118.5 9.1L120.33 8.68L122.17 7.7L124 6.4'
-  'L125.83 5.1L127.67 4.12L129.5 3.7L131.33 3.92L133.17 4.7L135 5.8V22.8'
-  'L133.17 21.7L131.33 20.92L129.5 20.7L127.67 21.12L125.83 22.1L124 23.4'
-  'L122.17 24.7L120.33 25.68L118.5 26.1L116.67 25.88L114.83 25.1L113 24V7Z',
 );
 
 /// 화면 배율에 맞춘 붓. 정지 그림과 전환 그림이 같은 굵기·색으로 그리게 한다.
@@ -548,7 +477,10 @@ class _Pens {
 enum _Face {
   beforeRecord,
   started,
+
+  /// 소품을 든 불꽃이가 쓰는 얼굴(볼터치·손 없음). 상태 그림은 [growingArms]다.
   growing,
+  growingArms,
   reached,
   squashed,
   tilted,
@@ -559,7 +491,7 @@ enum _Face {
 _Face _faceOf(FlameState state, FlameOverPose pose) => switch (state) {
   FlameState.beforeRecord => _Face.beforeRecord,
   FlameState.started => _Face.started,
-  FlameState.growing => _Face.growing,
+  FlameState.growing => _Face.growingArms,
   FlameState.reached => _Face.reached,
   FlameState.over => switch (pose) {
     FlameOverPose.squashed => _Face.squashed,
@@ -569,7 +501,8 @@ _Face _faceOf(FlameState state, FlameOverPose pose) => switch (state) {
   FlameState.missedYesterday => _Face.missedYesterday,
 };
 
-/// 얼굴 하나를 그 얼굴 상태의 몸통 자리(시안 좌표)에 그린다.
+/// 얼굴 하나를 그 얼굴 상태의 몸통 자리(시안 좌표)에 그린다. 볼터치와 손도 얼굴에
+/// 넣어 두어, 상태가 바뀔 때 몸통을 따라 움직이며 함께 나타나고 사라진다.
 void _drawFace(Canvas canvas, _Face face, _Pens p) {
   final ink = p.ink;
   void overFace(Offset l, Offset r, double eye, Offset mouth, Size mouthSize) {
@@ -587,30 +520,17 @@ void _drawFace(Canvas canvas, _Face face, _Pens p) {
 
   switch (face) {
     case _Face.beforeRecord:
-      final eye = p.line(AppColors.flameInk, 1.79);
-      canvas.drawLine(
-        const Offset(51.29, 91.69),
-        const Offset(56.66, 91.69),
-        eye,
-      );
-      canvas.drawLine(
-        const Offset(63.24, 91.69),
-        const Offset(68.61, 91.69),
-        eye,
-      );
+      _drawSleepyFace(canvas, p);
     case _Face.started:
-      canvas.drawCircle(const Offset(52.14, 95.16), 3.33, ink);
-      canvas.drawCircle(const Offset(67.73, 95.16), 3.33, ink);
-      canvas.drawPath(_startedMouth, p.line(AppColors.flameInk, 2.33));
+      _drawStartedFace(canvas, p);
     case _Face.growing:
       canvas.drawCircle(_growingEyeLeft, _growingEyeRadius, ink);
       canvas.drawCircle(_growingEyeRight, _growingEyeRadius, ink);
       canvas.drawPath(_growingMouth, p.line(AppColors.flameInk, 3.11));
+    case _Face.growingArms:
+      _drawGrowingFace(canvas, p);
     case _Face.reached:
-      final line = p.line(AppColors.flameInk, 3.89);
-      canvas.drawPath(_reachedEyeL, line);
-      canvas.drawPath(_reachedEyeR, line);
-      canvas.drawPath(_reachedMouth, line);
+      _drawReachedFace(canvas, p);
     case _Face.squashed:
       overFace(
         const Offset(51, 89),
@@ -642,78 +562,7 @@ void _drawFace(Canvas canvas, _Face face, _Pens p) {
         const Size(7, 9),
       );
     case _Face.missedYesterday:
-      canvas.drawCircle(const Offset(54.5, 101.41), 2.33, ink);
-      canvas.drawCircle(const Offset(65.41, 101.41), 2.33, ink);
-      canvas.drawPath(_missedMouth, p.line(AppColors.flameInk, 1.63));
-  }
-}
-
-void _drawCushion(Canvas canvas, _Pens p) =>
-    canvas.drawPath(_cushion, p.fill(AppColors.flameCushion));
-
-/// [scatter] 0 이면 제자리, 1 이면 위로 흩어진 자리. [onLight]면 밝은 바탕용으로
-/// 흰색 대신 잉크색으로 그린다(런치 화면·앱 시작 로딩 화면).
-void _drawZzz(
-  Canvas canvas,
-  _Pens p, {
-  double scatter = 0,
-  bool onLight = false,
-}) {
-  final prop = onLight ? p.ink : p.fill(AppColors.flameProp);
-  for (var i = 0; i < _zzz.length; i++) {
-    if (scatter == 0) {
-      canvas.drawPath(_zzz[i], prop);
-      continue;
-    }
-    canvas.save();
-    canvas.translate(_zzzScatter[i].dx * scatter, _zzzScatter[i].dy * scatter);
-    canvas.drawPath(_zzz[i], prop);
-    canvas.restore();
-  }
-}
-
-/// [onLight]면 깃대·깃봉·테두리를 잉크색으로 그린다. 흰 칸은 그대로 흰색이다.
-void _drawFlag(Canvas canvas, _Pens p, {bool onLight = false}) {
-  final white = p.fill(AppColors.flameProp);
-  final frame = onLight ? p.ink : white;
-  canvas.drawPath(_flagPole, frame);
-  canvas.drawPath(_flagKnob, frame);
-  for (var i = 0; i < _flagCells.length; i++) {
-    canvas.drawPath(_flagCells[i], _flagCellIsWhite(i) ? white : p.ink);
-  }
-  canvas.drawPath(
-    _flagOutline,
-    p.line(onLight ? AppColors.flameInk : AppColors.flameProp, 1.5),
-  );
-}
-
-/// 흰 달력 한 장: 종이 + 머리 띠 + 고리 두 개. [onLight]면 흰 종이 안쪽에 잉크
-/// 테두리(두께 [outline])를 두른다.
-void _drawCalendar(
-  Canvas canvas,
-  _Pens p, {
-  bool onLight = false,
-  double outline = _lightPaperOutline,
-}) {
-  final paper = RRect.fromLTRBR(
-    _calendarBottomLeft.dx,
-    93,
-    112,
-    _calendarBottomLeft.dy,
-    const Radius.circular(4),
-  );
-  canvas.drawRRect(paper, p.fill(AppColors.flameProp));
-  if (onLight) {
-    final line = p.line(AppColors.flameInk, outline);
-    // 선 가운데를 굵기 반만큼 안으로 들여 바깥 크기가 그대로다.
-    canvas.drawRRect(paper.deflate(line.strokeWidth / 2), line);
-  }
-  canvas.drawRect(const Rect.fromLTRB(86, 100, 112, 102), p.ink);
-  for (final x in const [91.0, 104.0]) {
-    canvas.drawRRect(
-      RRect.fromLTRBR(x, 89, x + 3, 96, const Radius.circular(1.5)),
-      p.ink,
-    );
+      _drawMissedFace(canvas, p);
   }
 }
 
@@ -836,65 +685,83 @@ class FlameMascotPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// 크기 고정 그림(Figma 25절 361:951). 시안 층 순서대로 소품을 먼저, 몸통·얼굴을
-  /// 위에 그린다(둘은 겹치지 않는다). [s]는 시안 상자 1 의 화면 픽셀이다.
+  /// 크기 고정 그림(Figma 25절 361:951의 몸통 자리에 47절 그림). [s]는 시안 상자 1 의
+  /// 화면 픽셀이다.
   void _paintFixed(Canvas canvas, double s) {
     final props = _pens(s);
+    final home = _bodyFor(state);
+    final bottom = Offset(_bodyCenterX, _fixedBottomOf(state));
+    final k = _fixedBodyScale / home.scale;
+
+    // 바닥 가운데를 [bottom]으로 옮기고 몸통이 0.80배가 되게 키우거나 줄인다.
+    void scaled(void Function(_Pens pens) draw) {
+      canvas.save();
+      canvas.translate(bottom.dx, bottom.dy);
+      canvas.scale(k);
+      canvas.translate(-_bodyCenterX, -home.bottom);
+      // 화면에서 잰 최소 선 굵기가 줄인 뒤에도 맞도록 붓도 같은 배율로 만든다.
+      draw(_pens(s * k));
+      canvas.restore();
+    }
+
     switch (state) {
       case FlameState.beforeRecord:
         canvas.save();
         _scaleAbout(canvas, _cushionBottomCenter, _fixedCushionScale);
-        _drawCushion(canvas, props);
-        canvas.restore();
-        canvas.save();
-        canvas.translate(_fixedZzzShift.dx, _fixedZzzShift.dy);
-        _drawZzz(canvas, props, onLight: onLightSurface);
+        _drawCushion(canvas, _pens(s * _fixedCushionScale));
         canvas.restore();
       case FlameState.reached:
-        canvas.save();
-        canvas.translate(_fixedFlagShift.dx, _fixedFlagShift.dy);
-        _drawFlag(canvas, props, onLight: onLightSurface);
-        canvas.restore();
+        scaled((pens) {
+          _drawFlag(canvas, pens, onLight: onLightSurface);
+          _drawReachedSparks(canvas, pens);
+        });
       case FlameState.missedYesterday:
         canvas.save();
-        canvas.translate(
-          _fixedCalendarBottomLeft.dx - _calendarBottomLeft.dx,
-          _fixedCalendarBottomLeft.dy - _calendarBottomLeft.dy,
-        );
-        _scaleAbout(canvas, _calendarBottomLeft, _fixedCalendarScale);
-        // 테두리는 키운 뒤 두께가 1.5 가 되게 줄여 넘긴다.
+        canvas.translate(_fixedCalendarShift.dx, _fixedCalendarShift.dy);
+        _scaleAbout(canvas, _calendarBase, _fixedCalendarScale);
         _drawCalendar(
           canvas,
           _pens(s * _fixedCalendarScale),
           onLight: onLightSurface,
-          outline: _lightPaperOutline / _fixedCalendarScale,
         );
         canvas.restore();
-      case FlameState.started || FlameState.growing || FlameState.over:
+        canvas.save();
+        canvas.translate(_fixedWaveShift.dx, _fixedWaveShift.dy);
+        _drawWave(canvas, props);
+        canvas.restore();
+      case FlameState.started:
+        scaled((pens) => _drawMatch(canvas, pens));
+      case FlameState.growing || FlameState.over:
         break;
     }
 
-    // 몸통·얼굴 묶음을 바닥 가운데 기준으로 함께 키우거나 줄인다. 넘음은 안 1·2 의
-    // 바탕 배율(0.92)에서 줄인다.
-    final body = _bodyFor(state);
-    final k = _fixedBodyScale / body.scale;
-    canvas.save();
-    _scaleAbout(canvas, Offset(_bodyCenterX, body.bottom), k);
-    // 화면에서 잰 최소 선 굵기가 줄인 뒤에도 맞도록 붓도 같은 배율로 만든다.
-    final pens = _pens(s * k);
-    final fill = pens.fill(AppColors.flameBody);
-    if (state == FlameState.over) {
-      _drawTiltedBody(canvas, fill, _fixedTiltedScaleX, _fixedTiltedScaleY);
-      _drawFace(canvas, _Face.tilted, pens);
-    } else {
-      canvas.drawPath(
-        _scaledBody(body.scale, Offset(_bodyCenterX, body.bottom)),
-        fill,
-      );
-      _drawFace(canvas, _faceOf(state, overPose), pens);
+    scaled((pens) {
+      final fill = pens.fill(AppColors.flameBody);
+      if (state == FlameState.over) {
+        // 넘음은 안 1·2 의 바탕 배율(0.92)에서 줄인다.
+        _drawTiltedBody(canvas, fill, _fixedTiltedScaleX, _fixedTiltedScaleY);
+        _drawFace(canvas, _Face.tilted, pens);
+      } else {
+        canvas.drawPath(
+          _scaledBody(home.scale, Offset(_bodyCenterX, home.bottom)),
+          fill,
+        );
+        _drawFace(canvas, _stateFace, pens);
+      }
+    });
+
+    if (state == FlameState.beforeRecord) {
+      canvas.save();
+      canvas.translate(_fixedZzzShift.dx, _fixedZzzShift.dy);
+      _drawZzz(canvas, props, onLight: onLightSurface);
+      canvas.restore();
     }
-    canvas.restore();
   }
+
+  /// 상태의 얼굴. 소품([prop])을 들면 소품을 쥔 손이 따로 있어 두 팔 없는 얼굴이다.
+  _Face get _stateFace => state == FlameState.growing && prop != null
+      ? _Face.growing
+      : _faceOf(state, overPose);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -921,7 +788,21 @@ class FlameMascotPainter extends CustomPainter {
     final pens = _pens(s);
     final body = _bodyFor(state);
 
-    if (state == FlameState.beforeRecord) _drawCushion(canvas, pens);
+    // 손이 성냥과 깃대, 달력을 쥐도록 그 소품은 몸통보다 먼저 그린다.
+    switch (state) {
+      case FlameState.beforeRecord:
+        _drawCushion(canvas, pens);
+      case FlameState.reached:
+        _drawFlag(canvas, pens, onLight: onLightSurface);
+        _drawReachedSparks(canvas, pens);
+      case FlameState.missedYesterday:
+        _drawCalendar(canvas, pens, onLight: onLightSurface);
+        _drawWave(canvas, pens);
+      case FlameState.started:
+        _drawMatch(canvas, pens);
+      case FlameState.growing || FlameState.over:
+        break;
+    }
     if (state == FlameState.over) {
       // 넘음 몸통은 모양마다 따로 그린다.
       _paintOver(canvas, pens.fill(AppColors.flameBody), pens);
@@ -930,18 +811,10 @@ class FlameMascotPainter extends CustomPainter {
         _scaledBody(body.scale, Offset(_bodyCenterX, body.bottom)),
         pens.fill(AppColors.flameBody),
       );
-      _drawFace(canvas, _faceOf(state, overPose), pens);
+      _drawFace(canvas, _stateFace, pens);
     }
-
-    switch (state) {
-      case FlameState.beforeRecord:
-        _drawZzz(canvas, pens, onLight: onLightSurface);
-      case FlameState.reached:
-        _drawFlag(canvas, pens, onLight: onLightSurface);
-      case FlameState.missedYesterday:
-        _drawCalendar(canvas, pens, onLight: onLightSurface);
-      case FlameState.started || FlameState.growing || FlameState.over:
-        break;
+    if (state == FlameState.beforeRecord) {
+      _drawZzz(canvas, pens, onLight: onLightSurface);
     }
     _paintProp(canvas, pens);
     canvas.restore();
@@ -1000,7 +873,7 @@ _BodyPose _poseOf(_Face face) {
   return switch (face) {
     _Face.beforeRecord => plain(FlameState.beforeRecord),
     _Face.started => plain(FlameState.started),
-    _Face.growing => plain(FlameState.growing),
+    _Face.growing || _Face.growingArms => plain(FlameState.growing),
     _Face.reached => plain(FlameState.reached),
     _Face.missedYesterday => plain(FlameState.missedYesterday),
     _Face.squashed => (
@@ -1031,6 +904,7 @@ class FlameMascotLook {
     required Map<_Face, double> faces,
     this.cushion = 0,
     this.zzz = 0,
+    this.match = 0,
     this.flag = 0,
     this.calendar = 0,
     this.state,
@@ -1050,6 +924,7 @@ class FlameMascotLook {
       faces: {face: 1},
       cushion: asleep,
       zzz: asleep,
+      match: state == FlameState.started ? 1 : 0,
       flag: state == FlameState.reached ? 1 : 0,
       calendar: state == FlameState.missedYesterday ? 1 : 0,
       state: state,
@@ -1062,10 +937,12 @@ class FlameMascotLook {
   /// 얼굴별 불투명도. 바뀌는 동안 이전 얼굴과 새 얼굴이 겹친다.
   final Map<_Face, double> _faces;
 
-  /// 소품이 제자리에 다 보이면 1, 없으면 0. 쿠션은 꺼지고, Zzz 는 위로
-  /// 흩어지고, 깃발은 깃대 밑동에서 솟거나 내려가고, 달력은 작아지며 사라진다.
+  /// 소품이 제자리에 다 보이면 1, 없으면 0. 베개는 꺼지고, Zzz 는 위로
+  /// 흩어지고, 성냥은 쥔 손(얼굴)과 함께 나타나고 사라지고, 깃발은 깃대 밑동에서 솟거나 내려가고, 달력은
+  /// 작아지며 사라진다.
   final double cushion;
   final double zzz;
+  final double match;
   final double flag;
   final double calendar;
 
@@ -1121,6 +998,11 @@ class FlameMascotLook {
       faces: faces,
       cushion: prop(a.cushion, b.cushion),
       zzz: prop(a.zzz, b.zzz),
+      match: lerp(
+        a.match,
+        b.match,
+        b.match < a.match ? faceOut : faceIn,
+      ).clamp(0.0, 1.0),
       calendar: prop(a.calendar, b.calendar),
       flag: lerp(a.flag, b.flag, b.flag < a.flag ? flagOut : flagIn),
     );
@@ -1385,10 +1267,10 @@ const List<Offset> _zzzScatter = [
   Offset(9, -24),
 ];
 
-// 쿠션 바닥(꺼질 때 이 선으로 내려앉는다), 깃대 밑동, 달력 바닥 가운데.
-const double _cushionBottom = 117;
-const Offset _flagBase = Offset(111.5, 46);
-const Offset _calendarBase = Offset(99, 116);
+// 베개 바닥(꺼질 때 이 선으로 내려앉는다), 깃대 밑동, 달력 바닥 가운데.
+const double _cushionBottom = 119.4;
+const Offset _flagBase = Offset(112, 95);
+const Offset _calendarBase = Offset(100, 116);
 
 /// 달력이 사라질 때 이 크기까지 작아진다.
 const double _calendarMinScale = 0.8;
@@ -1490,7 +1372,7 @@ class FlameMascotLookPainter extends CustomPainter {
     final pens = _Pens(s);
     final l = look;
 
-    // 쿠션은 꺼지며 바닥으로 내려앉고, 반쯤 꺼진 뒤부터 사라진다.
+    // 베개는 꺼지며 바닥으로 내려앉고, 반쯤 꺼진 뒤부터 사라진다.
     if (l.cushion > 0) {
       _faded(canvas, l.cushion * 2, () {
         canvas.save();
@@ -1500,6 +1382,36 @@ class FlameMascotLookPainter extends CustomPainter {
         _drawCushion(canvas, pens);
         canvas.restore();
       });
+    }
+
+    // 깃발은 깃대 밑동을 기준으로 세로로 솟고(넘치면 더 솟았다 꽂힌다) 내려간다.
+    if (l.flag > 0) {
+      _faded(canvas, l.flag * 3, () {
+        canvas.save();
+        canvas.translate(_flagBase.dx, _flagBase.dy);
+        canvas.scale(1, l.flag);
+        canvas.translate(-_flagBase.dx, -_flagBase.dy);
+        _drawFlag(canvas, pens);
+        canvas.restore();
+      });
+      _faded(canvas, l.flag, () => _drawReachedSparks(canvas, pens));
+    }
+
+    if (l.calendar > 0) {
+      _faded(canvas, l.calendar, () {
+        final k = _calendarMinScale + (1 - _calendarMinScale) * l.calendar;
+        canvas.save();
+        canvas.translate(_calendarBase.dx, _calendarBase.dy);
+        canvas.scale(k);
+        canvas.translate(-_calendarBase.dx, -_calendarBase.dy);
+        _drawCalendar(canvas, pens);
+        canvas.restore();
+        _drawWave(canvas, pens);
+      });
+    }
+
+    if (l.match > 0) {
+      _faded(canvas, l.match, () => _drawMatch(canvas, pens));
     }
 
     canvas.save();
@@ -1518,30 +1430,6 @@ class FlameMascotLookPainter extends CustomPainter {
 
     if (l.zzz > 0) {
       _faded(canvas, l.zzz, () => _drawZzz(canvas, pens, scatter: 1 - l.zzz));
-    }
-
-    // 깃발은 깃대 밑동을 기준으로 세로로 솟고(넘치면 더 솟았다 꽂힌다) 내려간다.
-    if (l.flag > 0) {
-      _faded(canvas, l.flag * 3, () {
-        canvas.save();
-        canvas.translate(_flagBase.dx, _flagBase.dy);
-        canvas.scale(1, l.flag);
-        canvas.translate(-_flagBase.dx, -_flagBase.dy);
-        _drawFlag(canvas, pens);
-        canvas.restore();
-      });
-    }
-
-    if (l.calendar > 0) {
-      _faded(canvas, l.calendar, () {
-        final k = _calendarMinScale + (1 - _calendarMinScale) * l.calendar;
-        canvas.save();
-        canvas.translate(_calendarBase.dx, _calendarBase.dy);
-        canvas.scale(k);
-        canvas.translate(-_calendarBase.dx, -_calendarBase.dy);
-        _drawCalendar(canvas, pens);
-        canvas.restore();
-      });
     }
     canvas.restore();
   }
@@ -1630,11 +1518,11 @@ class FlameMarkPainter extends CustomPainter {
       oldDelegate.t != t;
 }
 
-/// Figma 가 내보낸 절대 좌표 path(M·L·H·V·C·Z)만 읽는 작은 해석기.
+/// Figma 가 내보낸 절대 좌표 path(M·L·H·V·Q·C·Z)만 읽는 작은 해석기.
 /// 시안 좌표를 손으로 옮기다 틀리지 않도록 문자열을 그대로 붙여 쓴다.
 Path parseSvgPath(String d) {
   final tokens = RegExp(
-    r'[MLHVCZ]|-?\d*\.?\d+(?:e-?\d+)?',
+    r'[MLHVQCZ]|-?\d*\.?\d+(?:e-?\d+)?',
   ).allMatches(d).map((m) => m.group(0)!).toList();
   final path = Path();
   var i = 0;
@@ -1643,7 +1531,7 @@ Path parseSvgPath(String d) {
   double next() => double.parse(tokens[i++]);
   while (i < tokens.length) {
     final t = tokens[i];
-    if (RegExp(r'^[MLHVCZ]$').hasMatch(t)) {
+    if (RegExp(r'^[MLHVQCZ]$').hasMatch(t)) {
       cmd = t;
       i++;
       if (cmd == 'Z') {
@@ -1667,6 +1555,11 @@ Path parseSvgPath(String d) {
       case 'V':
         y = next();
         path.lineTo(x, y);
+      case 'Q':
+        final x1 = next(), y1 = next();
+        x = next();
+        y = next();
+        path.quadraticBezierTo(x1, y1, x, y);
       case 'C':
         final x1 = next(), y1 = next(), x2 = next(), y2 = next();
         x = next();

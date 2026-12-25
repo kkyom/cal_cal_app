@@ -322,15 +322,15 @@ class ForceUpdateScreen extends StatelessWidget {
 /// 맨 위 그림: 가운데 폰 아이콘과 그 둘레의 불꽃이 셋(Figma 27절 '불꽃이 가'
 /// 383:67, 2026-12-16 사용자 확정). 왼쪽 바깥부터 졸린(기록 전)·자라는(자라는
 /// 중) 불꽃이, 오른쪽에 완성한(목표 달성) 불꽃이다. 셋이 같은 기준으로 견줘
-/// 보이게 크기 고정 그림을 쓰고, 소품(방석·Zzz·깃발)은 밝은 바탕용 잉크색이다.
-/// 폰 그림과 불꽃이(졸린 불꽃이는 방석)의 아래끝을 그림 상자 아래끝에 맞춰
+/// 보이게 크기 고정 그림을 쓰고, 소품(베개·Zzz·깃발)은 밝은 바탕용 잉크색이다.
+/// 폰 그림과 불꽃이(졸린 불꽃이는 베개)의 아래끝을 그림 상자 아래끝에 맞춰
 /// 같은 바닥에 선 것처럼 둔다. 장식이라 읽기 도구에서 빠진다(제목이 전한다).
 class _ForceUpdateArt extends StatelessWidget {
   const _ForceUpdateArt();
 
   // 폰 가운데에서 각 불꽃이 몸통 가운데까지의 가로 거리. 폰 그림 양옆과 불꽃이
-  // 몸통 사이를 10 띄우고, 졸린 불꽃이는 Zzz가 자라는 불꽃이에 닿지 않게 둔다.
-  static const double _sleepyX = -91;
+  // 손 사이를 5쯤 띄우고, 졸린 불꽃이는 베개와 Zzz가 자라는 불꽃이에 닿지 않게 둔다.
+  static const double _sleepyX = -94;
   static const double _growingX = -47;
   static const double _reachedX = 46;
 
