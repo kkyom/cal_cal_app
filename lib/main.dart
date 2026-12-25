@@ -200,7 +200,7 @@ class _SignedInGateState extends State<_SignedInGate>
       final permission = await NotificationPermission.check();
       _lastPermission = permission;
       if (permission != NotificationPermissionState.granted) return;
-      // 하루 기록 리마인더가 켜져 있으면, 재설치 등으로 토큰이 비어 있을 수 있으니
+      // 식사 기록 리마인더가 켜져 있으면, 재설치 등으로 토큰이 비어 있을 수 있으니
       // 이 기기의 FCM 토큰을 다시 등록해둔다(서버가 그날 기록 여부를 판단해 발송).
       if (FirestoreService.loadDailyReminderEnabled()) {
         await PushNotificationService.register(

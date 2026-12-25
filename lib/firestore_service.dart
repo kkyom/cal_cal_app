@@ -952,9 +952,9 @@ class FirestoreService {
 
   // --- 알림 설정 ---
 
-  /// 설정 > 알림 설정의 "하루 기록 리마인더"(매일 저녁 8시 고정) on/off.
-  /// 로컬이 아니라 서버(Cloud Functions 예약 함수)가 이 값을 보고 그날 기록
-  /// 여부를 직접 확인한 뒤 FCM 푸시를 보낸다.
+  /// 설정 > 알림 설정의 "식사 기록 리마인더"(매일 낮 12시 반·저녁 6시 반
+  /// 고정) on/off. 로컬이 아니라 서버(Cloud Functions 예약 함수)가 이 값을 보고
+  /// 그 끼니를 기록했는지 직접 확인한 뒤 FCM 푸시를 보낸다.
   static bool loadDailyReminderEnabled() =>
       _userDoc['dailyReminderEnabled'] as bool? ?? false;
 
@@ -963,7 +963,7 @@ class FirestoreService {
     _writeUser({'dailyReminderEnabled': enabled});
   }
 
-  /// 하루 기록 리마인더 푸시를 받을 기기의 FCM 토큰 목록(멀티 기기 지원).
+  /// 식사 기록 리마인더 푸시를 받을 기기의 FCM 토큰 목록(멀티 기기 지원).
   /// 로컬 캐시([_userDoc])는 서버 전용 필드라 굳이 갱신하지 않는다.
   static void addFcmToken(String token) {
     final uid = _uid;
@@ -1189,12 +1189,12 @@ class FirestoreService {
     }
   }
 
-  // --- 하루 기록 리마인더 동의 화면 ---
+  // --- 식사 기록 리마인더 동의 화면 ---
 
   static bool loadReminderPromptSeen() =>
       _userDoc['reminderPromptSeen'] as bool? ?? false;
 
-  /// 하루 기록 리마인더 알림 동의 화면을 봤다고 표시한다. 다시 안 뜨는 게
+  /// 식사 기록 리마인더 알림 동의 화면을 봤다고 표시한다. 다시 안 뜨는 게
   /// 중요하므로(앱을 곧바로 종료해도) 서버 반영까지 기다린다.
   static Future<void> markReminderPromptSeen() async {
     _userDoc = {..._userDoc, 'reminderPromptSeen': true};

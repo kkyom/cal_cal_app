@@ -8,9 +8,11 @@ const {
   verifyNotification,
 } = require("./app-store");
 const {
-  DAILY_REMINDER_TITLE,
-  dailyReminderBodyFor,
-} = require("./reminder-copy");
+  MEAL_REMINDER_SCHEDULE,
+  mealReminderMessage,
+  mealReminderSlotAt,
+  mealSlotHasRecord,
+} = require("./meal-reminder");
 const {
   decideScanQuota,
   isSubscriptionActive,
@@ -1040,7 +1042,7 @@ exports.analyzeFoodPhoto = functions
     }
   });
 
-// --- 하루 기록 리마인더 (매일 저녁 8시, 서버가 기록 여부를 직접 확인) -----
+// --- 식사 기록 리마인더 (매일 12:30·18:30, 서버가 기록 여부를 직접 확인) ---
 
 const FCM_SEND_CHUNK_SIZE = 500; // admin.messaging().sendEach 1회 상한
 
@@ -1057,30 +1059,23 @@ function seoulDateKey(date) {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
-/** entries 중 하나라도 foods가 비어있지 않으면 그날 기록이 있는 것으로 본다. */
-function mealDocHasRecord(data) {
-  const entries = data?.entries;
-  if (!Array.isArray(entries)) return false;
-  return entries.some(
-    (m) => Array.isArray(m?.foods) && m.foods.length > 0
-  );
-}
-
 /**
- * 매일 저녁 8시(Asia/Seoul), "하루 기록 리마인더"를 켜둔 사용자 중
- * 그날 식사 기록이 없는 사람에게만 FCM 푸시를 보낸다.
+ * 매일 낮 12시 30분과 저녁 6시 30분(Asia/Seoul), "식사 기록 리마인더"를 켜둔
+ * 사용자 중 그 끼니(점심·저녁) 칸이 빈 사람에게만 FCM 푸시를 보낸다.
+ * 언제·누구에게·무엇을 보낼지는 meal-reminder.js 가 정한다.
  * 로컬 알림이 아니라 서버가 직접 판단하므로, 앱을 그날 한 번도 열지 않았거나
  * 다른 기기로 기록했어도 정확하게 동작한다.
  */
 exports.sendDailyReminderPush = functions
   .region("asia-northeast3")
-  .pubsub.schedule("every day 20:00")
+  .pubsub.schedule(MEAL_REMINDER_SCHEDULE)
   .timeZone("Asia/Seoul")
   .onRun(async () => {
     const db = admin.firestore();
-    const todayKey = seoulDateKey(new Date());
-    // 문구는 불꽃이 말투로 날마다 다음 줄을 쓴다(reminder-copy.js).
-    const body = dailyReminderBodyFor(todayKey);
+    const now = new Date();
+    const todayKey = seoulDateKey(now);
+    const slot = mealReminderSlotAt(now);
+    const logLabel = `식사 기록 리마인더(${slot.mealName})`;
 
     const usersSnap = await db
       .collection("users")
@@ -1088,7 +1083,7 @@ exports.sendDailyReminderPush = functions
       .get();
 
     if (usersSnap.empty) {
-      console.log("하루 기록 리마인더: 대상 사용자 없음");
+      console.log(`${logLabel}: 대상 사용자 없음`);
       return null;
     }
 
@@ -1103,22 +1098,18 @@ exports.sendDailyReminderPush = functions
           .collection("meals")
           .doc(todayKey)
           .get();
-        if (mealDoc.exists && mealDocHasRecord(mealDoc.data())) return;
+        if (mealDoc.exists && mealSlotHasRecord(mealDoc.data(), slot)) return;
 
         for (const token of tokens) {
-          messages.push({
-            token,
-            notification: {
-              title: DAILY_REMINDER_TITLE,
-              body,
-            },
-          });
+          messages.push(
+            mealReminderMessage({ token, slot, dateKey: todayKey, now })
+          );
         }
       })
     );
 
     if (messages.length === 0) {
-      console.log("하루 기록 리마인더: 이미 다 기록해서 보낼 알림 없음");
+      console.log(`${logLabel}: 보낼 알림 없음(모두 기록했거나 토큰이 없음)`);
       return null;
     }
 
@@ -1154,7 +1145,7 @@ exports.sendDailyReminderPush = functions
     }
 
     console.log(
-      `하루 기록 리마인더 발송 완료: ${messages.length}건, 만료 토큰 정리: ${staleTokens.length}건`
+      `${logLabel} 발송 완료: ${messages.length}건, 만료 토큰 정리: ${staleTokens.length}건`
     );
     return null;
   });
