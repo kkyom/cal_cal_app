@@ -171,7 +171,7 @@ abstract final class AppMotion {
   /// 이전 얼굴이 사라지는 길이. 새 얼굴은 그 절반 뒤에 같은 길이로 나타난다. Figma 변수 없음.
   static const Duration mascotFaceFade = Duration(milliseconds: 300);
 
-  /// 기록 전 Zzz·베개, 기록 시작 성냥, 어제도 기록 없음 달력 소품이 사라지는 길이. Figma 변수 없음.
+  /// 기록 전 Zzz·베개, 어제도 기록 없음 달력 소품이 사라지는 길이. Figma 변수 없음.
   static const Duration mascotPropOut = Duration(milliseconds: 300);
 
   /// 상태가 그대로인 기록의 "꿀꺽"(세로 1 → 0.94 → 1.04 → 1). Figma 변수 없음.

@@ -61,8 +61,8 @@ class FlameMascot extends StatelessWidget {
   /// 홈 카드처럼 상태마다 크기가 달라야 하는 곳은 끈다.
   ///
   /// 소품은 시안 상자(136×120) 안에 들지만, 위젯은 몸통 가운데를 폭 가운데에
-  /// 두므로 오른쪽 소품은 위젯 상자 밖으로 나간다(상자 높이 120 기준: 달력 4.2,
-  /// 깃발 1.35). 위젯은 자르지 않으니 놓는 쪽이 그만큼 자리를 둔다.
+  /// 두므로 오른쪽 소품은 위젯 상자 밖으로 나간다(상자 높이 120 기준: 달력 7,
+  /// 기록 전 Zzz 6.25). 위젯은 자르지 않으니 놓는 쪽이 그만큼 자리를 둔다.
   final bool fixedBodySize;
 
   /// 선(얼굴·소품 테두리)을 화면 최소 굵기(1.6px) 없이 시안 비율 그대로 긋는다.
@@ -938,7 +938,7 @@ class FlameMascotLook {
   final Map<_Face, double> _faces;
 
   /// 소품이 제자리에 다 보이면 1, 없으면 0. 베개는 꺼지고, Zzz 는 위로
-  /// 흩어지고, 성냥은 흐려지고, 깃발은 깃대 밑동에서 솟거나 내려가고, 달력은
+  /// 흩어지고, 성냥은 쥔 손(얼굴)과 함께 나타나고 사라지고, 깃발은 깃대 밑동에서 솟거나 내려가고, 달력은
   /// 작아지며 사라진다.
   final double cushion;
   final double zzz;
@@ -998,7 +998,11 @@ class FlameMascotLook {
       faces: faces,
       cushion: prop(a.cushion, b.cushion),
       zzz: prop(a.zzz, b.zzz),
-      match: prop(a.match, b.match),
+      match: lerp(
+        a.match,
+        b.match,
+        b.match < a.match ? faceOut : faceIn,
+      ).clamp(0.0, 1.0),
       calendar: prop(a.calendar, b.calendar),
       flag: lerp(a.flag, b.flag, b.flag < a.flag ? flagOut : flagIn),
     );
