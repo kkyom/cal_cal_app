@@ -23,6 +23,13 @@ const {
 } = require("./subscription-status");
 const { loadDataset } = require("./food-dataset");
 const { MAX_QUERY_LENGTH, searchFoodForClient } = require("./food-search");
+const {
+  POPULAR_FOODS_SCHEDULE,
+  createFoodRecordTally,
+  createPopularFoodsCache,
+  windowStart,
+  withRecordBadges,
+} = require("./popular-foods");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -41,6 +48,20 @@ function wrapItemsAsClientBody(items) {
     },
   };
 }
+
+// "많이 기록한 음식" 뱃지를 붙일 식품코드 목록. updatePopularFoods가 하루 한 번
+// 새로 쓰고, searchFood는 메모리에 두고 읽는다(규칙은 popular-foods.js).
+const popularFoodsRef = () =>
+  admin.firestore().collection("foodStats").doc("popular");
+const popularFoods = createPopularFoodsCache({
+  load: async () => (await popularFoodsRef().get()).data()?.codes ?? [],
+  onError: (error) =>
+    console.error("[search] 뱃지 목록 읽기 실패:", error?.message ?? error),
+});
+// 목록이 아직 없을 때 기다리는 상한. 미리 깨우기에서 대개 끝나 있어, 검색은
+// 깨우기 없이 바로 들어온 때만 기다린다.
+const BADGE_WAIT_WARMUP_MS = 1000;
+const BADGE_WAIT_SEARCH_MS = 300;
 
 exports.searchFood = functions
   .region("asia-northeast3")
@@ -61,7 +82,10 @@ exports.searchFood = functions
         "식품 정보를 불러오지 못했습니다."
       );
     }
+    const datasetMs = Date.now() - warmupStart;
+    await popularFoods.get(BADGE_WAIT_WARMUP_MS);
     console.log("[timing] searchFood 미리 깨우기", {
+      datasetMs,
       totalMs: Date.now() - warmupStart,
     });
     return { warmed: true };
@@ -86,7 +110,10 @@ exports.searchFood = functions
 
   const handlerStart = Date.now();
   try {
-    const items = searchFoodForClient(query);
+    const items = withRecordBadges(
+      searchFoodForClient(query),
+      await popularFoods.get(BADGE_WAIT_SEARCH_MS)
+    );
     console.log("[timing] searchFood 전체 처리 시간", {
       query,
       totalMs: Date.now() - handlerStart,
@@ -104,6 +131,49 @@ exports.searchFood = functions
     );
   }
 });
+
+/**
+ * 매일 새벽 최근 30일의 식사 기록을 음식별로 세어, 검색 결과에 "많이 기록한
+ * 음식" 뱃지를 붙일 식품코드 목록을 foodStats/popular에 쓴다. 무엇을 세고 몇 개를
+ * 고르는지는 popular-foods.js가 정한다.
+ *
+ * 더하고 빼는 대신 매번 새로 세므로 기록을 고치거나 지워도 어긋나지 않는다.
+ * 저장하는 것은 식품코드뿐이고, 누가 기록했는지는 남기지 않는다.
+ */
+exports.updatePopularFoods = functions
+  .region("asia-northeast3")
+  .runWith({ timeoutSeconds: 540, memory: "512MB" })
+  .pubsub.schedule(POPULAR_FOODS_SCHEDULE)
+  .timeZone("Asia/Seoul")
+  .onRun(async () => {
+    const since = windowStart(new Date());
+    const sinceKey = seoulDateKey(since);
+    const tally = createFoodRecordTally();
+    let days = 0;
+    // 저장 시각으로 읽을 문서를 줄이고, 옛날 기록을 최근에 고친 날은 날짜로 뺀다.
+    const recentMeals = admin
+      .firestore()
+      .collectionGroup("meals")
+      .where("updatedAt", ">=", since)
+      .select("entries")
+      .stream();
+    for await (const doc of recentMeals) {
+      if (doc.id < sinceKey) continue;
+      tally.add(doc.ref.parent.parent.id, doc.data());
+      days += 1;
+    }
+    const codes = tally.pick();
+    await popularFoodsRef().set({
+      codes,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log("많이 기록한 음식 집계", {
+      days,
+      foods: tally.foodCount,
+      popular: codes.length,
+    });
+    return null;
+  });
 
 /**
  * 카카오 로그인 커스텀 토큰 발급.
