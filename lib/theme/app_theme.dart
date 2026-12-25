@@ -229,4 +229,12 @@ abstract final class AppButtonStyles {
       fontWeight: AppFontWeight.bold,
     ),
   );
+
+  /// 제목 줄처럼 높이 48인 줄에 두는 작은 [pillTonal](마이 식단 '추가'). 보이는
+  /// 높이 32, 탭 영역 48. 40이면 바로 아래 카드와 4밖에 안 떨어져 답답하다.
+  static final ButtonStyle pillTonalSmall = pillTonal.copyWith(
+    minimumSize: const WidgetStatePropertyAll(
+      Size(AppSizes.minTouch, AppSizes.pillSmallHeight),
+    ),
+  );
 }

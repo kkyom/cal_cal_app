@@ -45,6 +45,10 @@ abstract final class AppSizes {
   /// 공간이 정말 부족할 때 허용하는 하한(iOS HIG 44pt). 이보다 작게 두지 않는다.
   static const double minTouchCompact = 44;
 
+  /// 작은 알약 버튼(`AppButtonStyles.pillTonalSmall`)의 보이는 높이. 탭 영역은
+  /// 둘레의 투명한 여백까지 [minTouch]다. Figma 변수 없음.
+  static const double pillSmallHeight = 32;
+
   /// 화면 하단 주요 동작 버튼 높이.
   static const double primaryButtonHeight = 52;
 

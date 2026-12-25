@@ -165,6 +165,32 @@ void main() {
       expect(find.byType(MyDietSearchScreen), findsNothing);
     });
 
+    testWidgets('작은 알약이고 오른쪽 끝이 카드와 맞는다. 메뉴를 열어도 크기와 '
+        '자리가 그대로다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
+      );
+      await _pumpTab(tester);
+      final add = find.widgetWithText(TextButton, '추가');
+      // 탭 영역(48)이 아니라 색이 칠해진 면.
+      Rect face(Finder button) => tester.getRect(
+        find.descendant(of: button, matching: find.byType(Material)),
+      );
+      final before = face(add);
+      expect(before.height, AppSizes.pillSmallHeight);
+      final card = tester.getRect(
+        find
+            .ancestor(of: find.text('닭가슴살'), matching: find.byType(Material))
+            .first,
+      );
+      expect(before.right, closeTo(card.right, 0.5));
+
+      await _tapAndSettle(tester, add);
+      // 아래 화면의 버튼과 덮개 위에 다시 그린 버튼.
+      expect(add, findsNWidgets(2));
+      expect(face(add.last), rectMoreOrLessEquals(before, epsilon: 0.5));
+    });
+
     testWidgets('검색 화면에서 push 한 마이 식단에는 "추가"가 없다', (tester) async {
       FirestoreService.debugReset(
         myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
