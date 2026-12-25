@@ -62,6 +62,20 @@ Widget _app(Widget card, double textScale, {String? fontFamily}) => MaterialApp(
   ),
 );
 
+/// 테스트 기본 글꼴은 모든 글자가 1em 네모라 실제 폭과 다르다. 이 기기에 한글
+/// 시스템 글꼴(Apple SD Gothic Neo)이 있으면 그것으로 잰다. 없으면(리눅스 CI 등)
+/// 그 테스트를 건너뛴다.
+final _korean = [
+  '/System/Library/Fonts/AppleSDGothicNeo.ttc',
+  '/System/Library/Fonts/Supplemental/AppleGothic.ttf',
+].map(File.new).where((f) => f.existsSync()).firstOrNull;
+
+Future<void> _loadKorean() => (FontLoader('KoreanTest')
+      ..addFont(
+        Future.value(ByteData.sublistView(_korean!.readAsBytesSync())),
+      ))
+    .load();
+
 /// 화면에 놓인 글자(보이지 않게 자리만 잡은 것까지).
 Iterable<String> _texts(WidgetTester tester) => tester
     .widgetList<Text>(find.byType(Text))
@@ -271,23 +285,12 @@ void main() {
       }
     });
 
-    // 테스트 기본 글꼴은 모든 글자가 1em 네모라 실제 폭과 다르다. 이 기기에 한글
-    // 시스템 글꼴(Apple SD Gothic Neo)이 있으면 그것으로 잰다. 없으면(리눅스 CI 등)
-    // 건너뛴다.
-    final korean = [
-      '/System/Library/Fonts/AppleSDGothicNeo.ttc',
-      '/System/Library/Fonts/Supplemental/AppleGothic.ttf',
-    ].map(File.new).where((f) => f.existsSync()).firstOrNull;
     testWidgets(
       '폭 320 카드에서 코칭 문구는 모두 불꽃이 옆 한 줄에 들어간다(한글 글꼴)',
-      skip: korean == null,
+      skip: _korean == null,
       (tester) async {
         _useNarrowView(tester);
-        final loader = FontLoader('KoreanTest')
-          ..addFont(
-            Future.value(ByteData.sublistView(korean!.readAsBytesSync())),
-          );
-        await loader.load();
+        await _loadKorean();
         for (final copy in recordSummaryBubbleReserve) {
           await tester.pumpWidget(
             _app(card(bubble: copy, onTap: () {}), 1, fontFamily: 'KoreanTest'),
@@ -475,6 +478,162 @@ void main() {
       expect(taps, 1);
       semantics.dispose();
     });
+  });
+
+  group('이번 달 남은 날 안내(무료 사용자)', () {
+    /// [recorded]에 든 날만 기록한 달을 [today]에 본다.
+    MonthRecordSummary on(DateTime month, Set<int> recorded, DateTime today) =>
+        MonthRecordSummary.of(
+          month,
+          markKindFor: (d) => recorded.contains(d.day)
+              ? FlameMarkKind.ember
+              : FlameMarkKind.empty,
+          today: today,
+        );
+
+    int? left(Set<int> recorded, DateTime today, {DateTime? month}) =>
+        recordSummaryDaysToPreview(on(month ?? today, recorded, today), today);
+
+    RecordSummaryCard card(
+      Set<int> recorded,
+      DateTime today, {
+      VoidCallback? onTap,
+    }) {
+      final summary = on(today, recorded, today);
+      return RecordSummaryCard(
+        summary: summary,
+        average: _average(summary, 1840.4),
+        today: today,
+        locked: true,
+        onTap: onTap,
+      );
+    }
+
+    test('7일까지 남은 날 수를 센다. 첫 기록 전과 7일부터는 없다', () {
+      final today = DateTime(2026, 12, 15);
+      expect(left({}, today), isNull);
+      for (var n = 1; n < recordSummaryReadDays; n++) {
+        expect(
+          left({for (var d = 1; d <= n; d++) d}, today),
+          recordSummaryReadDays - n,
+        );
+      }
+      expect(left({1, 2, 3, 4, 5, 6, 7}, today), isNull);
+    });
+
+    test('남은 날로 채울 수 있을 때만 센다. 오늘은 아직 기록하지 않았을 때만 넣는다', () {
+      // 28일: 오늘을 넣으면 나흘(28~31일)이 남는다.
+      expect(left({1, 2, 3}, DateTime(2026, 12, 28)), 4);
+      expect(left({1, 2, 3}, DateTime(2026, 12, 29)), isNull);
+      // 오늘을 이미 기록했으면 사흘(29~31일)이다.
+      expect(left({1, 2, 28}, DateTime(2026, 12, 28)), isNull);
+      expect(left({1, 2, 3, 28}, DateTime(2026, 12, 28)), 3);
+      // 말일.
+      expect(left({1, 2, 3, 4, 5, 6}, DateTime(2026, 12, 31)), 1);
+      expect(left({1, 2, 3, 4, 5, 31}, DateTime(2026, 12, 31)), isNull);
+      // 짧은 달과 윤년.
+      expect(left({1, 2, 3}, DateTime(2027, 2, 25)), 4);
+      expect(left({1, 2, 3}, DateTime(2027, 2, 26)), isNull);
+      expect(left({1, 2, 3}, DateTime(2028, 2, 26)), 4);
+    });
+
+    test('끝난 달에는 없다(해가 바뀌어도, 같은 달 이름이어도)', () {
+      final january = DateTime(2027, 1, 2);
+      expect(left({1, 2, 3}, january, month: DateTime(2026, 12)), isNull);
+      expect(left({1, 2, 3}, january, month: DateTime(2026)), isNull);
+    });
+
+    testWidgets('기록한 날과 남은 날이 보이고 읽힌다. 평균은 없고 누르면 연다', (tester) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        _app(card({1, 7, 10}, _today, onTap: () => taps++), 1),
+      );
+      expect(find.text('구독 전용'), findsOneWidget);
+      expect(find.bySemanticsLabel('이번 달도 지켜보는 중이야'), findsOneWidget);
+      expect(find.bySemanticsLabel('기록한 날 3일'), findsOneWidget);
+      expect(find.bySemanticsLabel('4일 더 기록하면 미리보기가 열려요'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('평균|1840|9999')), findsNothing);
+      for (final text in _texts(tester)) {
+        expect(text, isNot(contains('1,840')));
+      }
+      await tester.tap(find.byType(RecordSummaryCard));
+      expect(taps, 1);
+      semantics.dispose();
+    });
+
+    testWidgets('채울 수 없으면 안내 없이 기록한 날 수와 가린 평균만 둔다', (tester) async {
+      _useNarrowView(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(card({1, 7, 10}, DateTime(2026, 12, 30)), 1),
+      );
+      expect(find.bySemanticsLabel('기록한 날 3일'), findsOneWidget);
+      expect(find.bySemanticsLabel('기록한 날 평균'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('열려요|1840|9999')), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets(
+      '폭 320·글자 1.25배에서도 안내가 줄지 않고 한 줄에 들어간다(한글 글꼴)',
+      skip: _korean == null,
+      (tester) async {
+        tester.view.physicalSize = const Size(960, 2340);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await _loadKorean();
+        await tester.pumpWidget(
+          _app(
+            card({1, 7, 10}, _today),
+            kMaxTextScaleFactor,
+            fontFamily: 'KoreanTest',
+          ),
+        );
+        final line = find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.textSpan?.toPlainText() == recordSummaryRemainingCopy(4),
+        );
+        final slot = find.ancestor(of: line, matching: find.byType(FittedBox));
+        // 줄였으면 글자의 원래 폭이 자리보다 넓다.
+        expect(
+          tester.getSize(line).width,
+          lessThanOrEqualTo(tester.getSize(slot).width + 0.01),
+        );
+        expect(tester.getSize(slot).width, lessThanOrEqualTo(248));
+      },
+    );
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.25, 1.3, 2.0]) {
+        testWidgets('폭 $width·글자 $scale배: 넘치지 않고 다른 달과 카드 높이가 같다', (
+          tester,
+        ) async {
+          tester.view.physicalSize = Size(width * 3, 2340);
+          tester.view.devicePixelRatio = 3;
+          addTearDown(tester.view.reset);
+          final past = _summary(DateTime(2026, 11), 3);
+          final heights = <double>[];
+          for (final c in [
+            card({1, 7, 10}, _today),
+            card({1, 7, 10}, DateTime(2026, 12, 30)),
+            card({}, _today),
+            RecordSummaryCard(
+              summary: past,
+              average: _average(past, 1840.4),
+              today: _today,
+              locked: true,
+            ),
+          ]) {
+            await tester.pumpWidget(_app(c, scale));
+            expect(tester.takeException(), isNull);
+            heights.add(tester.getSize(find.byType(RecordSummaryCard)).height);
+          }
+          expect(heights.toSet(), hasLength(1));
+        });
+      }
+    }
   });
 
   group('미리보기 카드(무료 사용자)', () {
