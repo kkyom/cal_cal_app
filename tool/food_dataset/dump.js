@@ -47,7 +47,7 @@ const {
   withChartValues,
 } = require("../../functions/store-menu-names.js");
 const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
-const { sourceFixOf, withSourceFix } = require("./source_fixes.js");
+const { recodedFixOf, sourceFixOf, withSourceFix } = require("./source_fixes.js");
 
 const BASE_URL =
   process.env.FOOD_API_BASE_URL ||
@@ -476,6 +476,7 @@ function build({ totalCount, totalPages, lastPage }) {
   let excludedBroken = 0;
   let sourceFixed = 0;
   const staleFixes = [];
+  const recodedFixes = [];
   let commaFixed = 0;
   const extraByReportNo = new Map(
     EXTRA_FOODS.filter(({ reportNo }) => reportNo).map(({ reportNo, row }) => [
@@ -550,6 +551,8 @@ function build({ totalCount, totalPages, lastPage }) {
       if (code.startsWith("D")) menuKeys.add(menuKey(row));
       nameByCode.set(code, String(row.FOOD_NM_KR ?? ""));
       if (sourceFixOf(row) === "stale") staleFixes.push(row);
+      const oldCode = recodedFixOf(row);
+      if (oldCode !== null) recodedFixes.push([oldCode, row]);
       addFixedRow(row);
     }
   }
@@ -669,6 +672,12 @@ function build({ totalCount, totalPages, lastPage }) {
       `⚠ source_fixes.js의 ${row.FOOD_CD}는 원본의 이름이나 값이 달라져 고치지 않았습니다` +
         `("${row.FOOD_NM_KR}" ${row.AMT_NUM1}kcal). 값이 바로잡혔으면 줄을 지우고, ` +
         `이름만 바뀌었으면 name을 고치세요.`
+    );
+  }
+  for (const [oldCode, row] of recodedFixes) {
+    console.log(
+      `⚠ ${row.FOOD_CD} "${row.FOOD_NM_KR}"의 이름과 틀린 값이 ${oldCode}와 같은데 ` +
+        `source_fixes.js에 없습니다. 식품코드가 바뀐 상품이면 새 코드로도 줄을 더하세요.`
     );
   }
   for (const [extra, row] of registeredExtras) {

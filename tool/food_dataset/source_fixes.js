@@ -4,7 +4,9 @@
  * 파일을 다시 만든다. 안 만들면 check.js가 잡는다.
  *
  * 원본에는 100g당 값을 봉지 무게로 한 번 더 나눠 적은 상품이 있다. 1kg 봉지면 170kcal가
- * 17kcal로 적힌다. 나눈 만큼 곱하면 포장의 값이 된다.
+ * 17kcal로 적힌다. 나눈 만큼 곱하면 포장의 값이 된다. 반대로 한 봉지의 값을 100g당 값으로
+ * 적은 상품은 나눈다. 봉지 무게만큼 어긋난 상품은 pack_weight_fixes.js에 한 줄씩 적고, 이
+ * 파일에는 근거를 따로 적을 상품과 뺄 상품을 둔다.
  *
  * 적는 법
  * - 키는 식품코드다. name에는 원본의 이름을, wrong에는 원본의 틀린 값을 [열량, 단백질,
@@ -13,13 +15,19 @@
  *   바로잡혔으면 줄을 지우고, 이름만 바뀌었으면 name을 고친다.
  * - times: 곱할 수. 봉지 무게(g)를 100으로 나눈 값이다. 곱한 열량이 탄수화물, 단백질,
  *   지방으로 셈한 열량과 맞고, 같은 회사의 비슷한 상품과도 어울리는지 본 뒤에 적는다.
- * - exclude: 데이터에서 뺀다. 모든 영양값이 0이라 되살릴 수 없고, 포장의 성분표도 찾지
- *   못한 상품에만 쓴다. 비슷한 상품의 값으로 채우지 않는다.
+ * - exclude: 데이터에서 뺀다. 되살릴 수 없는 상품은 빼지 않고 두기로 했으므로(2026-12-26
+ *   사용자 결정) 사용자가 빼기로 정한 상품에만 쓴다. 비슷한 상품의 값으로 채우지 않는다.
  */
+const {
+  DIVIDED_BY_PACK,
+  DIVIDED_BY_PACK_ALONE,
+  WHOLE_PACK,
+} = require("./pack_weight_fixes.js");
+
 const WRONG_FIELDS = ["AMT_NUM1", "AMT_NUM3", "AMT_NUM4", "AMT_NUM6"];
 const FIBER_FIELD = "AMT_NUM8";
 
-const SOURCE_FIXES = {
+const HAND_FIXES = {
   // 500g 봉지. 같은 상품의 본사 행(P117-501050100-2907)이 110kcal, 탄 4, 단 21, 지 1.3으로
   // 나트륨까지 정확히 다섯 배다.
   "P117-501050100-2908": {
@@ -56,15 +64,44 @@ const SOURCE_FIXES = {
   },
 };
 
-/** 원본 행에 맞는 줄. 없으면 null, 원본의 이름이나 값이 달라졌으면 "stale". */
+/** pack_weight_fixes.js의 줄을 위의 표와 같은 모양으로 바꾼다. */
+const packFixes = (rows, timesOf) =>
+  rows.map(([code, name, pack, wrong]) => [code, { name, wrong, pack, times: timesOf(pack) }]);
+
+const SOURCE_FIX_ENTRIES = [
+  ...Object.entries(HAND_FIXES),
+  ...packFixes([...DIVIDED_BY_PACK, ...DIVIDED_BY_PACK_ALONE], (pack) => pack / 100),
+  ...packFixes(WHOLE_PACK, (pack) => 100 / pack),
+];
+const SOURCE_FIXES = Object.fromEntries(SOURCE_FIX_ENTRIES);
+const FIXES_BY_NAME = Map.groupBy(SOURCE_FIX_ENTRIES, ([, { name }]) => name);
+
+/** 원본에 적힌 봉지 무게. "1,000.000g"처럼 천 단위 쉼표가 있다. */
+const packWeightOf = (row) => Number.parseFloat(String(row.Z10500 ?? "").replaceAll(",", ""));
+
+/** 원본 행에 맞는 줄. 없으면 null, 원본의 이름, 무게, 값이 달라졌으면 "stale". */
 function sourceFixOf(row) {
   const code = String(row?.FOOD_CD ?? "").trim();
   if (!Object.hasOwn(SOURCE_FIXES, code)) return null;
   const fix = SOURCE_FIXES[code];
   const isSame =
     row.FOOD_NM_KR === fix.name &&
+    // 배수가 봉지 무게에서 나온 줄은 무게도 그대로여야 한다.
+    (fix.pack === undefined || packWeightOf(row) === fix.pack) &&
     WRONG_FIELDS.every((field, i) => row[field] === fix.wrong[i]);
   return isSame ? fix : "stale";
+}
+
+/**
+ * 표에는 없는 코드인데 이름, 무게, 틀린 값이 표의 줄과 모두 같으면 그 줄의 식품코드.
+ * 아니면 null. 식약처가 상품의 식품코드를 바꾸면 틀린 값이 새 코드로 다시 들어온다.
+ */
+function recodedFixOf(row) {
+  if (sourceFixOf(row) !== null) return null;
+  const same = (FIXES_BY_NAME.get(row?.FOOD_NM_KR) ?? []).find(
+    ([code]) => sourceFixOf({ ...row, FOOD_CD: code }) !== "stale"
+  );
+  return same ? same[0] : null;
 }
 
 /** 영양값에 times를 곱한 행. 빈 값은 그대로 둔다. */
@@ -88,4 +125,11 @@ function isSourceFixApplied(row, fix) {
   );
 }
 
-module.exports = { SOURCE_FIXES, isSourceFixApplied, sourceFixOf, withSourceFix };
+module.exports = {
+  SOURCE_FIXES,
+  SOURCE_FIX_ENTRIES,
+  isSourceFixApplied,
+  recodedFixOf,
+  sourceFixOf,
+  withSourceFix,
+};
