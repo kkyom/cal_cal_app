@@ -161,7 +161,8 @@ const String kPaywallMaybeSubscribedMessage =
 ///
 /// 성공 토스트는 페이월이 닫힌 뒤 연 쪽 화면 기준으로 띄운다(탭 안이면 하단바
 /// 위). [toastInset]은 그 화면의 아래 버튼처럼 토스트가 가리면 안 되는 높이다.
-/// [screen]은 테스트에서 가짜 결제를 넣을 때만 준다.
+/// [screen]은 제목을 바꿀 때([PaywallScreen.hiddenFindings])나 테스트에서 가짜 결제를
+/// 넣을 때만 준다.
 Future<bool> openPaywall(
   BuildContext context, {
   double toastInset = 0,
@@ -244,6 +245,25 @@ const String _headlineAccent1 = '무제한';
 const String _headlineMid = ',\n내 기록을 ';
 const String _headlineAccent2 = '리포트';
 const String _headlineTail = '로';
+
+/// 머리 블록 제목의 조각들. [accent]인 조각만 주황이다.
+typedef _HeadlinePart = ({String text, bool accent});
+
+/// 리포트 미리보기에서 가린 찾은 것이 [hiddenFindings]개면 그 수를, 없으면 평소
+/// 제목을 쓴다.
+List<_HeadlinePart> _headlineParts(int hiddenFindings) => hiddenFindings > 0
+    ? [
+        (text: '불꽃이가 찾은 ', accent: false),
+        (text: '$hiddenFindings개', accent: true),
+        (text: ',\n마저 볼까요?', accent: false),
+      ]
+    : const [
+        (text: _headlineLead, accent: false),
+        (text: _headlineAccent1, accent: true),
+        (text: _headlineMid, accent: false),
+        (text: _headlineAccent2, accent: true),
+        (text: _headlineTail, accent: false),
+      ];
 const String _bubbleCopy = '내가 더 꼼꼼히 봐줄게';
 
 /// 두 글자 조각 사이에서 줄이 바뀌지 않게 붙이는 보이지 않는 글자(U+2060).
@@ -443,7 +463,12 @@ class PaywallScreen extends StatefulWidget {
     this.isSubscribed,
     this.winterDecor,
     this.launchPrice,
+    this.hiddenFindings = 0,
   });
+
+  /// 리포트 미리보기에서 열었을 때 거기서 가린 찾은 것의 수. 1 이상이면 제목이 그
+  /// 수를 말하고(Figma 55절 사), 나머지 화면은 같다.
+  final int hiddenFindings;
 
   /// 결제 서비스. null 이면 [SubscriptionService.instance].
   final SubscriptionPurchases? purchases;
@@ -867,7 +892,10 @@ class _PaywallScreenState extends State<PaywallScreen>
                 key: _contentKey,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Hero(tighten: _tighten),
+                  _Hero(
+                    tighten: _tighten,
+                    hiddenFindings: widget.hiddenFindings,
+                  ),
                   _BenefitsCard(tighten: _tighten, compact: launch != null),
                   Padding(
                     padding: EdgeInsets.fromLTRB(
@@ -1227,7 +1255,10 @@ double paywallMaxTighten({bool launchPrice = false}) {
 /// 밤색 머리 블록. 아래끝이 혜택 카드 윗선이고, 카메라 든 불꽃이의 몸통 바닥이
 /// 거기 앉는다. 말풍선은 불꽃이 몸통 높이에 둔다.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.tighten});
+  const _Hero({required this.tighten, required this.hiddenFindings});
+
+  /// [PaywallScreen.hiddenFindings].
+  final int hiddenFindings;
 
   /// 0~1. 제목과 말풍선 사이를 좁힌다([_PaywallScreenState._fitPlans]).
   final double tighten;
@@ -1245,9 +1276,8 @@ class _Hero extends StatelessWidget {
       height: AppLineHeight.tight,
     );
     final accent = headline.copyWith(color: AppColors.paywallAccent);
-    const headlineText =
-        '$_headlineLead$_headlineAccent1$_headlineMid$_headlineAccent2'
-        '$_headlineTail';
+    final parts = _headlineParts(hiddenFindings);
+    final headlineText = parts.map((p) => p.text).join();
     return _NightGround(
       child: Stack(
         clipBehavior: Clip.none,
@@ -1278,22 +1308,18 @@ class _Hero extends StatelessWidget {
                   label: headlineText.replaceAll('\n', ' '),
                   excludeSemantics: true,
                   // 글자를 키워도 낱말 가운데서 꺾이지 않게 조각마다 keepAll 을
-                  // 걸고, 색이 바뀌는 '리포트|로' 사이도 붙여 둔다.
+                  // 걸고, 색이 바뀌는 '리포트|로'·'2개|,' 사이도 붙여 둔다.
                   child: Text.rich(
                     TextSpan(
                       style: headline,
                       children: [
-                        TextSpan(text: keepAll(_headlineLead)),
-                        TextSpan(
-                          text: keepAll(_headlineAccent1),
-                          style: accent,
-                        ),
-                        TextSpan(text: keepAll(_headlineMid)),
-                        TextSpan(
-                          text: '${keepAll(_headlineAccent2)}$_wordJoiner',
-                          style: accent,
-                        ),
-                        TextSpan(text: keepAll(_headlineTail)),
+                        for (final part in parts)
+                          part.accent
+                              ? TextSpan(
+                                  text: '${keepAll(part.text)}$_wordJoiner',
+                                  style: accent,
+                                )
+                              : TextSpan(text: keepAll(part.text)),
                       ],
                     ),
                   ),

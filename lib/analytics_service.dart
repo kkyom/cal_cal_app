@@ -188,6 +188,34 @@ class AnalyticsService {
     (a) => a.logEvent(name: 'widget_tap', parameters: {'action': action}),
   );
 
+  /// 무료 사용자가 불꽃이 리포트를 미리보기로 열었다. [hiddenFindings]는 가린 찾은
+  /// 것의 수(0~2). 리포트 내용이나 기록 값은 보내지 않는다.
+  static Future<void> logReportPreviewOpened({required int hiddenFindings}) =>
+      _run(
+        'report_preview_opened',
+        (a) => a.logEvent(
+          name: 'report_preview_opened',
+          parameters: {'hidden_findings': hiddenFindings},
+        ),
+      );
+
+  /// 리포트 미리보기에서 구독 화면을 열었다. [from]은 누른 자리(`button` 또는 잠긴
+  /// 카드 `compare`·`average`·`macros`·`foods`).
+  static Future<void> logReportPreviewSubscribeTap({required String from}) =>
+      _run(
+        'report_preview_subscribe_tap',
+        (a) => a.logEvent(
+          name: 'report_preview_subscribe_tap',
+          parameters: {'from': from},
+        ),
+      );
+
+  /// 리포트 미리보기에서 연 구독 화면에서 구독해 리포트가 열렸다.
+  static Future<void> logReportPreviewUnlocked() => _run(
+    'report_preview_unlocked',
+    (a) => a.logEvent(name: 'report_preview_unlocked'),
+  );
+
   /// 경로별 추가 수([countAddedByMethod] 결과)를 경로마다 `meal_logged` 로 보낸다.
   static Future<void> logMealsLoggedByMethod(Map<String, int> counts) async {
     for (final entry in counts.entries) {

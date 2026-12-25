@@ -178,7 +178,8 @@ class PaywallSparklesPainter extends CustomPainter {
     final accent = Paint()..color = AppColors.paywallAccent;
     final dim = Paint()..color = AppColors.textOnDarkMuted;
     canvas.drawCircle(const Offset(13, 11), 3, accent);
-    canvas.drawCircle(const Offset(88, 50), 2, dim);
+    // 제목 '불꽃이가 찾은 2개,'의 글자와 겹치지 않게 첫 줄 위로 비켜 둔다.
+    canvas.drawCircle(const Offset(120, 26), 2, dim);
     canvas.drawCircle(const Offset(168.5, 32.5), 2.5, accent);
     canvas.drawCircle(const Offset(178.5, 112.5), 2.5, dim);
     canvas.drawCircle(const Offset(181, 201), 3, accent);

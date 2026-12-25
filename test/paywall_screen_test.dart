@@ -160,6 +160,7 @@ Future<_Host> _open(
   bool settle = true,
   TransitionBuilder? builder,
   PaywallLaunchPrice? launch,
+  int hiddenFindings = 0,
 }) async {
   _usePhoneView(tester);
   final host = _Host();
@@ -181,6 +182,7 @@ Future<_Host> _open(
                     isSubscribed: isSubscribed,
                     winterDecor: () async => false,
                     launchPrice: () async => launch,
+                    hiddenFindings: hiddenFindings,
                   ),
                 );
                 host.closed = true;
@@ -411,6 +413,23 @@ void main() {
   });
 
   group('페이월 화면', () {
+    for (final (hidden, title) in [
+      (0, '사진은 무제한, 내 기록을 리포트로'),
+      (1, '불꽃이가 찾은 1개, 마저 볼까요?'),
+      (2, '불꽃이가 찾은 2개, 마저 볼까요?'),
+    ]) {
+      testWidgets('리포트 미리보기에서 가린 것이 $hidden개면 제목은 "$title"', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _open(tester, _FakePurchases(), hiddenFindings: hidden);
+        expect(find.bySemanticsLabel(title), findsOneWidget);
+        // 제목 말고는 같다.
+        expect(_label('사진 인식 무제한'), findsOneWidget);
+        expect(find.text('9,900원'), findsOneWidget);
+        expect(find.text('구독하기'), findsOneWidget);
+        semantics.dispose();
+      });
+    }
+
     testWidgets('상품 둘을 받으면 6개월을 고른 채 가격·꼬리표·요약을 보인다', (tester) async {
       await _open(tester, _FakePurchases());
 
