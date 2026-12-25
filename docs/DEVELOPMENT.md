@@ -101,6 +101,15 @@ Kakao 네이티브 앱 키는 앱에 포함되는 공개 키이며 아래 세 �
 
 Kakao Developers 콘솔 **[앱] → [플랫폼 키] → [네이티브 앱 키]**에 iOS 번들 ID와 Android 패키지명/키 해시를 등록해야 로그인이 동작합니다.
 
+### 5. App Check (디버그 빌드만)
+
+`searchFood`, `kakaoSignIn`, `analyzeFoodPhoto`, `parseNutritionLabel`은 App Check를 통과한 앱의 요청만 받습니다. 릴리즈 빌드는 기기 증명(App Attest)으로 자동 통과하므로 할 일이 없습니다. 디버그 빌드와 시뮬레이터는 디버그 토큰을 등록해야 음식 검색, 카카오 로그인, 사진 인식이 됩니다.
+
+1. 디버그 빌드를 실행하고(`flutter run` 또는 Xcode) 로그의 `Firebase App Check Debug Token:` 줄에서 토큰을 복사합니다.
+2. Firebase 콘솔의 **App Check > 앱** 탭에서 앱의 점 세 개 메뉴 > **디버그 토큰 관리**에 등록합니다.
+
+앱을 지웠다 다시 설치하면 토큰이 바뀌어 다시 등록해야 합니다. 토큰이 있으면 우리 앱이 아니어도 통과하므로 커밋하거나 남에게 보내지 않습니다.
+
 ## 실행
 
 ```bash
@@ -182,4 +191,4 @@ firebase deploy --only functions:searchFood
 - Admin SDK는 Firestore 규칙을 거치지 않습니다. `users/{uid}` 문서는 규칙이 막은 필드(`appAccountToken`)를 빼면 앱이 마음대로 쓸 수 있으므로, 함수가 그런 값을 근거로 다른 문서를 지우거나 바꾸면 안 됩니다. 닉네임 예약은 예약 문서의 `uid`로 주인을 확인합니다(`functions/nickname.js`).
 - 카카오 로그인은 토큰을 발급한 앱이 우리 앱(`KAKAO_APP_ID`)인지 확인합니다. 카카오 디벨로퍼스에서 앱을 새로 만들어 옮기면 이 값도 바꿔야 합니다.
 - 카카오 이메일은 유효하고 인증된 것만 Firebase 계정에 넣습니다. 인증하지 않은 이메일은 그 주소의 진짜 주인이 Google로 로그인할 때 남의 계정으로 이어질 수 있습니다. 예전에 넣은 이메일은 카카오로 로그인할 때마다 다시 견줘, 인증된 이메일이 아니면 지웁니다(`functions/kakao-user.js`).
-- 로그인 전에도 부를 수 있는 `searchFood`와 `kakaoSignIn`은 `maxInstances`로 동시 처리 수를 묶어 요금이 치솟지 않게 합니다. 검색이나 로그인에 429가 보이면 `functions/index.js`의 상한을 올립니다.
+- 로그인 전에도 부를 수 있는 `searchFood`와 `kakaoSignIn`은 `maxInstances`로 동시 처리 수를 묶어 요금이 치솟지 않게 하고, App Check로 우리 앱의 요청만 받습니다. 검색이나 로그인에 429가 보이면 `functions/index.js`의 상한을 올립니다.

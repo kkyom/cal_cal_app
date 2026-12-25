@@ -53,6 +53,9 @@ if (!admin.apps.length) {
 // 때까지 기다리다 실패하니(429), 사용자가 늘어 429가 보이면 올린다.
 const SEARCH_FOOD_MAX_INSTANCES = 20;
 const KAKAO_SIGN_IN_MAX_INSTANCES = 10;
+// 이 두 함수는 App Check도 강제한다. 우리 앱이 아닌 곳에서 온 요청은 함수 본문에
+// 들어오기 전에 401로 거절돼, 상한의 자리를 오래 차지하지 못한다. 디버그 빌드는
+// 디버그 토큰을 콘솔에 등록해야 쓸 수 있다(docs/DEVELOPMENT.md의 App Check).
 
 // --- 음식 검색 ---
 // 검색 로직(고정 → 순위 → 같은 식품 합치기)은 food-search.js에 있다.
@@ -85,7 +88,11 @@ const BADGE_WAIT_SEARCH_MS = 300;
 exports.searchFood = functions
   .region("asia-northeast3")
   // 식품 데이터 전체(약 35만 건)를 메모리에 올리므로 기본 256MB로는 부족하다.
-  .runWith({ memory: "512MB", maxInstances: SEARCH_FOOD_MAX_INSTANCES })
+  .runWith({
+    memory: "512MB",
+    maxInstances: SEARCH_FOOD_MAX_INSTANCES,
+    enforceAppCheck: true,
+  })
   .https.onCall(async (data) => {
   // 미리 깨우기: 앱이 켜질 때와 검색 화면에 들어올 때 앱이 보낸다. 검색은
   // 하지 않고 데이터만 메모리에 올려, 뒤이은 첫 검색이 적재를 기다리지
@@ -195,7 +202,10 @@ exports.updatePopularFoods = functions
  */
 exports.kakaoSignIn = functions
   .region("asia-northeast3")
-  .runWith({ maxInstances: KAKAO_SIGN_IN_MAX_INSTANCES })
+  .runWith({
+    maxInstances: KAKAO_SIGN_IN_MAX_INSTANCES,
+    enforceAppCheck: true,
+  })
   .https.onCall(async (data) => {
     const accessToken = (
       data?.accessToken ??
