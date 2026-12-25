@@ -118,7 +118,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       if (next > _maxServings) next = _maxServings;
     }
 
-    final amount = next * base;
+    _setAmount(next * base);
+  }
+
+  /// 버튼으로 양을 바꾼다. 숫자 칸의 글자도 함께 맞춘다.
+  void _setAmount(double amount) {
     setState(() {
       _inputAmount = amount;
       _ctrl.text = _formatAmount(amount);
@@ -215,8 +219,32 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     );
   }
 
+  /// 1회분으로 보여 주는 대용량 상품의 "한 봉지 800g" 버튼(Figma 56절). 한 봉지가
+  /// 모두 몇 g인지 알려 주고, 누르면 그 양을 채운다. 채워져 있으면 처음 양으로
+  /// 되돌리는 "1회분 100g"이 된다. 봉지 용량을 모르거나 기준량이 이미 한 봉지
+  /// 이상이면(한 봉지를 먹은 양으로 마이 식단에 저장한 것) null.
+  Widget? _buildPackButton() {
+    final pack = _food.packAmount;
+    if (pack <= _servingBase) return null;
+    final isPack = (_inputAmount - pack).abs() < 0.05;
+    final amount = isPack ? _servingBase : pack;
+    final name = !isPack
+        ? '한 봉지 '
+        : _food.unitName.isEmpty
+        ? ''
+        : '1${_food.unitName} ';
+    return TextButton(
+      style: AppButtonStyles.pillTonal,
+      onPressed: () => _setAmount(amount),
+      child: Text(
+        '$name${FoodItem.formatServingLabel(amount, _food.servingUnit)}',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final packButton = _buildPackButton();
     final kcal = _food.kcalFor(_inputAmount);
     final carb = _food.carbFor(_inputAmount);
     final protein = _food.proteinFor(_inputAmount);
@@ -297,6 +325,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Center(child: _buildServingLine()),
+                    if (packButton != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Center(child: packButton),
+                    ],
                     const SizedBox(height: AppSpacing.xxl),
 
                     // ── 영양성분 카드 ──────────────────────────────

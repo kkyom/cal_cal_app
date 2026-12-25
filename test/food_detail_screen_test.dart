@@ -168,6 +168,98 @@ void main() {
     expect(find.text('2개(1개 100g)'), findsOneWidget);
   });
 
+  group('대용량 상품의 한 봉지 버튼', () {
+    FoodItem chicken({String? pack = '800g'}) => FoodItem.fromApiRow({
+          'FOOD_CD': 'P117-501050100-X001',
+          'FOOD_NM_KR': '한입쏙 닭안심 블랙페퍼',
+          'SERVING_SIZE': '100g',
+          'AMT_NUM1': '105.000',
+          'Z10500': '100g',
+          'UNIT_NAME': '회분',
+          'PACK_WEIGHT': ?pack,
+        }, '');
+
+    testWidgets('누르면 한 봉지로 채우고, 다시 누르면 1회분으로 되돌린다', (tester) async {
+      FoodRecord? result;
+      await _open(tester, FoodDetailScreen(food: chicken()),
+          onResult: (r) => result = r);
+      expect(find.text('1회분(100g)'), findsOneWidget);
+      expect(find.text('105 kcal'), findsOneWidget);
+
+      await tester.tap(find.text('한 봉지 800g'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '800'), findsOneWidget);
+      expect(find.text('8회분(1회분 100g)'), findsOneWidget);
+      expect(find.text('840 kcal'), findsOneWidget);
+      expect(find.text('한 봉지 800g'), findsNothing);
+
+      await tester.tap(find.text('1회분 100g'));
+      await tester.pumpAndSettle();
+      expect(find.text('105 kcal'), findsOneWidget);
+
+      await tester.tap(find.text('한 봉지 800g'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('기록에 추가하기'));
+      await tester.pumpAndSettle();
+      expect(result?.sourceLoggedAmount, 800);
+      expect(result?.kcal, closeTo(840, 0.001));
+    });
+
+    testWidgets('양을 직접 적거나 +/−로 한 봉지가 되어도 되돌리는 버튼이 된다',
+        (tester) async {
+      await _open(tester, FoodDetailScreen(food: chicken()));
+      await tester.enterText(find.byType(TextField), '700');
+      await tester.pumpAndSettle();
+      expect(find.text('한 봉지 800g'), findsOneWidget);
+      await tester.tap(find.byTooltip('늘리기'));
+      await tester.pumpAndSettle();
+      expect(find.text('1회분 100g'), findsOneWidget);
+    });
+
+    testWidgets('봉지 용량이 없는 음식(예전 서버, 보통 상품)에는 없다', (tester) async {
+      await _open(tester, FoodDetailScreen(food: chicken(pack: null)));
+      expect(find.textContaining('봉지'), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
+    });
+
+    testWidgets('기록한 음식을 다시 열어도 남는다', (tester) async {
+      await _open(
+        tester,
+        FoodDetailScreen(
+          food: FoodItem.fromFoodRecord(chicken().toRecord(800)),
+          initialInputAmount: 800,
+          editing: true,
+        ),
+      );
+      expect(find.text('1회분 100g'), findsOneWidget);
+    });
+
+    testWidgets('먹은 양으로 저장한 마이 식단에서는 그 양으로 되돌린다', (tester) async {
+      final record = chicken().toRecord(200);
+      await _open(
+        tester,
+        FoodDetailScreen(food: FoodItem.fromFoodRecordAtLoggedAmount(record)),
+      );
+      await tester.tap(find.text('한 봉지 800g'));
+      await tester.pumpAndSettle();
+      expect(find.text('200g'), findsOneWidget);
+    });
+
+    test('마이 식단에서 이름이나 기준량을 고쳐도 봉지 용량은 남는다', () {
+      expect(chicken().withServing(name: '내 닭안심', amount: 100).packAmount, 800);
+      expect(chicken().withServing(name: '내 닭안심', amount: 150).packAmount, 800);
+    });
+
+    testWidgets('한 봉지를 통째로 저장한 마이 식단에는 없다', (tester) async {
+      final record = chicken().toRecord(800);
+      await _open(
+        tester,
+        FoodDetailScreen(food: FoodItem.fromFoodRecordAtLoggedAmount(record)),
+      );
+      expect(find.byType(TextButton), findsNothing);
+    });
+  });
+
   testWidgets('양 바꾸기도 같은 밤색 주요 버튼이다', (tester) async {
     await _open(
       tester,
