@@ -153,17 +153,22 @@ async function main() {
   console.log(`전체 계정 ${users.length}개, Apple 로그인 ${appleUsers.length}개`);
   console.log(`이전용 ID: 있음 ${appleUsers.length - pending.length}개, 만들 것 ${pending.length}개`);
 
-  const clientSecret = createClientSecret({
-    teamId: SOURCE_TEAM_ID,
-    keyId: await readSecret(get, "APPLE_SIGNIN_KEY_ID"),
-    privateKey: await readSecret(get, "APPLE_SIGNIN_PRIVATE_KEY"),
-    clientId: CLIENT_ID,
+  const keyId = await readSecret(get, "APPLE_SIGNIN_KEY_ID");
+  const privateKey = await readSecret(get, "APPLE_SIGNIN_PRIVATE_KEY");
+  // 서명은 5분 뒤 만료되므로 요청마다 새로 만든다.
+  const client = () => ({
+    client_id: CLIENT_ID,
+    client_secret: createClientSecret({
+      teamId: SOURCE_TEAM_ID,
+      keyId,
+      privateKey,
+      clientId: CLIENT_ID,
+    }),
   });
-  const client = { client_id: CLIENT_ID, client_secret: clientSecret };
   const { access_token: accessToken } = await postApple("/auth/token", {
     grant_type: "client_credentials",
     scope: "user.migration",
-    ...client,
+    ...client(),
   });
   if (!accessToken) stop("Apple 이 access_token 을 주지 않았어요.");
   console.log("Apple 키 확인: 정상");
@@ -178,7 +183,7 @@ async function main() {
     try {
       const { transfer_sub: transferSub } = await postApple(
         "/auth/usermigrationinfo",
-        { sub, target, ...client },
+        { sub, target, ...client() },
         accessToken,
       );
       if (!transferSub) throw new Error("응답에 transfer_sub 가 없어요");
