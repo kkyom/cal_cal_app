@@ -19,6 +19,8 @@
  *     (형식 설명은 functions/food-dataset.js 상단).
  *     원본 전체 필드를 캐시에 남겨 두므로, 나중에 필드를 추가할 때는
  *     OUTPUT_FIELDS만 고치고 --build-only로 다시 만들면 된다.
+ *   - 원본에서 사라진 가공식품은 지금 데이터 파일의 값으로 남기고
+ *     (retainedFoods), 원본에 없는 상품은 extra_foods.js에서 덧붙인다.
  *   - 전체 약 3,500회 호출. 뒤쪽 페이지일수록 API가 느려져 30분쯤 걸린다
  *     (2026-12-25, --concurrency=6). 운영 중인 검색과 같은 키의 일일 한도(10,000건)를
  *     나눠 쓴다는 점에 유의.
@@ -34,7 +36,11 @@ const {
   FORMAT_VERSION,
   VALUE_SEPARATOR,
   stripForMatch,
+  loadDataset,
+  foodAt,
+  foodCodeAt,
 } = require("../../functions/food-dataset.js");
+const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
 
 const BASE_URL =
   process.env.FOOD_API_BASE_URL ||
@@ -361,6 +367,25 @@ function indexSection(idx, dictLength) {
   return buf;
 }
 
+/**
+ * 지금 데이터 파일에는 있는데 새로 받은 원본(codes)에는 없는 가공식품.
+ * 원본에서 빠져도 계속 팔리는 상품이 있고, 리뉴얼이면 옛것과 새것이 함께 팔릴
+ * 때가 있어 옛 값으로 남긴다(2026-12-25 사용자 결정). 매장 메뉴(D)는 바뀐 메뉴판이
+ * 원본에 다시 등록되므로 남기지 않는다. 직접 넣은 상품은 extra_foods.js가 맡는다.
+ */
+function retainedFoods(codes) {
+  if (!fs.existsSync(OUTPUT_PATH)) return [];
+  const rows = [];
+  const { rowCount } = loadDataset();
+  for (let i = 0; i < rowCount; i++) {
+    const code = foodCodeAt(i);
+    if (!code.startsWith("P") || codes.has(code)) continue;
+    if (EXTRA_CODE_PATTERN.test(code)) continue;
+    rows.push(foodAt(i));
+  }
+  return rows;
+}
+
 function build({ totalCount, totalPages, lastPage }) {
   const partial = lastPage < totalPages;
   const columns = OUTPUT_FIELDS.map(() => []);
@@ -370,6 +395,26 @@ function build({ totalCount, totalPages, lastPage }) {
   let missingCode = 0;
   let excludedTest = 0;
   let commaFixed = 0;
+  const extraByReportNo = new Map(
+    EXTRA_FOODS.map(({ reportNo, row }) => [reportNo, row])
+  );
+  const registeredExtras = [];
+
+  const addRow = (row) => {
+    OUTPUT_FIELDS.forEach((field, i) => {
+      let v = row[field];
+      const has = v != null && String(v).trim() !== "";
+      // 값은 원본 문자열 그대로 둔다(숫자로 바꾸지 않음). 앱 파서가 API를
+      // 직접 받던 때와 같은 입력을 받게 하기 위함. 예외는 천 단위 쉼표뿐.
+      if (has && THOUSANDS_FIELDS.has(field) && typeof v === "string") {
+        const fixed = v.replace(THOUSANDS_PATTERN, (m) => m.replace(/,/g, ""));
+        if (fixed !== v) commaFixed++;
+        v = fixed;
+      }
+      columns[i].push(has ? v : null);
+      if (has) filled[i]++;
+    });
+  };
 
   for (let p = 1; p <= lastPage; p++) {
     if (!fs.existsSync(pagePath(p))) {
@@ -391,28 +436,18 @@ function build({ totalCount, totalPages, lastPage }) {
         excludedTest++;
         continue;
       }
-      OUTPUT_FIELDS.forEach((field, i) => {
-        let v = row[field];
-        const has = v != null && String(v).trim() !== "";
-        // 값은 원본 문자열 그대로 둔다(숫자로 바꾸지 않음). 앱 파서가 API를
-        // 직접 받던 때와 같은 입력을 받게 하기 위함. 예외는 천 단위 쉼표뿐.
-        if (has && THOUSANDS_FIELDS.has(field) && typeof v === "string") {
-          const fixed = v.replace(THOUSANDS_PATTERN, (m) => m.replace(/,/g, ""));
-          if (fixed !== v) commaFixed++;
-          v = fixed;
-        }
-        columns[i].push(has ? v : null);
-        if (has) filled[i]++;
-      });
+      const extra = extraByReportNo.get(String(row.ITEM_REPORT_NO ?? "").trim());
+      if (extra) registeredExtras.push([extra, row]);
+      addRow(row);
     }
   }
 
-  const rowCount = columns[0].length;
+  const sourceRowCount = columns[0].length;
 
   // 받는 도중 원본에 행이 끼어들거나 빠지면 페이지 경계가 밀려, 같은 행이
   // 두 번 오고 다른 행이 빠진다. 건수 합은 그대로라 중복으로만 드러난다.
   // 이런 파일로 배포용 데이터를 덮어쓰지 않는다.
-  const fetched = rowCount + duplicates + excludedTest;
+  const fetched = sourceRowCount + duplicates + excludedTest;
   if (!partial && (duplicates > 0 || fetched !== totalCount)) {
     throw new Error(
       `받은 데이터가 온전하지 않습니다(받은 행 ${fetched.toLocaleString()}건, ` +
@@ -421,7 +456,13 @@ function build({ totalCount, totalPages, lastPage }) {
     );
   }
 
-  if (rowCount === 0) throw new Error("쓸 행이 없습니다.");
+  if (sourceRowCount === 0) throw new Error("쓸 행이 없습니다.");
+
+  // 원본 뒤에 붙인다. 검색 점수가 같으면 앞 행이 먼저라, 원본의 상품이 위에 온다.
+  const retained = partial ? [] : retainedFoods(seenCodes);
+  const extras = partial ? [] : EXTRA_FOODS.map(({ row }) => row);
+  for (const row of [...retained, ...extras]) addRow(row);
+  const rowCount = columns[0].length;
 
   // 머리말 한 줄 뒤에 열별 구역을 이어 붙인다(형식 설명은 로더 상단).
   // 값 종류가 적은 열(영양 수치·기준량·제조사)은 "사전 + 번호"로 바꿔,
@@ -468,6 +509,8 @@ function build({ totalCount, totalPages, lastPage }) {
     totalCount,
     rowCount,
     excludedTestRows: excludedTest,
+    retainedRows: retained.length,
+    extraRows: extras.length,
     fields: OUTPUT_FIELDS,
     encodings,
     sizes,
@@ -489,6 +532,14 @@ function build({ totalCount, totalPages, lastPage }) {
   console.log(`크기      : gzip ${mb(gz.length)} MB / 압축 전 ${mb(raw.length)} MB`);
   console.log(`중복 제거 : ${duplicates.toLocaleString()}건 (같은 FOOD_CD)`);
   console.log(`시험 행 제외 : ${excludedTest.toLocaleString()}건 (제조사 "${TEST_MAKER_NAME}")`);
+  console.log(`원본에서 사라져 남긴 상품 : ${retained.length.toLocaleString()}건`);
+  console.log(`직접 넣은 상품 : ${extras.length.toLocaleString()}건 (extra_foods.js)`);
+  for (const [extra, row] of registeredExtras) {
+    console.log(
+      `⚠ 직접 넣은 "${extra.FOOD_NM_KR}"가 원본에 등록됐습니다` +
+        `(${row.FOOD_CD} "${row.FOOD_NM_KR}"). extra_foods.js에서 지울지 정하세요.`
+    );
+  }
   console.log(`천 단위 쉼표 제거 : ${commaFixed.toLocaleString()}개 값`);
   if (missingCode) console.log(`FOOD_CD 없음 : ${missingCode.toLocaleString()}건`);
   console.log("필드 채움률:");

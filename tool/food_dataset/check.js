@@ -370,6 +370,41 @@ for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
   }
 }
 
+// 직접 넣은 상품(extra_foods.js)이 데이터 파일에 그대로 들어 있는지.
+const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
+const extraRows = new Map();
+for (let i = 0; i < loaded.rowCount; i++) {
+  const code = dataset.foodCodeAt(i);
+  if (EXTRA_CODE_PATTERN.test(code)) extraRows.set(code, dataset.foodAt(i));
+}
+const extraCodes = new Set(EXTRA_FOODS.map(({ row }) => row.FOOD_CD));
+if (extraCodes.size !== EXTRA_FOODS.length) {
+  problems.push("extra_foods.js에 같은 FOOD_CD가 두 번 있습니다");
+}
+for (const { reportNo, row } of EXTRA_FOODS) {
+  const label = `extra_foods.js의 "${row.FOOD_NM_KR}"`;
+  if (!EXTRA_CODE_PATTERN.test(row.FOOD_CD) || !/^\d+$/.test(reportNo ?? "")) {
+    problems.push(`${label}: FOOD_CD나 reportNo의 모양이 다릅니다`);
+    continue;
+  }
+  const actual = extraRows.get(row.FOOD_CD) ?? {};
+  const fields = new Set([...Object.keys(row), ...Object.keys(actual)]);
+  if ([...fields].some((field) => row[field] !== actual[field])) {
+    problems.push(
+      `${label}: 데이터 파일과 다릅니다. ` +
+        "node tool/food_dataset/dump.js --build-only로 다시 만드세요"
+    );
+  }
+}
+for (const code of extraRows.keys()) {
+  if (!extraCodes.has(code)) {
+    problems.push(
+      `${code}가 데이터 파일에만 있고 extra_foods.js에 없습니다. ` +
+        "node tool/food_dataset/dump.js --build-only로 다시 만드세요"
+    );
+  }
+}
+
 // 표기가 다른 말의 묶음(functions/query-variants.js).
 const {
   QUERY_VARIANT_GROUPS,
@@ -446,6 +481,8 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
 // 나온다. 첫 말을 "yorihada"로 바꾸면 "바다를 요리하다"로 이 상품을 찾지
 // 못한다.
 const KNOWN_MIDWORD_NAMES = new Set(["바다를요리하다.황토구이오징어"]);
+// 데이터에는 없지만 사람들이 치는 표기. 매장 이름이 바뀌기 전의 말이다.
+const SPOKEN_ONLY_SPELLINGS = new Set(["메가 커피"]);
 const seenBrandWords = new Map();
 BRAND_VARIANT_GROUPS.forEach((group, row) => {
   if (!Array.isArray(group) || group.length < 2) {
@@ -492,7 +529,7 @@ BRAND_VARIANT_GROUPS.forEach((group, row) => {
       else if (spacedAnywhere.test(name)) spaced.push(name);
       else if (!KNOWN_MIDWORD_NAMES.has(name)) midword.push(name);
     });
-    if (branded === 0) {
+    if (branded === 0 && !SPOKEN_ONLY_SPELLINGS.has(word)) {
       problems.push(
         `${label}의 "${word}"로 적힌 상품이 데이터에 없습니다. 쓰이지 않는 ` +
           `표기입니다. ${variantsPath}를 고치세요`

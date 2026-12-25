@@ -2527,6 +2527,45 @@ const FOOD_SEARCH_CASES = [
     expect: [{ absent: [{ code: "P114-300030000-0814", name: "저당 삶은통팥" }] }],
   },
 
+  // 1절. 직접 넣은 상품, 원본에서 사라져 남긴 상품, 이름이 바뀐 매장.
+  {
+    query: "하림 한입쏙 닭안심 블랙페퍼",
+    title: "하림 한입쏙 닭안심 블랙페퍼 → 직접 넣은 상품이 1위(extra_foods.js)",
+    status: "pass",
+    issue: "규칙 문서 1절(직접 넣은 상품)",
+    expect: [
+      {
+        code: "P117-501050100-X001",
+        name: "한입쏙 닭안심 블랙페퍼",
+        within: 1,
+        fields: { AMT_NUM1: "105.000", AMT_NUM3: "19.00", BRAND_DISPLAY: "하림" },
+      },
+    ],
+  },
+  {
+    query: "한입쏙 닭가슴살 스파이시",
+    title: "한입쏙 닭가슴살 스파이시 → 식약처 원본에서 사라진 상품도 남아 있음",
+    status: "pass",
+    issue: "규칙 문서 1절(사라진 상품)",
+    expect: [
+      { codePattern: /^P117-501050100-230[45]$/, note: "한입쏙 닭가슴살 스파이시", within: 1 },
+    ],
+  },
+  {
+    query: "메가커피 라떼",
+    title: "메가커피 라떼 → 제조사가 '메가MGC커피'로 바뀐 메뉴가 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(상표 표기 묶음)",
+    expect: [
+      {
+        codePattern: /^D220-/,
+        note: "메가MGC커피 음료",
+        within: 1,
+        fields: { MAKER_NM: "메가MGC커피" },
+      },
+    ],
+  },
+
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
   // 지금은 없다.
 ];
