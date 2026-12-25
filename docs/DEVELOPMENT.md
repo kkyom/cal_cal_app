@@ -105,9 +105,8 @@ Kakao Developers 콘솔 **[앱] → [플랫폼 키] → [네이티브 앱 키]**
 
 `searchFood`, `kakaoSignIn`, `analyzeFoodPhoto`, `parseNutritionLabel`은 App Check를 통과한 앱의 요청만 받습니다. 릴리즈 빌드는 기기 증명(App Attest)으로 자동 통과하므로 할 일이 없습니다. 디버그 빌드와 시뮬레이터는 디버그 토큰을 등록해야 음식 검색, 카카오 로그인, 사진 인식이 됩니다.
 
-1. Xcode의 **Product > Scheme > Edit Scheme > Run > Arguments**에 `-FIRDebugEnabled`를 넣고 실행합니다.
-2. 콘솔 로그의 `App Check debug token: '...'`에서 토큰을 복사합니다.
-3. Firebase 콘솔의 **App Check > 앱** 탭에서 앱의 점 세 개 메뉴 > **디버그 토큰 관리**에 등록합니다.
+1. 디버그 빌드를 실행하고(`flutter run` 또는 Xcode) 로그의 `Firebase App Check Debug Token:` 줄에서 토큰을 복사합니다.
+2. Firebase 콘솔의 **App Check > 앱** 탭에서 앱의 점 세 개 메뉴 > **디버그 토큰 관리**에 등록합니다.
 
 앱을 지웠다 다시 설치하면 토큰이 바뀌어 다시 등록해야 합니다. 토큰이 있으면 우리 앱이 아니어도 통과하므로 커밋하거나 남에게 보내지 않습니다.
 
