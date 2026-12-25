@@ -70,7 +70,9 @@ const MAKER_MATCH_SCORE = 50;
 // 낱말만 늘어놓은 긴 검색어가 CPU를 오래 붙잡지 못하게 한다.
 const MAX_MAKER_TOKENS = 8;
 // 제조사에서 찾지 않는 토막. 수많은 회사 이름에 들어 있는 말이라, 찾으면 "건강
-// 식품"에 "○○식품"이 만든 상관없는 상품이 걸린다. 토막 전체가 같을 때만 본다.
+// 식품"에 "○○식품"이 만든 상관없는 상품이 걸린다. 음식 이름이기도 한 말도 넣는다
+// ("소금 커피"에 "○○커피"의 소금빵). 토막 전체가 같을 때만 보므로 "메가커피"나
+// "서울우유"는 찾는다.
 const COMMON_MAKER_WORDS = new Set([
   "식품",
   "푸드",
@@ -89,6 +91,18 @@ const COMMON_MAKER_WORDS = new Set([
   "주식회사",
   "법인",
   "협동조합",
+  "농협",
+  "산업",
+  "코리아",
+  "커피",
+  "카페",
+  "베이커리",
+  "우유",
+  "치킨",
+  "피자",
+  "김치",
+  "두부",
+  "대두",
 ]);
 // 이름을 단어로 나누는 구분자. 가점을 줄 때 일치 위치가 단어 경계에
 // 닿는지 볼 때 쓴다.
@@ -586,20 +600,25 @@ function matchesWithMaker(tokens, nNorm, makerNorm) {
  *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
  *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
  * rawNorm은 name을 비교용으로 정리한 이름이다. 상표를 표준 표기로 바꾼
- * 이름을 견줄 때는 둘 다 바꾼 것을 받는다.
+ * 이름을 견줄 때는 둘 다 바꾼 것을 받는다. standardMaker는 제조사의 상표도 같은
+ * 표기로 바꾼다("홈플러스주식회사" → "homeplus주식회사"). 제조사 가점에는 쓰지
+ * 않는다. 쓰면 이름으로 맞은 행의 순서가 바뀐다.
  */
 function scoreNameMatch(
   { qNorm, tokens, normalize, reordered },
   index,
   rawNorm,
-  name
+  name,
+  standardMaker = (makerNorm) => makerNorm
 ) {
   const nNorm = normalize(rawNorm);
   const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
   const allTokens = tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
   const makerNorm = normalize(normMakerAt(index));
   if (!fullHit && !allTokens) {
-    return matchesWithMaker(tokens, nNorm, makerNorm) ? MAKER_MATCH_SCORE : null;
+    return matchesWithMaker(tokens, nNorm, standardMaker(makerNorm))
+      ? MAKER_MATCH_SCORE
+      : null;
   }
 
   // 순서를 바꾼 말(reordered)은 이름이 그 말로 시작해도 "들어 있다"로 친다.
@@ -692,6 +711,9 @@ function rankFoodsByName(query, limit) {
     [...new Set([...nameNeedles, ...byMaker])].slice(0, MAX_NEEDLES)
   );
 
+  const standardMaker = (makerNorm) =>
+    toStandardSpelling(makerNorm, brandNorms);
+
   const top = [];
   forEachFoodNameMatch(needles, (index, rawNorm) => {
     let name = foodNameAt(index);
@@ -707,7 +729,13 @@ function rankFoodsByName(query, limit) {
     }
     let score = null;
     for (const matcher of matchers) {
-      const matched = scoreNameMatch(matcher, index, nNorm, name);
+      const matched = scoreNameMatch(
+        matcher,
+        index,
+        nNorm,
+        name,
+        standardMaker
+      );
       if (matched !== null && (score === null || matched > score)) {
         score = matched;
       }
