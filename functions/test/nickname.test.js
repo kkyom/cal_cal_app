@@ -11,7 +11,8 @@ const {
 
 /**
  * claimNickname이 쓰는 만큼만 흉내 낸 메모리 Firestore. 진짜처럼 트랜잭션에서
- * 쓰기 뒤의 읽기는 거절하고, 쓰기는 함수가 끝난 뒤에 한꺼번에 반영한다.
+ * 쓰기 뒤의 읽기는 거절하고, 쓰기는 함수가 끝난 뒤에 한꺼번에 반영한다. 문서
+ * ID에 `/`가 들면 던진다.
  */
 function fakeDb(initial = {}) {
   const store = new Map(Object.entries(initial));
@@ -22,7 +23,10 @@ function fakeDb(initial = {}) {
     data: () => store.get(ref.path),
   });
   const collection = (name) => ({
-    doc: (id) => ({ id, path: `${name}/${id}` }),
+    doc: (id) => {
+      assert.ok(id && !id.includes("/"), `문서 ID로 못 쓰는 값: ${id}`);
+      return { id, path: `${name}/${id}` };
+    },
     where: (field, op, value) => {
       assert.equal(op, "==");
       return {
