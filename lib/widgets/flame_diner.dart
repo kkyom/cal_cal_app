@@ -323,7 +323,8 @@ void _paintDiner(Canvas canvas, double s, double ms, _HeroPose? from) {
 }
 
 /// 주인공: 로딩 화면 불꽃이와 같은 '자라는 중' 몸통·얼굴이 [from]에서 제자리로
-/// 가며 작아진다. 모양·얼굴은 끝까지 그대로라 위치·크기만 이어서 바뀐다. 다 오면
+/// 가며 작아진다. 몸통은 그대로이고, 얼굴은 날아가는 동안 볼터치·두 팔이 있는 로딩
+/// 화면 얼굴에서 식당 얼굴로 바뀐다. 다 오면
 /// 숟가락이 손에 쏙 들어오고, 그때 주인공이 한 번 살짝 눌렸다 돌아온다.
 void _paintHero(Canvas canvas, double s, double ms, _HeroPose? from) {
   var pose = _heroHome;
@@ -350,7 +351,17 @@ void _paintHero(Canvas canvas, double s, double ms, _HeroPose? from) {
   canvas.translate(-_bodyCenterX, -_bodyBottom);
   final pens = _Pens(s * pose.unit);
   _paintBody(canvas, pens, FlameState.growing);
-  _drawFace(canvas, _Face.growing, pens);
+  // 로딩 화면의 불꽃이(볼터치·두 팔)에서 식당 손님 얼굴로 날아가며 바뀐다. 숟가락을
+  // 쥐는 손은 따로 있어 두 팔은 그 전에 사라진다.
+  final arrived = from == null
+      ? 1.0
+      : _span(ms, Duration.zero, AppMotion.welcomeFlight);
+  _faded(
+    canvas,
+    1 - arrived,
+    () => _drawFace(canvas, _Face.growingArms, pens),
+  );
+  _faded(canvas, arrived, () => _drawFace(canvas, _Face.growing, pens));
 
   final spoon = _span(
     ms,

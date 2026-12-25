@@ -221,7 +221,7 @@ void main() {
     expect(name.bottom, lessThanOrEqualTo(image.bottom - inset + 0.01));
   });
 
-  testWidgets('스토리용: 말풍선 아래끝은 몸통 아래끝에 맞고 꼬리는 몸통 바로 옆·눈 근처다', (tester) async {
+  testWidgets('스토리용: 말풍선 아래끝은 몸통 아래끝에 맞고 꼬리는 손 바로 옆·눈 근처다', (tester) async {
     await tester.pumpWidget(_app(_august(31), RecordShareShape.story));
     final mascot = tester.getRect(find.byType(FlameMascot));
     final bubble = tester.getRect(
@@ -232,14 +232,15 @@ void main() {
           )
           .first,
     );
-    // growing 불꽃이 그림 상자(136×120)에서 몸통은 y 116 까지, x 104.75 까지다.
+    // growing 불꽃이 그림 상자(136×120)에서 몸통은 y 116 까지, 꼬리 높이의 오른쪽
+    // 끝은 벌린 손(x 115)이다.
     final bodyBottom = mascot.top + mascot.height * 116 / 120;
-    final bodyRight = mascot.left + mascot.width * 104.75 / 136;
+    final handRight = mascot.left + mascot.width * 115 / 136;
     expect(bubble.bottom, moreOrLessEquals(bodyBottom, epsilon: 0.5));
-    // 꼬리(몸통 쪽으로 8 튀어나온다) 끝이 몸통에서 조금(화면 절반 배율로 4/2) 떨어진다.
+    // 꼬리(몸통 쪽으로 8 튀어나온다) 끝이 손에서 조금(화면 절반 배율로 4/2) 떨어진다.
     final tailTip = bubble.left - AppSizes.bubbleTailHeight / 2;
     expect(
-      tailTip - bodyRight,
+      tailTip - handRight,
       moreOrLessEquals(AppSpacing.xxs / 2, epsilon: 1),
     );
     // 꼬리(말풍선 가운데)는 눈(y 88.21) 근처를 가리킨다. 글꼴 높이에 따라 조금 다르다.
@@ -452,7 +453,7 @@ void main() {
       ]) {
         expect(
           (await bubbleLeft(flame)) - growing,
-          moreOrLessEquals(0, epsilon: 2.5),
+          moreOrLessEquals(0, epsilon: 4),
           reason: flame.name,
         );
       }

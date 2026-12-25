@@ -20,10 +20,10 @@ final _art = find.byWidgetPredicate(
 );
 
 void main() {
-  test('불꽃이 바닥은 몸통 아래끝, 기록 전은 방석 아래끝이다', () {
+  test('불꽃이 바닥은 몸통 아래끝, 기록 전은 베개 아래끝이다', () {
     expect(FlameMascot.floorY(FlameState.growing, 120), 116);
     expect(FlameMascot.floorY(FlameState.reached, 60), 58);
-    expect(FlameMascot.floorY(FlameState.beforeRecord, 120), 117);
+    expect(FlameMascot.floorY(FlameState.beforeRecord, 120), 119.4);
   });
 
   testWidgets('폰 둘레 불꽃이는 졸린·자라는·완성한 셋이고 크기 고정·밝은 바탕 그림이다', (tester) async {
@@ -43,7 +43,7 @@ void main() {
     }
   });
 
-  testWidgets('불꽃이 셋(졸린 불꽃이는 방석)과 폰 그림이 같은 바닥에 서고 폰은 가운데다', (tester) async {
+  testWidgets('불꽃이 셋(졸린 불꽃이는 베개)과 폰 그림이 같은 바닥에 서고 폰은 가운데다', (tester) async {
     await tester.pumpWidget(_screen());
 
     final art = tester.getRect(_art);

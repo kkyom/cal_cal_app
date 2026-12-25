@@ -224,14 +224,16 @@ class RecordShareImage extends StatelessWidget {
 /// `growing` 불꽃이 그림 상자(136×120) 안에서 몸통이 그려지는 범위(상자 높이에
 /// 대한 비율). 상자 위·아래·오른쪽은 투명한 여백이라, 상자끼리 맞추면 몸통은 글자나
 /// 말풍선과 어긋나 보인다. 4배로 그려 불투명한 픽셀로 잰 값이다. 공유 이미지는
-/// 크기 고정 그림이라 어느 상태든 몸통이 이 자리다(기록 전만 방석 위라 9 높다).
+/// 크기 고정 그림이라 어느 상태든 몸통이 이 자리다(기록 전만 베개 위라 9 높다).
 const double _flameBodyTop = 29.75 / 120;
 const double _flameBodyBottom = 116 / 120;
 
 /// 크기 고정 그림에서 말풍선 꼬리가 걸치는 높이(상자 y 73~97, 몸통 아래쪽)에 있는
-/// 그림의 오른쪽 끝(상자 높이에 대한 비율, 위젯 좌표. 4배로 그려 잰 값). 몸통
-/// 오른쪽(104.75)이 기본이고, 기록 전은 방석 윗모서리(110.75), 넘음은 기운 몸통
-/// (102), 어제 없음은 달력(140.25)이다. Zzz·깃발은 꼬리보다 높이 있어 보지 않는다.
+/// 그림의 오른쪽 끝(상자 높이에 대한 비율, 위젯 좌표. 4배로 그려 잰 값). 기록
+/// 시작은 손에 든 성냥(120.25), 자라는 중은 벌린 손(115), 달성은 깃대를 쥔 손
+/// (114.25), 기록 전은 베개 윗모서리(119), 넘음은 기운 몸통(102), 어제 없음은
+/// 달력(143)이다.
+/// Zzz·깃발은 꼬리보다 높이 있어 보지 않는다.
 /// 차림을 입은 불꽃이는 자라는 중 몸통이다. 산타는 옆에 놓인 선물 상자(128)가
 /// 말풍선 몸통 높이까지 내려와 그 오른쪽이고, 눈 맞은 불꽃이는 목도리가 몸통 안에
 /// 들고 눈송이가 꼬리보다 높아 몸통 오른쪽 그대로다.
@@ -239,12 +241,12 @@ double _flameSideRight(RecordShareStyle style) => switch (style.costume) {
   FlameCostume.santa => 128 / 120,
   FlameCostume.snow => 104.75 / 120,
   null => switch (style.flame) {
-    FlameState.beforeRecord => 110.75 / 120,
+    FlameState.beforeRecord => 119 / 120,
+    FlameState.started => 120.25 / 120,
+    FlameState.growing => 115 / 120,
+    FlameState.reached => 114.25 / 120,
     FlameState.over => 102 / 120,
-    FlameState.missedYesterday => 140.25 / 120,
-    FlameState.started ||
-    FlameState.growing ||
-    FlameState.reached => 104.75 / 120,
+    FlameState.missedYesterday => 143 / 120,
   },
 };
 

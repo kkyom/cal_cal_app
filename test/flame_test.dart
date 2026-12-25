@@ -442,10 +442,10 @@ void main() {
     });
 
     test('기록 전 Zzz 는 기본이 흰색, 밝은 바탕용은 잉크색', () async {
-      // 가운데 Z 의 윗줄 한가운데(시안 좌표 96.3, 44). 몸통 가운데(60)를 폭
+      // 큰 Z 의 윗줄 한가운데(시안 좌표 118, 21). 몸통 가운데(60)를 폭
       // 가운데(68)에 두므로 x 는 8 만큼 밀리고, 4배로 그려 칸 안쪽을 읽는다.
       const scale = 4;
-      const x = (96 + 8) * scale + 1, y = 44 * scale;
+      const x = (118 + 8) * scale, y = 21 * scale;
       Future<Color> zzzColor({required bool onLightSurface}) async {
         final recorder = PictureRecorder();
         FlameMascotPainter(
