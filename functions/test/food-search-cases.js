@@ -2789,7 +2789,11 @@ const FOOD_SEARCH_CASES = [
     expect: [
       { codePattern: /^D220-748000000-1662$/, note: "할메가커피", within: 1 },
       // 이름에 "메가커피"가 없는 메뉴다. 바뀌기 전 이름으로도 매장을 알아봐야 나온다.
-      { code: "D202-122000000-0026", name: "핫도그_핫도그", within: 3 },
+      {
+        code: "D220-748110000-0070",
+        name: "커피_카페라떼 아이스(ICED)",
+        within: 5,
+      },
     ],
   },
   {
@@ -2844,6 +2848,81 @@ const FOOD_SEARCH_CASES = [
           { code: "P113-206020400-1444", name: "KFC그레이비" },
           { code: "D218-705000000-X007", name: "파이어칠리" },
         ],
+      },
+    ],
+  },
+  // 대표 메뉴가 먼저 온다(functions/store-menu-order.js).
+  {
+    query: "이디야",
+    title: "이디야 → 여러 매장에서 파는 커피가 먼저, 크기와 온도만 다른 메뉴는 뒤로",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      {
+        codePattern: /^D/,
+        note: "카페 라떼 아이스(ICED)",
+        within: 1,
+        fields: { MAKER_NM: "이디야", FOOD_NM_KR: "카페 라떼 아이스(ICED)" },
+      },
+      {
+        code: "D220-748000000-0271",
+        name: "커피_아메리카노 아이스(ICED) (EX)",
+        within: 5,
+      },
+    ],
+  },
+  {
+    query: "버거킹",
+    title: "버거킹 → 파생 메뉴가 많은 와퍼가 치즈버거보다 먼저",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      {
+        codePattern: /^D/,
+        note: "와퍼 버거",
+        within: 1,
+        fields: { MAKER_NM: "버거킹", FOOD_NM_KR: "와퍼 버거" },
+      },
+    ],
+  },
+  {
+    query: "맘스터치",
+    title: "맘스터치 → 파생 메뉴가 많은 싸이버거가 먼저",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      {
+        codePattern: /^D/,
+        note: "싸이버거",
+        within: 1,
+        fields: { MAKER_NM: "맘스터치", FOOD_NM_KR: "싸이버거" },
+      },
+    ],
+  },
+  {
+    query: "비비큐",
+    title: "비비큐 → 황금올리브 치킨이 먼저",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      {
+        codePattern: /^D/,
+        note: "황금올리브 치킨",
+        within: 1,
+        fields: { MAKER_NM: "비비큐", FOOD_NM_KR: "황금올리브 치킨" },
+      },
+    ],
+  },
+  {
+    query: "맥도날드",
+    title: "맥도날드 → 빅맥이 앞쪽에 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      {
+        code: "D202-091000000-0056",
+        name: "버거_빅맥",
+        within: 10,
       },
     ],
   },
@@ -3174,8 +3253,8 @@ const FOOD_SEARCH_CASES = [
     ],
   },
   {
-    query: "스타벅스",
-    title: "스타벅스 → 이름 앞에 분류가 겹쳐 붙지 않음",
+    query: "스타벅스 더블 샷",
+    title: "스타벅스 더블 샷 → 이름 앞에 분류(커피)가 겹쳐 붙지 않음",
     status: "pass",
     issue: "규칙 문서 6절(매장 메뉴 이름)",
     expect: [
@@ -3185,6 +3264,14 @@ const FOOD_SEARCH_CASES = [
         within: 20,
         fields: { FOOD_NM_KR: "커피 스타벅스 더블 샷" },
       },
+    ],
+  },
+  {
+    query: "스타벅스 단호박",
+    title: "스타벅스 단호박 → 이름 앞에 분류(스프)가 겹쳐 붙지 않음",
+    status: "pass",
+    issue: "규칙 문서 6절(매장 메뉴 이름)",
+    expect: [
       {
         code: "D204-185000000-0001",
         name: "스프_단호박 크림 수프",
@@ -3194,8 +3281,8 @@ const FOOD_SEARCH_CASES = [
     ],
   },
   {
-    query: "배스킨라빈스",
-    title: "배스킨라빈스 → 두 번 등록된 메뉴는 탄수화물이 있는 행 하나만 보임",
+    query: "배스킨라빈스 월넛",
+    title: "배스킨라빈스 월넛 → 두 번 등록된 메뉴는 탄수화물이 있는 행 하나만 보임",
     status: "pass",
     issue: "규칙 문서 5절(같은 식품 합치기)",
     expect: [
@@ -3204,12 +3291,6 @@ const FOOD_SEARCH_CASES = [
         name: "아이스크림_월넛 아이스크림",
         within: 20,
         fields: { FOOD_NM_KR: "월넛 아이스크림" },
-      },
-      {
-        code: "D219-711000000-0221",
-        name: "아이스크림_러브미 아이스크림",
-        within: 20,
-        fields: { FOOD_NM_KR: "러브미 아이스크림" },
       },
       { absent: [{ code: "D219-711000000-0400", name: "아이스크림_월넛" }] },
     ],
@@ -3221,9 +3302,10 @@ const FOOD_SEARCH_CASES = [
     issue: "규칙 문서 4절(상표 표기)",
     expect: [
       {
-        code: "D219-711000000-0261",
-        name: "아이스크림_월넛 아이스크림",
-        within: 20,
+        codePattern: /^D219-711/,
+        note: "배스킨라빈스 아이스크림",
+        within: 1,
+        fields: { MAKER_NM: "배스킨라빈스" },
       },
     ],
   },

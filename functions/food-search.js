@@ -13,6 +13,7 @@
  * 느린 데다 클라우드 IP에서 간헐적으로 타임아웃이 나서 걷어냈다
  * (경과: docs/food-search-latency-log.md).
  */
+const { countStoresByMenu, orderStoreMenus } = require("./store-menu-order");
 const {
   FOOD_OVERRIDES,
   RAW_VARIETY_ORDER,
@@ -46,6 +47,7 @@ const {
   removeRedundantHanja,
   forEachFoodNameMatch,
   forEachFoodByMaker,
+  loadDataset,
   foodAt,
   foodNameAt,
   foodCodeAt,
@@ -122,9 +124,6 @@ const COMMON_MAKER_WORDS = new Set([
 // 말이라 "새콤달콤"을 찾는 말일 수 있고, "프레시지"는 매장이 아니라 밀키트 회사라 포장
 // 상품을 찾는 말이다.
 const NOT_STORE_NAMES = new Set(["달콤", "프레시지"]);
-// 매장 메뉴 가운데 곁들이는 것의 식품코드(소스와 조미료, 치즈). 이름이 짧아 그대로 두면
-// 앞자리를 차지하므로, 매장 이름만 쳤을 때 그 매장의 다른 메뉴 뒤로 보낸다.
-const SIDE_MENU_CODE = /^D\d(?:18-|19-715)/;
 // 회사 이름 앞에 붙는 법인의 종류. 이 말이나 그 앞부분("농업회사")만 치면 제조사로
 // 채우지 않는다(findFoodsByMaker). 서로 상관없는 회사의 상품이 모인다. 위 표에 넣지
 // 않는 이유: "농업회사법인 한우물"처럼 회사 이름을 다 친 검색은 막지 않아야 한다.
@@ -902,6 +901,27 @@ function findFoodsByMaker(query, limit) {
   return top.map((entry) => foodAt(entry.index));
 }
 
+// 데이터마다 한 번만 셈하는 값. 매장 메뉴를 모두 훑으므로 매장 이름을 처음 칠 때 만든다.
+const storeMenuCaches = new WeakMap();
+
+function storeMenuCache() {
+  const dataset = loadDataset();
+  if (!storeMenuCaches.has(dataset)) {
+    const menus = [];
+    forEachFoodByMaker(
+      () => true,
+      (index) => {
+        if (foodCodeAt(index).startsWith("D")) menus.push(foodAt(index));
+      }
+    );
+    storeMenuCaches.set(dataset, {
+      menusByStores: countStoresByMenu(menus),
+      orders: new Map(),
+    });
+  }
+  return storeMenuCaches.get(dataset);
+}
+
 /**
  * 검색어가 매장 이름과 똑같으면 그 매장의 메뉴("kfc", "스타벅스"). 이름으로 찾은 결과보다
  * 위에 둔다. 두지 않으면 이름에 매장 이름이 든 납품용 소스와 파우더("KFC그레이비")가
@@ -909,8 +929,7 @@ function findFoodsByMaker(query, limit) {
  *
  * 매장 이름의 일부("스타벅")나 다른 말이 붙은 검색어("kfc 치킨")에는 하지 않는다. 앞은
  * 다른 상품을 찾는 말일 수 있고, 뒤는 이름으로 찾는다.
- * 이름에 매장 이름이 든 메뉴("할메가커피")가 먼저고, 그다음은 짧은 이름 순서다. 소스와
- * 치즈(SIDE_MENU_CODE)는 맨 뒤에 온다.
+ * 대표 메뉴가 먼저 온다(store-menu-order.js).
  *
  * 그 매장의 메뉴를 모두 돌려준다. 앞의 몇 개만 뽑으면 두 번 등록된 메뉴의 짝이 빠져,
  * 탄수화물이 빈 행이 보일 때가 있다(배스킨라빈스 "러브미").
@@ -928,22 +947,24 @@ function findStoreMenus(query) {
     ).map(([now]) => now),
   ];
 
-  const top = [];
+  const rows = [];
   forEachFoodByMaker(
     (makerNorm) => storeNames.includes(makerNorm),
     (index) => {
-      const code = foodCodeAt(index);
-      if (!code.startsWith("D")) return;
-      const norms = normNameAt(index);
-      const isSide = SIDE_MENU_CODE.test(code);
-      const hasStoreName = typedNames.some((name) => norms.includes(name));
-      // 짧은 이름 점수는 -200에서 0 사이라 이 차이를 넘지 못한다.
-      const score =
-        shortNameScore(index) - (isSide ? 1000 : 0) + (hasStoreName ? 500 : 0);
-      insertTopScore(top, index, score, Infinity);
+      if (foodCodeAt(index).startsWith("D")) rows.push(index);
     }
   );
-  return top.map((entry) => foodAt(entry.index));
+  if (rows.length === 0) return [];
+  // 순서를 정하는 데 드는 시간을 매장 이름마다 한 번만 쓴다.
+  const { menusByStores, orders } = storeMenuCache();
+  const key = storeNames.join("|");
+  if (!orders.has(key)) {
+    orders.set(
+      key,
+      orderStoreMenus(rows.map(foodAt), { storeNames, storeCounts: menusByStores })
+    );
+  }
+  return orders.get(key);
 }
 
 // 검색어에 "삶은/구운/찐/볶은/튀김" 같은 상태 표현이 있으면, DB는 그
