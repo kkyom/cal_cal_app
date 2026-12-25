@@ -370,11 +370,47 @@ for (const [food, state] of Object.entries(RAW_DEFAULT_STATE)) {
   }
 }
 
+// 직접 넣은 상품(extra_foods.js)이 데이터 파일에 그대로 들어 있는지.
+const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
+const extraRows = new Map();
+for (let i = 0; i < loaded.rowCount; i++) {
+  const code = dataset.foodCodeAt(i);
+  if (EXTRA_CODE_PATTERN.test(code)) extraRows.set(code, dataset.foodAt(i));
+}
+const extraCodes = new Set(EXTRA_FOODS.map(({ row }) => row.FOOD_CD));
+if (extraCodes.size !== EXTRA_FOODS.length) {
+  problems.push("extra_foods.js에 같은 FOOD_CD가 두 번 있습니다");
+}
+for (const { reportNo, row } of EXTRA_FOODS) {
+  const label = `extra_foods.js의 "${row.FOOD_NM_KR}"`;
+  if (!EXTRA_CODE_PATTERN.test(row.FOOD_CD) || !/^\d+$/.test(reportNo ?? "")) {
+    problems.push(`${label}: FOOD_CD나 reportNo의 모양이 다릅니다`);
+    continue;
+  }
+  const actual = extraRows.get(row.FOOD_CD) ?? {};
+  const fields = new Set([...Object.keys(row), ...Object.keys(actual)]);
+  if ([...fields].some((field) => row[field] !== actual[field])) {
+    problems.push(
+      `${label}: 데이터 파일과 다릅니다. ` +
+        "node tool/food_dataset/dump.js --build-only로 다시 만드세요"
+    );
+  }
+}
+for (const code of extraRows.keys()) {
+  if (!extraCodes.has(code)) {
+    problems.push(
+      `${code}가 데이터 파일에만 있고 extra_foods.js에 없습니다. ` +
+        "node tool/food_dataset/dump.js --build-only로 다시 만드세요"
+    );
+  }
+}
+
 // 표기가 다른 말의 묶음(functions/query-variants.js).
 const {
   QUERY_VARIANT_GROUPS,
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
+  RENAMED_MAKERS,
 } = require(path.resolve(
   __dirname,
   "..",
@@ -437,6 +473,22 @@ QUERY_VARIANT_GROUPS.forEach((group, row) => {
     );
   }
 });
+
+// 이름이 바뀐 매장(RENAMED_MAKERS). 지금 이름은 제조사 칸에 있어야 하고, 앞 이름은
+// 없어야 한다. 앞 이름이 있으면 원본이 되돌아갔거나 다른 회사다.
+const makerNorms = new Set();
+for (let i = 0; i < loaded.rowCount; i++) makerNorms.add(dataset.normMakerAt(i));
+for (const [now, former] of RENAMED_MAKERS) {
+  if (
+    !makerNorms.has(dataset.stripForMatch(now)) ||
+    makerNorms.has(dataset.stripForMatch(former))
+  ) {
+    problems.push(
+      `RENAMED_MAKERS의 ${now}/${former} 줄이 데이터의 제조사와 맞지 않습니다. ` +
+        `${variantsPath}를 고치세요`
+    );
+  }
+}
 
 // 상표의 한글·영문 표기 묶음(functions/query-variants.js).
 // 표준 표기로 바꾼 검색어는 이름 안 어디서든 찾으므로, 표준 표기가 낱말

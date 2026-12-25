@@ -134,6 +134,16 @@ const BRAND_VARIANT_GROUPS = [
 ];
 
 /**
+ * 이름이 바뀐 매장: [식약처 DB의 지금 제조사 이름, 사람들이 치는 앞 이름].
+ * 이름과 제조사를 나눠 맞춰 볼 때("메가커피 라떼") 앞 이름도 그 제조사로 친다.
+ * 띄어쓰기와 특수문자 없이 적는다.
+ *
+ * 위 상표 표에 넣지 않는 이유: 거기 넣으면 검색어의 "메가커피"가 "메가MGC커피"로
+ * 바뀌어, 이름에 그 말이 든 상품만 나오고 "할메가커피"가 빠진다.
+ */
+const RENAMED_MAKERS = [["메가MGC커피", "메가커피"]];
+
+/**
  * 음식 이름 앞에 붙여 치는 꾸미는 말. 검색어가 이 말로 시작하면 뒤로 보낸
  * 검색어로도 찾는다("제로콜라"로 쳐도 "코카·콜라 제로"가 나온다). 붙여 쓰든
  * 띄어 쓰든 같다. 검색 로직은 food-search.js(buildReorderedMatchers)에 있다.
@@ -158,4 +168,5 @@ module.exports = {
   QUERY_VARIANT_GROUPS,
   BRAND_VARIANT_GROUPS,
   LEADING_MODIFIERS,
+  RENAMED_MAKERS,
 };

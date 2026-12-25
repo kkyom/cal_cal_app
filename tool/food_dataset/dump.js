@@ -18,7 +18,10 @@
  *   - 전부 받으면 앱·서버가 실제로 읽는 필드만 골라 열 단위 형식으로 묶는다
  *     (형식 설명은 functions/food-dataset.js 상단).
  *     원본 전체 필드를 캐시에 남겨 두므로, 나중에 필드를 추가할 때는
- *     OUTPUT_FIELDS만 고치고 --build-only로 다시 만들면 된다.
+ *     OUTPUT_FIELDS만 고치고 --build-only로 다시 만들면 된다. 단, 남긴 상품과 직접 넣은
+ *     상품에는 새 필드가 비므로 따로 채워야 한다.
+ *   - 원본에서 사라진 상품은 retained_foods.json에 적어 옛 값으로 남기고
+ *     (retainedFoods), 원본에 없는 상품은 extra_foods.js에서 덧붙인다.
  *   - 전체 약 3,500회 호출. 뒤쪽 페이지일수록 API가 느려져 30분쯤 걸린다
  *     (2026-12-25, --concurrency=6). 운영 중인 검색과 같은 키의 일일 한도(10,000건)를
  *     나눠 쓴다는 점에 유의.
@@ -34,7 +37,11 @@ const {
   FORMAT_VERSION,
   VALUE_SEPARATOR,
   stripForMatch,
+  loadDataset,
+  foodAt,
 } = require("../../functions/food-dataset.js");
+const { RENAMED_MAKERS } = require("../../functions/query-variants.js");
+const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
 
 const BASE_URL =
   process.env.FOOD_API_BASE_URL ||
@@ -87,6 +94,8 @@ const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const CACHE_DIR = path.join(__dirname, ".cache");
 const PAGES_DIR = path.join(CACHE_DIR, "pages");
 const META_PATH = path.join(CACHE_DIR, "meta.json");
+const RENAMED_PATH = path.join(CACHE_DIR, "renamed.tsv");
+const RETAINED_PATH = path.join(__dirname, "retained_foods.json");
 const PARTIAL_OUTPUT_PATH = path.join(CACHE_DIR, "partial-foods.bin.gz");
 
 /** 일일 한도 초과처럼 재시도해도 소용없는 오류. 받은 페이지는 캐시에 남는다. */
@@ -361,6 +370,81 @@ function indexSection(idx, dictLength) {
   return buf;
 }
 
+const menuKey = (row) =>
+  `${stripForMatch(String(row.FOOD_NM_KR ?? ""))}|${stripForMatch(String(row.MAKER_NM ?? ""))}`;
+
+/** 이름이 바뀐 매장의 메뉴는 제조사를 지금 이름으로 고친다. */
+function withCurrentMaker(row) {
+  const renamed = RENAMED_MAKERS.find(([, former]) => row.MAKER_NM === former);
+  return renamed ? { ...row, MAKER_NM: renamed[0] } : row;
+}
+
+/** 지금 데이터 파일의 행들. 형식 번호를 올린 직후처럼 읽지 못하면 null. */
+function currentRows() {
+  if (!fs.existsSync(OUTPUT_PATH)) return null;
+  try {
+    const { rowCount } = loadDataset();
+    return Array.from({ length: rowCount }, (_, i) => foodAt(i));
+  } catch (err) {
+    console.warn(`⚠ 지금 데이터 파일을 읽지 못했습니다: ${err?.message ?? err}`);
+    return null;
+  }
+}
+
+/**
+ * 원본에서 사라져 옛 값으로 남기는 상품. 원본에서 빠져도 계속 팔리는 상품이 있고,
+ * 리뉴얼이면 옛것과 새것이 함께 팔릴 때가 있다(2026-12-25 사용자 결정).
+ * - RETAINED_PATH에 적힌 행에, 지금 데이터 파일에는 있는데 새 원본(codes)에 없는
+ *   행을 더한다. 원본에 돌아온 행은 뺀다.
+ * - 매장 메뉴(D)는 같은 매장의 같은 메뉴가 새 코드로 다시 등록됐으면 남기지 않는다.
+ * - 직접 넣은 상품은 extra_foods.js가 맡는다.
+ * 따로 파일로 두는 이유: 이 행들은 원본에 없어서, 데이터 파일의 형식을 바꿀 때
+ * 잃으면 되살릴 곳이 없다.
+ */
+function retainedFoods(codes, menuKeys, current) {
+  const kept = fs.existsSync(RETAINED_PATH)
+    ? JSON.parse(fs.readFileSync(RETAINED_PATH, "utf8"))
+    : [];
+  if (!current) {
+    console.warn(
+      "⚠ 새로 사라진 상품은 찾지 못하고, 전에 남긴 것만 넣습니다. " +
+        "원본을 새로 받았다면 먼저 데이터 파일을 읽을 수 있게 하세요."
+    );
+  }
+  const byCode = new Map();
+  for (const row of [...kept, ...(current ?? [])].map(withCurrentMaker)) {
+    const code = row.FOOD_CD ?? "";
+    if (!code || codes.has(code) || byCode.has(code)) continue;
+    if (EXTRA_CODE_PATTERN.test(code)) continue;
+    if (code.startsWith("D") && menuKeys.has(menuKey(row))) continue;
+    byCode.set(code, row);
+  }
+  const rows = [...byCode.values()].sort((a, b) =>
+    a.FOOD_CD < b.FOOD_CD ? -1 : 1
+  );
+  // 한 줄에 한 상품씩 적어, 갱신 때 무엇이 늘고 줄었는지 git에서 보이게 한다.
+  const lines = rows.map((row) => `  ${JSON.stringify(row)}`).join(",\n");
+  writeFileAtomic(RETAINED_PATH, rows.length ? `[\n${lines}\n]\n` : "[]\n");
+  return rows;
+}
+
+/**
+ * 같은 식품코드인데 이름이 바뀐 행. 대부분 표기만 다듬은 것이지만, 다른 상품에
+ * 코드를 다시 쓴 것도 있다. 그러면 옛 상품은 사라지고 마이 식단의 별이 새 상품에
+ * 켜진다. 저절로 가를 수 없어 파일로 적어 두고 사람이 본다.
+ */
+function writeRenamedFoods(nameByCode, current) {
+  const lines = (current ?? [])
+    .filter(
+      ({ FOOD_CD: code, FOOD_NM_KR: name }) =>
+        nameByCode.has(code) &&
+        stripForMatch(nameByCode.get(code)) !== stripForMatch(name ?? "")
+    )
+    .map((row) => `${row.FOOD_CD}\t${row.FOOD_NM_KR}\t${nameByCode.get(row.FOOD_CD)}`);
+  if (lines.length > 0) writeFileAtomic(RENAMED_PATH, lines.join("\n") + "\n");
+  return lines.length;
+}
+
 function build({ totalCount, totalPages, lastPage }) {
   const partial = lastPage < totalPages;
   const columns = OUTPUT_FIELDS.map(() => []);
@@ -370,6 +454,28 @@ function build({ totalCount, totalPages, lastPage }) {
   let missingCode = 0;
   let excludedTest = 0;
   let commaFixed = 0;
+  const extraByReportNo = new Map(
+    EXTRA_FOODS.map(({ reportNo, row }) => [reportNo, row])
+  );
+  const registeredExtras = [];
+  const menuKeys = new Set();
+  const nameByCode = new Map();
+
+  const addRow = (row) => {
+    OUTPUT_FIELDS.forEach((field, i) => {
+      let v = row[field];
+      const has = v != null && String(v).trim() !== "";
+      // 값은 원본 문자열 그대로 둔다(숫자로 바꾸지 않음). 앱 파서가 API를
+      // 직접 받던 때와 같은 입력을 받게 하기 위함. 예외는 천 단위 쉼표뿐.
+      if (has && THOUSANDS_FIELDS.has(field) && typeof v === "string") {
+        const fixed = v.replace(THOUSANDS_PATTERN, (m) => m.replace(/,/g, ""));
+        if (fixed !== v) commaFixed++;
+        v = fixed;
+      }
+      columns[i].push(has ? v : null);
+      if (has) filled[i]++;
+    });
+  };
 
   for (let p = 1; p <= lastPage; p++) {
     if (!fs.existsSync(pagePath(p))) {
@@ -391,28 +497,20 @@ function build({ totalCount, totalPages, lastPage }) {
         excludedTest++;
         continue;
       }
-      OUTPUT_FIELDS.forEach((field, i) => {
-        let v = row[field];
-        const has = v != null && String(v).trim() !== "";
-        // 값은 원본 문자열 그대로 둔다(숫자로 바꾸지 않음). 앱 파서가 API를
-        // 직접 받던 때와 같은 입력을 받게 하기 위함. 예외는 천 단위 쉼표뿐.
-        if (has && THOUSANDS_FIELDS.has(field) && typeof v === "string") {
-          const fixed = v.replace(THOUSANDS_PATTERN, (m) => m.replace(/,/g, ""));
-          if (fixed !== v) commaFixed++;
-          v = fixed;
-        }
-        columns[i].push(has ? v : null);
-        if (has) filled[i]++;
-      });
+      const extra = extraByReportNo.get(String(row.ITEM_REPORT_NO ?? "").trim());
+      if (extra) registeredExtras.push([extra, row]);
+      if (code.startsWith("D")) menuKeys.add(menuKey(row));
+      nameByCode.set(code, String(row.FOOD_NM_KR ?? ""));
+      addRow(row);
     }
   }
 
-  const rowCount = columns[0].length;
+  const sourceRowCount = columns[0].length;
 
   // 받는 도중 원본에 행이 끼어들거나 빠지면 페이지 경계가 밀려, 같은 행이
   // 두 번 오고 다른 행이 빠진다. 건수 합은 그대로라 중복으로만 드러난다.
   // 이런 파일로 배포용 데이터를 덮어쓰지 않는다.
-  const fetched = rowCount + duplicates + excludedTest;
+  const fetched = sourceRowCount + duplicates + excludedTest;
   if (!partial && (duplicates > 0 || fetched !== totalCount)) {
     throw new Error(
       `받은 데이터가 온전하지 않습니다(받은 행 ${fetched.toLocaleString()}건, ` +
@@ -421,7 +519,15 @@ function build({ totalCount, totalPages, lastPage }) {
     );
   }
 
-  if (rowCount === 0) throw new Error("쓸 행이 없습니다.");
+  if (sourceRowCount === 0) throw new Error("쓸 행이 없습니다.");
+
+  // 원본 뒤에 붙인다. 검색 점수가 같으면 앞 행이 먼저라, 원본의 상품이 위에 온다.
+  const current = partial ? null : currentRows();
+  const retained = partial ? [] : retainedFoods(seenCodes, menuKeys, current);
+  const renamedCount = writeRenamedFoods(nameByCode, current);
+  const extras = partial ? [] : EXTRA_FOODS.map(({ row }) => row);
+  for (const row of [...retained, ...extras]) addRow(row);
+  const rowCount = columns[0].length;
 
   // 머리말 한 줄 뒤에 열별 구역을 이어 붙인다(형식 설명은 로더 상단).
   // 값 종류가 적은 열(영양 수치·기준량·제조사)은 "사전 + 번호"로 바꿔,
@@ -468,6 +574,8 @@ function build({ totalCount, totalPages, lastPage }) {
     totalCount,
     rowCount,
     excludedTestRows: excludedTest,
+    retainedRows: retained.length,
+    extraRows: extras.length,
     fields: OUTPUT_FIELDS,
     encodings,
     sizes,
@@ -489,6 +597,20 @@ function build({ totalCount, totalPages, lastPage }) {
   console.log(`크기      : gzip ${mb(gz.length)} MB / 압축 전 ${mb(raw.length)} MB`);
   console.log(`중복 제거 : ${duplicates.toLocaleString()}건 (같은 FOOD_CD)`);
   console.log(`시험 행 제외 : ${excludedTest.toLocaleString()}건 (제조사 "${TEST_MAKER_NAME}")`);
+  console.log(`원본에서 사라져 남긴 상품 : ${retained.length.toLocaleString()}건 (retained_foods.json)`);
+  console.log(`직접 넣은 상품 : ${extras.length.toLocaleString()}건 (extra_foods.js)`);
+  if (renamedCount > 0) {
+    console.log(
+      `⚠ 같은 코드인데 이름이 바뀐 상품 : ${renamedCount.toLocaleString()}건. 다른 상품이 ` +
+        `된 것이 있는지 보세요(${path.relative(REPO_ROOT, RENAMED_PATH)}).`
+    );
+  }
+  for (const [extra, row] of registeredExtras) {
+    console.log(
+      `⚠ 직접 넣은 "${extra.FOOD_NM_KR}"가 원본에 등록됐습니다` +
+        `(${row.FOOD_CD} "${row.FOOD_NM_KR}"). extra_foods.js에서 지울지 정하세요.`
+    );
+  }
   console.log(`천 단위 쉼표 제거 : ${commaFixed.toLocaleString()}개 값`);
   if (missingCode) console.log(`FOOD_CD 없음 : ${missingCode.toLocaleString()}건`);
   console.log("필드 채움률:");
