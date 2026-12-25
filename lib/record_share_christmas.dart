@@ -6,8 +6,8 @@ import 'record_share_drawing.dart';
 import 'record_share_style.dart';
 import 'theme/theme.dart';
 
-/// 크리스마스 공유 이미지(겨울 초록·버건디, Figma 52절 646:5929)의 부품 그림.
-/// 어디에 놓을지는 `record_share_winter.dart`의 페인터가 정한다.
+/// 크리스마스 공유 이미지(겨울 초록·버건디, Figma 52절 646:5929)의 부품 그림과 그
+/// 자리. 언덕·가랜드·눈송이와 겹치는 순서는 `record_share_winter.dart`가 정한다.
 ///
 /// - 눈밭의 주인공: 사슴, 꾸민 트리, 선물 상자(초록) / 진저브레드 집과 사람,
 ///   지팡이 사탕(버건디). 원점은 모두 바닥 가운데이고 위가 음수다.
