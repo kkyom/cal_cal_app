@@ -5,15 +5,17 @@ import 'package:cal_cal_app/widgets/flame_mascot.dart' show FlameCostume;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 공유 이미지 꾸밈: 바탕색 여섯과 고른 값 기억하기.
+/// 공유 이미지 꾸밈: 바탕색 여덟과 고른 값 기억하기.
 
 void main() {
   group('바탕색', () {
-    test('고르기 칸 순서는 밤 · 겨울 초록 · 겨울 버건디 · 분홍 · 민트 · 하늘', () {
+    test('고르기 칸 순서는 밤 · 겨울 초록 · 겨울 버건디 · 겨울 파랑 · 새벽 보라 · 분홍 · 민트 · 하늘', () {
       expect(RecordSharePalette.values.map((p) => p.label), [
         '밤',
         '겨울 초록',
         '겨울 버건디',
+        '겨울 파랑',
+        '새벽 보라',
         '분홍',
         '민트',
         '하늘',
@@ -66,6 +68,59 @@ void main() {
         expect(p.winter!.berryLight.toARGB32(), berryLight, reason: p.label);
         expect(p.winter!.hill.toARGB32(), hill, reason: p.label);
       }
+    });
+
+    test('겨울 파랑·새벽 보라는 짙은 바탕에 흰 말풍선·남색 글자다(Figma 44·46절)', () {
+      for (final (p, background, name) in [
+        (RecordSharePalette.winterBlue, 0xFF386896, 0xFFE3ECF4),
+        (RecordSharePalette.dawnViolet, 0xFF51438A, 0xFFFFFFFF),
+      ]) {
+        expect(p.isLight, isFalse, reason: p.label);
+        expect(p.background.toARGB32(), background, reason: p.label);
+        expect(p.bubble, AppColors.bgSurface, reason: p.label);
+        expect(p.onBubble, AppColors.shareInkOnLight, reason: p.label);
+        expect(p.appName.toARGB32(), name, reason: p.label);
+      }
+    });
+
+    test('계절 그림은 켜져 있고 그 바탕일 때만, 2027 그림은 2027년 달에만 그린다', () {
+      const all = {...RecordShareArt.values};
+      final august = DateTime(2026, 8);
+      final arts = {
+        RecordSharePalette.winterGreen: RecordShareArt.winter,
+        RecordSharePalette.winterBurgundy: RecordShareArt.winter,
+        RecordSharePalette.winterBlue: RecordShareArt.snowDay,
+      };
+      for (final p in RecordSharePalette.values) {
+        expect(p.artFor(all, august), arts[p], reason: p.label);
+        expect(p.artFor(const {}, august), isNull, reason: p.label);
+      }
+      const dawn = RecordSharePalette.dawnViolet;
+      for (final (month, drawn) in [
+        (DateTime(2026, 12), false),
+        (DateTime(2027), true),
+        (DateTime(2027, 12), true),
+        (DateTime(2028), false),
+      ]) {
+        expect(
+          dawn.artFor(all, month),
+          drawn ? RecordShareArt.newYear2027 : null,
+          reason: '$month',
+        );
+      }
+      expect(
+        dawn.artFor(const {RecordShareArt.winter}, DateTime(2027)),
+        isNull,
+      );
+    });
+
+    test('맛보기 여섯은 철이 지나면 빠지는 그림 바탕을 뺀 순서 그대로다', () {
+      expect(RecordSharePalette.samples, [
+        for (final p in RecordSharePalette.values)
+          if (p != RecordSharePalette.winterBlue &&
+              p != RecordSharePalette.dawnViolet)
+            p,
+      ]);
     });
 
     test('밝은 바탕은 흰 말풍선에 남색 글자·앱 이름이다', () {

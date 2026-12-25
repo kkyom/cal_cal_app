@@ -267,10 +267,33 @@ abstract final class AppSizes {
   static const double shareWinterNameGap = 23;
   static const double shareWinterContentBottom = 37;
 
-  /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율과 그 자리 높이
-  /// (스토리용 640의 절반). 모양을 바꿔도 시트 높이가 변하지 않는다.
+  /// 눈 온 날 꾸밈(Figma 44절). 스토리용은 불꽃이를 [shareSnowFlameDrop] 내려 카드
+  /// 위에 쌓인 눈에 살짝 묻고, 흰 말풍선이 흰 눈에 붙어 보이지 않게
+  /// [shareSnowBubbleLift] 올린다(깃발을 든 달성 불꽃이는 말풍선이 깃발에 닿지 않게
+  /// [shareSnowBubbleLiftFlag]만). 쌓인 눈은 카드 머리 글자에 닿지 않게 카드 폭 312
+  /// 기준으로 스토리용 [shareSnowCapLift] / 게시물용 [shareSnowCapLiftCompact]
+  /// 올린다. 게시물용 자리는 겨울 꾸밈과 같다.
+  static const double shareSnowFlameDrop = 4;
+  static const double shareSnowBubbleLift = 6;
+  static const double shareSnowBubbleLiftFlag = 2;
+  static const double shareSnowCapLift = 2;
+  static const double shareSnowCapLiftCompact = 5.8;
+
+  /// 게시물용 2027 새해(Figma 46-2 620:4412): 카드 크기와 위 여백은 겨울 꾸밈과
+  /// 같고, 아래에 해와 숫자가 설 자리 [shareNewYearContentBottom]을 비우려고 앱
+  /// 이름을 카드에서 [shareNewYearNameGap]만 띄운다.
+  static const double shareNewYearNameGap = 10;
+  static const double shareNewYearContentBottom = 50;
+
+  /// 공유 미리보기 시트에서 이미지를 줄여 보이는 배율. 폭 360 화면에서
+  /// [sharePreviewScale](0.5, 180×320)이고, 넓은 화면은 양옆 칸 자리
+  /// ([sharePickerSideWidth])를 뺀 폭을 다 쓰게 키운다(폭 402에서 222×395).
+  /// 시트가 화면을 다 덮지 않게 [sharePreviewMaxScale]과 화면 높이의
+  /// [sharePreviewMaxScreenFraction]까지만 키운다(낮은 화면에서도 0.5보다 줄이지는
+  /// 않는다).
   static const double sharePreviewScale = 0.5;
-  static const double sharePreviewHeight = 320;
+  static const double sharePreviewMaxScale = 0.7;
+  static const double sharePreviewMaxScreenFraction = 0.46;
 
   /// 공유 미리보기 시트의 꾸미기 고르기 칸(구독 전용, Figma 20절 시트 가 291:903).
   /// 불꽃이 칸: 누르는 칸 [sharePickerFlameTile](48) 안에 원 [sharePickerFlameDisc]
@@ -278,18 +301,18 @@ abstract final class AppSizes {
   /// [sharePickerFlameGap](6). 바탕색 칸: 누르는 칸은 `minTouchCompact`(44), 그 안
   /// 색 원 [sharePickerSwatch](36), 칸 사이 `AppSpacing.xs`(48 칸이면 여섯 줄이
   /// 328이라 미리보기 높이를 넘는다). 고른 칸은 누르는 칸 안쪽에
-  /// [sharePickerRing](2) 테를 두른다. 바탕색 여섯 칸 세로 줄(304)은 미리보기
-  /// 높이(320) 안에 든다. 불꽃이 칸 줄은 모은 만큼 길어져
-  /// [sharePickerFlameWindow](5.5칸, 48×5.5 + 6×5) 창 안에서 스크롤한다: 여섯
-  /// 칸부터 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을 알린다(Figma 42절
-  /// 571:3985). 칸 줄이 놓이는 옆 자리 폭은
+  /// [sharePickerRing](2) 테를 두른다. 바탕색 여덟 칸 줄은 미리보기 높이(320)를
+  /// 넘고 불꽃이 칸 줄도 모은 만큼 길어져, 둘 다 창 안에서 스크롤한다. 창은
+  /// 미리보기 위아래를 [sharePickerWindowInset](13)씩 뺀 높이에 드는 '몇 칸 반'
+  /// (320에서 5.5칸, 395에서 6.5칸)이라, 마지막 칸이 반쯤 잘려 보여 아래에 더 있는
+  /// 것을 알린다(Figma 42절 571:3985). 칸 줄이 놓이는 옆 자리 폭은
   /// [sharePickerSideWidth](66)를 넘지 않는다: 폭 360 화면에서 미리보기(180) 양옆에
   /// 남는 폭이라, 넓은 시트(iPad 560)에서도 칸이 미리보기 곁에 붙는다.
   static const double sharePickerFlameTile = 48;
   static const double sharePickerFlameDisc = 40;
   static const double sharePickerMascotHeight = 24;
   static const double sharePickerFlameGap = 6;
-  static const double sharePickerFlameWindow = 294;
+  static const double sharePickerWindowInset = 13;
   static const double sharePickerSwatch = 36;
   static const double sharePickerRing = 2;
   static const double sharePickerSideWidth = 66;

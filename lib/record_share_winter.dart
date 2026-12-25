@@ -7,7 +7,7 @@ import 'record_share_style.dart';
 import 'theme/theme.dart';
 
 /// 공유 이미지 겨울 꾸밈 그림(구독 전용, Figma 20절). 겨울 초록·버건디 바탕에서
-/// Remote Config `share_winter_decor`를 켰을 때만 그린다.
+/// Remote Config `share_winter_decor`를 켰을 때만 그린다([RecordShareArt.winter]).
 ///
 /// - 스토리용(마-2·3, 303:1531·305:1589): 위 가랜드, 바닥 눈, 내리는 눈.
 /// - 게시물용(바-1·2, 353:1705·357:1647): 달력 카드 둘레 전구 줄
@@ -18,7 +18,6 @@ import 'theme/theme.dart';
 
 /// Figma 에서 내보낸 SVG 경로(절대 좌표 `M`·`L`·`H`·`V`·`C`·`Z`만)를 [Path]로.
 /// 그 밖의 명령(상대 좌표 소문자 포함)은 잘못 그리지 않게 [FormatException]을 낸다.
-@visibleForTesting
 Path parseSvgPath(String d) {
   final tokens = RegExp(
     r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)',
@@ -75,9 +74,10 @@ Path parseSvgPath(String d) {
 }
 
 /// 흰 눈 한 송이(중심·반지름, 옅으면 흰색 70%).
-typedef _Flake = (double x, double y, double r, bool faint);
+typedef ShareSnowFlake = (double x, double y, double r, bool faint);
 
-void _paintFlakes(Canvas canvas, List<_Flake> flakes) {
+/// 내리는 눈을 이미지 좌표 그대로 찍는다.
+void paintShareSnowFlakes(Canvas canvas, List<ShareSnowFlake> flakes) {
   final paint = Paint();
   for (final (x, y, r, faint) in flakes) {
     paint.color = faint ? AppColors.shareSnowFaint : AppColors.shareSnow;
@@ -85,20 +85,34 @@ void _paintFlakes(Canvas canvas, List<_Flake> flakes) {
   }
 }
 
-/// 바닥 눈: 물결 언덕 두 겹(뒤 언덕은 바탕마다 다른 색, 앞 언덕은 흰색). 높이
-/// 70 판 기준 경로를 [scaleY]배로 눌러 [top]에 그린다.
+/// 바닥 눈의 물결 언덕 한 겹([back]이면 뒤 언덕). 높이 70 판을 이미지 아래끝에
+/// 붙이고, 게시물용은 세로로 0.6배 누른다.
+void paintShareSnowHill(
+  Canvas canvas, {
+  required bool back,
+  required bool story,
+  required Color color,
+}) {
+  canvas.save();
+  canvas.translate(0, story ? _storyGroundTop : _postGroundTop);
+  if (!story) canvas.scale(1, _postGroundScaleY);
+  canvas.drawPath(back ? _groundBack : _groundFront, Paint()..color = color);
+  canvas.restore();
+}
+
+/// 바닥 눈 두 겹(뒤 언덕은 바탕마다 다른 색, 앞 언덕은 흰색).
 void _paintGround(
   Canvas canvas,
   RecordShareWinterColors colors, {
-  required double top,
-  double scaleY = 1,
+  required bool story,
 }) {
-  canvas.save();
-  canvas.translate(0, top);
-  canvas.scale(1, scaleY);
-  canvas.drawPath(_groundBack, Paint()..color = colors.hill);
-  canvas.drawPath(_groundFront, Paint()..color = AppColors.shareSnow);
-  canvas.restore();
+  paintShareSnowHill(canvas, back: true, story: story, color: colors.hill);
+  paintShareSnowHill(
+    canvas,
+    back: false,
+    story: story,
+    color: AppColors.shareSnow,
+  );
 }
 
 // 바닥 눈(360×70 판, 마-2 313:1589·313:1590).
@@ -189,7 +203,7 @@ const List<(double, double, double, _GarlandDot)> _garlandDots = [
 const double _storyGroundTop = 570;
 
 /// 스토리용 내리는 눈(마-2 306:1609~1621).
-const List<_Flake> _storyFlakes = [
+const List<ShareSnowFlake> _storyFlakes = [
   (236, 84, 3, false),
   (300, 104, 4, false),
   (338, 72, 2.5, true),
@@ -211,7 +225,7 @@ const double _postGroundTop = 408;
 const double _postGroundScaleY = 0.6;
 
 /// 게시물용 내리는 눈(바-1 353:2010): 가장자리에만 10송이.
-const List<_Flake> _postFlakes = [
+const List<ShareSnowFlake> _postFlakes = [
   (13, 55, 3, false),
   (346.5, 86.5, 2.5, true),
   (14.5, 152.5, 2.5, true),
@@ -262,8 +276,8 @@ class RecordShareWinterStoryPainter extends CustomPainter {
     }
     canvas.restore();
 
-    _paintGround(canvas, colors, top: _storyGroundTop);
-    _paintFlakes(canvas, _storyFlakes);
+    _paintGround(canvas, colors, story: true);
+    paintShareSnowFlakes(canvas, _storyFlakes);
     canvas.restore();
   }
 
@@ -283,13 +297,8 @@ class RecordShareWinterPostPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / AppSizes.shareImageWidth);
-    _paintGround(
-      canvas,
-      colors,
-      top: _postGroundTop,
-      scaleY: _postGroundScaleY,
-    );
-    _paintFlakes(canvas, _postFlakes);
+    _paintGround(canvas, colors, story: false);
+    paintShareSnowFlakes(canvas, _postFlakes);
     canvas.restore();
   }
 

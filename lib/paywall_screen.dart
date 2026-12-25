@@ -17,6 +17,7 @@ import 'nutrition_scan_quota.dart';
 import 'paywall_features.dart';
 import 'paywall_launch_price.dart';
 import 'pro_access.dart';
+import 'record_share_style.dart' show RecordShareArt;
 import 'subscription_service.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
@@ -456,7 +457,7 @@ class PaywallScreen extends StatefulWidget {
   /// 이미 구독 중인지. null 이면 [isProUser]. 테스트용.
   final bool Function()? isSubscribed;
 
-  /// 공유 이미지 겨울 꾸밈을 켰는지. null 이면 [readShareWinterDecor]. 테스트용.
+  /// 공유 이미지 겨울 꾸밈을 켰는지. null 이면 [readShareArts]로 읽는다. 테스트용.
   final Future<bool> Function()? winterDecor;
 
   /// 출시 가격 안내 값. null 이면 [readPaywallLaunchPrice]. 테스트용.
@@ -570,7 +571,10 @@ class _PaywallScreenState extends State<PaywallScreen>
   }
 
   Future<void> _loadWinterDecor() async {
-    final on = await (widget.winterDecor ?? readShareWinterDecor)();
+    final read = widget.winterDecor;
+    final on = read != null
+        ? await read()
+        : (await readShareArts()).contains(RecordShareArt.winter);
     if (!mounted || on == _winterDecor) return;
     setState(() {
       _winterDecor = on;

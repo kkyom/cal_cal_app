@@ -2498,14 +2498,14 @@ void main() {
     testWidgets('겨울 꾸밈은 켜져 있을 때만 예시에 그린다', (tester) async {
       await pumpAt(tester);
       expect(
-        tester.widgetList<RecordShareImage>(samples()).map((i) => i.winter),
-        everyElement(isFalse),
+        tester.widgetList<RecordShareImage>(samples()).map((i) => i.arts),
+        everyElement(isEmpty),
       );
 
       await pumpAt(tester, winterDecor: true);
       expect(
-        tester.widgetList<RecordShareImage>(samples()).map((i) => i.winter),
-        everyElement(isTrue),
+        tester.widgetList<RecordShareImage>(samples()).map((i) => i.arts),
+        everyElement({RecordShareArt.winter}),
       );
     });
 
@@ -2561,7 +2561,7 @@ void main() {
           )
           .where((c) => c.foregroundDecoration != null);
       expect(rings, hasLength(2));
-      // 바탕색 원은 팔레트 순서대로 여섯이다.
+      // 바탕색 원은 맛보기 여섯이다.
       final swatches = [
         for (final c in tester.widgetList<Container>(
           find.descendant(of: example, matching: find.byType(Container)),
@@ -2570,7 +2570,7 @@ void main() {
             (c.decoration! as BoxDecoration).color,
       ];
       expect(swatches, [
-        for (final p in RecordSharePalette.values) p.background,
+        for (final p in RecordSharePalette.samples) p.background,
       ]);
     });
 
