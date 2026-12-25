@@ -148,19 +148,20 @@ function readIndexColumn(bytes, rowCount, dictLength, label) {
 
 /**
  * 제조사는 사전 항목마다 한 번만 정규화해 두고 번호로 찾는다.
+ * { normMakers: 사전 순서의 비교용 제조사(사전 열이 아니면 null), at: 행 번호로 찾기 }
  *
  * readDataset 안에서 만들지 않는 이유: 그 안의 함수들은 변수 묶음을 함께
  * 붙잡는다. 적재가 끝난 뒤에도 남는 이 함수가 거기서 만들어지면, 압축을
  * 푼 버퍼(약 30MB)까지 인스턴스가 사는 내내 해제되지 않는다.
  */
-function makeNormMakerAt(column) {
-  if (!column) return () => "";
+function makeNormMakers(column) {
+  if (!column) return { normMakers: null, at: () => "" };
   if (column.dict) {
     const normMakers = column.dict.map(stripForMatch);
     const idx = column.idx;
-    return (i) => normMakers[idx[i]];
+    return { normMakers, at: (i) => normMakers[idx[i]] };
   }
-  return (i) => stripForMatch(textAt(column, i));
+  return { normMakers: null, at: (i) => stripForMatch(textAt(column, i)) };
 }
 
 function readDataset(dataPath) {
@@ -223,7 +224,9 @@ function readDataset(dataPath) {
   const names = textColumn(NAME_FIELD);
   const codes = textColumn(CODE_FIELD);
 
-  const normMakerAt = makeNormMakerAt(columns[fields.indexOf(MAKER_FIELD)]);
+  const { normMakers, at: normMakerAt } = makeNormMakers(
+    columns[fields.indexOf(MAKER_FIELD)]
+  );
 
   const loaded = {
     dataPath,
@@ -233,6 +236,7 @@ function readDataset(dataPath) {
     names,
     codes,
     normNames,
+    normMakers,
     normMakerAt,
     generatedAt: header.generatedAt ?? null,
   };
@@ -350,6 +354,23 @@ function findFoodsByName(query) {
   return out;
 }
 
+/**
+ * matches(비교용 제조사, 원래 제조사)가 참인 제조사의 식품마다 visit(행 번호)을
+ * DB 등록순으로 부른다. 제조사는 사전 열이라, 이름이 같은 제조사는 한 번만 견준다.
+ */
+function forEachFoodByMaker(matches, visit) {
+  const ds = loadDataset();
+  if (!ds.normMakers) return;
+  const column = ds.columns[ds.fields.indexOf(MAKER_FIELD)];
+  const wanted = ds.normMakers.map(
+    (makerNorm, k) => makerNorm !== "" && matches(makerNorm, column.dict[k])
+  );
+  if (!wanted.includes(true)) return;
+  for (let i = 0; i < ds.rowCount; i++) {
+    if (wanted[column.idx[i]]) visit(i);
+  }
+}
+
 const foodNameAt = (i) => textAt(loadDataset().names, i);
 const foodCodeAt = (i) => textAt(loadDataset().codes, i);
 const normNameAt = (i) => textAt(loadDataset().normNames, i);
@@ -371,6 +392,7 @@ module.exports = {
   removeRedundantHanja,
   loadDataset,
   forEachFoodNameMatch,
+  forEachFoodByMaker,
   findFoodsByName,
   foodAt,
   foodNameAt,
