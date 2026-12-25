@@ -620,7 +620,7 @@ const BoxDecoration recordSharePickedRing = BoxDecoration(
 /// 잠긴 칸. 비밀의 불꽃이는 비밀이라 넣지 않는다).
 ///
 /// 구독자 칸 줄은 '몇 칸 반' 창([_PickerColumn]) 안에서 위아래로
-/// 스크롤한다. 여섯 칸부터는 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
+/// 스크롤한다. 다 들지 않으면 마지막 칸이 반쯤 잘려 보여 아래에 더 있는 것을
 /// 알린다(Figma 42절 42-3 나, 571:3985). 처음 열 때 고른 칸이 창 가운데 오도록
 /// 스크롤해 둔다. 잠긴 칸은 누를 수도 끌 수도 없어 창을 두지 않는다(여섯 칸
 /// 318이 미리보기 높이 안에 다 든다).
@@ -706,12 +706,6 @@ class _PickerColumn extends StatefulWidget {
 class _PickerColumnState extends State<_PickerColumn> {
   final ScrollController _scroll = ScrollController();
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
-  }
-
   /// 고른 칸을 창 가운데로 스크롤한다. 칸 줄이 창에 다 들면 그대로다.
   void _revealSelected() {
     if (!mounted || !_scroll.hasClients || widget.selectedIndex < 0) return;
@@ -736,6 +730,14 @@ class _PickerColumnState extends State<_PickerColumn> {
     final room = height - AppSizes.sharePickerWindowInset * 2 - widget.tile / 2;
     final pitch = widget.tile + widget.gap;
     return (room / pitch).floor() * pitch + widget.tile / 2;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 화면을 돌리거나 창 크기를 바꾸면 창이 짧아져 고른 칸이 밖으로 밀릴 수 있다.
+    MediaQuery.sizeOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
   }
 
   @override

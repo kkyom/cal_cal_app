@@ -289,7 +289,8 @@ abstract final class AppSizes {
   /// [sharePreviewScale](0.5, 180×320)이고, 넓은 화면은 양옆 칸 자리
   /// ([sharePickerSideWidth])를 뺀 폭을 다 쓰게 키운다(폭 402에서 222×395).
   /// 시트가 화면을 다 덮지 않게 [sharePreviewMaxScale]과 화면 높이의
-  /// [sharePreviewMaxScreenFraction]까지만 키운다.
+  /// [sharePreviewMaxScreenFraction]까지만 키운다(낮은 화면에서도 0.5보다 줄이지는
+  /// 않는다).
   static const double sharePreviewScale = 0.5;
   static const double sharePreviewMaxScale = 0.7;
   static const double sharePreviewMaxScreenFraction = 0.46;

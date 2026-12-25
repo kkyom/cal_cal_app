@@ -559,6 +559,26 @@ void main() {
       });
     }
 
+    testWidgets('화면을 돌려 칸 줄 창이 짧아져도 고른 칸이 창 안에 보인다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(
+        tester,
+        send: _send,
+        decor: decor(
+          initial: const RecordShareStyle(palette: RecordSharePalette.sky),
+        ),
+      );
+      for (final size in [const Size(402, 874), const Size(874, 402)]) {
+        tester.view.physicalSize = size * 3;
+        await tester.pumpAndSettle();
+        final window = tester.getRect(_paletteWindow);
+        final sky = tester.getRect(_paletteCell(RecordSharePalette.sky));
+        expect(sky.top, greaterThanOrEqualTo(window.top - 0.01));
+        expect(sky.bottom, lessThanOrEqualTo(window.bottom + 0.01));
+      }
+      handle.dispose();
+    });
+
     testWidgets('320폭: 미리보기를 줄여 양옆 칸 자리를 지킨다', (tester) async {
       final handle = tester.ensureSemantics();
       await _open(tester, send: _send, decor: decor());
