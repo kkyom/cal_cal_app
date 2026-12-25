@@ -26,6 +26,7 @@ const {
   LEADING_MODIFIERS,
   RENAMED_MAKERS,
 } = require("./query-variants");
+const { withPackServing } = require("./pack-serving-sizes");
 const { rawFoodUnitOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
 const {
@@ -1200,12 +1201,14 @@ function fillWithMakerFoods(query, found, pinnedCount) {
 
 /**
  * 앱에 내려 주는 모양의 검색 결과(최대 MAX_RESULT_ITEMS건).
- * 합치기가 끝난 결과에 1개 무게를 채우고, 음식의 단위(food-units.js)와 표시
- * 이름, 브랜드를 정리한다.
+ * 합치기가 끝난 결과에 1개 무게를 채우고, 대용량 봉지의 1회분
+ * (pack-serving-sizes.js), 음식의 단위(food-units.js), 표시 이름, 브랜드를
+ * 정리한다.
  */
 function searchFoodForClient(query) {
   return searchFoodItems(query)
     .map(withRawUnitWeight)
+    .map(withPackServing)
     .map(withGramUnit)
     .map(sanitizeItemForDisplay);
 }
