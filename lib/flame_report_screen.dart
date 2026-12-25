@@ -577,8 +577,6 @@ class _CoachCard extends StatelessWidget {
     // 짚는 불꽃이(Figma 37절 나): 왼쪽 종이를 지시봉으로 짚는다. 상자 좌우 빈
     // 폭을 잘라 가로대 왼쪽 끝을 아래 글자 줄에 맞추고 말풍선을 몸통 오른쪽에
     // 붙인다. 머리 위 빈 자리는 조금 잘라 제목과 머리 사이가 벌어지지 않게 한다.
-    final leftInset = FlamePointer.leftInset(mascotHeight);
-    final rightInset = FlamePointer.rightInset(mascotHeight);
     const topCrop = AppSizes.reportMascotTopCrop;
     final all = flameReportLines(report);
     final lines = preview ? all.take(1) : all;
@@ -595,22 +593,9 @@ class _CoachCard extends StatelessWidget {
             eyeY: FlamePointer.eyeY(mascotHeight) - topCrop,
             gap: AppSpacing.xs,
             children: [
-              SizedBox(
-                width:
-                    mascotHeight * FlamePointer.aspectRatio -
-                    leftInset -
-                    rightInset,
-                height: FlamePointer.floorY(mascotHeight) - topCrop,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: -leftInset,
-                      top: -topCrop,
-                      child: const FlamePointer(height: mascotHeight),
-                    ),
-                  ],
-                ),
+              const FlamePointerTrimmed(
+                height: mascotHeight,
+                topCrop: topCrop,
               ),
               LightBubble(flameReportBubble(report), large: true),
             ],
