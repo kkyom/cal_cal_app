@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'app_identity.dart';
 import 'flame_status.dart';
 import 'month_record_summary.dart';
+import 'record_share_christmas.dart';
 import 'record_share_scenes.dart';
 import 'record_share_style.dart';
 import 'record_share_watermark.dart';
@@ -160,11 +161,16 @@ class RecordShareImage extends StatelessWidget {
                             radius: AppRadius.xl * scale,
                           )
                         : null,
-                    foregroundPainter: art == RecordShareArt.snowDay
-                        ? const RecordShareSnowCapPainter(
-                            lift: AppSizes.shareSnowCapLiftCompact,
-                          )
-                        : null,
+                    foregroundPainter: switch (art) {
+                      RecordShareArt.winter => switch (style.palette.winter) {
+                        final colors? => RecordShareCornerSprigPainter(colors),
+                        null => null,
+                      },
+                      RecordShareArt.snowDay => const RecordShareSnowCapPainter(
+                        lift: AppSizes.shareSnowCapLiftCompact,
+                      ),
+                      RecordShareArt.newYear2027 => null,
+                    },
                     child: SizedBox(
                       width: contentWidth * scale,
                       child: FittedBox(
@@ -259,7 +265,7 @@ class RecordShareImage extends StatelessWidget {
     final story = shape == RecordShareShape.story;
     switch (art) {
       case RecordShareArt.winter:
-        // 가랜드·눈은 모두 내용 위 층이다(서로 겹치지 않는 자리).
+        // 가랜드·눈밭·눈은 모두 내용 위 층이다(서로 겹치지 않는 자리).
         final colors = style.palette.winter;
         if (back || colors == null) return null;
         return story
