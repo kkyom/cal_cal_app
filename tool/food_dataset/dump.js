@@ -22,6 +22,7 @@
  *     상품에는 새 필드가 비므로 따로 채워야 한다.
  *   - 원본에서 사라진 상품은 retained_foods.json에 적어 옛 값으로 남기고
  *     (retainedFoods), 원본에 없는 상품은 extra_foods.js에서 덧붙인다.
+ *   - 원본의 영양값이 틀린 상품은 source_fixes.js를 보고 고치거나 뺀다.
  *   - 전체 약 3,500회 호출. 뒤쪽 페이지일수록 API가 느려져 30분쯤 걸린다
  *     (2026-12-25, --concurrency=6). 운영 중인 검색과 같은 키의 일일 한도(10,000건)를
  *     나눠 쓴다는 점에 유의.
@@ -46,6 +47,7 @@ const {
   withChartValues,
 } = require("../../functions/store-menu-names.js");
 const { EXTRA_FOODS, EXTRA_CODE_PATTERN } = require("./extra_foods.js");
+const { sourceFixOf, withSourceFix } = require("./source_fixes.js");
 
 const BASE_URL =
   process.env.FOOD_API_BASE_URL ||
@@ -471,6 +473,9 @@ function build({ totalCount, totalPages, lastPage }) {
   let duplicates = 0;
   let missingCode = 0;
   let excludedTest = 0;
+  let excludedBroken = 0;
+  let sourceFixed = 0;
+  const staleFixes = [];
   let commaFixed = 0;
   const extraByReportNo = new Map(
     EXTRA_FOODS.filter(({ reportNo }) => reportNo).map(({ reportNo, row }) => [
@@ -505,6 +510,19 @@ function build({ totalCount, totalPages, lastPage }) {
     });
   };
 
+  /** 원본의 틀린 영양값을 고쳐 넣는다. 되살릴 수 없는 상품은 넣지 않는다. */
+  const addFixedRow = (row) => {
+    const fix = sourceFixOf(row);
+    if (fix === null || fix === "stale") {
+      addRow(row);
+    } else if (fix.exclude) {
+      excludedBroken++;
+    } else {
+      addRow(withSourceFix(row, fix));
+      sourceFixed++;
+    }
+  };
+
   for (let p = 1; p <= lastPage; p++) {
     if (!fs.existsSync(pagePath(p))) {
       throw new Error(
@@ -531,7 +549,8 @@ function build({ totalCount, totalPages, lastPage }) {
       if (extra) registeredExtras.push([extra, row]);
       if (code.startsWith("D")) menuKeys.add(menuKey(row));
       nameByCode.set(code, String(row.FOOD_NM_KR ?? ""));
-      addRow(row);
+      if (sourceFixOf(row) === "stale") staleFixes.push(row);
+      addFixedRow(row);
     }
   }
 
@@ -540,7 +559,7 @@ function build({ totalCount, totalPages, lastPage }) {
   // 받는 도중 원본에 행이 끼어들거나 빠지면 페이지 경계가 밀려, 같은 행이
   // 두 번 오고 다른 행이 빠진다. 건수 합은 그대로라 중복으로만 드러난다.
   // 이런 파일로 배포용 데이터를 덮어쓰지 않는다.
-  const fetched = sourceRowCount + duplicates + excludedTest;
+  const fetched = sourceRowCount + duplicates + excludedTest + excludedBroken;
   if (!partial && (duplicates > 0 || fetched !== totalCount)) {
     throw new Error(
       `받은 데이터가 온전하지 않습니다(받은 행 ${fetched.toLocaleString()}건, ` +
@@ -556,7 +575,10 @@ function build({ totalCount, totalPages, lastPage }) {
   const retained = partial ? [] : retainedFoods(seenCodes, menuKeys, current);
   const renamedCount = writeRenamedFoods(nameByCode, current);
   const extras = partial ? [] : EXTRA_FOODS.map(({ row }) => row);
-  for (const row of [...retained, ...extras]) addRow(row);
+  // 남긴 상품에는 고치기 전의 값과 이미 고친 값이 다 있을 수 있다. 고친 값은 표의 틀린
+  // 값과 달라 다시 곱하지 않는다.
+  for (const row of retained) addFixedRow(row);
+  for (const row of extras) addRow(row);
   const rowCount = columns[0].length;
 
   // 머리말 한 줄 뒤에 열별 구역을 이어 붙인다(형식 설명은 로더 상단).
@@ -606,6 +628,7 @@ function build({ totalCount, totalPages, lastPage }) {
     totalCount,
     rowCount,
     excludedTestRows: excludedTest,
+    excludedBrokenRows: excludedBroken,
     retainedRows: retained.length,
     extraRows: extras.length,
     fields: OUTPUT_FIELDS,
@@ -629,12 +652,23 @@ function build({ totalCount, totalPages, lastPage }) {
   console.log(`크기      : gzip ${mb(gz.length)} MB / 압축 전 ${mb(raw.length)} MB`);
   console.log(`중복 제거 : ${duplicates.toLocaleString()}건 (같은 FOOD_CD)`);
   console.log(`시험 행 제외 : ${excludedTest.toLocaleString()}건 (제조사 "${TEST_MAKER_NAME}")`);
+  console.log(
+    `틀린 영양값 : ${sourceFixed.toLocaleString()}건 고침, ` +
+      `${excludedBroken.toLocaleString()}건 뺌 (source_fixes.js)`
+  );
   console.log(`원본에서 사라져 남긴 상품 : ${retained.length.toLocaleString()}건 (retained_foods.json)`);
   console.log(`직접 넣은 상품 : ${extras.length.toLocaleString()}건 (extra_foods.js)`);
   if (renamedCount > 0) {
     console.log(
       `⚠ 같은 코드인데 이름이 바뀐 상품 : ${renamedCount.toLocaleString()}건. 다른 상품이 ` +
         `된 것이 있는지 보세요(${path.relative(REPO_ROOT, RENAMED_PATH)}).`
+    );
+  }
+  for (const row of staleFixes) {
+    console.log(
+      `⚠ source_fixes.js의 ${row.FOOD_CD}는 원본의 이름이나 값이 달라져 고치지 않았습니다` +
+        `("${row.FOOD_NM_KR}" ${row.AMT_NUM1}kcal). 값이 바로잡혔으면 줄을 지우고, ` +
+        `이름만 바뀌었으면 name을 고치세요.`
     );
   }
   for (const [extra, row] of registeredExtras) {

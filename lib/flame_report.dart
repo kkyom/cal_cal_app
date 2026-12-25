@@ -603,7 +603,7 @@ class FlameReportComparison {
 /// 비교, 기록한 날 묶음, 하루 평균, 탄단지 비율, 자주 먹는 음식.
 ///
 /// 규칙 기반이다(AI 호출 없음). 기록은 주입받은 [ReportDay] 함수로만 읽어
-/// Firestore 를 직접 부르지 않는다(캐시 도우미는 `calendar_tab_screen.dart`).
+/// Firestore 를 직접 부르지 않는다(캐시 도우미는 `flame_report_open.dart`).
 /// 이 값은 공유 이미지([MonthRecordSummary])로 넘기지 않는다.
 class FlameReport {
   FlameReport._({

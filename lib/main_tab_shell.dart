@@ -11,6 +11,7 @@ import 'calorie_dashboard.dart';
 import 'firestore_service.dart';
 import 'flame_dex.dart';
 import 'flame_dex_screen.dart';
+import 'flame_report_open.dart';
 import 'food_search_warmup.dart';
 import 'home_tab.dart';
 import 'home_widget_service.dart';

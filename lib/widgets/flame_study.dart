@@ -10,7 +10,8 @@ part of 'flame_mascot.dart';
 /// 밝은 바탕에 놓인 흰 종이의 잉크 테두리 두께(안쪽으로 그린다).
 const double _lightPaperOutline = 1.5;
 
-/// 불꽃이 리포트 '불꽃이 한마디' 카드의 짚는 불꽃이(Figma 37절 짚는 불꽃이 나).
+/// 불꽃이 리포트 '불꽃이 한마디' 카드와 홈 월초 리포트 안내 배너의 짚는
+/// 불꽃이(Figma 37절 짚는 불꽃이 나).
 /// 왼쪽 종이(물결 줄 넷, 위 가로대)를 지시봉으로 짚고, 동그란 안경을 썼다.
 ///
 /// 상자는 156×120이고 불꽃이는 자라는 중 그림을 46 오른쪽으로 옮긴 자리(몸통
@@ -57,6 +58,44 @@ class FlamePointer extends StatelessWidget {
       child: CustomPaint(
         size: Size(height * aspectRatio, height),
         painter: FlamePointerPainter(onLightSurface: onLightSurface),
+      ),
+    );
+  }
+}
+
+/// 상자의 빈 자리를 잘라 낸 [FlamePointer]. 왼쪽 끝이 가로대, 오른쪽 끝과 아래끝이
+/// 몸통이라 옆 글자와 선을 맞추기 쉽다. 머리 위 빈 자리는 [topCrop]만큼만 자른다.
+class FlamePointerTrimmed extends StatelessWidget {
+  const FlamePointerTrimmed({
+    super.key,
+    required this.height,
+    required this.topCrop,
+    this.onLightSurface = false,
+  });
+
+  /// 자르기 전 [FlamePointer] 상자 높이.
+  final double height;
+  final double topCrop;
+  final bool onLightSurface;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = FlamePointer.leftInset(height);
+    return SizedBox(
+      width:
+          height * FlamePointer.aspectRatio -
+          left -
+          FlamePointer.rightInset(height),
+      height: FlamePointer.floorY(height) - topCrop,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -left,
+            top: -topCrop,
+            child: FlamePointer(height: height, onLightSurface: onLightSurface),
+          ),
+        ],
       ),
     );
   }

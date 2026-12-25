@@ -164,6 +164,24 @@ for (const [code, name] of unitWeightNames) {
   }
 }
 
+// 원본의 틀린 영양값을 바로잡는 표(source_fixes.js)는 데이터 파일을 만들 때 쓴다. 고친
+// 뒤 다시 만들지 않았거나, 원본이 바뀌어 dump.js가 고치지 않은 줄을 잡는다.
+const { SOURCE_FIXES, isSourceFixApplied } = require("./source_fixes.js");
+const sourceFixRows = new Map();
+for (let i = 0; i < loaded.rowCount; i++) {
+  const code = dataset.foodCodeAt(i);
+  if (Object.hasOwn(SOURCE_FIXES, code)) sourceFixRows.set(code, dataset.foodAt(i));
+}
+for (const [code, fix] of Object.entries(SOURCE_FIXES)) {
+  if (!isSourceFixApplied(sourceFixRows.get(code), fix)) {
+    problems.push(
+      `source_fixes.js의 "${fix.name}"(${code}) 줄이 데이터에 들어 있지 않습니다. ` +
+        "node tool/food_dataset/dump.js --build-only로 다시 만드세요. 원본이 달라졌다고 " +
+        "나오면, 값이 바로잡혔을 때만 줄을 지우고 이름만 바뀌었으면 name을 고치세요"
+    );
+  }
+}
+
 // 대용량 봉지의 1회분 표는 제조사, 식품 종류, 상품 이름으로 찾는다. 데이터를 새로
 // 받아 이름이 바뀌면 오류 없이 봉지 무게로 돌아가므로, 줄마다 걸리는 행이 있는지
 // 본다. 쓰이지 않는 except의 말도 잡는다.
@@ -1016,6 +1034,10 @@ console.log(
 console.log(
   `✔ 음식 단위: mL로 적힌 음식 ${(gramFoodRows + mlFoodRows).toLocaleString()}건 가운데 ` +
     `g으로 보이는 것 ${gramFoodRows.toLocaleString()}건, mL 그대로 ${mlFoodRows.toLocaleString()}건`
+);
+console.log(
+  `✔ 원본의 틀린 영양값: ${sourceFixRows.size}건 고침, ` +
+    `${Object.keys(SOURCE_FIXES).length - sourceFixRows.size}건 뺌`
 );
 console.log(
   `✔ 대용량 봉지의 1회분: ${[...packServingRows]

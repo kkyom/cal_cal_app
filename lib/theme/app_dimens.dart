@@ -387,6 +387,11 @@ abstract final class AppSizes {
   /// 않게), 그래프 막대의 최소 높이. Figma 34절 라(463:1726). Figma 변수 없음.
   static const double reportMascotHeight = 96;
   static const double reportMascotTopCrop = 20;
+
+  /// 홈 월초 리포트 안내 배너의 짚는 불꽃이 상자 높이와 위를 잘라 쓰는 높이(보이는
+  /// 높이 약 43). 리포트 한마디 카드와 같은 비율로 줄였다. Figma 58절 712:2012.
+  static const double reportReadyMascotHeight = 57;
+  static const double reportReadyMascotTopCrop = 12;
   static const double reportBarGap = 2;
 
   /// 기록한 날 카드의 불꽃이 그림표(Figma 34절 라 463:1910): 날마다 불꽃이 하나의
