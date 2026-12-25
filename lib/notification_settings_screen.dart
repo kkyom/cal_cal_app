@@ -16,7 +16,7 @@ import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
 /// 설정 > 알림 설정. 한 화면에 위에서부터 (기기 알림이 거부일 때만) 기기 설정
-/// 안내 카드, 매일 저녁 8시 하루 기록 리마인더 카드, '원하는 알림' 목록(사용자가
+/// 안내 카드, 점심·저녁 식사 기록 리마인더 카드, '원하는 알림' 목록(사용자가
 /// 직접 만든 습관 알림)과 끝의 '알림 추가' 점선 칸을 둔다. 알림 추가·수정은
 /// 하단 시트([showHabitReminderSheet])로 한다.
 class NotificationSettingsScreen extends StatefulWidget {
@@ -69,7 +69,8 @@ class _NotificationSettingsScreenState
     }
   }
 
-  /// 하루 기록 리마인더(서버가 그날 기록 여부를 확인해 저녁 8시에 푸시) on/off.
+  /// 식사 기록 리마인더(서버가 낮 12시 반·저녁 6시 반에 그 끼니 칸이 비었으면
+  /// 푸시) on/off. 스위치 하나로 두 끼를 함께 켜고 끈다.
   /// 켤 때 권한을 받고 이 기기의 FCM 토큰을 등록한다. 권한을 못 받으면 되돌린다.
   Future<void> _toggleDailyReminder(bool value) async {
     if (_dailyBusy) return;
@@ -102,7 +103,7 @@ class _NotificationSettingsScreenState
       );
     } catch (e, st) {
       if (kDebugMode) {
-        debugPrint('하루 기록 리마인더 토글 실패: $e\n$st');
+        debugPrint('식사 기록 리마인더 토글 실패: $e\n$st');
       }
       if (!mounted) return;
       setState(() => _dailyEnabled = !value);
@@ -248,7 +249,7 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// 하루 기록 리마인더: 제목·설명과 오른쪽 스위치. 카드 어디를 눌러도 바뀐다.
+/// 식사 기록 리마인더: 제목·설명과 오른쪽 스위치. 카드 어디를 눌러도 바뀐다.
 class _DailyReminderCard extends StatelessWidget {
   const _DailyReminderCard({required this.value, required this.onChanged});
 
@@ -257,8 +258,10 @@ class _DailyReminderCard extends StatelessWidget {
   /// null 이면 바꾸는 중이다.
   final ValueChanged<bool>? onChanged;
 
-  static const String _title = '하루 기록 리마인더';
-  static const String _message = '매일 저녁 8시, 기록이 없으면 알려드려요';
+  static const String _title = '식사 기록 리마인더';
+  // '12시 / 반과'로 갈리지 않게 시각은 줄바꿈 없는 띄어쓰기로 묶는다.
+  static const String _message =
+      '매일 낮 12시\u00A0반과 저녁 6시\u00A0반에 알려드려요';
 
   @override
   Widget build(BuildContext context) {

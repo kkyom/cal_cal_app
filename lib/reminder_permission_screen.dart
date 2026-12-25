@@ -10,7 +10,7 @@ import 'push_notification_service.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 기록 직후 하루 기록 리마인더 안내를 띄울지, 띄운다면 어떤 안내인지.
+/// 기록 직후 식사 기록 리마인더 안내를 띄울지, 띄운다면 어떤 안내인지.
 enum ReminderPromptKind {
   none,
 
@@ -65,7 +65,7 @@ ReminderPromptKind reminderPromptKindFor({
 /// 붙으므로 계정이 아니라 기기에 남긴다(앱을 지우면 같이 지워진다).
 const String _thisDeviceAskedKey = 'reminderPrompt.thisDeviceAsked';
 
-/// 식단을 기록한 직후 부른다. 필요하면 하루 기록 리마인더를 받을지 묻고,
+/// 식단을 기록한 직후 부른다. 필요하면 식사 기록 리마인더를 받을지 묻고,
 /// "알림 받기"를 고르면 그 자리에서 OS 알림 권한을 요청해 켠다. 이미 거부한
 /// 기기는 OS 창을 다시 띄울 수 없어 기기 설정으로 보내고, 돌아왔을 때
 /// 허용됐으면 켠다.
@@ -164,7 +164,7 @@ Future<void> _maybeShowReminderPrompt(BuildContext context) async {
   }
   if (!onlyThisDevice) FirestoreService.saveDailyReminderEnabled(true);
   toaster.show(
-    onlyThisDevice ? '이 기기에서도 알림을 받아요' : '하루 기록 리마인더를 켰어요',
+    onlyThisDevice ? '이 기기에서도 알림을 받아요' : '식사 기록 리마인더를 켰어요',
     kind: AppToastKind.success,
   );
   // iOS 는 APNs 토큰을 몇 초 기다리므로 기다리지 않는다.
@@ -191,7 +191,7 @@ class ReminderPromptDialog extends StatelessWidget {
   final ValueChanged<bool> onAnswer;
 
   /// 불꽃이 말풍선. 안내 종류와 관계없이 같다.
-  static const String bubbleText = '저녁에 내가 챙겨줄까?';
+  static const String bubbleText = '점심 저녁, 내가 챙겨줄까?';
 
   @override
   Widget build(BuildContext context) {
@@ -199,10 +199,11 @@ class ReminderPromptDialog extends StatelessWidget {
     return AppDialog(
       header: const _FlameSays(bubbleText),
       // 설명은 짧은 두 문장을 한 줄에 하나씩 보인다(DESIGN_RULES 8절 줄바꿈 예외).
-      title: onlyThisDevice ? '이 기기도 알림받기' : '하루 기록 리마인더',
+      // 시각은 '12시 / 반과'로 갈리지 않게 줄바꿈 없는 띄어쓰기로 묶는다.
+      title: onlyThisDevice ? '이 기기도 알림받기' : '식사 기록 리마인더',
       message: onlyThisDevice
           ? '다른 기기에서는 알림을 받아요.\n이 기기에서도 받을까요?'
-          : '저녁 8시에 알려드려요.\n알림 설정에서 언제든 끌 수 있어요.',
+          : '낮 12시\u00A0반과 저녁 6시\u00A0반에 알려드려요.\n알림 설정에서 언제든 끌 수 있어요.',
       actions: [
         AppDialogAction(
           label: '나중에',

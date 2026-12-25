@@ -23,7 +23,7 @@ void main() {
           dailyReminderEnabled: true,
           habitReminders: const [],
         ),
-        '저녁 8시 리마인더',
+        '식사 기록 리마인더',
       );
     });
 
@@ -42,13 +42,13 @@ void main() {
       );
     });
 
-    test('둘 다면 가운뎃점으로 잇는다', () {
+    test('둘 다면 한 줄에 하나씩 둔다', () {
       expect(
         notificationSummary(
           dailyReminderEnabled: true,
           habitReminders: [_habit(1), _habit(2)],
         ),
-        '저녁 8시 리마인더\n내 알림 2개',
+        '식사 기록 리마인더\n내 알림 2개',
       );
     });
 

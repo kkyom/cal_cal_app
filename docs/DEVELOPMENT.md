@@ -2,8 +2,8 @@
 
 앱 소개는 [README](../README.md)를 참고하세요. 이 문서는 개발·배포 환경 설정을 다룹니다.
 
-> 광고(AdMob)와 인앱결제(구독)는 무료 출시를 위해 현재 비활성화되어 있습니다.
-> 코드는 남아 있으며 `pubspec.yaml`의 주석을 해제하면 복구할 수 있습니다.
+> 광고(AdMob)는 현재 비활성화되어 있습니다. 되살리려면 `pubspec.yaml`의 `google_mobile_ads`, `lib/main.dart`, `lib/ad_banner_widget.dart`의 주석을 해제합니다.
+> 인앱결제(구독)는 앱 코드에 켜져 있습니다. 결제를 검증하는 서버 함수는 아직 운영에 배포하지 않았고, 구독을 출시할 때 배포합니다.
 
 ## 기술 스택
 
@@ -42,8 +42,8 @@ firestore.rules       # Firestore 보안 규칙
 | `registerAppleRefreshToken` | Apple 로그인 refresh token 저장 (탈퇴 시 revoke용) |
 | `updateNickname` | 닉네임 중복 확인 및 변경 |
 | `deleteAccount` | 회원 탈퇴 (데이터 삭제 + Apple 토큰 revoke) |
-| `sendDailyReminderPush` | 매일 20:00(KST) 리마인더 푸시 |
-| `getOrCreateAppAccountToken` / `verifyPurchase` / `appStoreServerNotifications` | 인앱결제 구독 검증 (현재 비활성) |
+| `sendDailyReminderPush` | 매일 12:30·18:30(KST) 식사 기록 리마인더 푸시. 그 끼니 칸이 빈 사용자에게만 보낸다 |
+| `getOrCreateAppAccountToken` / `verifyPurchase` / `appStoreServerNotifications` | 인앱결제 구독 검증 (운영 배포 전) |
 
 ## 개발 환경 설정
 
@@ -111,10 +111,14 @@ flutter run
 ### Cloud Functions 배포
 
 ```bash
-cd functions && npm install
-firebase deploy --only functions
+cd functions && npm install && cd ..
+firebase deploy --only functions:searchFood   # 바꾼 함수 이름만 적는다. 여럿이면 쉼표로 잇는다(functions:a,functions:b)
 firebase deploy --only firestore:rules,firestore:indexes
 ```
+
+`--only functions`로 전체를 배포하지 않습니다. 아직 운영에 올리지 않은 함수
+(식사 기록 리마인더 푸시, 구독 검증)까지 함께 올라갑니다. 운영에 있는 함수는
+`firebase functions:list`로 확인합니다.
 
 `functions/data/foods.bin.gz`(음식 데이터)가 함수와 함께 배포됩니다. 이 파일이
 없거나 깨져 있으면 음식 검색이 전부 `unavailable` 오류를 내므로, 함수 배포 전에

@@ -35,7 +35,7 @@ NotificationPermissionState notificationPermissionStateFrom(
         NotificationPermissionState.denied,
     };
 
-/// 알림 권한을 확인·요청하는 유일한 곳. 하루 기록 리마인더(FCM)와 습관
+/// 알림 권한을 확인·요청하는 유일한 곳. 식사 기록 리마인더(FCM)와 습관
 /// 알림(로컬 예약)이 같은 권한을 쓰므로 둘 다 여기를 거친다.
 ///
 /// 언제 묻는지는 `docs/DESIGN_RULES.md` 11절 "권한·메뉴"가 정한다. OS 권한 창
@@ -99,7 +99,7 @@ class NotificationPermission {
     return await check() == NotificationPermissionState.granted;
   }
 
-  /// 사용자가 직접 알림을 켤 때(설정의 하루 기록 리마인더, 습관 알림).
+  /// 사용자가 직접 알림을 켤 때(설정의 식사 기록 리마인더, 습관 알림).
   /// 직접 켠 것이라 앱 안 안내 없이 바로 권한을 묻는다. 허용되면 true.
   ///
   /// 처음 묻는 기기에서 거절하면 방금 고른 것이라 짧게 알리기만 하고, 전에
