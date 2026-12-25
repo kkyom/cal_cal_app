@@ -253,7 +253,7 @@ void main() {
       expect(flameBubbleCopyFor(FlameState.over, 11), '헐');
     });
 
-    test('넘음 외 상태는 후보 1이 반말, 뒤 후보는 존댓말이다', () {
+    test('문구는 모든 상태에서 모두 반말이다', () {
       const firsts = {
         FlameState.beforeRecord: '기록해서 불 좀 붙여줘...',
         FlameState.started: '오, 불 붙었다!',
@@ -262,12 +262,15 @@ void main() {
         FlameState.missedYesterday: '보고 싶었어, 다시 왔네?',
       };
       firsts.forEach((state, first) {
-        final copies = flameBubbleCopies[state]!;
-        expect(copies.first, first);
-        for (final c in copies.skip(1)) {
-          expect(c.endsWith('요'), isTrue, reason: c);
-        }
+        expect(flameBubbleCopies[state]!.first, first);
       });
+      // 문장 끝마다 본다("불이 붙었어요! 천천히 채워가자"처럼 섞인 것도 잡는다).
+      final polite = RegExp(r'(요|니다)(?=[.,!?…~]|$)');
+      for (final copies in flameBubbleCopies.values) {
+        for (final c in copies) {
+          expect(polite.hasMatch(c), isFalse, reason: c);
+        }
+      }
     });
 
     test('이어진 날 수는 전날부터 같은 상태만 센다', () {
