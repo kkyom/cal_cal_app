@@ -68,8 +68,8 @@ abstract final class FlameReportThresholds {
   /// 단백질이 모자랄 때 권할 음식을 찾는 범위(자주 먹은 음식 위에서 이만큼).
   static const int proteinSuggestPool = 5;
 
-  /// 한 번으로 다 채우지 못해도 '한 번에 N g 채울 수 있어요'로 권할 만한 단백질 g.
-  /// 이보다 적은 음식뿐이면 권하지 않는다.
+  /// 한 번으로 다 채우지 못해도 '한 번에 N g 채울 수 있어요', '한 번이 N g이에요'로
+  /// 말할 만한 단백질 g. 이보다 적은 음식뿐이면 음식을 말하지 않는다.
   static const int proteinSuggestMinGrams = 10;
 
   /// 단백질이 하루 이만큼 이상 모자라고 한 번으로 채울 음식이 없으면 세 끼에 나눠
