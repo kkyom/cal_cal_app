@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
+import 'package:cal_cal_app/record_share_christmas.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_share_scenes.dart';
 import 'package:cal_cal_app/record_share_style.dart';
@@ -563,6 +564,13 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        final sprig = tester.widget<CustomPaint>(
+          overlay<RecordShareCornerSprigPainter>(),
+        );
+        expect(
+          (sprig.foregroundPainter! as RecordShareCornerSprigPainter).colors,
+          palette.winter,
+        );
         final post = tester.widget<CustomPaint>(
           overlay<RecordShareWinterPostPainter>(),
         );
@@ -602,6 +610,11 @@ void main() {
               reason: reason,
             );
             expect(bulbString, findsNothing, reason: reason);
+            expect(
+              overlay<RecordShareCornerSprigPainter>(),
+              findsNothing,
+              reason: reason,
+            );
           }
         }
       }
@@ -727,8 +740,25 @@ void main() {
           ),
           // 가랜드 열매(Figma 80.19, 50.69 → 이미지 68.7, 42.7).
           ('가랜드 열매', const Offset(68.7, 42.7), (p) => p.winter!.berry, true),
-          // 내리는 눈(300, 104, 반지름 4).
-          ('눈송이', const Offset(300, 104), (_) => AppColors.shareSnow, true),
+          // 매단 공(294, 76, 반지름 9)의 띠와 별(262, 94).
+          ('매단 공 띠', const Offset(294, 77.5), (p) => p.winter!.berry, true),
+          (
+            '매단 별',
+            const Offset(262, 94),
+            (_) => AppColors.shareWinterBulb,
+            true,
+          ),
+          // 내리는 눈(348, 236, 반지름 3).
+          ('눈송이', const Offset(348, 236), (_) => AppColors.shareSnow, true),
+          // 눈밭 주인공: 초록은 사슴 이마, 버건디는 집의 둥근 창.
+          (
+            '왼쪽 주인공',
+            const Offset(54, 571),
+            (p) => p == RecordSharePalette.winterGreen
+                ? AppColors.shareWinterDeer
+                : AppColors.shareWinterBulb,
+            true,
+          ),
           // 바닥 눈: 뒤 언덕(위끝 592)과 앞 언덕(위끝 618) 사이, 앞 언덕 안.
           ('뒤 언덕', const Offset(250, 605), (p) => p.winter!.hill, true),
           ('앞 언덕', const Offset(250, 635), (_) => AppColors.shareSnow, true),
@@ -747,6 +777,15 @@ void main() {
           ),
           // 내리는 눈(13, 55, 반지름 3).
           ('눈송이', const Offset(13, 55), (_) => AppColors.shareSnow, true),
+          // 눈밭 주인공(6주 달에서도 자리가 그대로다): 사슴 이마 / 집의 둥근 창.
+          (
+            '왼쪽 주인공',
+            const Offset(52, 408),
+            (p) => p == RecordSharePalette.winterGreen
+                ? AppColors.shareWinterDeer
+                : AppColors.shareWinterBulb,
+            false,
+          ),
           // 바닥 눈(0.6배): 뒤 언덕 위끝 421, 앞 언덕 위끝 437.
           ('뒤 언덕', const Offset(250, 428), (p) => p.winter!.hill, false),
           ('앞 언덕', const Offset(250, 446), (_) => AppColors.shareSnow, false),

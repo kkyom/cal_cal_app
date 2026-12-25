@@ -1,12 +1,15 @@
 import 'dart:ui' as ui;
 
+import 'package:cal_cal_app/record_share_christmas.dart';
 import 'package:cal_cal_app/record_share_drawing.dart';
+import 'package:cal_cal_app/record_share_style.dart';
 import 'package:cal_cal_app/record_share_winter.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 공유 이미지 겨울 꾸밈 그림: SVG 경로 읽기, 카드 둘레 전구 줄, 고르기 칸 땡땡이.
+/// 공유 이미지 크리스마스 꾸밈 그림: SVG 경로 읽기, 카드 둘레 전구 줄, 카드 모서리
+/// 잎 다발, 눈밭 장면, 고르기 칸 땡땡이.
 
 /// [painter]를 [size]로 그려 칠해진 점(알파 > 0)의 경계 상자, 칠한 칸 수, 칸마다
 /// 칠했는지 묻는 함수를 돌려준다.
@@ -55,6 +58,19 @@ class _Padded extends CustomPainter {
 
   @override
   bool shouldRepaint(_Padded oldDelegate) => true;
+}
+
+/// 붓질 함수 하나를 그리는 페인터.
+class _Paint extends CustomPainter {
+  _Paint(this.draw);
+
+  final void Function(Canvas canvas) draw;
+
+  @override
+  void paint(Canvas canvas, Size size) => draw(canvas);
+
+  @override
+  bool shouldRepaint(_Paint oldDelegate) => true;
 }
 
 void main() {
@@ -164,6 +180,63 @@ void main() {
           expect(painted(x, y), isFalse, reason: '$p');
         }
       }
+    });
+  });
+
+  group('크리스마스 장면', () {
+    final green = RecordSharePalette.winterGreen.winter!;
+    final burgundy = RecordSharePalette.winterBurgundy.winter!;
+
+    test('모서리 잎 다발은 카드 높이와 상관없이 오른쪽 위에 붙고 머리 글자를 비켜 간다', () async {
+      for (final height in [290.0, 342.0, 364.0]) {
+        final card = Size(268.63, height);
+        final (bounds, count, _) = await _ink(
+          _Padded(RecordShareCornerSprigPainter(green), card),
+          Size(card.width + _Padded.pad * 2, card.height + _Padded.pad * 2),
+        );
+        expect(count, greaterThan(0));
+        final ink = bounds.shift(const Offset(-_Padded.pad, -_Padded.pad));
+        // 카드 밖으로는 전구 줄(14)보다 덜 나간다.
+        expect(ink.top, greaterThan(-14), reason: '$height');
+        expect(ink.right, lessThan(card.width + 14), reason: '$height');
+        // 달 이름·기록한 날은 카드 왼쪽 약 140까지, 요일 줄은 위에서 60쯤부터다.
+        expect(ink.left, greaterThan(200), reason: '$height');
+        expect(ink.bottom, lessThan(56), reason: '$height');
+      }
+    });
+
+    test('눈밭 주인공은 이미지 안에 들고 앱 이름 자리(가운데)를 비운다', () async {
+      for (final colors in [green, burgundy]) {
+        for (final (story, size, top, nameBottom) in [
+          (true, const Size(360, 640), 533.0, 562),
+          (false, const Size(360, 450), 379.0, 413),
+        ]) {
+          final reason = '${colors.scene.name} $story';
+          final (bounds, count, painted) = await _ink(
+            _Paint((canvas) {
+              paintShareWinterTrees(canvas, colors, story: story);
+              paintShareWinterFigures(canvas, colors, story: story);
+              paintShareWinterForeground(canvas, colors, story: story);
+            }),
+            size,
+          );
+          expect(count, greaterThan(0), reason: reason);
+          // 6주 달의 달력 카드(스토리용)와 모서리 전구(게시물용 약 372)보다 아래다.
+          expect(bounds.top, greaterThanOrEqualTo(top), reason: reason);
+          // 앱 이름(폭 136, 가운데)이 가장 낮게 놓이는 6주 달의 글자 아래끝까지.
+          for (var y = top.ceil(); y < nameBottom; y++) {
+            for (var x = 112; x < 248; x++) {
+              if (!painted(x, y)) continue;
+              fail('$reason: 앱 이름 자리 ($x, $y)를 칠했다');
+            }
+          }
+        }
+      }
+    });
+
+    test('두 바탕의 장면이 다르다', () {
+      expect(green.scene, RecordShareWinterScene.deerAndTree);
+      expect(burgundy.scene, RecordShareWinterScene.gingerbread);
     });
   });
 
