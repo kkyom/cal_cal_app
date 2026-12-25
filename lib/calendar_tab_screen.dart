@@ -350,19 +350,18 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     );
   }
 
-  /// 리포트 미리보기에서 구독 화면을 연다. 가린 찾은 것이 있으면 구독 화면 제목이
-  /// 그 수를 말한다. 그사이 구독이 다른 길로 확인됐으면 구독 화면 없이 바로 연다
+  /// 리포트 미리보기에서 구독 화면을 연다. 구독 화면 제목이 보던 리포트를 이어
+  /// 말한다. 그사이 구독이 다른 길로 확인됐으면 구독 화면 없이 바로 연다
   /// ([_unlockShareDecor]와 같다).
   Future<bool> _unlockReport(
     BuildContext reportContext,
-    FlameReport report,
     FlameReportUnlockFrom from,
   ) async {
     if (isProUser()) return true;
     unawaited(AnalyticsService.logReportPreviewSubscribeTap(from: from.name));
     final subscribed = await openPaywall(
       reportContext,
-      screen: PaywallScreen(hiddenFindings: report.hiddenFindings.length),
+      screen: const PaywallScreen(fromReport: true),
     );
     final unlocked = subscribed || isProUser();
     // 게스트가 다른 계정으로 로그인해 미리보기까지 걷혔으면 열린 것이 아니다.
@@ -382,8 +381,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
     Navigator.of(context).push(
       FlameReportScreen.route(
         report,
-        onUnlock: (reportContext, from) =>
-            _unlockReport(reportContext, report, from),
+        onUnlock: _unlockReport,
       ),
     );
   }
