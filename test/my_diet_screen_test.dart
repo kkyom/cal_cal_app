@@ -109,15 +109,19 @@ Future<void> _submitMyDiet(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// 탭 빈 상태의 제목(게스트 화면과 같은 문구).
+const String _emptyHeadline = '자주 먹는 음식을 모아두고 바로\u00A0기록해요';
+
 void main() {
   setUp(FirestoreService.debugReset);
   tearDown(FirestoreService.debugReset);
 
   group('빈 상태', () {
-    testWidgets('한 줄과 "음식 추가"만 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
+    testWidgets('쓰임새와 "음식 추가"를 두고 제목 줄 "추가"는 숨긴다. 누르면 그 아래 '
         '가운데에 "음식 검색"·"직접 입력"이 뜬다', (tester) async {
       await _pumpTab(tester);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
+      expect(find.text(keepAll('식사를 기록할 때 별을 눌러도\u00A0저장돼요')), findsOneWidget);
       expect(find.byIcon(Icons.star_border), findsNothing);
       expect(find.text('추가'), findsNothing);
       final button = find.widgetWithText(FilledButton, '음식 추가');
@@ -141,7 +145,7 @@ void main() {
         myDietDoc: _doc([MyDietItem(id: '1', food: _item('닭가슴살'))]),
       );
       await _pumpTab(tester);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsNothing);
+      expect(find.text(keepAll(_emptyHeadline)), findsNothing);
       final add = find.widgetWithText(TextButton, '추가');
       expect(add, findsOneWidget);
       final addRect = tester.getRect(add);
@@ -548,7 +552,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(FirestoreService.loadMyDiet(), isEmpty);
       expect(find.text('회사 앞 포케를 삭제했어요'), findsOneWidget);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
       await _waitToast(tester);
     });
 
@@ -778,7 +782,7 @@ void main() {
       AuthService.debugIsGuest = false;
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll(_emptyHeadline)), findsOneWidget);
       expect(find.text('예시'), findsNothing);
     });
 
@@ -843,6 +847,68 @@ void main() {
         await tester.ensureVisible(login);
         await tester.pumpAndSettle();
         expect(tester.getRect(login).bottom, lessThanOrEqualTo(640));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('빈 화면 · 큰 글자', () {
+    // 셸처럼 아래에 메뉴바와 기록 버튼 자리를 둔다. 본문이 스크롤이라 넘쳐도
+    // 예외가 나지 않으므로 자리로 확인한다.
+    const bottomInset = 160.0;
+
+    Future<void> pumpEmpty(
+      WidgetTester tester,
+      double scale, {
+      required bool inTab,
+    }) async {
+      tester.view.physicalSize = const Size(960, 1704);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              padding: const EdgeInsets.only(top: 20, bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+          home: MyDietScreen(onRecord: inTab ? (_) async {} : null),
+        ),
+      );
+    }
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('320×568·글자 $scale배: 탭은 "음식 추가"까지 보이고 메뉴가 '
+          '열린다', (tester) async {
+        await pumpEmpty(tester, scale, inTab: true);
+        final button = find.widgetWithText(FilledButton, '음식 추가');
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(button).bottom,
+          lessThanOrEqualTo(568 - bottomInset),
+        );
+        await _tapAndSettle(tester, button);
+        expect(_pill('음식 검색'), findsOneWidget);
+        expect(_pill('직접 입력'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('320×568·글자 $scale배: 검색에서 연 화면은 두 줄이 화면 안에 '
+          '다 보인다', (tester) async {
+        await pumpEmpty(tester, scale, inTab: false);
+        final headline = find.text(keepAll('아직 저장한 음식이 없어요'));
+        final message = find.text(
+          keepAll('검색 결과에서 별을 누르면 여기에\u00A0모여요'),
+        );
+        expect(
+          tester.getRect(headline).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+        );
+        expect(tester.getRect(message).bottom, lessThanOrEqualTo(568));
         expect(tester.takeException(), isNull);
       });
     }

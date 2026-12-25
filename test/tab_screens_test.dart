@@ -769,7 +769,10 @@ void main() {
       expect(find.byType(AppBar), findsNothing);
       expect(find.byIcon(LucideIcons.chevronLeft), findsNothing);
       expect(find.byType(BackButton), findsNothing);
-      expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(
+        find.text(keepAll('자주 먹는 음식을 모아두고 바로\u00A0기록해요')),
+        findsOneWidget,
+      );
       expect(find.text('음식 추가'), findsOneWidget);
     });
 
@@ -790,6 +793,7 @@ void main() {
       expect(find.byType(AppPageTitle), findsNothing);
       // 식사를 담는 중에 연 화면이라 마이 식단에 더하는 버튼은 없다.
       expect(find.text(keepAll('아직 저장한 음식이 없어요')), findsOneWidget);
+      expect(find.text(keepAll('검색 결과에서 별을 누르면 여기에\u00A0모여요')), findsOneWidget);
       expect(find.text('음식 추가'), findsNothing);
       await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await tester.pumpAndSettle();
