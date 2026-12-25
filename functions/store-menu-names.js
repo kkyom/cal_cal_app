@@ -154,7 +154,7 @@ const STORE_MENU_CATEGORIES = {
 
   아이스크림: {
     hints: [
-      "아이스드림", "젤라또", "소프트콘", "아포가토", "샤베트", "파르페", "요거트", "쉐이크",
+      "아이스드림", "젤라또", "소프트콘", "아포가토", "샤베트", "파르페", "요거트",
       "아사이볼", "아츄", "스크림", "빙", "모찌",
     ],
     suffix: "아이스크림",
@@ -437,25 +437,45 @@ function splitStoreMenuName(item) {
   return at <= 0 || menu === "" ? null : [name.slice(0, at), menu];
 }
 
-/** 분류를 뗀 이름. 떼면 무엇인지 알 수 없고 붙일 말도 없으면 null. */
-function menuNameWithoutCategory(category, menu) {
-  if (ALWAYS_DROPPED_CATEGORIES.has(category)) return menu;
+// hints의 짧은 말이 우연히 든 낱말. "캐슈넛"의 "슈"를 빵 이름으로, "디카페인"의 "카페"를
+// 커피 이름으로 보지 않게 지우고 견준다.
+const HINT_LOOKALIKES = /캐슈넛|롤링넛츠|디카페인/g;
+
+/** 메뉴 이름을 [앞부분, 끝의 온도와 크기]로 가른다. 통째로 괄호인 이름은 앞부분으로 본다. */
+function splitMenuOption(menu) {
+  const tail = MENU_OPTION_TAIL.exec(menu)?.[0] ?? "";
+  return tail === menu ? [menu, ""] : [menu.slice(0, menu.length - tail.length), tail];
+}
+
+/** 메뉴 이름에 분류의 말이 있는가. */
+function hasCategoryWord(category, menu) {
   // "비스킷/쿠키/크래커"와 "크로켓(고로케)"은 말 하나만 있어도 된다.
   const pack = (text) => text.replace(/\s/g, "");
   const words = pack(category).split(/[/()]/).filter((word) => word !== "");
-  const packed = pack(menu);
-  if (words.some((word) => packed.includes(word))) return menu;
+  return words.some((word) => pack(menu).includes(word));
+}
+
+/** 분류를 떼도 되게 해 주는 hints. 분류의 말이 이미 있으면 쓰이지 않으므로 비어 있다. */
+function menuHintsIn(category, menu) {
+  if (!Object.hasOwn(STORE_MENU_CATEGORIES, category)) return [];
+  if (hasCategoryWord(category, menu)) return [];
+  const text = splitMenuOption(menu)[0].replace(HINT_LOOKALIKES, "");
+  return STORE_MENU_CATEGORIES[category].hints.filter((hint) => text.includes(hint));
+}
+
+/** 분류를 뗀 이름. 떼면 무엇인지 알 수 없고 붙일 말도 없으면 null. */
+function menuNameWithoutCategory(category, menu) {
+  if (ALWAYS_DROPPED_CATEGORIES.has(category)) return menu;
+  if (hasCategoryWord(category, menu)) return menu;
 
   const rule = Object.hasOwn(STORE_MENU_CATEGORIES, category)
     ? STORE_MENU_CATEGORIES[category]
     : null;
   if (rule === null) return menu.startsWith(MEAL_KIT_PREFIX) ? menu : null;
-  if (rule.hints.some((hint) => menu.includes(hint))) return menu;
+  if (menuHintsIn(category, menu).length > 0) return menu;
   if (rule.suffix === undefined) return null;
-  const tail = MENU_OPTION_TAIL.exec(menu)?.[0] ?? "";
-  const head = menu.slice(0, menu.length - tail.length);
-  // 이름이 통째로 괄호면 뒤에 붙인다.
-  return head === "" ? `${menu} ${rule.suffix}` : `${head} ${rule.suffix}${tail}`;
+  const [head, tail] = splitMenuOption(menu);
+  return `${head} ${rule.suffix}${tail}`;
 }
 
 /**
@@ -519,6 +539,7 @@ module.exports = {
   OFFICIAL_MENU_NAMES,
   STORE_MENU_CATEGORIES,
   matchNameOf,
+  menuHintsIn,
   splitStoreMenuName,
   withChartValues,
   withStoreMenuName,

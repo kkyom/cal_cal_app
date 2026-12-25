@@ -28,6 +28,7 @@ const {
   OFFICIAL_MENU_NAMES,
   STORE_MENU_CATEGORIES,
   matchNameOf,
+  menuHintsIn,
   splitStoreMenuName,
   withChartValues,
   withStoreMenuName,
@@ -239,8 +240,8 @@ for (let i = 0; i < loaded.rowCount; i++) {
   if (!Object.hasOwn(STORE_MENU_CATEGORIES, category)) continue;
   unusedMenuCategories.delete(category);
   const { hints } = STORE_MENU_CATEGORIES[category];
-  for (const hint of unusedMenuHints.get(hints)) {
-    if (menu.includes(hint)) unusedMenuHints.get(hints).delete(hint);
+  for (const hint of menuHintsIn(category, menu)) {
+    unusedMenuHints.get(hints).delete(hint);
   }
 }
 for (const [code, { dbName, name }] of Object.entries(OFFICIAL_MENU_NAMES)) {
