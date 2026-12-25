@@ -2399,6 +2399,36 @@ void main() {
       );
     });
 
+    testWidgets('말풍선 꼬리 끝은 불꽃이 몸통 바로 앞(sm)에 있다', (tester) async {
+      final screen = GlobalKey();
+      await _open(
+        tester,
+        _FakePurchases(),
+        builder: (context, child) =>
+            RepaintBoundary(key: screen, child: child),
+      );
+      final bubble = tester.getRect(find.byType(PaywallBubble));
+
+      // 꼬리 높이에서 오른쪽으로 가며 처음 만나는 몸통 색까지를 잰다.
+      final body = await tester.runAsync(() async {
+        final boundary =
+            screen.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await boundary.toImage();
+        final bytes = (await image.toByteData())!;
+        final y = bubble.center.dy.round();
+        var x = bubble.right.ceil();
+        while (x < image.width &&
+            bytes.getUint32((y * image.width + x) * 4) !=
+                _rgba(AppColors.flameBody)) {
+          x++;
+        }
+        image.dispose();
+        return x;
+      });
+      expect(body! - bubble.right, closeTo(AppSpacing.sm, 1.5));
+    });
+
     testWidgets('머리는 꼬리표·제목·부제이고, 꼬리표는 혜택 이름과 같은 말이다', (tester) async {
       await pumpAt(tester);
 
