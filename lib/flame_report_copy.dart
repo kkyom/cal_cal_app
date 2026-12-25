@@ -63,6 +63,14 @@ List<FlameReportLine> flameReportLines(FlameReport report) {
   return lines;
 }
 
+/// 무료 미리보기의 한마디 카드에서 가린 줄의 주제들. 주제가 겹치면 한 줄로
+/// 합친다(순서는 찾은 것 순서).
+List<FlameReportTopic> flameReportHiddenTopics(FlameReport report) =>
+    {for (final rule in report.hiddenFindings) rule.topic}.toList();
+
+/// 무료 미리보기의 한마디 카드 맨 아래 줄. [count]는 가린 찾은 것의 수다.
+String flameReportMoreFound(int count) => '$count개 더 찾았어요';
+
 /// 규칙에 걸리지 않아도 그 달 기록에서 읽어 줄 수 있는 것. 잘잘못을 가리지 않고
 /// 있는 그대로 말한다. 같은 내용을 이미 말한 규칙이 [FlameReport.findings]에
 /// 있으면 그 줄은 뺀다.
@@ -222,9 +230,32 @@ String flameReportDate(DateTime date) =>
   value: '${flameReportKcal(day.kcal)} kcal',
 );
 
-// --- 지난달과 비교 ---
+// --- 카드 제목 ---
 
 const String flameReportCompareTitle = '지난달과 비교';
+const String flameReportAverageTitle = '하루 평균';
+const String flameReportMacroTitle = '탄단지 비율';
+const String flameReportFoodsTitle = '자주 먹는 음식';
+
+// --- 무료 미리보기의 잠긴 카드 ---
+
+/// 미리보기 아래 고정 버튼.
+const String flameReportUnlockLabel = '구독하고 전체 보기';
+
+/// 잠긴 카드의 설명 한 줄. 끝난 달의 리포트에서는 '이번 달' 대신 달 이름을 쓴다.
+String flameReportCompareNote(DateTime month, {required bool ongoing}) {
+  if (ongoing) return '지난달과 이번 달을 나란히 봐요';
+  final previous = DateTime(month.year, month.month - 1).month;
+  return '$previous월과 ${month.month}월을 나란히 봐요';
+}
+
+const String flameReportAverageNote = '많이 먹은 날과 적게 먹은 날을 찾아줘요';
+const String flameReportMacroNote = '목표와 얼마나 다른지 한눈에 봐요';
+
+String flameReportFoodsNote(DateTime month, {required bool ongoing}) =>
+    '${ongoing ? '이번 달' : '${month.month}월'} 가장 자주 먹은 음식을 알려줘요';
+
+// --- 지난달과 비교 ---
 
 /// 지난달 기록이 하루도 없을 때의 안내(제목, 본문).
 const String flameReportFirstMonthTitle = '이번 달이 첫 기준이에요';

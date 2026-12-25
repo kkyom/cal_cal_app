@@ -762,6 +762,87 @@ void main() {
     });
   });
 
+  group('무료 미리보기에서 가리는 것', () {
+    test('가린 찾은 것은 첫 줄을 뺀 규칙이고, 채우는 사실 문장은 세지 않는다', () {
+      // 규칙은 하나뿐이고 나머지 줄은 사실 문장으로 채워진다.
+      final one = _report(_novMacros(protein: 71));
+      expect(one.findings, [FlameReportRule.proteinLow]);
+      expect(flameReportLines(one).length, greaterThan(1));
+      expect(one.hiddenFindings, isEmpty);
+      expect(flameReportHiddenTopics(one), isEmpty);
+
+      final two = _report(_novMacros(protein: 71, fat: 90));
+      expect(two.findings, [
+        FlameReportRule.proteinLow,
+        FlameReportRule.fatHigh,
+      ]);
+      expect(two.hiddenFindings, [FlameReportRule.fatHigh]);
+      expect(flameReportHiddenTopics(two), [FlameReportTopic.fat]);
+
+      // 규칙이 하나도 안 걸린 달은 가린 것도 없다.
+      expect(_report(_base()).hiddenFindings, isEmpty);
+    });
+
+    test('기록이 7일보다 적은 달은 가린 것이 없다', () {
+      final days = _novMacros(protein: 71, fat: 90)
+        ..removeWhere((k, _) => k.month == 11 && k.day > 10);
+      final r = _report(days);
+      expect(r.isLowData, isTrue);
+      expect(r.findings, isNotEmpty);
+      expect(r.hiddenFindings, isEmpty);
+    });
+
+    test('주제가 겹치면 한 줄로 합친다', () {
+      // 주말에 넘은 날이 많은데 평균은 평일과 비슷한 달: 주말 규칙 둘이 함께 걸린다.
+      final days = <DateTime, ReportDay>{
+        for (final d in _novDays)
+          _d(11, d): _day(2450, protein: 71, foods: [_food('음식 $d')]),
+        for (final d in [7, 14, 21])
+          _d(11, d): _day(2500, protein: 71, foods: [_food('음식 $d')]),
+      };
+      final r = _report(days);
+      expect(r.hiddenFindings, [
+        FlameReportRule.weekendOver,
+        FlameReportRule.weekendSteady,
+      ]);
+      expect(flameReportHiddenTopics(r), [FlameReportTopic.weekend]);
+    });
+
+    test('주제 이름은 확정 문구이고 결과나 잘잘못을 흘리지 않는다', () {
+      expect(
+        {for (final t in FlameReportTopic.values) '${t.label}${t.tail}'},
+        {
+          '단백질에서 찾은 것',
+          '탄수화물에서 찾은 것',
+          '지방에서 찾은 것',
+          '하루 먹은 양에서 찾은 것',
+          '주말 식사에서 찾은 것',
+          '자주 먹는 음식에서 찾은 것',
+          '목표 근처인 날에서 찾은 것',
+          '이어서 기록한 날에서 찾은 것',
+          '지난달과 비교해 찾은 것',
+        },
+      );
+      expect(
+        {for (final r in FlameReportRule.values) r.topic},
+        FlameReportTopic.values.toSet(),
+      );
+      expect(flameReportMoreFound(2), '2개 더 찾았어요');
+    });
+
+    test('잠긴 카드 설명은 끝난 달이면 달 이름으로 말한다', () {
+      final dec = DateTime(2026, 12);
+      expect(flameReportCompareNote(dec, ongoing: true), '지난달과 이번 달을 나란히 봐요');
+      expect(flameReportCompareNote(dec, ongoing: false), '11월과 12월을 나란히 봐요');
+      expect(
+        flameReportCompareNote(DateTime(2027), ongoing: false),
+        '12월과 1월을 나란히 봐요',
+      );
+      expect(flameReportFoodsNote(dec, ongoing: true), startsWith('이번 달 '));
+      expect(flameReportFoodsNote(dec, ongoing: false), startsWith('12월 '));
+    });
+  });
+
   group('문구', () {
     test('목표와 차이', () {
       expect(flameReportKcalDiff(-160), '160 kcal 적어요');
