@@ -120,11 +120,19 @@ function packServingOf(item) {
 /**
  * 대용량 봉지의 식품중량을 1회분 무게로 바꾼다. 같은 식품 합치기는 Z10500을
  * 비교하므로, 합친 뒤의 결과에만 적용한다.
+ *
+ * 원래 봉지 무게는 PACK_WEIGHT로 따로 보낸다. 앱 상세 화면이 "한 봉지 800g"
+ * 버튼으로 보여 준다. 이 칸을 모르는 예전 앱은 무시한다.
  */
 function withPackServing(item) {
   const serving = packServingOf(item);
   if (serving === null) return item;
-  return { ...item, Z10500: `${serving.grams}g`, UNIT_NAME: serving.unit };
+  return {
+    ...item,
+    Z10500: `${serving.grams}g`,
+    UNIT_NAME: serving.unit,
+    PACK_WEIGHT: `${gramsOf(item.Z10500)}g`,
+  };
 }
 
 module.exports = {

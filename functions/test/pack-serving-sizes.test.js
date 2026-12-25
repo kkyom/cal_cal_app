@@ -13,14 +13,16 @@ const pack = (fields) => ({
   ...fields,
 });
 
-test("대용량 봉지는 1회분으로 바꾸고 다른 값은 그대로 둔다", () => {
+test("대용량 봉지는 1회분으로 바꾸고 봉지 무게는 따로 보낸다", () => {
   const item = pack();
   assert.deepEqual(withPackServing(item), {
     ...item,
     Z10500: "100g",
     UNIT_NAME: "회분",
+    PACK_WEIGHT: "800g",
   });
   assert.equal(item.Z10500, "800.000g");
+  assert.equal(withPackServing(pack({ Z10500: "1050.000g" })).PACK_WEIGHT, "1050g");
 });
 
 test("이름의 띄어쓰기와 공장 이름이 달라도 바꾼다", () => {

@@ -2502,13 +2502,18 @@ const FOOD_SEARCH_CASES = [
         code: "P117-501050100-X001",
         name: "한입쏙 닭안심 블랙페퍼",
         within: 20,
-        fields: { Z10500: "100g", UNIT_NAME: "회분", AMT_NUM1: "105.000" },
+        fields: {
+          Z10500: "100g",
+          UNIT_NAME: "회분",
+          PACK_WEIGHT: "800g",
+          AMT_NUM1: "105.000",
+        },
       },
       {
         codePattern: /^P117-501050100-837[23]$/,
         note: "한입쏙 닭가슴살 청양고추(350g 봉지)",
         within: 20,
-        fields: { Z10500: "100g", UNIT_NAME: "회분" },
+        fields: { Z10500: "100g", UNIT_NAME: "회분", PACK_WEIGHT: "350g" },
       },
       {
         code: "P117-100010100-1150",
@@ -2528,7 +2533,7 @@ const FOOD_SEARCH_CASES = [
         code: "P117-501050100-8654",
         name: "수지스 닭가슴살 큐브",
         within: 5,
-        fields: { Z10500: "100g", UNIT_NAME: "회분" },
+        fields: { Z10500: "100g", UNIT_NAME: "회분", PACK_WEIGHT: "600g" },
       },
       {
         code: "P117-100010100-2203",
