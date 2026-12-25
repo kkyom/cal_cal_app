@@ -753,9 +753,12 @@ class _RecordButton extends StatelessWidget {
                   onTap: onTap,
                   customBorder: const CircleBorder(),
                   // 물결·눌림 면을 그리지 않는다. 눌렸다는 것은 면 색으로 보인다.
+                  // overlayColor 로 한꺼번에 지우면 외장 키보드 포커스도 안 보여,
+                  // 포커스(테마 색)만 빼고 하나씩 투명으로 둔다.
                   splashFactory: NoSplash.splashFactory,
-                  overlayColor:
-                      const WidgetStatePropertyAll(Colors.transparent),
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  hoverColor: Colors.transparent,
                   child: SizedBox.square(
                     dimension: AppSizes.recordButton,
                     child: Transform.rotate(

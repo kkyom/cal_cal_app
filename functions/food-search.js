@@ -117,6 +117,13 @@ const COMMON_MAKER_WORDS = new Set([
   "두부",
   "대두",
 ]);
+// 음식(D) 행의 제조사지만 매장으로 보지 않는 이름. "달콤"은 카페 이름이기 전에 흔한
+// 말이라 "새콤달콤"을 찾는 말일 수 있고, "프레시지"는 매장이 아니라 밀키트 회사라 포장
+// 상품을 찾는 말이다.
+const NOT_STORE_NAMES = new Set(["달콤", "프레시지"]);
+// 매장 메뉴 가운데 곁들이는 것의 식품코드(소스와 조미료, 치즈). 이름이 짧아 그대로 두면
+// 앞자리를 차지하므로, 매장 이름만 쳤을 때 그 매장의 다른 메뉴 뒤로 보낸다.
+const SIDE_MENU_CODE = /^D\d(?:18-|19-715)/;
 // 회사 이름 앞에 붙는 법인의 종류. 이 말이나 그 앞부분("농업회사")만 치면 제조사로
 // 채우지 않는다(findFoodsByMaker). 서로 상관없는 회사의 상품이 모인다. 위 표에 넣지
 // 않는 이유: "농업회사법인 한우물"처럼 회사 이름을 다 친 검색은 막지 않아야 한다.
@@ -819,6 +826,28 @@ function rankFoodsByName(query, limit) {
 }
 
 /**
+ * 제조사 이름과 견줄 검색어. 제조사로 찾지 않는 말이면 null.
+ * wanted는 상표와 표기 묶음을 표준 표기로 바꾼 검색어이고, groups는 그때 쓴 묶음이다.
+ */
+function makerQueryOf(query) {
+  const brandGroups = brandGroupsIn(query);
+  const typed = stripForMatch(toStandardBrand(query, brandGroups));
+  if (typed.length < MIN_TOKEN_LEN || COMMON_MAKER_WORDS.has(typed)) return null;
+  if (CORPORATE_PREFIXES.some((prefix) => prefix.startsWith(typed))) return null;
+  const groups = [
+    ...brandGroups.map(({ norms }) => norms),
+    ...variantGroupsIn(typed),
+  ];
+  return { wanted: toStandardSpelling(typed, groups), groups };
+}
+
+/** 비교용 이름이 짧을수록 높은 점수. 영양정보표의 이름이 덧붙어 있으면 앞의 이름만 잰다. */
+function shortNameScore(index) {
+  const [rawNorm] = normNameAt(index).split(MENU_NAME_SEPARATOR);
+  return -Math.min(rawNorm.length, 200);
+}
+
+/**
  * 제조사 이름이 검색어로 시작하는 식품("메가커피", "지정환피자"). 식약처 DB의 매장
  * 메뉴는 매장 이름이 제조사 칸에만 있다. 이름으로 찾은 결과가 모자랄 때 그 아래를
  * 채우는 데만 쓴다(searchFoodItems).
@@ -829,15 +858,10 @@ function rankFoodsByName(query, limit) {
  * 이름이 위로 온다.
  */
 function findFoodsByMaker(query, limit) {
-  const brandGroups = brandGroupsIn(query);
-  const brandNorms = brandGroups.map(({ norms }) => norms);
-  const typed = stripForMatch(toStandardBrand(query, brandGroups));
-  if (typed.length < MIN_TOKEN_LEN || COMMON_MAKER_WORDS.has(typed)) return [];
-  if (CORPORATE_PREFIXES.some((prefix) => prefix.startsWith(typed))) return [];
-  const spellings = variantGroupsIn(typed);
-  const standard = (text) =>
-    toStandardSpelling(toStandardSpelling(text, brandNorms), spellings);
-  const wanted = standard(typed);
+  const target = makerQueryOf(query);
+  if (target === null) return [];
+  const { wanted, groups } = target;
+  const standard = (text) => toStandardSpelling(text, groups);
 
   const top = [];
   forEachFoodByMaker(
@@ -847,10 +871,47 @@ function findFoodsByMaker(query, limit) {
       withFormerMakerName(stripForMatch(stripCorporateSuffix(maker)))
         .split(" ")
         .some((name) => standard(name).startsWith(wanted)),
+    (index) => insertTopScore(top, index, shortNameScore(index), limit)
+  );
+  return top.map((entry) => foodAt(entry.index));
+}
+
+/**
+ * 검색어가 매장 이름과 똑같으면 그 매장의 메뉴("kfc", "스타벅스"). 이름으로 찾은 결과보다
+ * 위에 둔다. 두지 않으면 이름에 매장 이름이 든 납품용 소스와 파우더("KFC그레이비")가
+ * 먼저 나오고, 메뉴는 남은 자리에만 나온다.
+ *
+ * 매장 이름의 일부("스타벅")나 다른 말이 붙은 검색어("kfc 치킨")에는 하지 않는다. 앞은
+ * 다른 상품을 찾는 말일 수 있고, 뒤는 이름으로 찾는다.
+ * 이름에 매장 이름이 든 메뉴("할메가커피")가 먼저고, 그다음은 짧은 이름 순서다. 소스와
+ * 치즈(SIDE_MENU_CODE)는 맨 뒤에 온다.
+ */
+function findStoreMenus(query, limit) {
+  const target = makerQueryOf(query);
+  if (target === null || NOT_STORE_NAMES.has(target.wanted)) return [];
+  // 매장이 아닌 검색어에서도 모든 제조사와 견주므로, 제조사 이름은 바꾸지 않고 검색어의
+  // 표기를 늘려 글자 그대로 견준다. 매장 이름에는 법인 표기가 없다.
+  const typedNames = spellingsOf(target.wanted, target.groups);
+  const storeNames = [
+    ...typedNames,
+    ...RENAMED_MAKER_NORMS.filter(([, former]) =>
+      typedNames.includes(former)
+    ).map(([now]) => now),
+  ];
+
+  const top = [];
+  forEachFoodByMaker(
+    (makerNorm) => storeNames.includes(makerNorm),
     (index) => {
-      const [rawNorm] = normNameAt(index).split(MENU_NAME_SEPARATOR);
-      const length = Math.min(rawNorm.length, 200);
-      insertTopScore(top, index, -length, limit);
+      const code = foodCodeAt(index);
+      if (!code.startsWith("D")) return;
+      const norms = normNameAt(index);
+      const isSide = SIDE_MENU_CODE.test(code);
+      const hasStoreName = typedNames.some((name) => norms.includes(name));
+      // 짧은 이름 점수는 -200에서 0 사이라 이 차이를 넘지 못한다.
+      const score =
+        shortNameScore(index) - (isSide ? 1000 : 0) + (hasStoreName ? 500 : 0);
+      insertTopScore(top, index, score, limit);
     }
   );
   return top.map((entry) => foodAt(entry.index));
@@ -1204,6 +1265,7 @@ function searchFoodItems(query) {
   const rawVariants = override ? [] : buildRawVariantQueries(query);
 
   // 지정한 행 → 원재료 표제어(상태 정확 일치/품종 후보) 순으로 최상단에 고정한다.
+  // 그 아래에 매장 메뉴(매장 이름만 친 검색어), 이름으로 찾은 행이 온다.
   const pinned = [
     findFoodOverrideItem(override),
     ...rawVariants.flatMap((rawVariant) =>
@@ -1216,13 +1278,14 @@ function searchFoodItems(query) {
   const wanted = MAX_RESULT_ITEMS + pinned.length;
   for (let limit = wanted * RANK_OVERFETCH; ; limit *= 4) {
     const ranked = rankFoodsByName(query, limit);
-    const items = dedupeItems([...pinned, ...ranked], pinned.length);
+    const found = [...pinned, ...findStoreMenus(query, limit), ...ranked];
+    const items = dedupeItems(found, pinned.length);
     if (items.length >= MAX_RESULT_ITEMS) return items.slice(0, MAX_RESULT_ITEMS);
     if (ranked.length < limit) {
       // 원재료나 대표 음식이 나왔으면 매장이 아니라 음식을 찾는 말이다. "대하"(새우)를
       // "(주)대하"의 빵으로 채우지 않는다.
       if (items.some(isGenericFoodRow)) return items;
-      return fillWithMakerFoods(query, [...pinned, ...ranked], pinned.length);
+      return fillWithMakerFoods(query, found, pinned.length);
     }
   }
 }
