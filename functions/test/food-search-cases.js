@@ -2589,6 +2589,27 @@ const FOOD_SEARCH_CASES = [
     ],
   },
 
+  // 4절. 매장 이름만 치면 제조사로 찾은 메뉴가 아래 빈자리를 채운다.
+  {
+    query: "지정환피자",
+    title: "지정환피자 → 이름에 매장 이름이 없는 메뉴가 나옴",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      { codePattern: /^D/, note: "지정환피자 메뉴", within: 1, fields: { MAKER_NM: "지정환피자" } },
+    ],
+  },
+  {
+    query: "파리바게뜨",
+    title: "파리바게뜨 → 이름에 든 상품이 먼저, 매장 메뉴는 그 아래",
+    status: "pass",
+    issue: "규칙 문서 4절(매장 이름만 친 검색어)",
+    expect: [
+      { codePattern: /^P/, note: "이름에 파리바게뜨가 든 상품", within: 1 },
+      { codePattern: /^D/, note: "파리바게뜨 메뉴", within: 4, fields: { MAKER_NM: "파리바게뜨" } },
+    ],
+  },
+
   // ───────── 결정 대기: 정답이 정해지면 expect를 적고 status를 바꾼다 ─────────
   // 지금은 없다.
 ];

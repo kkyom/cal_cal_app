@@ -28,15 +28,21 @@ const {
 } = require("./query-variants");
 const { rawFoodUnitOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
-const { plainMakerBrand, resolveBrand } = require("./brand-overrides");
+const {
+  plainMakerBrand,
+  resolveBrand,
+  stripCorporateSuffix,
+} = require("./brand-overrides");
 const {
   stripForMatch,
   stripHanjaAnnotations,
   removeRedundantHanja,
   forEachFoodNameMatch,
+  forEachFoodByMaker,
   foodAt,
   foodNameAt,
   foodCodeAt,
+  normNameAt,
   normMakerAt,
 } = require("./food-dataset");
 
@@ -91,6 +97,7 @@ const COMMON_MAKER_WORDS = new Set([
   "회사",
   "주식회사",
   "법인",
+  "농업회사법인",
   "협동조합",
   "농협",
   "산업",
@@ -760,6 +767,42 @@ function rankFoodsByName(query, limit) {
   return top.map((entry) => foodAt(entry.index));
 }
 
+/**
+ * 제조사 이름이 검색어로 시작하는 식품("메가커피", "지정환피자"). 식약처 DB의 매장
+ * 메뉴는 매장 이름이 제조사 칸에만 있다. 이름으로 찾은 결과가 모자랄 때 그 아래를
+ * 채우는 데만 쓴다(searchFoodItems).
+ *
+ * 법인 표기("(주)")를 떼고 첫머리만 본다. 좁혀 줄 다른 낱말이 없어서, 회사 이름
+ * 중간에 우연히 든 말까지 걸리면 상관없는 상품이 붙는다. 띄어 쓴 매장 이름("파리
+ * 바게뜨")도 찾도록 검색어는 토막 내지 않고 통째로 견준다. 이름과 마찬가지로 짧은
+ * 이름이 위로 온다.
+ */
+function findFoodsByMaker(query, limit) {
+  const brandGroups = brandGroupsIn(query);
+  const brandNorms = brandGroups.map(({ norms }) => norms);
+  const typed = stripForMatch(toStandardBrand(query, brandGroups));
+  if (typed.length < MIN_TOKEN_LEN || COMMON_MAKER_WORDS.has(typed)) return [];
+  const spellings = variantGroupsIn(typed);
+  const standard = (text) =>
+    toStandardSpelling(toStandardSpelling(text, brandNorms), spellings);
+  const wanted = standard(typed);
+
+  const top = [];
+  forEachFoodByMaker(
+    (makerNorm, maker) =>
+      // 법인 표기 떼기는 느려서, 검색어가 든 제조사만 뗀다.
+      standard(withFormerMakerName(makerNorm)).includes(wanted) &&
+      withFormerMakerName(stripForMatch(stripCorporateSuffix(maker)))
+        .split(" ")
+        .some((name) => standard(name).startsWith(wanted)),
+    (index) => {
+      const length = Math.min(normNameAt(index).length, 200);
+      insertTopScore(top, index, -length, limit);
+    }
+  );
+  return top.map((entry) => foodAt(entry.index));
+}
+
 // 검색어에 "삶은/구운/찐/볶은/튀김" 같은 상태 표현이 있으면, DB는 그
 // 상태의 원재료 표제어("달걀, 삶은것" 등)를 따로 갖고 있는 경우가 많다.
 // 접미사가 여러 형태로 갈리는 경우(예: 구운것/구운것(팬)/구운것(오븐))엔
@@ -1121,7 +1164,19 @@ function searchFoodItems(query) {
   for (let limit = wanted * RANK_OVERFETCH; ; limit *= 4) {
     const ranked = rankFoodsByName(query, limit);
     const items = dedupeItems([...pinned, ...ranked], pinned.length);
-    if (items.length >= MAX_RESULT_ITEMS || ranked.length < limit) {
+    if (items.length >= MAX_RESULT_ITEMS) return items.slice(0, MAX_RESULT_ITEMS);
+    if (ranked.length < limit) {
+      return fillWithMakerFoods(query, [...pinned, ...ranked], pinned.length);
+    }
+  }
+}
+
+/** 이름으로 찾은 결과(found) 아래의 빈자리를 제조사로 찾은 상품으로 채운다. */
+function fillWithMakerFoods(query, found, pinnedCount) {
+  for (let limit = MAX_RESULT_ITEMS * RANK_OVERFETCH; ; limit *= 4) {
+    const byMaker = findFoodsByMaker(query, limit);
+    const items = dedupeItems([...found, ...byMaker], pinnedCount);
+    if (items.length >= MAX_RESULT_ITEMS || byMaker.length < limit) {
       return items.slice(0, MAX_RESULT_ITEMS);
     }
   }
