@@ -23,6 +23,7 @@ const {
 const {
   QUERY_VARIANT_GROUPS,
   BRAND_VARIANT_GROUPS,
+  LEADING_MODIFIERS,
 } = require("./query-variants");
 const { rawFoodUnitGramsOf } = require("./raw-food-unit-weights");
 const { withGramUnit } = require("./food-units");
@@ -473,23 +474,76 @@ function buildSpellingMatcher({ qNorm, tokens }) {
 }
 
 /**
+ * 검색어 맨 앞의 꾸미는 말(LEADING_MODIFIERS)을 떼어 낸다("제로콜라" →
+ * 제로 + 콜라). 붙여 썼든 띄어 썼든 같다. 아래는 떼지 않는다(null).
+ * - 표의 말로 시작하지 않는다.
+ * - 나머지가 except의 말로 시작한다("제로슈가").
+ * - 바로 뒤 낱말이 한 글자다("저당밥", "저당빵 초코"). 한 글자는 토막으로 치지
+ *   않아서, 떼면 "저당"이나 "저당 초코"만 든 이름이 모두 걸린다.
+ * - 나머지가 같은 말뿐이다("제로제로").
+ */
+function splitLeadingModifier(query) {
+  const text = trimEdgePunctuation(query.normalize("NFC"));
+  const row = LEADING_MODIFIERS.find(({ word }) => text.startsWith(word));
+  if (!row) return null;
+  const rest = text.slice(row.word.length);
+  const restNorm = stripForMatch(rest);
+  if ((row.except ?? []).some((word) => restNorm.startsWith(word))) return null;
+  const firstWord = rest.split(/\s+/).map(stripForMatch).find(Boolean) ?? "";
+  if (firstWord.length < MIN_TOKEN_LEN) return null;
+  if (restNorm.replaceAll(row.word, "") === "") return null;
+  return { modifier: row.word, rest };
+}
+
+/**
+ * 꾸미는 말을 뒤로 보낸 검색어의 비교들("제로콜라" → "콜라제로"). DB 이름은
+ * "코카·콜라 제로"처럼 꾸미는 말을 뒤에 적은 것이 많다.
+ *
+ * reordered는 친 말과 순서가 다르다는 표시다. scoreNameMatch가 "들어 있다"까지만
+ * 점수를 준다. "아이스티제로 자몽"이 "제로아이스티 레몬맛"보다 위로 가지 않고,
+ * 친 말 그대로인 이름이 20개 밖으로 밀려나지 않게 하려는 것이다.
+ *
+ * 맞는 이름에는 꾸미는 말이 꼭 들어 있으므로 그 말만 훑으면 된다. 많아야 2천
+ * 행쯤이라, "초코"처럼 흔한 나머지를 훑는 것보다 가볍다.
+ */
+function buildReorderedMatchers(modifier, rest) {
+  const { qNorm, tokens, normalize } = buildNameMatcher(rest);
+  const literal = {
+    qNorm: qNorm + modifier,
+    tokens: [...new Set([...tokens, modifier])],
+    normalize,
+  };
+  return [literal, buildSpellingMatcher(literal)]
+    .filter(Boolean)
+    .map((matcher) => ({ ...matcher, needles: [modifier], reordered: true }));
+}
+
+/**
  * 이름이 검색어에 맞으면 점수, 아니면 null.
  * - 맞는 조건: 정규화 전체 검색어가 이름에 포함, 또는 모든 토큰이 이름에 포함.
  *   부분 토큰만 맞는 항목은 제외한다.
  * - 점수: 완전 일치 → 접두 일치 → 포함, 제조사 일치 시 소폭 가점.
+ *   꾸미는 말을 뒤로 보낸 검색어(reordered)는 포함까지만 친다.
  *   제조사 없는 음식·원재료는 일치 위치가 단어 경계에 닿을 때 한 단계 위
  *   제품과 겨룰 만큼 가점을 준다(GENERIC_FOOD_BONUS).
  * rawNorm은 name을 비교용으로 정리한 이름이다. 상표를 표준 표기로 바꾼
  * 이름을 견줄 때는 둘 다 바꾼 것을 받는다.
  */
-function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm, name) {
+function scoreNameMatch(
+  { qNorm, tokens, normalize, reordered },
+  index,
+  rawNorm,
+  name
+) {
   const nNorm = normalize(rawNorm);
   const fullHit = qNorm.length > 0 && nNorm.includes(qNorm);
   const allTokens = tokens.length > 0 && tokens.every((t) => nNorm.includes(t));
   if (!fullHit && !allTokens) return null;
 
-  const exact = qNorm.length > 0 && nNorm === qNorm;
-  const prefix = !exact && qNorm.length > 0 && nNorm.startsWith(qNorm);
+  // 순서를 바꾼 말(reordered)은 이름이 그 말로 시작해도 "들어 있다"로 친다.
+  const inOrder = qNorm.length > 0 && !reordered;
+  const exact = inOrder && nNorm === qNorm;
+  const prefix = !exact && inOrder && nNorm.startsWith(qNorm);
   const makerNorm = normalize(normMakerAt(index));
   const makerFullHit = qNorm.length > 0 && makerNorm.includes(qNorm);
   const makerTokenHits = tokens.filter((t) => makerNorm.includes(t)).length;
@@ -526,11 +580,24 @@ function scoreNameMatch({ qNorm, tokens, normalize }, index, rawNorm, name) {
  * 결과와 순서가 같다. 표기 묶음과 달리 글자 그대로의 비교를 남기지 않는다.
  * 남기면 "피빅"에 "크리스피빅도그"가 걸린다. 이름 길이도 바꾼 뒤에 잰다.
  * 원래 길이로 재면 짧은 표기("유어스")로 적힌 상품만 위에 모인다.
+ *
+ * 검색어가 꾸미는 말로 시작하면("제로콜라") 그 말을 뒤로 보낸 "콜라제로"로도
+ * 견준다(buildReorderedMatchers). 이때도 행마다 높은 점수를 쓴다.
  */
 function rankFoodsByName(query, limit) {
-  const brandGroups = brandGroupsIn(query);
-  const literal = buildNameMatcher(toStandardBrand(query, brandGroups));
-  const matchers = [literal, buildSpellingMatcher(literal)].filter(Boolean);
+  // 상표는 낱말 첫머리에서만 찾으므로 꾸미는 말을 먼저 떼고 본다("제로헤이루").
+  const { modifier, rest } = splitLeadingModifier(query) ?? {
+    modifier: "",
+    rest: query,
+  };
+  const brandGroups = brandGroupsIn(rest);
+  const standardRest = toStandardBrand(rest, brandGroups);
+  const literal = buildNameMatcher(modifier + standardRest);
+  const matchers = [
+    literal,
+    buildSpellingMatcher(literal),
+    ...(modifier ? buildReorderedMatchers(modifier, standardRest) : []),
+  ].filter(Boolean);
   // 이름은 원래 표기로 색인돼 있으므로, 훑을 말은 상표의 표기마다 늘린다.
   // 친 글자 그대로도 훑는다. 늘린 말에는 두 표기가 섞인 이름("PBICK(피빅)
   // 참치김밥")이 없다.
@@ -539,7 +606,11 @@ function rankFoodsByName(query, limit) {
   const expanded = matchers
     .flatMap((matcher) => matcher.needles)
     .flatMap((needle) => spellingsOf(stripForMatch(needle), brandNorms));
-  const needles = [...new Set([...typed, ...expanded])].slice(0, MAX_NEEDLES);
+  // 다른 말을 품은 말은 훑지 않는다. "제로콜라"가 든 행은 "제로"로 이미 나온다.
+  const words = [...new Set([...typed, ...expanded])].filter(Boolean);
+  const needles = words
+    .filter((word) => !words.some((w) => w !== word && word.includes(w)))
+    .slice(0, MAX_NEEDLES);
 
   const top = [];
   forEachFoodNameMatch(needles, (index, rawNorm) => {
@@ -953,6 +1024,7 @@ module.exports = {
   MAX_QUERY_LENGTH,
   MAX_RESULT_ITEMS,
   brandWordPattern,
+  splitLeadingModifier,
   searchFoodItems,
   searchFoodForClient,
 };

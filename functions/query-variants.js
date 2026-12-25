@@ -133,4 +133,29 @@ const BRAND_VARIANT_GROUPS = [
   ["얼티브", "altive"],
 ];
 
-module.exports = { QUERY_VARIANT_GROUPS, BRAND_VARIANT_GROUPS };
+/**
+ * 음식 이름 앞에 붙여 치는 꾸미는 말. 검색어가 이 말로 시작하면 뒤로 보낸
+ * 검색어로도 찾는다("제로콜라"로 쳐도 "코카·콜라 제로"가 나온다). 붙여 쓰든
+ * 띄어 쓰든 같다. 검색 로직은 food-search.js(buildReorderedMatchers)에 있다.
+ *
+ * 적는 법
+ * - 띄어쓰기와 특수문자 없이 두 글자 이상으로 적는다.
+ * - except에는 꾸미는 말과 합쳐 한 낱말이 되는 말을 적는다. 떼고 남은 말이
+ *   이 말로 시작하면 떼지 않는다("제로슈가", "제로칼로리").
+ * - 줄을 더하기 전에 그 말이 든 이름을 훑는다. 이름 안 어디에 있든 걸리므로,
+ *   다른 낱말의 일부로 자주 쓰이는 말은 넣지 않는다. "라이트"는 "딜라이트",
+ *   "스타라이트", "카트라이트"에 걸려서 뺐다(새로 나온 행의 절반이 넘었다).
+ */
+const LEADING_MODIFIERS = [
+  { word: "제로", except: ["슈가", "슈거", "칼로리"] },
+  { word: "무설탕" },
+  { word: "무가당" },
+  { word: "저당" },
+  { word: "저지방" },
+];
+
+module.exports = {
+  QUERY_VARIANT_GROUPS,
+  BRAND_VARIANT_GROUPS,
+  LEADING_MODIFIERS,
+};
