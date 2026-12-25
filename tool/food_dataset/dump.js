@@ -19,7 +19,8 @@
  *     (형식 설명은 functions/food-dataset.js 상단).
  *     원본 전체 필드를 캐시에 남겨 두므로, 나중에 필드를 추가할 때는
  *     OUTPUT_FIELDS만 고치고 --build-only로 다시 만들면 된다.
- *   - 전체 약 3,500회 호출. 운영 중인 검색과 같은 키의 일일 한도(10,000건)를
+ *   - 전체 약 3,500회 호출. 뒤쪽 페이지일수록 API가 느려져 30분쯤 걸린다
+ *     (2026-12-25, --concurrency=6). 운영 중인 검색과 같은 키의 일일 한도(10,000건)를
  *     나눠 쓴다는 점에 유의.
  */
 const fs = require("fs");
@@ -37,7 +38,7 @@ const {
 
 const BASE_URL =
   process.env.FOOD_API_BASE_URL ||
-  "https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02";
+  "https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03";
 const ROWS_PER_PAGE = 100;
 const TIMEOUT_MS = 30000;
 const MAX_ATTEMPTS = 5;
