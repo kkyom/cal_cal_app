@@ -430,8 +430,9 @@ void main() {
         expect(tip.dx - right, moreOrLessEquals(gap, epsilon: 1.5));
       });
 
-      testWidgets('눈 온 날 $name: 불꽃이를 내리고 말풍선을 올려도 그림(깃발·달력)과 겹치지 않고, '
-          '말풍선이 쌓인 눈에 닿지 않는다', (tester) async {
+      testWidgets('눈 온 날 $name: 불꽃이를 내리고 말풍선을 올려도 그림(깃발·달력)과 겹치지 않는다', (
+        tester,
+      ) async {
         Future<(Rect, Rect)> rects(Set<RecordShareArt> arts) async {
           await tester.pumpWidget(
             _app(
@@ -893,6 +894,60 @@ void main() {
         });
       }
     }
+
+    testWidgets('스토리용 겨울 파랑: 카드 윗변에 눈이 쌓이고, 흰 말풍선과 흰 눈 사이에 바탕이 '
+        '보인다', (tester) async {
+      // 달성 불꽃이가 말풍선을 가장 적게 올린다.
+      for (final flame in [FlameState.reached, FlameState.growing]) {
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          _app(
+            full(2026, 8),
+            RecordShareShape.story,
+            boundaryKey: key,
+            style: blue.withFlame(flame),
+            arts: all,
+          ),
+        );
+        final image = tester.getRect(find.byType(RecordShareImage));
+        final bubble = _bubbleRect(tester, '8월도 잘 탔다!');
+        final card = tester.getRect(snowCap);
+        final png = await tester.runAsync(() => captureRecordShareImage(key));
+        final pixel = (await tester.runAsync(() => _decode(png!)))!;
+        // 화면 1 = 찍힌 그림 2 × 3배.
+        const toPx = 2 * RecordShareShape.pixelRatio;
+        Color at(double x, double y) => pixel(
+          ((x - image.left) * toPx).round(),
+          ((y - image.top) * toPx).round(),
+        );
+        // 말풍선 아래 1(이미지 좌표 2)만큼은 폭 전체가 바탕색이다.
+        for (var x = bubble.left; x <= bubble.right; x += 2) {
+          expect(
+            at(x, bubble.bottom + 1),
+            blue.palette.background,
+            reason: '${flame.name} $x',
+          );
+        }
+        // 쌓인 눈은 카드 윗변 위로 올라온다.
+        expect(at(card.center.dx, card.top - 1), AppColors.shareSnow);
+      }
+    });
+
+    testWidgets('스토리용 새벽 보라: 해는 앱 이름 뒤 층에 그려진다', (tester) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        _app(
+          full(2027, 1),
+          RecordShareShape.story,
+          boundaryKey: key,
+          style: dawn,
+          arts: all,
+        ),
+      );
+      final png = await tester.runAsync(() => captureRecordShareImage(key));
+      final pixel = (await tester.runAsync(() => _decode(png!)))!;
+      expect(pixel(180 * 3, 568 * 3), AppColors.shareDawnSun);
+    });
 
     testWidgets('찍힌 그림에 풍경이 담기고, 끄면 그 자리가 바탕색이다', (tester) async {
       // 앞 언덕(맨 아래 가운데쯤)과 그 위 하늘. 위 하늘은 켜도 바탕 그대로다.
