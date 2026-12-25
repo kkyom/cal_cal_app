@@ -1114,6 +1114,9 @@ class _NightGround extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Stack(
+      // 받은 폭을 [child]에 그대로 넘긴다. 기본값(loose)이면 머리 블록이 글자
+      // 폭으로 줄어, 오른쪽 끝에 붙인 불꽃이가 안쪽으로 들어온다.
+      fit: StackFit.passthrough,
       clipBehavior: Clip.none,
       children: [
         const Positioned(

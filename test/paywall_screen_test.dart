@@ -2387,6 +2387,18 @@ void main() {
       }
     });
 
+    testWidgets('카메라 든 불꽃이는 화면 오른쪽 끝에서 xxs 안쪽에 있다', (tester) async {
+      await _open(tester, _FakePurchases());
+      final mascot = find.byWidgetPredicate(
+        (w) => w is FlameMascot && w.prop == FlameMascotProp.cameraOnDark,
+      );
+      final width = tester.getSize(find.byType(PaywallScreen)).width;
+      expect(
+        tester.getRect(mascot).right,
+        closeTo(width - AppSpacing.xxs, 0.01),
+      );
+    });
+
     testWidgets('머리는 꼬리표·제목·부제이고, 꼬리표는 혜택 이름과 같은 말이다', (tester) async {
       await pumpAt(tester);
 
