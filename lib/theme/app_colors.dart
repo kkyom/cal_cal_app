@@ -316,8 +316,8 @@ abstract final class AppColors {
   /// (시안 39절 값 #FFD24A).
   static const Color flameCostumeGold = Color(0xFFFFD24A);
 
-  /// 기본 불꽃이(넘음 빼고)·차려입은 불꽃이·기록한 날 뱃지의 볼터치와 벌린 입의
-  /// 혀. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
+  /// 기본 불꽃이(넘음·어제 없음 빼고)·차려입은 불꽃이·기록한 날 뱃지의 볼터치와
+  /// 벌린 입의 혀. 불꽃이 그림 안에서만 쓴다. Figma 변수 없음
   /// (시안 39·40절 값 #FF7A59).
   static const Color flameBlush = Color(0xFFFF7A59);
 
