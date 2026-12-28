@@ -9,6 +9,7 @@ import 'package:cal_cal_app/goal_edit_screen.dart';
 import 'package:cal_cal_app/number_text.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -1435,6 +1436,46 @@ void main() {
         }
       });
     }
+
+    testWidgets('요일 칸을 누르고 있어도 물결·눌림 면이 없고, 떼면 그 날로 간다', (tester) async {
+      _useNarrowView(tester);
+      DateTime? tapped;
+      await tester.pumpWidget(
+        _app(
+          _screen(
+            WeekFlameStrip(
+              days: sundayWeekOf(DateTime(2026, 12, 11)),
+              today: DateTime(2026, 12, 11),
+              selected: DateTime(2026, 12, 11),
+              markFor: (_) => FlameMarkKind.empty,
+              streak: 0,
+              onDayTap: (d) => tapped = d,
+            ),
+          ),
+        ),
+      );
+      Future<List<int>> pixels() async {
+        final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final bytes = await tester.runAsync(() async {
+          final image = await layer.toImage(
+            Offset.zero & tester.view.physicalSize,
+          );
+          return image.toByteData();
+        });
+        return bytes!.buffer.asUint8List();
+      }
+
+      final before = await pixels();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('수')),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(listEquals(await pixels(), before), isTrue);
+      await gesture.up();
+      await tester.pump();
+      expect(tapped, DateTime(2026, 12, 9));
+    });
 
     testWidgets('연속 0일이면 오른쪽을 비우고, 다른 주는 날짜 범위를 보여준다', (tester) async {
       _useNarrowView(tester);

@@ -761,7 +761,8 @@ class WeekFlameStrip extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: AppSpacing.xxs),
+        // 고른 날 알약이 윗줄에 붙어 보이지 않을 만큼 띄운다.
+        const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
             for (var i = 0; i < days.length; i++)
@@ -789,6 +790,12 @@ class WeekFlameStrip extends StatelessWidget {
       child: InkWell(
         onTap: () => onDayTap(day),
         borderRadius: BorderRadius.circular(AppRadius.md),
+        // 누르면 바로 알약이 옮겨 와 반응이 되므로 물결·눌림 면은 그리지 않는다.
+        // 외장 키보드 포커스만 테마 색으로 보인다.
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: AppSizes.weekDayCellMinHeight,
