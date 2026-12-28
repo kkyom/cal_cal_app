@@ -246,6 +246,11 @@ abstract final class AppSizes {
   static const double flameMark = 28;
   static const double flameMarkRing = 34;
 
+  /// 홈 머리줄에서 두 화살표 사이 날짜 묶음(날짜 + 오늘·요일 꼬리표) 칸의 폭.
+  /// 가장 넓은 '12.28 오늘'(iOS 글꼴로 약 110)이 들어가는 값으로 고정해, 날짜가
+  /// 바뀌어도 화살표가 움직이지 않는다. 글자 배율만큼 함께 늘린다. Figma 변수 없음.
+  static const double homeDateWidth = 112;
+
   /// 머리줄·범례에 쓰는 작은 Flame Mark.
   static const double flameMarkSmall = 20;
 

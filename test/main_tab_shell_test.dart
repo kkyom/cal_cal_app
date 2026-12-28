@@ -1856,6 +1856,42 @@ void main() {
       );
     });
 
+    testWidgets('머리줄 화살표는 날짜와 꼬리표 글자가 바뀌어도 제자리에 있다', (tester) async {
+      final now = DateTime.now();
+      final dates = [
+        now, // 꼬리표가 '오늘'
+        DateTime(now.year - 1, 1, 1), // 가장 짧은 날짜
+        DateTime(now.year - 1, 12, 28), // 가장 긴 날짜
+      ];
+      for (final (width, scale) in [(320.0, 1.25), (360.0, 1.0), (430.0, 1.0)]) {
+        _useNarrowView(tester);
+        tester.view.physicalSize = Size(width * 3, 2340);
+        final date = SelectedDateNotifier(now);
+        addTearDown(date.dispose);
+        await tester.pumpWidget(
+          _app(
+            CalorieDashboardPage(key: UniqueKey(), selectedDate: date),
+            textScale: scale,
+          ),
+        );
+        await tester.pump();
+
+        (double, double) arrows() => (
+          tester.getCenter(find.byTooltip('이전 날')).dx,
+          tester.getCenter(find.byTooltip('다음 날')).dx,
+        );
+        final first = arrows();
+        expect((first.$1 + first.$2) / 2, moreOrLessEquals(width / 2));
+        for (final d in dates) {
+          date.value = d;
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.text('${d.month}.${d.day}'), findsOneWidget);
+          expect(arrows(), first, reason: '$width × $scale, $d');
+        }
+      }
+    });
+
     testWidgets('기록 버튼 → 검색 → 식사 고르기 → 검색 화면이 메뉴바를 덮는다',
         (tester) async {
       _useNarrowView(tester);
