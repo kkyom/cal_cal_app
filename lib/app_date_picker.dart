@@ -641,7 +641,7 @@ class _DayCell extends StatelessWidget {
                   color: textColor,
                   fontWeight: (selected || isToday)
                       ? AppFontWeight.bold
-                      : AppFontWeight.regular,
+                      : AppFontWeight.medium,
                 ),
               ),
             ),

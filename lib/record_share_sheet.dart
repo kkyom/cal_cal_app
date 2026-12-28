@@ -593,7 +593,7 @@ class _ShapeOption extends StatelessWidget {
                       color: color,
                       fontWeight: selected
                           ? AppFontWeight.bold
-                          : AppFontWeight.regular,
+                          : AppFontWeight.medium,
                     ),
                   ),
                 ),

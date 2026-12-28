@@ -181,7 +181,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   }
 
   /// 숫자 아래 한 줄: "2개(1개 105g)", 1개면 음식 카드처럼 "1개(105g)". 숫자만
-  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 보통 굵기 회색이다. 두부처럼
+  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 가장 얇은 회색이다. 두부처럼
   /// 세는 말이 따로 있으면 "0.5모(1모 300g)"다. 1개 용량이 없으면 개수 없이
   /// 용량만. 1개 무게를 모르는 원재료(소고기)는 양을 바꿔도 늘 "100g 기준"이다.
   Widget _buildServingLine() {
@@ -477,7 +477,7 @@ class _NutrientRow extends StatelessWidget {
             style: AppTextStyles.body.copyWith(
               fontWeight: isHighlight
                   ? AppFontWeight.bold
-                  : AppFontWeight.regular,
+                  : AppFontWeight.medium,
               color: AppColors.textStrong,
             ),
           ),

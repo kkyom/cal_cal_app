@@ -738,7 +738,7 @@ void main() {
         final icon = style.fontFamily?.contains('Lucide') ?? false;
         if (text.isNotEmpty &&
             !icon &&
-            (style.fontWeight ?? AppFontWeight.regular).value < below.value) {
+            (style.fontWeight ?? FontWeight.normal).value < below.value) {
           found.add(text);
         }
         for (final child in span.children ?? const <InlineSpan>[]) {

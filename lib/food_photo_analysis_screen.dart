@@ -599,7 +599,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 Text(
                   '${kcalNumber(kcal)} kcal',
                   maxLines: 1,
-                  style: const TextStyle(fontWeight: AppFontWeight.regular),
+                  style: const TextStyle(fontWeight: AppFontWeight.medium),
                 ),
               ],
             ),

@@ -403,7 +403,7 @@ class _AccountActions extends StatelessWidget {
     foregroundColor: AppColors.textSecondary,
     minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouch),
     textStyle: AppTextStyles.small.copyWith(
-      fontWeight: AppFontWeight.regular,
+      fontWeight: AppFontWeight.medium,
     ),
   );
 

@@ -30,12 +30,9 @@ abstract final class AppFontSize {
   static const double paywallFeatureTitle = 26;
 }
 
-/// 글자 굵기 5종. 그 밖의 굵기는 쓰지 않는다.
+/// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다. 400 은 앱에서 쓰지 않는다.
 abstract final class AppFontWeight {
-  /// 본문.
-  static const FontWeight regular = FontWeight.w400;
-
-  /// 안내 줄. 앱에서 [regular] 를 빼는 중이라, 옮긴 화면은 이것이 가장 얇다.
+  /// 가장 얇은 글자이자 기본값: 안내 줄, 긴 글, 안 고른 항목.
   static const FontWeight medium = FontWeight.w500;
 
   /// 목록 제목, 버튼, 약한 강조.
@@ -64,10 +61,23 @@ abstract final class AppLineHeight {
 /// 자주 쓰는 글자 스타일 조합. 색은 필요할 때 `copyWith(color: ...)` 로 덧입힌다.
 ///
 /// 모두 `const` 라서 `const Text(..., style: AppTextStyles.body)` 처럼 쓴다.
+///
+/// `TextSpan` 조각의 `style:` 에는 [caption]·[small]·[body] 를 주지 않는다. 조각에
+/// 직접 준 굵기에는 기기의 '굵은 텍스트' 설정이 닿지 않아 그 글자만 얇게 남는다.
+/// 조각에는 크기와 색만 주고, 굵기는 `Text.rich` 의 `style:` 에서 물려준다.
 abstract final class AppTextStyles {
-  static const TextStyle caption = TextStyle(fontSize: AppFontSize.caption);
-  static const TextStyle small = TextStyle(fontSize: AppFontSize.small);
-  static const TextStyle body = TextStyle(fontSize: AppFontSize.body);
+  static const TextStyle caption = TextStyle(
+    fontSize: AppFontSize.caption,
+    fontWeight: AppFontWeight.medium,
+  );
+  static const TextStyle small = TextStyle(
+    fontSize: AppFontSize.small,
+    fontWeight: AppFontWeight.medium,
+  );
+  static const TextStyle body = TextStyle(
+    fontSize: AppFontSize.body,
+    fontWeight: AppFontWeight.medium,
+  );
 
   /// 목록 행 제목.
   static const TextStyle bodyStrong = TextStyle(
