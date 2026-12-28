@@ -754,6 +754,36 @@ void main() {
       }
     });
 
+    testWidgets("기기의 '굵은 텍스트'를 켜도 카드 제목은 가장 굵게 그린다", (tester) async {
+      _useTallNarrowView(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(boldText: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
+      );
+      // Text 가 받은 값이 아니라 실제로 그리는 값을 본다.
+      FontWeight? drawn(Finder text) => tester
+          .widget<RichText>(
+            find.descendant(of: text, matching: find.byType(RichText)),
+          )
+          .text
+          .style!
+          .fontWeight;
+      for (final title in ['불꽃이 한마디', '지난달과 비교', '자주 먹는 음식']) {
+        expect(drawn(find.text(title)), AppFontWeight.black, reason: title);
+      }
+      // 나머지 글자는 설정대로 굵어진다.
+      final label = find.text('탄수화물').first;
+      expect(
+        tester.widget<Text>(label).style!.fontWeight,
+        isNot(AppFontWeight.bold),
+      );
+      expect(drawn(label), AppFontWeight.bold);
+    });
+
     for (final preview in [false, true]) {
       final name = preview ? '무료 미리보기' : '전부 보기';
       testWidgets('$name: 1등만 자라는 중 그림, 2·3등은 예전 기본. 월계수는 1등만', (
