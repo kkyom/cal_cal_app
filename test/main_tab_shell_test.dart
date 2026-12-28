@@ -22,6 +22,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'drawn_text.dart';
+
 /// 하단 메뉴바와 셸. 실제 탭 화면은 Firebase 가 필요해, 셸에 가짜 탭을 주입해 본다.
 
 /// 360×780, 하단 안전 영역 34.
@@ -1694,6 +1696,42 @@ void main() {
       await tester.tap(_menuItem(label));
       await tester.pumpAndSettle();
     }
+
+    testWidgets("목표 없는 카드: 정보 글자는 600이고 '굵은 텍스트'·글자 크기 설정이 kcal 까지 닿는다",
+        (tester) async {
+      _useNarrowView(tester);
+      final kcal = find.textContaining(' kcal', findRichText: true).first;
+
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pumpAndSettle();
+      final drawn = drawnText(tester);
+      expect(
+        drawn.keys,
+        containsAll(['오늘 먹은 칼로리', 'kcal', '탄수화물 0g', '이번 주', '아직 기록이 없어요']),
+      );
+      final thin = drawnThinnerThan(tester, AppFontWeight.semibold).keys.toSet();
+      expect(thin, {
+        '내 몸에 맞는 하루 목표를 계산해드려요',
+        '음식 사진 한 장이면 칼로리를 계산해요',
+        // 안 고른 탭.
+        '기록',
+        '마이 식단',
+        '설정',
+      });
+      final height = tester.getSize(kcal).height;
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(realShell(), textScale: 1.25));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(kcal).height, greaterThan(height * 1.2));
+
+      useBoldText(tester);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(realShell()));
+      await tester.pumpAndSettle();
+      expect(drawnThinnerThan(tester, AppFontWeight.bold), isEmpty);
+    });
 
     testWidgets('불꽃이 안내가 실제 주간 줄과 목표 버튼을 짚는다', (tester) async {
       _useNarrowView(tester);

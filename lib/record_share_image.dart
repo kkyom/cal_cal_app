@@ -392,7 +392,7 @@ class _SideBubble extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.small.copyWith(
             color: textColor,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
           ),
         ),
       ),

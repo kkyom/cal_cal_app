@@ -9,6 +9,7 @@ import 'package:cal_cal_app/goal_edit_screen.dart';
 import 'package:cal_cal_app/number_text.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -1340,7 +1341,7 @@ void main() {
       });
     }
 
-    testWidgets('오늘은 링, 보고 있는 날은 채운 원으로 따로 보인다', (tester) async {
+    testWidgets('오늘은 링, 보고 있는 날은 요일 알약으로 따로 보인다', (tester) async {
       _useNarrowView(tester);
       Future<void> pump(DateTime selected) => tester.pumpWidget(
         _app(
@@ -1356,40 +1357,124 @@ void main() {
           ),
         ),
       );
-      final disc = find.byWidgetPredicate(
+      // 남색 알약 안에 든 요일.
+      final pill = find.byWidgetPredicate(
         (w) =>
             w is Container &&
             w.decoration is BoxDecoration &&
-            (w.decoration! as BoxDecoration).color ==
-                AppColors.brandPrimaryTint,
+            (w.decoration! as BoxDecoration).color == AppColors.brandPrimary,
       );
-      // 일~토 중 [column] 번째 칸이 원 안에 있는지.
-      bool inDisc(int column) => find
-          .ancestor(of: find.byType(FlameMarkRing).at(column), matching: disc)
-          .evaluate()
-          .isNotEmpty;
+      Finder picked(String day) =>
+          find.descendant(of: pill, matching: find.text(day));
       List<bool> rings() => [
         for (final e in find.byType(FlameMarkRing).evaluate())
           (e.widget as FlameMarkRing).isToday,
       ];
 
-      // 오늘(금)에서 수요일로 옮겨 가면 링은 금, 원은 수에 따로 있다.
+      // 오늘(금)에서 수요일로 옮겨 가면 링은 금, 알약은 수에 따로 있다.
       await pump(DateTime(2026, 12, 9));
       expect(rings(), [false, false, false, false, false, true, false]);
-      expect(disc, findsOneWidget);
-      expect(inDisc(3), isTrue);
-      expect(inDisc(5), isFalse);
-      expect(
-        tester.getSize(disc),
-        const Size.square(AppSizes.weekDaySelectedDisc),
-      );
+      expect(pill, findsOneWidget);
+      expect(picked('수'), findsOneWidget);
       final height = tester.getSize(find.byType(WeekFlameStrip)).height;
 
-      // 오늘을 보면 원 안에 링이 들어가고, 줄 높이는 그대로다.
+      // 오늘을 보면 같은 칸에 알약과 링이 있고, 줄 높이는 그대로다.
       await pump(DateTime(2026, 12, 11));
-      expect(disc, findsOneWidget);
-      expect(inDisc(5), isTrue);
+      expect(rings(), [false, false, false, false, false, true, false]);
+      expect(pill, findsOneWidget);
+      expect(picked('금'), findsOneWidget);
       expect(tester.getSize(find.byType(WeekFlameStrip)).height, height);
+    });
+
+    for (final scale in const [1.0, 1.25]) {
+      testWidgets('글자 $scale배: 고른 날 요일만 남색 알약이고, 표시는 옆 칸과 나란하다', (tester) async {
+        _useNarrowView(tester);
+        for (final selected in [9, 11]) {
+          await tester.pumpWidget(
+            _app(
+              _screen(
+                WeekFlameStrip(
+                  days: sundayWeekOf(DateTime(2026, 12, 11)),
+                  today: DateTime(2026, 12, 11),
+                  selected: DateTime(2026, 12, selected),
+                  markFor: (_) => FlameMarkKind.empty,
+                  streak: 0,
+                  onDayTap: (_) {},
+                ),
+              ),
+              textScale: scale,
+            ),
+          );
+          for (final (i, day) in '일월화수목금토'.split('').indexed) {
+            final picked = i + 6 == selected;
+            final pill = tester.widget<Container>(
+              find
+                  .ancestor(of: find.text(day), matching: find.byType(Container))
+                  .first,
+            );
+            expect(
+              (pill.decoration! as BoxDecoration).color,
+              picked ? AppColors.brandPrimary : Colors.transparent,
+              reason: day,
+            );
+            expect(
+              tester.widget<Text>(find.text(day)).style!.color,
+              picked
+                  ? AppColors.textOnDark
+                  // 11일(금)은 오늘이다.
+                  : day == '금'
+                  ? AppColors.textPrimary
+                  : AppColors.textSecondary,
+              reason: day,
+            );
+          }
+          final tops = {
+            for (final e in find.byType(FlameMarkRing).evaluate())
+              tester.getTopLeft(find.byWidget(e.widget)).dy,
+          };
+          expect(tops, hasLength(1));
+        }
+      });
+    }
+
+    testWidgets('요일 칸을 누르고 있어도 물결·눌림 면이 없고, 떼면 그 날로 간다', (tester) async {
+      _useNarrowView(tester);
+      DateTime? tapped;
+      await tester.pumpWidget(
+        _app(
+          _screen(
+            WeekFlameStrip(
+              days: sundayWeekOf(DateTime(2026, 12, 11)),
+              today: DateTime(2026, 12, 11),
+              selected: DateTime(2026, 12, 11),
+              markFor: (_) => FlameMarkKind.empty,
+              streak: 0,
+              onDayTap: (d) => tapped = d,
+            ),
+          ),
+        ),
+      );
+      Future<List<int>> pixels() async {
+        final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final bytes = await tester.runAsync(() async {
+          final image = await layer.toImage(
+            Offset.zero & tester.view.physicalSize,
+          );
+          return image.toByteData();
+        });
+        return bytes!.buffer.asUint8List();
+      }
+
+      final before = await pixels();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('수')),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(listEquals(await pixels(), before), isTrue);
+      await gesture.up();
+      await tester.pump();
+      expect(tapped, DateTime(2026, 12, 9));
     });
 
     testWidgets('연속 0일이면 오른쪽을 비우고, 다른 주는 날짜 범위를 보여준다', (tester) async {

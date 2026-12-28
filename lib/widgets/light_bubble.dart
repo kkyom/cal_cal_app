@@ -31,7 +31,7 @@ class LightBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = TextStyle(
       fontSize: large ? AppFontSize.body : AppFontSize.small,
-      fontWeight: AppFontWeight.semibold,
+      fontWeight: AppFontWeight.bold,
       color: AppColors.textPrimary,
     );
     final label = Text(keepAll(text), semanticsLabel: text, style: style);
