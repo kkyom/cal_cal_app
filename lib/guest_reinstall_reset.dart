@@ -49,7 +49,7 @@ Future<void> discardGuestRestoredAfterReinstall() async {
           isAnonymous: user.isAnonymous,
           hasLocalUserDoc: await _hasLocalUserDoc(user.uid),
         )) {
-      debugPrint('재설치 확인: 되살아난 게스트(${user.uid})를 지움');
+      debugPrint('재설치 확인: 되살아난 게스트를 지움');
       await AuthService.discardRestoredGuest();
     }
   } catch (e) {
