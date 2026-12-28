@@ -1541,7 +1541,7 @@ class _DaysCard extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
         // 시안대로 쉼표 뒤에서 줄을 바꾼다. 폭이 넓어도 한 줄로 붙지 않게 줄을
         // 따로 둔다.
         if (judged) ...[
@@ -1652,8 +1652,9 @@ class _AverageCard extends StatelessWidget {
             value: '${flameReportKcal(goal)} kcal',
             semanticsValue: '${goal.round()} 킬로칼로리',
           ),
-          const SizedBox(height: AppSpacing.xxs),
         ],
+        // 값 줄의 아래 여백(xxs)이나 타일 아래 여백(xs)에 더해 살짝 더 띄운다.
+        SizedBox(height: goal != null ? AppSpacing.xs : AppSpacing.xxs),
         Text(keepAll('기록한 날만 평균에 넣어요'), style: _noteStyle),
       ],
     );
@@ -2497,7 +2498,7 @@ class _MacroCard extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
         Text(keepAll('탄단지가 있는 기록 기준이에요'), style: _noteStyle),
         Text(keepAll('비율은 열량으로 따져요'), style: _noteStyle),
       ],
