@@ -712,6 +712,28 @@ abstract final class AppColors {
   /// 옅어 한 단계 진하게 쓴다. [textPrimary] 글자 대비 약 13:1.
   static const Color bgBubbleLight = Color(0xFFE7EBF6);
 
+  // 위젯 안내 창 그림(`lib/widget_guide_art.dart`, Figma 62절 762:133). 위젯 모형은
+  // 실제 위젯과 같은 어두운 면 토큰([flameNight]·[macroTrack] 등)을 쓴다.
+
+  /// `navy/100` 그림 바탕(흐린 홈 화면)이자 위젯 고르는 화면의 검색창·고른 메뉴 줄.
+  static const Color widgetGuideBackdrop = Color(0xFFE7EBF6);
+
+  /// `navy/300` 앱 아이콘 자리에 붙은 빼기 배지.
+  static const Color widgetGuideBadge = Color(0xFFB5BDD8);
+
+  /// `navy/200` 편집 메뉴 테두리. 그림자 대신 아이콘 자리와 가른다.
+  static const Color widgetGuideMenuBorder = Color(0xFFDCE1EF);
+
+  /// 길게 누르는 곳의 세 겹 원. 가운데는 불꽃이 몸 색이고, 바깥 둘은 그 색
+  /// 22%·38%를 [widgetGuideBackdrop] 위에 차례로 겹친 값이다. Figma 변수 없음.
+  static const Color widgetGuideTouch = flameBody;
+  static const Color widgetGuideTouchMid = Color(0xFFF3C995);
+  static const Color widgetGuideTouchOuter = Color(0xFFECDCCD);
+
+  /// `navy/200` 여러 장짜리 대화창(`AppPagedDialog`)에서 지금 장이 아닌 점.
+  /// 지금 장은 [flameNight].
+  static const Color dialogPageDot = Color(0xFFDCE1EF);
+
   /// `v2/neutral-button` 확인 창의 취소처럼 중립 버튼 면.
   static const Color bgNeutralButton = Color(0xFFEEF1F5);
 

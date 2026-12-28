@@ -637,6 +637,7 @@ class MainTabShellState extends State<MainTabShell> {
                                 enabled: tab == _tab,
                                 child: MainTabActive(
                                   active: tab == _tab,
+                                  covered: _recordMenuOpen || guideIndex != null,
                                   child: KeyedSubtree(
                                     key: ValueKey(tab),
                                     child: _buildTab(context, tab),

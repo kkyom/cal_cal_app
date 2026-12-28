@@ -11,6 +11,7 @@ part 'flame_badge.dart';
 part 'flame_base.dart';
 part 'flame_diner.dart';
 part 'flame_record_day.dart';
+part 'flame_side_peek.dart';
 part 'flame_study.dart';
 part 'flame_tally.dart';
 
