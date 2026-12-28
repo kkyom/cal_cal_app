@@ -5,6 +5,7 @@ import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 HabitReminder _reminder({
   List<int> weekdays = const [1, 3, 5],
@@ -65,6 +66,9 @@ Finder _dialogButton(String label) => find.ancestor(
   of: find.bySemanticsLabel(label),
   matching: find.byType(FilledButton),
 );
+
+/// 제목 줄의 삭제 휴지통.
+Finder get _deleteButton => find.widgetWithIcon(IconButton, LucideIcons.trash2);
 
 Finder _day(String label) => find.bySemanticsLabel('$label요일');
 
@@ -169,20 +173,25 @@ void main() {
       await tester.pumpWidget(_app(results, initial: _reminder()));
       await _open(tester);
 
-      expect(find.text('알림 수정'), findsOneWidget);
+      expect(find.text('알림 설정'), findsOneWidget);
       expect(find.text('오후 7:00'), findsOneWidget);
       expect(_saveButton(tester).onPressed, isNotNull);
-      final delete = tester.getSize(find.widgetWithText(TextButton, '삭제'));
+      // 탭 영역은 48이고, 휴지통 그림의 오른쪽 끝이 아래 저장 버튼과 맞는다.
+      final delete = tester.getSize(_deleteButton);
+      expect(delete.width, greaterThanOrEqualTo(AppSizes.minTouch));
       expect(delete.height, greaterThanOrEqualTo(AppSizes.minTouch));
+      final icon = tester.getRect(find.byIcon(LucideIcons.trash2));
+      final save = tester.getRect(find.widgetWithText(FilledButton, '저장'));
+      expect(icon.right, closeTo(save.right, 0.5));
 
-      await tester.tap(find.widgetWithText(TextButton, '삭제'));
+      await tester.tap(_deleteButton);
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('이 알림을 삭제할까요?'), findsOneWidget);
       await tester.tap(_dialogButton('삭제'));
       await tester.pumpAndSettle();
 
       expect(results.single, isA<HabitReminderDeleted>());
-      expect(find.text('알림 수정'), findsNothing);
+      expect(find.text('알림 설정'), findsNothing);
     });
 
     testWidgets('삭제 확인 창에서 취소하면 시트가 남는다', (tester) async {
@@ -191,11 +200,11 @@ void main() {
       await tester.pumpWidget(_app(results, initial: _reminder()));
       await _open(tester);
 
-      await tester.tap(find.widgetWithText(TextButton, '삭제'));
+      await tester.tap(_deleteButton);
       await tester.pumpAndSettle();
       await tester.tap(_dialogButton('취소'));
       await tester.pumpAndSettle();
-      expect(find.text('알림 수정'), findsOneWidget);
+      expect(find.text('알림 설정'), findsOneWidget);
       expect(results, isEmpty);
     });
 

@@ -314,7 +314,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | 위 간격 | 시트 위 `AppSpacing.xs` → 손잡이 → `xs` → 제목 줄(최소 높이 `AppSizes.minTouch` 48, 제목은 줄 가운데) |
 | 제목 | `AppTextStyles.headline`(20 굵게) + `AppColors.textStrong`. 말줄임 없이 줄바꿈한다. 낱말이 갈리면 `title: keepAll(t), semanticsLabel: t`로 넘긴다 |
 | 뒤로 | 시트 안에서 앞 단계로 돌아갈 때만 `onBack`(`AppBackButton`). 버튼 48×48이 머리 범위 안 맨 왼쪽에 들어가(머리 밖으로 내밀면 그 부분은 눌리지 않는다) 꺾쇠 그림은 본문 왼쪽 선에서 12 안쪽이고, 제목은 버튼 오른쪽(`minTouch`)에서 시작한다 |
-| 오른쪽 버튼 | `trailing`에 탭 영역 48 이상으로(알림 수정 '삭제', 식사 고르기 닫기 `X`) |
+| 오른쪽 버튼 | `trailing`에 탭 영역 48 이상으로(알림 설정 시트 삭제 휴지통, 식사 고르기 닫기 `X`). 삭제는 면·글자 없이 `trash2`(`iconMd`, `textDanger`, `tooltip: '삭제'`)로 두고, 그림의 오른쪽 끝을 본문 칸과 맞춘다(탭 영역 안에서 `Alignment.centerRight`) |
 | 가운데 제목 | `centered: true`. 내용이 가운데 정렬인 시트(기록 공유 미리보기, 새 불꽃이)만. `onBack`·`trailing`과 함께 쓰지 않는다 |
 | 제목 아래 설명 줄 | 머리가 아니라 본문이다. 머리 바로 아래에 `small` `textSecondary`(줄 높이 `normal`)로 둔다. 로그인·게스트 전환 시트는 `body` |
 
