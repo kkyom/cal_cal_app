@@ -18,6 +18,7 @@ import 'food_search_warmup.dart';
 import 'guest_upgrade.dart';
 import 'keyboard_dismiss.dart';
 import 'models.dart';
+import 'my_diet_category.dart';
 import 'my_diet_screen.dart';
 import 'number_text.dart';
 import 'nutrition_label_scan_screen.dart';

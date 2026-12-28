@@ -102,6 +102,33 @@ abstract final class AppSizes {
   static const double skeletonLineHeight = 12;
   static const double skeletonGap = 8;
 
+  // --- 마이 식단 카테고리(Figma 60절) ---
+
+  /// 카테고리 알약과 폴더 추가 버튼의 보이는 높이. 탭 영역은 [minTouch] 48이다.
+  static const double categoryPillHeight = 40;
+
+  /// 시트 안 카테고리 한 줄(고르기·순서 바꾸기)의 최소 높이.
+  static const double categoryRowMinHeight = 56;
+
+  /// 만들기 시트의 이모지 원 지름 / 그 안 이모지 / 오른쪽 아래 배지(+·연필) 지름.
+  static const double categoryAvatar = 96;
+  static const double categoryAvatarEmoji = 44;
+  static const double categoryAvatarBadge = 32;
+
+  /// 이모지를 고르기 전 원 안의 폴더 아이콘.
+  static const double categoryAvatarIcon = 36;
+
+  /// 배지를 원과 가르는 흰 테두리.
+  static const double categoryAvatarBadgeBorder = 2;
+
+  /// 이모지 고르기 한 칸과 그 안 이모지. 좁은 화면에서는 칸 폭이 줄어든다.
+  static const double emojiCell = 52;
+  static const double emojiGlyph = 28;
+
+  /// 여럿 고르기의 체크 원 지름과 고르지 않은 원의 테두리.
+  static const double checkCircle = 24;
+  static const double checkCircleBorder = 2;
+
   // --- 음식 상세(섭취량 조절기) ---
 
   /// 섭취량 숫자 칸의 폭(+/− 버튼 사이, 단위 글자 제외).

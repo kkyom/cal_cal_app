@@ -1,7 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'auth_service.dart';
@@ -13,15 +13,15 @@ import 'food_search_screen.dart';
 import 'guest_upgrade.dart';
 import 'home_meal_list.dart' show withObjectParticle;
 import 'models.dart';
+import 'my_diet_card.dart';
+import 'my_diet_category.dart';
+import 'my_diet_category_bar.dart';
+import 'my_diet_category_food_screen.dart';
+import 'my_diet_category_form.dart';
+import 'my_diet_category_sheets.dart';
 import 'responsive_content.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
-
-String _fmt(double v) {
-  if (v.isNaN || v.isInfinite) return '0';
-  if ((v - v.round()).abs() < 0.05) return v.round().toString();
-  return v.toStringAsFixed(1);
-}
 
 /// 마이 식단에 같은 음식(이름·단위·1g(ml)당 영양이 같은 것)이 이미 있을 때
 /// 직접 입력·수정 시트가 버튼 위에 띄우는 문구. 같은 음식이 둘이 되면 검색
@@ -34,10 +34,12 @@ const String _duplicateMessage = '마이 식단에 같은 음식이 이미 있�
 /// 식사에는 담지 않는다. 같은 음식이 이미 있으면 시트에서 막는다.
 ///
 /// [initialName]은 음식명 칸에 미리 채울 글자(검색 결과가 없을 때의 검색어).
+/// [category]를 주면(그 카테고리를 보는 중에 열었다) 거기에도 함께 담는다.
 /// 저장했으면 true.
 Future<bool> showMyDietManualEntry(
   BuildContext context, {
   String initialName = '',
+  MyDietCategory? category,
 }) async {
   final toaster = AppToaster.of(context);
   final result = await showFoodEntrySheet(
@@ -56,11 +58,15 @@ Future<bool> showMyDietManualEntry(
     ),
   );
   if (result == null) return false;
-  FirestoreService.addToMyDiet(
-    FoodItem.fromFoodRecordAtLoggedAmount(result.record),
-    source: MyDietSource.manual,
+  final food = FoodItem.fromFoodRecordAtLoggedAmount(result.record);
+  FirestoreService.addToMyDiet(food, source: MyDietSource.manual);
+  final inCategory =
+      category != null &&
+      FirestoreService.addToMyDietCategory(category.id, food);
+  toaster.show(
+    inCategory ? '${category.name}에 담았어요' : '마이 식단에 저장했어요',
+    kind: AppToastKind.success,
   );
-  toaster.show('마이 식단에 저장했어요', kind: AppToastKind.success);
   return true;
 }
 
@@ -85,10 +91,13 @@ Future<GuestUpgradeResult> runMyDietGuestUpgrade(
 );
 
 /// 마이 식단 '추가' 메뉴에서 고른 것.
-enum _AddChoice { search, manual }
+enum _AddChoice { search, manual, pick }
 
 /// 카드 '⋯'·길게 누르기 메뉴에서 고른 것.
-enum _ItemAction { edit, delete }
+enum _ItemAction { edit, category, delete }
+
+/// 고른 카테고리 알약의 메뉴에서 고른 것.
+enum _CategoryAction { pick, edit, reorder, delete }
 
 /// 자주 먹는 음식을 저장해두고 다시 꺼내 쓰는 화면.
 /// 항목을 누르면 [FoodDetailScreen]에서 그램수를 조정해 현재 식사 기록에 추가한다.
@@ -100,6 +109,10 @@ enum _ItemAction { edit, delete }
 ///   탭은 셸의 첫 화면이라 pop 하면 앱 화면이 닫히므로 뒤로 가기 버튼도 없다.
 ///   제목 줄 오른쪽 '추가'(비었으면 가운데 '음식 추가')가 '음식 검색'·'직접 입력'
 ///   메뉴를 띄운다(Figma 20절 A·B·C).
+///
+/// 저장한 음식이 있으면 위에 카테고리 알약 줄([MyDietCategoryBar], Figma 60절)을
+/// 고정한다. '전체'나 카테고리로 거르고, 탭에서는 만들기·고치기까지 한다. push 한
+/// 화면에서는 거르기만 한다.
 ///
 /// 게스트는 마이 식단을 쓰지 못한다. 두 곳 모두 목록 대신 예시 카드와
 /// '로그인하기'를 보이고, 계정을 이으면 그 자리에서 목록으로 바뀐다(Figma 28절
@@ -122,7 +135,11 @@ class MyDietScreen extends StatefulWidget {
 
 class _MyDietScreenState extends State<MyDietScreen> {
   late List<MyDietItem> _items;
+  late List<MyDietCategory> _categories;
   StreamSubscription<void>? _changesSub;
+
+  /// 고른 카테고리. null 이면 '전체'. 화면이 사는 동안만 기억한다.
+  String? _selectedId;
 
   /// 메뉴를 그 버튼 바로 아래에 띄우려고 자리를 읽는다.
   final GlobalKey _titleAddKey = GlobalKey();
@@ -130,15 +147,21 @@ class _MyDietScreenState extends State<MyDietScreen> {
 
   bool get _inTab => widget.onRecord != null;
 
+  /// 카테고리 줄이 위에 붙을 때까지 스크롤되는 제목 줄의 높이.
+  double get _titleExtent =>
+      _inTab ? AppSpacing.xxs + AppSizes.minTouch : 0;
+
+  /// 고른 카테고리. 그사이 지워졌으면(다른 기기) null, 곧 '전체'다.
+  MyDietCategory? get _selected =>
+      _categories.where((e) => e.id == _selectedId).firstOrNull;
+
   @override
   void initState() {
     super.initState();
-    _items = FirestoreService.loadMyDiet();
+    _load();
     // 탭은 계속 살아 있으므로, 검색 화면에서 별을 누르는 등 다른 곳에서 바뀐
     // 목록을 다시 읽는다(로컬 저장도 실시간 리스너를 거쳐 알려 온다).
-    _changesSub = FirestoreService.changes.listen((_) {
-      if (mounted) setState(() => _items = FirestoreService.loadMyDiet());
-    });
+    _changesSub = FirestoreService.changes.listen((_) => _reload());
   }
 
   @override
@@ -150,11 +173,20 @@ class _MyDietScreenState extends State<MyDietScreen> {
   /// 이 화면에서 바꾼 목록을 다시 읽는다. 로그인 전·테스트에서는 저장이
   /// [FirestoreService.changes]로 알려 오지 않는다.
   void _reload() {
-    if (mounted) setState(() => _items = FirestoreService.loadMyDiet());
+    if (mounted) setState(_load);
+  }
+
+  void _load() {
+    _items = FirestoreService.loadMyDiet();
+    _categories = FirestoreService.loadMyDietCategories();
+    // 음식이 없으면 카테고리 줄도 없다. 보이지 않는 카테고리가 골라진 채로
+    // 남으면 '음식 추가'로 넣은 것이 거기에 담긴다.
+    if (_items.isEmpty) _selectedId = null;
   }
 
   /// '추가'·'음식 추가'를 누르면 그 버튼([button], 덮개 위에 그릴 모양) 바로
-  /// 아래에 '음식 검색'·'직접 입력' 알약을 띄운다.
+  /// 아래에 '음식 검색'·'직접 입력' 알약을 띄운다. 카테고리를 보는 중이면 넣은
+  /// 음식을 그 카테고리에도 담고, '저장한 음식 고르기'를 더한다.
   Future<void> _openAddMenu(
     GlobalKey buttonKey,
     Widget button,
@@ -162,6 +194,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
   ) async {
     final box = buttonKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
+    final category = _selected;
     final choice = await showAnchoredMenu<_AddChoice>(
       context,
       anchor: box.localToGlobal(Offset.zero) & box.size,
@@ -169,17 +202,23 @@ class _MyDietScreenState extends State<MyDietScreen> {
       // 32인 알약이 메뉴를 여는 순간 48로 커지므로, 제 크기로 가운데에 둔다.
       anchorChild: Center(child: button),
       align: align,
-      items: const [
-        AnchoredMenuItem(
+      items: [
+        const AnchoredMenuItem(
           icon: LucideIcons.search,
           label: '음식 검색',
           value: _AddChoice.search,
         ),
-        AnchoredMenuItem(
+        const AnchoredMenuItem(
           icon: LucideIcons.pencilLine,
           label: '직접 입력',
           value: _AddChoice.manual,
         ),
+        if (category != null)
+          const AnchoredMenuItem(
+            icon: LucideIcons.listChecks,
+            label: '저장한 음식 고르기',
+            value: _AddChoice.pick,
+          ),
       ],
     );
     if (!mounted || choice == null) return;
@@ -188,13 +227,149 @@ class _MyDietScreenState extends State<MyDietScreen> {
         await Navigator.push<void>(
           context,
           MaterialPageRoute(
-            builder: (_) => MyDietSearchScreen(search: widget.search),
+            builder: (_) => MyDietSearchScreen(
+              search: widget.search,
+              categoryId: category?.id,
+            ),
           ),
         );
       case _AddChoice.manual:
-        await showMyDietManualEntry(context);
+        await showMyDietManualEntry(context, category: category);
+      case _AddChoice.pick:
+        await _pickFoods(category!);
     }
     _reload();
+  }
+
+  // --- 카테고리(Figma 60절) ---
+
+  /// 카테고리를 바꾸면 목록을 맨 위부터 보인다. 줄이 위에 붙어 있을 만큼 내렸으면
+  /// 제목이 다시 나올 만큼은 올리지 않는다(방금 누른 알약이 손 밑에서 움직인다).
+  /// 짧은 목록에서도 그 자리에 있게 [_buildList]가 끝에 빈 자리를 둔다.
+  void _select(String? id) {
+    if (id == _selectedId) return;
+    setState(() => _selectedId = id);
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll == null || !scroll.hasClients) return;
+    if (scroll.offset > _titleExtent) scroll.jumpTo(_titleExtent);
+  }
+
+  /// 만들면 그 카테고리를 고르고 바로 담을 음식을 고르게 한다. 고르지 않고
+  /// 돌아오면 빈 카테고리로 남는다.
+  Future<void> _createCategory() async {
+    if (_categories.length >= maxMyDietCategories) {
+      showAppToast(context, myDietCategoryLimitMessage);
+      return;
+    }
+    final created = await showMyDietCategoryForm(context);
+    if (!mounted || created == null) return;
+    _reload();
+    _select(created.id);
+    await _pickFoods(created);
+  }
+
+  /// 저장한 음식에서 [category]에 담을 것을 고른다(60-7).
+  Future<void> _pickFoods(MyDietCategory category) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MyDietCategoryFoodScreen(category: category),
+      ),
+    );
+    _reload();
+  }
+
+  /// 고른 알약을 다시 누르거나 길게 누르면 그 아래에 메뉴를 띄운다(60-4).
+  Future<void> _openCategoryMenu(
+    MyDietCategory category,
+    Rect anchor,
+    Widget pill,
+    AnchoredMenuAlign align,
+  ) async {
+    final action = await showAnchoredMenu<_CategoryAction>(
+      context,
+      anchor: anchor,
+      anchorChild: pill,
+      align: align,
+      items: [
+        const AnchoredMenuItem(
+          icon: LucideIcons.listChecks,
+          label: '음식 고르기',
+          value: _CategoryAction.pick,
+        ),
+        const AnchoredMenuItem(
+          icon: LucideIcons.pencil,
+          label: '수정',
+          value: _CategoryAction.edit,
+        ),
+        if (_categories.length > 1)
+          const AnchoredMenuItem(
+            icon: LucideIcons.arrowUpDown,
+            label: '순서 바꾸기',
+            value: _CategoryAction.reorder,
+          ),
+        const AnchoredMenuItem(
+          icon: LucideIcons.trash2,
+          label: '삭제',
+          value: _CategoryAction.delete,
+          tone: MenuPillTone.danger,
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _CategoryAction.pick:
+        await _pickFoods(category);
+      case _CategoryAction.edit:
+        final toaster = AppToaster.of(context);
+        final edited = await showMyDietCategoryForm(context, initial: category);
+        _reload();
+        if (edited != null) {
+          toaster.show('수정했어요', kind: AppToastKind.success);
+        }
+      case _CategoryAction.reorder:
+        await showMyDietCategoryReorderSheet(context);
+        _reload();
+      case _CategoryAction.delete:
+        await _deleteCategory(category);
+    }
+  }
+
+  /// 카테고리만 지운다. 담은 음식은 마이 식단에 남는다고 먼저 알린다.
+  Future<void> _deleteCategory(MyDietCategory category) async {
+    final toaster = AppToaster.of(context);
+    final name = withObjectParticle(category.name);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '$name 삭제할까요?',
+      message: '담긴 음식은 마이 식단에 남아요.',
+      confirmLabel: '삭제',
+      destructive: true,
+      barrierDismissible: false,
+    );
+    if (!confirmed) return;
+    FirestoreService.removeMyDietCategory(category.id);
+    _reload();
+    if (mounted) _select(null);
+    toaster.show('$name 삭제했어요');
+  }
+
+  /// 카드 메뉴의 '카테고리'. 고를 카테고리가 없으면 만들기부터 열고, 만든 곳에 이
+  /// 음식을 담는다.
+  Future<void> _openItemCategories(MyDietItem item) async {
+    final toaster = AppToaster.of(context);
+    if (_categories.isEmpty) {
+      final created = await showMyDietCategoryForm(context, itemIds: [item.id]);
+      _reload();
+      if (created != null) {
+        toaster.show('${created.name}에 담았어요', kind: AppToastKind.success);
+      }
+      return;
+    }
+    final saved = await showMyDietItemCategorySheet(context, item);
+    // 저장하지 않고 닫아도 그 안에서 카테고리를 만들었을 수 있다.
+    _reload();
+    if (saved) toaster.show('저장했어요', kind: AppToastKind.success);
   }
 
   /// 제목 줄 오른쪽 '추가': 옅은 남색 작은 알약(보이는 높이 32, 탭 영역 48).
@@ -236,22 +411,28 @@ class _MyDietScreenState extends State<MyDietScreen> {
   }
 
   /// 카드의 '⋯'를 누르거나 카드를 길게 누르면, 카드를 덮개 위 그 자리에 두고
-  /// 바로 아래(자리가 모자라면 위)에 '수정'·'삭제'를 카드 오른쪽 끝에 맞춰
-  /// 띄운다(Figma 20절 G).
+  /// 바로 아래(자리가 모자라면 위)에 '수정'·'카테고리'·'삭제'를 카드 오른쪽 끝에
+  /// 맞춰 띄운다(Figma 20절 G, 60절 60-8). push 한 화면에는 '카테고리'가 없다.
   Future<void> _openItemMenu(MyDietItem item, Rect card) async {
     final action = await showAnchoredMenu<_ItemAction>(
       context,
       anchor: card,
       // 덮개 위에 그릴 모양. 눌리지 않으므로 동작은 비운다.
-      anchorChild: _MyDietCard(item: item, onTap: () {}, onMenu: (_) {}),
+      anchorChild: MyDietCard(item: item, onTap: () {}, onMenu: (_) {}),
       align: AnchoredMenuAlign.end,
-      items: const [
-        AnchoredMenuItem(
+      items: [
+        const AnchoredMenuItem(
           icon: LucideIcons.pencil,
           label: '수정',
           value: _ItemAction.edit,
         ),
-        AnchoredMenuItem(
+        if (_inTab)
+          const AnchoredMenuItem(
+            icon: LucideIcons.folder,
+            label: '카테고리',
+            value: _ItemAction.category,
+          ),
+        const AnchoredMenuItem(
           icon: LucideIcons.trash2,
           label: '삭제',
           value: _ItemAction.delete,
@@ -263,6 +444,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
     switch (action) {
       case _ItemAction.edit:
         await _edit(item);
+      case _ItemAction.category:
+        await _openItemCategories(item);
       case _ItemAction.delete:
         await _delete(item);
     }
@@ -392,15 +575,131 @@ class _MyDietScreenState extends State<MyDietScreen> {
     );
   }
 
+  /// 저장한 음식이 있을 때: (탭이면 제목 줄) + 위에 고정되는 카테고리 줄 + 카드.
+  ///
+  /// 세로 스크롤에 controller 를 지정하지 않는다: 셸이 내려 주는
+  /// `PrimaryScrollController`로 메뉴바를 다시 눌렀을 때 맨 위로 간다.
+  Widget _buildList(double bottomInset) {
+    // 식사를 기록하는 중에 연 화면은 거를 카테고리가 있을 때만 줄을 둔다.
+    final showsBar = _inTab || _categories.isNotEmpty;
+    final selected = _selected;
+    final ids = selected?.itemIds.toSet();
+    final items = ids == null
+        ? _items
+        : _items.where((e) => ids.contains(e.id)).toList();
+    return CustomScrollView(
+      slivers: [
+        if (_inTab)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xxs,
+              AppSpacing.screenHorizontal,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: AppPageTitle(
+                '마이 식단',
+                trailing: _titleAddButton(
+                  key: _titleAddKey,
+                  // 덮개 위에 그릴 모양은 눌리지 않는다. 동작을 null 로
+                  // 두면 꺼진 색이 되므로 빈 함수를 넘긴다.
+                  onPressed: () => _openAddMenu(
+                    _titleAddKey,
+                    _titleAddButton(onPressed: () {}),
+                    AnchoredMenuAlign.end,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (showsBar)
+          PinnedHeaderSliver(
+            // 밑으로 지나가는 카드가 비치지 않게 화면 바탕을 깐다.
+            child: ColoredBox(
+              color: AppColors.bgApp,
+              child: MyDietCategoryBar(
+                categories: _categories,
+                selectedId: selected?.id,
+                onSelected: _select,
+                onCreate: _inTab ? _createCategory : null,
+                onMenu: _inTab ? _openCategoryMenu : null,
+              ),
+            ),
+          ),
+        if (items.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: bottomInset),
+              child: _buildEmptyCategory(selected!),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              showsBar ? AppSpacing.xs : AppSpacing.sm,
+              AppSpacing.screenHorizontal,
+              AppSpacing.sm + bottomInset,
+            ),
+            sliver: SliverList.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return MyDietCard(
+                  item: item,
+                  onTap: () => _openDetail(item),
+                  onMenu: (card) => _openItemMenu(item, card),
+                  menuLabel: _inTab ? '수정·카테고리·삭제' : '수정·삭제',
+                );
+              },
+            ),
+          ),
+        // 화면보다 짧은 목록도 제목 줄만큼은 스크롤되게 모자란 만큼 채운다. 없으면
+        // 내린 채로 음식이 적은 카테고리를 골랐을 때 알약 줄이 도로 내려온다.
+        if (_inTab)
+          SliverLayoutBuilder(
+            builder: (context, constraints) => SliverToBoxAdapter(
+              child: SizedBox(
+                height: math.max(
+                  0,
+                  constraints.viewportMainAxisExtent +
+                      _titleExtent -
+                      constraints.precedingScrollExtent,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 담은 음식이 없는 카테고리(60-5). push 한 화면에는 고르는 버튼이 없어 어디서
+  /// 담는지 알린다.
+  Widget _buildEmptyCategory(MyDietCategory category) => _MyDietEmptyState(
+    headline: '아직 담은 음식이 없어요',
+    message: _inTab
+        ? '저장한 음식을 골라 여기에 모아보세요'
+        : '마이\u00A0식단 탭에서 음식을 골라 담을 수 있어요',
+    action: _inTab
+        ? FilledButton.icon(
+            onPressed: () => _pickFoods(category),
+            icon: const Icon(LucideIcons.listChecks, size: AppSizes.iconSm),
+            label: const Text('음식 고르기'),
+          )
+        : null,
+  );
+
   @override
   Widget build(BuildContext context) {
-    // 탭: 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
-    // 검색에서 push: 뒤로 가기가 있어야 하므로 고정 바를 둔다.
-    final titleRows = _inTab ? 1 : 0;
     // 아래 안전 영역. 탭에서는 내용 위에 뜬 하단 메뉴바와 기록 버튼의 높이다.
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     // 바탕은 다른 탭처럼 테마의 bgApp, 카드는 흰 면(bgSurface)이다.
     return Scaffold(
+      // 탭: 고정 바 없이 제목을 본문 첫 줄에 두고 함께 스크롤한다(AppPageTitle).
+      // 검색에서 push: 뒤로 가기가 있어야 하므로 고정 바를 둔다.
       appBar: _inTab
           ? null
           : AppBar(
@@ -420,178 +719,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
               ? _buildGuestLock(bottomInset)
               : _items.isEmpty
               ? _buildEmpty(bottomInset)
-              : ListView.separated(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.screenHorizontal,
-                    _inTab ? AppSpacing.xxs : AppSpacing.sm,
-                    AppSpacing.screenHorizontal,
-                    AppSpacing.sm + bottomInset,
-                  ),
-                  itemCount: titleRows + _items.length,
-                  // 제목 줄 아래는 제목 상자(48) 안의 여백으로 충분하다.
-                  separatorBuilder: (_, index) =>
-                      SizedBox(height: index < titleRows ? 0 : AppSpacing.xs),
-                  itemBuilder: (ctx, index) {
-                    if (index < titleRows) {
-                      return AppPageTitle(
-                        '마이 식단',
-                        trailing: _titleAddButton(
-                          key: _titleAddKey,
-                          // 덮개 위에 그릴 모양은 눌리지 않는다. 동작을 null 로
-                          // 두면 꺼진 색이 되므로 빈 함수를 넘긴다.
-                          onPressed: () => _openAddMenu(
-                            _titleAddKey,
-                            _titleAddButton(onPressed: () {}),
-                            AnchoredMenuAlign.end,
-                          ),
-                        ),
-                      );
-                    }
-                    final item = _items[index - titleRows];
-                    return _MyDietCard(
-                      item: item,
-                      onTap: () => _openDetail(item),
-                      onMenu: (card) => _openItemMenu(item, card),
-                    );
-                  },
-                ),
+              : _buildList(bottomInset),
         ),
-      ),
-    );
-  }
-}
-
-/// 마이 식단 카드 한 장(Figma 20절 A, 45절 가-2): (브랜드 작게) /
-/// 이름(직접 입력이면 꼬리표) / 기준량 + kcal / 탄단지(점 없이 간격으로
-/// 가른다), 오른쪽 '⋯'. 브랜드가 없는 음식은 그 줄을 만들지 않는다. 카드를 누르면
-/// [onTap](상세에서 양을 정해 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에
-/// 카드 자리(전역 좌표)를 넘긴다. [onMenu]가 null 이면(게스트 예시 카드) '⋯'를 두지 않는다.
-class _MyDietCard extends StatelessWidget {
-  const _MyDietCard({
-    required this.item,
-    required this.onTap,
-    required this.onMenu,
-    this.starred = false,
-  });
-
-  final MyDietItem item;
-  final VoidCallback? onTap;
-  final ValueChanged<Rect>? onMenu;
-
-  /// 메뉴('⋯')가 없는 카드의 오른쪽 끝에 채운 별을 둔다. 게스트 예시 카드가
-  /// "마이 식단에 저장한 음식"처럼 보이게 한다.
-  final bool starred;
-
-  void _openMenu(BuildContext context, {bool haptic = false}) {
-    final onMenu = this.onMenu;
-    final box = context.findRenderObject();
-    if (onMenu == null || box is! RenderBox || !box.hasSize) return;
-    if (haptic) unawaited(HapticFeedback.mediumImpact());
-    onMenu(box.localToGlobal(Offset.zero) & box.size);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final food = item.food;
-    final hasMenu = onMenu != null;
-    final hasStar = starred && !hasMenu;
-    return Material(
-      color: AppColors.bgSurface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: Row(
-        children: [
-          Expanded(
-            // 읽기 도구에는 글자 묶음이 버튼 하나로 읽히고, '⋯'는 따로 읽힌다.
-            child: MergeSemantics(
-              child: Semantics(
-                button: true,
-                onLongPressHint: '메뉴 열기',
-                child: InkWell(
-                  onTap: onTap,
-                  onLongPress: hasMenu
-                      ? () => _openMenu(context, haptic: true)
-                      : null,
-                  borderRadius: hasMenu
-                      ? const BorderRadius.horizontal(
-                          left: Radius.circular(AppRadius.lg),
-                        )
-                      : BorderRadius.circular(AppRadius.lg),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      hasMenu
-                          ? AppSpacing.xxs
-                          : hasStar
-                              ? AppSpacing.xs
-                              : AppSpacing.md,
-                      AppSpacing.sm,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 이름이 같은 다른 회사 상품을 가른다.
-                        if (food.brand.isNotEmpty) FoodBrandLine(food.brand),
-                        // 이름이 길면 꼬리표는 다음 줄로 내려간다.
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xxs,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              food.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.body.copyWith(
-                                color: AppColors.textStrong,
-                                fontWeight: AppFontWeight.bold,
-                              ),
-                            ),
-                            if (item.isManual) const _GreyTag('직접 입력'),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        FoodServingKcalLine(
-                          serving: food.servingLabel,
-                          kcal: _fmt(food.kcal),
-                          style: AppTextStyles.small,
-                        ),
-                        FoodMacroLine(
-                          carb: _fmt(food.carb),
-                          protein: _fmt(food.protein),
-                          fat: _fmt(food.fat),
-                          style: AppTextStyles.caption,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (hasMenu)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.xxs),
-              child: IconButton(
-                onPressed: () => _openMenu(context),
-                icon: const Icon(LucideIcons.ellipsis),
-                iconSize: AppSizes.iconMd,
-                color: AppColors.textSecondary,
-                tooltip: '수정·삭제',
-              ),
-            ),
-          if (hasStar)
-            const Padding(
-              padding: EdgeInsets.only(right: AppSpacing.md),
-              // 채운 별이 있어야 해서 Lucide(선만 있음) 대신 Material 별을 쓴다
-              // (검색 화면의 '저장됨' 별과 같다).
-              child: Icon(
-                Icons.star_rounded,
-                size: AppSizes.iconMd,
-                color: AppColors.accentStar,
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -745,11 +874,11 @@ class _MyDietGuestLock extends StatelessWidget {
               children: [
                 const Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: _GreyTag('예시'),
+                  child: GreyTag('예시'),
                 ),
                 for (final item in _guestExamples) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  _MyDietCard(
+                  MyDietCard(
                     item: item,
                     onTap: null,
                     onMenu: null,
@@ -809,33 +938,6 @@ class _MyDietEmptyState extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// 회색 꼬리표. 직접 입력한 음식의 이름 옆 '직접 입력'(Figma 20절 A)과 게스트
-/// 예시 카드 위 '예시'(28절 J-1)가 같은 모양을 쓴다.
-class _GreyTag extends StatelessWidget {
-  const _GreyTag(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xxs / 2,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.tagNeutral,
-        borderRadius: BorderRadius.circular(AppRadius.xs),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
       ),
     );
   }
