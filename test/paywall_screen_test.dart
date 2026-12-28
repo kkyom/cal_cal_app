@@ -1279,7 +1279,7 @@ void main() {
     const sentence = '1월 31일까지 구독하면 이 가격 그대로';
     const renewalLine =
         '1월 31일까지 구독하면 구독을 유지하는 동안 지금 가격으로 갱신돼요. '
-        '해지한 뒤 다시 구독하면 그때의 가격이 적용돼요.';
+        '구독이 끝나고 60일이 지나 다시 구독하면 그때의 가격이 적용돼요.';
 
     void expectNoNotice() {
       expect(find.text(kPaywallLaunchPriceTag), findsNothing);
@@ -1510,19 +1510,290 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('^6개월, 9,900원, 월 ')), findsOneWidget);
     });
 
-    testWidgets('구독 중이면 안내를 보이지 않는다', (tester) async {
-      FirestoreService.debugReset(
-        subscriptionDoc: {'productId': kProSixMonthsProductId},
-      );
-      await _open(
-        tester,
-        _FakePurchases(),
-        isSubscribed: () => true,
-        launch: launchOf(),
+    group('구독 중인 사용자', () {
+      const keepLine =
+          '구독을 유지하는 동안 지금 가격으로 갱신돼요. '
+          '구독이 끝나고 60일이 지나 다시 구독하면 그때의 가격이 적용돼요.';
+      final past = launchOf(lastDay: DateTime.utc(2020, 1, 31));
+
+      SubscriptionProduct won(SubscriptionPlan plan, double price) =>
+          SubscriptionProduct(
+            plan: plan,
+            priceLabel: '₩$price',
+            rawPrice: price,
+            currencyCode: 'KRW',
+            currencySymbol: '₩',
+          );
+      Map<SubscriptionPlan, SubscriptionProduct> store(
+        double six,
+        double monthly,
+      ) => {
+        SubscriptionPlan.sixMonths: won(SubscriptionPlan.sixMonths, six),
+        SubscriptionPlan.monthly: won(SubscriptionPlan.monthly, monthly),
+      };
+
+      SubscriptionRenewal renews(
+        SubscriptionPlan plan,
+        double? price, {
+        SubscriptionPlan? next,
+        double? nextPrice,
+        bool auto = true,
+        String currency = 'KRW',
+      }) => SubscriptionRenewal(
+        willAutoRenew: auto,
+        periodEnd: DateTime(2099, 2, 15),
+        plan: plan,
+        price: price,
+        nextPlan: next,
+        nextPrice: nextPrice,
+        currencyCode: currency,
       );
 
-      expect(find.text(kPaywallCurrentPlanTag), findsOneWidget);
-      expectNoNotice();
+      Future<void> openAs(
+        WidgetTester tester,
+        SubscriptionPlan plan,
+        _FakePurchases purchases,
+        PaywallLaunchPrice? launch,
+      ) async {
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': plan.productId},
+        );
+        await _open(
+          tester,
+          purchases,
+          isSubscribed: () => true,
+          launch: launch,
+        );
+      }
+
+      void expectKeeps() {
+        expect(find.text(kPaywallLaunchPriceTag), findsOneWidget);
+        expect(_label(PaywallLaunchPrice.keepSentence), findsOneWidget);
+        expect(_label(keepLine), findsOneWidget);
+        // 새로 살 사람에게 하는 말은 없다.
+        expect(_label(sentence), findsNothing);
+        expect(_label(renewalLine), findsNothing);
+        expect(find.textContaining('2월부터'), findsNothing);
+      }
+
+      void expectNoKeeps() {
+        expectNoNotice();
+        expect(_label(PaywallLaunchPrice.keepSentence), findsNothing);
+        expect(_label(keepLine), findsNothing);
+      }
+
+      testWidgets('1월: 유지하면 그대로라고 알리고 나중 가격 줄은 없다', (tester) async {
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(11900, 2900))
+            ..renewal = renews(SubscriptionPlan.monthly, 2900),
+          launchOf(),
+        );
+
+        expectKeeps();
+        expect(
+          find.bySemanticsLabel('6개월, 11,900원, 월 1,983원, 31% 아껴요'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel('1개월, 2,900원, 매달 결제, 이용 중'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('2월 뒤 1개월: 실제 갱신 가격을 보이고 할인율도 그 가격과 견준다', (tester) async {
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))
+            ..renewal = renews(SubscriptionPlan.monthly, 2900),
+          past,
+        );
+
+        expectKeeps();
+        expect(
+          find.bySemanticsLabel('6개월, 14,900원, 월 2,483원, 14% 아껴요'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel('1개월, 2,900원, 매달 결제, 이용 중'),
+          findsOneWidget,
+        );
+        expect(find.text('3,900원'), findsNothing);
+      });
+
+      testWidgets('2월 뒤 6개월: 쓰는 상품만 실제 갱신 가격이다', (tester) async {
+        await openAs(
+          tester,
+          SubscriptionPlan.sixMonths,
+          _FakePurchases(products: store(14900, 3900))
+            ..renewal = renews(SubscriptionPlan.sixMonths, 11900),
+          past,
+        );
+
+        expectKeeps();
+        expect(
+          find.bySemanticsLabel('6개월, 11,900원, 월 1,983원, 이용 중'),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('1개월, 3,900원, 매달 결제'), findsOneWidget);
+      });
+
+      testWidgets('2월 뒤 새 가격으로 산 사람에게는 안내가 없다', (tester) async {
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))
+            ..renewal = renews(SubscriptionPlan.monthly, 3900),
+          past,
+        );
+        expectNoKeeps();
+      });
+
+      testWidgets('자동 갱신을 꺼도 기간이 남아 있으면 안내한다', (tester) async {
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))
+            ..renewal = renews(SubscriptionPlan.monthly, 2900, auto: false),
+          past,
+        );
+        expectKeeps();
+        expect(_label('2월 15일까지 이용할 수 있어요'), findsOneWidget);
+      });
+
+      testWidgets('바꾸기를 예약했으면 안내가 없고, 예약한 상품은 그 갱신 가격이다', (tester) async {
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))
+            ..renewal = renews(
+              SubscriptionPlan.monthly,
+              2900,
+              next: SubscriptionPlan.sixMonths,
+              nextPrice: 11900,
+            ),
+          past,
+        );
+
+        expectNoKeeps();
+        expect(find.text('2,900원'), findsOneWidget);
+        expect(find.text('11,900원'), findsOneWidget);
+        await _tapPlan(tester, '6개월');
+        expect(_label('2월 15일부터 6개월 구독으로 바뀌어요'), findsOneWidget);
+      });
+
+      testWidgets('내는 가격을 모르면 끝 날짜까지만 안내한다', (tester) async {
+        for (final renewal in [
+          null,
+          renews(SubscriptionPlan.monthly, null),
+          renews(SubscriptionPlan.monthly, 2.99, currency: 'USD'),
+        ]) {
+          await openAs(
+            tester,
+            SubscriptionPlan.monthly,
+            _FakePurchases(products: store(11900, 2900))..renewal = renewal,
+            launchOf(),
+          );
+          expectKeeps();
+          expect(find.text('2,900원'), findsOneWidget);
+          await tester.pumpWidget(const SizedBox());
+
+          await openAs(
+            tester,
+            SubscriptionPlan.monthly,
+            _FakePurchases(products: store(14900, 3900))..renewal = renewal,
+            past,
+          );
+          expectNoKeeps();
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+
+      testWidgets('Remote Config 값이나 쓰는 상품을 모르면 안내가 없다', (tester) async {
+        final purchases = _FakePurchases(products: store(11900, 2900))
+          ..renewal = renews(SubscriptionPlan.monthly, 2900);
+        await openAs(tester, SubscriptionPlan.monthly, purchases, null);
+        expectNoKeeps();
+        await tester.pumpWidget(const SizedBox());
+
+        FirestoreService.debugReset();
+        await _open(
+          tester,
+          purchases,
+          isSubscribed: () => true,
+          launch: launchOf(),
+        );
+        expectNoKeeps();
+      });
+
+      testWidgets('실제로 내는 가격을 읽을 때까지 스토어 가격을 먼저 그리지 않는다', (tester) async {
+        final gate = Completer<SubscriptionRenewal?>();
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))..renewalGate = gate,
+          past,
+        );
+        expect(find.textContaining('00원'), findsNothing);
+        expectNoKeeps();
+
+        gate.complete(renews(SubscriptionPlan.monthly, 2900));
+        await tester.pumpAndSettle();
+        expect(find.text('2,900원'), findsOneWidget);
+        expectKeeps();
+      });
+
+      testWidgets('답이 없으면 잠시 뒤 스토어 가격으로 그리고, 늦게 온 답을 반영한다', (tester) async {
+        final gate = Completer<SubscriptionRenewal?>();
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))..renewalGate = gate,
+          past,
+        );
+        expect(find.text('3,900원'), findsNothing);
+
+        await tester.pump(kPaywallRenewalWait);
+        await tester.pumpAndSettle();
+        expect(find.text('3,900원'), findsOneWidget);
+        await _tapPlan(tester, '6개월');
+        expect(
+          find.text(paywallChangeLabel(SubscriptionPlan.sixMonths)),
+          findsOneWidget,
+        );
+
+        gate.complete(renews(SubscriptionPlan.monthly, 2900));
+        await tester.pumpAndSettle();
+        expect(find.text('2,900원'), findsOneWidget);
+        expectKeeps();
+      });
+
+      testWidgets('연 뒤에 구독이 켜져도 가격과 안내가 사라지지 않고 문장만 바뀐다', (tester) async {
+        var subscribed = false;
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProMonthlyProductId},
+        );
+        final gate = Completer<SubscriptionRenewal?>();
+        await _open(
+          tester,
+          _FakePurchases(products: store(11900, 2900))..renewalGate = gate,
+          isSubscribed: () => subscribed,
+          launch: launchOf(),
+        );
+        expect(_label(sentence), findsOneWidget);
+
+        subscribed = true;
+        await tester.tap(find.text('구독하기'));
+        await tester.pumpAndSettle();
+        expectKeeps();
+        expect(find.text('2,900원'), findsOneWidget);
+
+        gate.complete(renews(SubscriptionPlan.monthly, 2900));
+        await tester.pumpAndSettle();
+        expectKeeps();
+      });
     });
 
     testWidgets('통화가 원화가 아니면 안내 전체를 숨긴다', (tester) async {
@@ -1609,14 +1880,25 @@ void main() {
       expect(find.byType(AppToastBar), findsNothing);
     });
 
-    for (final (productId, name, other, otherPlan, label, summary, toast) in [
+    for (final (
+          productId,
+          name,
+          other,
+          otherPlan,
+          label,
+          summary,
+          status,
+          toast,
+        )
+        in [
       (
         kProSixMonthsProductId,
         '6개월',
         '1개월',
         SubscriptionPlan.monthly,
         '1개월 구독으로 바꾸기',
-        '다음 결제일부터 매달 2,400원이 결제돼요',
+        '다음 결제일부터 1개월 구독으로 바뀌어요',
+        PurchaseFlowStatus.changeScheduled,
         '1개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
       ),
       (
@@ -1625,8 +1907,9 @@ void main() {
         '6개월',
         SubscriptionPlan.sixMonths,
         '6개월 구독으로 바꾸기',
-        '다음 결제일부터 6개월마다 9,900원이 결제돼요',
-        '6개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
+        '오늘 9,900원이 결제되고 6개월마다 갱신돼요\n1개월 구독의 남은 기간은 Apple이 환불해요',
+        PurchaseFlowStatus.changed,
+        '6개월 구독으로 바꿨어요',
       ),
     ]) {
       testWidgets('쓰는 상품($name)이 골라져 있고 "이용 중"이 붙으며 버튼은 눌리지 않는다', (
@@ -1664,8 +1947,9 @@ void main() {
       ) async {
         FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
         final purchases = _FakePurchases()
+          ..renewal = const SubscriptionRenewal(willAutoRenew: true)
           ..nextResult = PurchaseFlowState(
-            PurchaseFlowStatus.changeScheduled,
+            status,
             action: PurchaseFlowAction.purchase,
             plan: otherPlan,
           );
@@ -1694,7 +1978,7 @@ void main() {
         await tester.pump();
 
         expect(purchases.buys, [otherPlan]);
-        expect(host.result, isTrue, reason: '변경을 예약하면 닫는다');
+        expect(host.result, isTrue, reason: '바꾸면 닫는다');
         expect(_toast(toast), findsOneWidget);
         await tester.pumpAndSettle();
       });
@@ -1714,6 +1998,54 @@ void main() {
         expect(purchases.buys, isEmpty);
       });
     }
+
+    testWidgets('이 기기의 Apple 계정에 구독이 없으면 환불을 약속하지 않는다', (tester) async {
+      // 다른 Apple 계정으로 산 구독이면 바뀌는 것이 아니라 따로 결제된다.
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      await _open(tester, _FakePurchases(), isSubscribed: () => true);
+
+      await _tapPlan(tester, '6개월');
+      expect(_label('오늘 9,900원이 결제되고 6개월마다 갱신돼요'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('환불')), findsNothing);
+    });
+
+    testWidgets('바로 바뀐 구독 문서가 먼저 도착해도 닫히는 동안 모양이 그대로다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      final gate = Completer<PurchaseFlowState>();
+      final purchases = _FakePurchases()
+        ..renewal = const SubscriptionRenewal(willAutoRenew: true)
+        ..resultGate = gate;
+      final host = await _open(tester, purchases, isSubscribed: () => true);
+      await _tapPlan(tester, '6개월');
+      await tester.tap(find.text('6개월 구독으로 바꾸기'));
+      await tester.pump();
+
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProSixMonthsProductId},
+      );
+      gate.complete(
+        const PurchaseFlowState(
+          PurchaseFlowStatus.changed,
+          action: PurchaseFlowAction.purchase,
+          plan: SubscriptionPlan.sixMonths,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(host.result, isTrue);
+      expect(find.text('6개월 구독으로 바꾸기'), findsOneWidget);
+      expect(find.text(kPaywallSubscribedLabel), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp('^1개월, .*이용 중')),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('바꾸기를 예약해 뒀으면 그 상품에 "다음 결제일부터"가 붙고, 골라도 다시 걸지 않는다', (
       tester,
@@ -1742,7 +2074,8 @@ void main() {
       await _tapPlan(tester, '6개월');
       expect(find.text(kPaywallScheduledLabel), findsOneWidget);
       expect(find.text('6개월 구독으로 바꾸기'), findsNothing);
-      expect(_label('다음 결제일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
+      // 이미 예약했으니 '오늘 결제'가 아니라 바뀌는 때를 알린다.
+      expect(_label('다음 결제일부터 6개월 구독으로 바뀌어요'), findsOneWidget);
       expect(_cta(tester).onPressed, isNull);
       expect(purchases.buys, isEmpty);
 
@@ -1870,24 +2203,56 @@ void main() {
         expect(_label('1월 31일까지 이용할 수 있어요'), findsNothing);
       });
 
-      testWidgets('다른 상품을 고르면 날짜 줄 대신 그날부터의 바꾸기 요약을 보인다', (
+      testWidgets('1개월로 바꾸면 날짜 줄 대신 그날부터 바뀐다고 알린다', (
         tester,
       ) async {
         FirestoreService.debugReset(
-          subscriptionDoc: {'productId': kProMonthlyProductId},
+          subscriptionDoc: {'productId': kProSixMonthsProductId},
         );
         final purchases = _FakePurchases()
           ..renewal = SubscriptionRenewal(willAutoRenew: true, periodEnd: end);
         await _open(tester, purchases, isSubscribed: () => true);
 
-        await _tapPlan(tester, '6개월');
+        await _tapPlan(tester, '1개월');
         expect(_label('1월 31일에 갱신 예정'), findsNothing);
         // 바뀌는 날을 알아 '다음 결제일' 대신 그 날짜를 쓴다.
-        expect(_label('1월 31일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
+        expect(_label('1월 31일부터 1개월 구독으로 바뀌어요'), findsOneWidget);
 
-        await _tapPlan(tester, '1개월');
+        await _tapPlan(tester, '6개월');
         expect(_label('1월 31일에 갱신 예정'), findsOneWidget);
       });
+
+      // 상품 카드 끝이 바에 걸릴락 말락 하는 높이들. 바가 한 줄 높아져도 위쪽 간격을
+      // 다시 좁히지 않는다.
+      for (final height in [852.0, 888.0, 904.0, 928.0]) {
+        testWidgets('6개월로 바꾸면 오늘 결제와 환불을 알리고, 카드는 움직이지 않는다($height)', (
+          tester,
+        ) async {
+          FirestoreService.debugReset(
+            subscriptionDoc: {'productId': kProMonthlyProductId},
+          );
+          final purchases = _FakePurchases()
+            ..renewal = SubscriptionRenewal(
+              willAutoRenew: true,
+              periodEnd: end,
+            );
+          await _open(tester, purchases, isSubscribed: () => true);
+          tester.view.physicalSize = Size(1170, height * 3);
+          await tester.pumpAndSettle();
+          final card = find.bySemanticsLabel(RegExp('^6개월, '));
+          final before = tester.getTopLeft(card).dy;
+          final cta = tester.getBottomLeft(find.byType(FilledButton)).dy;
+
+          await tester.tap(card);
+          await tester.pumpAndSettle();
+          expect(
+            _label('오늘 9,900원이 결제되고 6개월마다 갱신돼요\n1개월 구독의 남은 기간은 Apple이 환불해요'),
+            findsOneWidget,
+          );
+          expect(tester.getTopLeft(card).dy, before);
+          expect(tester.getBottomLeft(find.byType(FilledButton)).dy, cta);
+        });
+      }
 
       test('이미 지난 날짜면 줄이 없다(결제 재시도 중 등)', () {
         expect(
@@ -1911,12 +2276,20 @@ void main() {
         );
       });
 
-      test('바꾸기 요약은 날짜를 알면 그날부터, 모르면 다음 결제일부터', () {
+      test('나중에 바뀌는 안내는 날짜를 알면 그날부터, 모르면 다음 결제일부터', () {
         expect(
-          paywallChangeSummary(_six, from: end),
-          '1월 31일부터 6개월마다 9,900원이 결제돼요',
+          paywallChangeLaterSummary(SubscriptionPlan.monthly, from: end),
+          '1월 31일부터 1개월 구독으로 바뀌어요',
         );
-        expect(paywallChangeSummary(_six), '다음 결제일부터 6개월마다 9,900원이 결제돼요');
+        expect(
+          paywallChangeLaterSummary(SubscriptionPlan.monthly),
+          '다음 결제일부터 1개월 구독으로 바뀌어요',
+        );
+      });
+
+      test('6개월로만 바로 결제된다(App Store Connect 등급과 같다)', () {
+        expect(paywallChangesNow(SubscriptionPlan.sixMonths), isTrue);
+        expect(paywallChangesNow(SubscriptionPlan.monthly), isFalse);
       });
 
       testWidgets('날짜를 모르면 줄이 없다', (tester) async {
@@ -2999,6 +3372,7 @@ void main() {
 
     // 구독 중에 상품을 바꾸다 예약이 아니라 새 거래로 끝나도 새 구독이 아니다.
     for (final status in [
+      PurchaseFlowStatus.changed,
       PurchaseFlowStatus.changeScheduled,
       PurchaseFlowStatus.success,
     ]) {
@@ -3057,6 +3431,7 @@ void main() {
 
     for (final (name, result) in [
       ('자동 복원', _restore(PurchaseFlowStatus.success)),
+      ('바로 변경', _purchase(PurchaseFlowStatus.changed)),
       ('변경 예약', _purchase(PurchaseFlowStatus.changeScheduled)),
       ('취소', _purchase(PurchaseFlowStatus.cancelled)),
       ('승인 대기', _purchase(PurchaseFlowStatus.awaitingApproval)),

@@ -41,7 +41,10 @@ abstract interface class PurchaseStore {
   /// 이 기기 Apple 계정의 살아 있는 구독 갱신 정보. [productIds]는 같은 구독
   /// 묶음의 상품들이다. 구독이 없으면 null. 값은 `willAutoRenew`(bool),
   /// `expiresAtMillis`(int, 이번 기간이 끝나는 때), `nextProductId`(String, 다른
-  /// 기간으로 바꾸기를 예약해 뒀을 때만)이고, 모르는 값은 빠져 있다.
+  /// 기간으로 바꾸기를 예약해 뒀을 때만), `productId`(String, 지금 상품),
+  /// `price`(double, 지금 상품에 실제로 내는 가격), `nextPrice`(double, 예약한
+  /// 상품의 갱신 가격), `currency`(String, 두 가격의 통화)이고, 모르는 값은 빠져
+  /// 있다.
   Future<Map<String, Object?>?> renewalInfo(Set<String> productIds);
 }
 

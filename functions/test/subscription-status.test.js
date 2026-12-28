@@ -192,35 +192,118 @@ describe("subscriptionFromTransaction", () => {
 });
 
 describe("shouldApplyTransaction", () => {
-  // 저장된 문서: NOW에 구매한 거래로 쓴 것.
+  const DAY = 24 * HOUR;
+  const SIX = "com.kyom.calCalApp.pro_6months";
+  const MONTHLY = "com.kyom.calCalApp.pro_monthly";
+
+  // 저장된 문서: NOW에 구매한 6개월 거래로 쓴 것.
   const stored = {
     isPro: true,
+    productId: SIX,
     purchasedAt: timestamp(NOW),
-    expiresAt: timestamp(NOW + 180 * 24 * HOUR),
+    expiresAt: timestamp(NOW + 180 * DAY),
   };
+  /** 구매 시각에 서명된 거래. */
+  const tx = (purchaseDate, extra = {}) => ({
+    productId: SIX,
+    purchaseDate,
+    expiresDate: purchaseDate + 180 * DAY,
+    signedDate: purchaseDate,
+    ...extra,
+  });
 
   it("저장된 구독이 없으면 쓴다", () => {
-    assert.equal(shouldApplyTransaction(null, NOW), true);
+    assert.equal(shouldApplyTransaction(null, tx(NOW), NOW), true);
   });
 
   it("구매 시각이 없는 문서(손으로 만든 문서)는 만료일이 멀어도 덮어쓴다", () => {
-    const manual = { isPro: true, expiresAt: timestamp(NOW + 3650 * 24 * HOUR) };
-    assert.equal(shouldApplyTransaction(manual, NOW), true);
+    const manual = { isPro: true, expiresAt: timestamp(NOW + 3650 * DAY) };
+    assert.equal(shouldApplyTransaction(manual, tx(NOW), NOW), true);
   });
 
   it("더 늦게 구매된 거래(갱신·업그레이드)는 만료일이 앞이어도 쓴다", () => {
-    assert.equal(shouldApplyTransaction(stored, NOW + HOUR), true);
+    const later = tx(NOW + HOUR, { expiresDate: NOW + 30 * DAY });
+    assert.equal(shouldApplyTransaction(stored, later, NOW + HOUR), true);
+    assert.equal(
+      shouldApplyTransaction(stored, { ...later, productId: MONTHLY }, NOW + HOUR),
+      true
+    );
   });
 
   it("같은 거래의 환불·만료 알림은 쓴다(구독이 꺼진다)", () => {
-    assert.equal(shouldApplyTransaction(stored, NOW), true);
+    const refund = tx(NOW, { revocationDate: NOW + HOUR, signedDate: NOW + HOUR });
+    assert.equal(shouldApplyTransaction(stored, refund, NOW + HOUR), true);
   });
 
   it("먼저 구매된 옛 거래(늦게 온 알림, 지난 기간 환불)는 쓰지 않는다", () => {
-    assert.equal(shouldApplyTransaction(stored, NOW - HOUR), false);
+    assert.equal(shouldApplyTransaction(stored, tx(NOW - HOUR), NOW), false);
   });
 
   it("구매 시각이 없는 거래는 저장된 구매 시각이 있으면 쓰지 않는다", () => {
-    assert.equal(shouldApplyTransaction(stored, null), false);
+    assert.equal(shouldApplyTransaction(stored, tx(undefined), NOW), false);
+  });
+
+  it("다른 상품으로 바로 바뀌며 끝난 옛 거래는 언제 와도 쓰지 않는다", () => {
+    const old = tx(NOW + 8 * HOUR, { productId: MONTHLY, isUpgraded: true });
+    assert.equal(shouldApplyTransaction(stored, old, NOW), false);
+    assert.equal(shouldApplyTransaction(null, old, NOW), false);
+  });
+
+  describe("갱신이 미리 처리돼 구매 시각이 미래일 때", () => {
+    // 1개월 갱신이 8시간 일찍 처리됐다.
+    const renewsAt = NOW + 8 * HOUR;
+    const monthlyRenewal = {
+      productId: MONTHLY,
+      purchaseDate: renewsAt,
+      expiresDate: renewsAt + 30 * DAY,
+      signedDate: NOW - HOUR,
+    };
+    const renewedDoc = {
+      isPro: true,
+      productId: MONTHLY,
+      purchasedAt: timestamp(renewsAt),
+      expiresAt: timestamp(renewsAt + 30 * DAY),
+    };
+
+    it("그 뒤 6개월로 바로 바꾼 거래를 버리지 않는다", () => {
+      assert.equal(shouldApplyTransaction(renewedDoc, tx(NOW), NOW), true);
+    });
+
+    it("바꾼 거래의 알림이 갱신일 뒤에 다시 와도 쓴다", () => {
+      assert.equal(
+        shouldApplyTransaction(renewedDoc, tx(NOW), renewsAt + DAY),
+        true
+      );
+    });
+
+    it("바꾼 뒤 늦게 온 갱신 알림은 새 상품을 덮지 않는다", () => {
+      assert.equal(
+        shouldApplyTransaction(stored, monthlyRenewal, renewsAt + DAY),
+        false
+      );
+    });
+
+    it("지난 기간의 다른 상품 거래로 되돌리지 않는다", () => {
+      const old = tx(NOW - 180 * DAY, { signedDate: NOW });
+      assert.equal(shouldApplyTransaction(renewedDoc, old, NOW), false);
+    });
+
+    it("예약해 둔 1개월로 바뀌는 갱신은 미리 와도 쓴다", () => {
+      const sixEnding = {
+        ...stored,
+        purchasedAt: timestamp(renewsAt - 180 * DAY),
+        expiresAt: timestamp(renewsAt),
+      };
+      assert.equal(shouldApplyTransaction(sixEnding, monthlyRenewal, NOW), true);
+    });
+
+    it("같은 상품의 갱신은 미리 와도 쓴다", () => {
+      const current = {
+        ...renewedDoc,
+        purchasedAt: timestamp(renewsAt - 30 * DAY),
+        expiresAt: timestamp(renewsAt),
+      };
+      assert.equal(shouldApplyTransaction(current, monthlyRenewal, NOW), true);
+    });
   });
 });
