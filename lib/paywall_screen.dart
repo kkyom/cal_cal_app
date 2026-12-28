@@ -86,6 +86,10 @@ const String _billingLinePlaceholder = '12월 31일까지 이용할 수 있어�
 /// 구독 중인 사용자가 보는 아래 고정 바 버튼 글자. 누를 수 없다.
 const String kPaywallSubscribedLabel = '구독 중이에요';
 
+/// 구독 중으로 연 화면이 실제로 내는 가격을 기다리는 가장 긴 시간. 스토어가 답하지
+/// 않아도 가격과 상품 바꾸기를 막지 않는다.
+const Duration kPaywallRenewalWait = Duration(seconds: 3);
+
 /// 구독 중인 사용자의 상품 카드에 붙는 꼬리표.
 const String kPaywallCurrentPlanTag = '이용 중';
 
@@ -662,7 +666,7 @@ class _PaywallScreenState extends State<PaywallScreen>
     final launch = _launchPrice;
     final product = _products[_currentPlan];
     if (launch == null || product == null) return false;
-    if (_plansLoad != _Load.ready || !_renewalLoaded) return false;
+    if (_plansLoad != _Load.ready) return false;
     if (_scheduledPlan != null || product.currencyCode != 'KRW') return false;
     final price =
         _renewal?.priceOf(product) ??
@@ -715,11 +719,15 @@ class _PaywallScreenState extends State<PaywallScreen>
 
   /// 상품 카드가 그릴 단계. 구독 중으로 열었으면 실제로 내는 가격을 알 때까지 회색
   /// 막대로 기다려, 스토어 가격을 먼저 그렸다가 바뀌어 보이지 않게 한다. 연 뒤에
-  /// 구독이 켜진 화면은 이미 그린 가격을 지우지 않는다.
+  /// 구독이 켜진 화면은 이미 그린 가격을 지우지 않는다. [kPaywallRenewalWait]가
+  /// 지나도 답이 없으면 스토어 가격으로 그리고, 늦게 온 답은 그때 반영한다.
   _Load get _plansLoad =>
-      _load == _Load.ready && _openedSubscribed && !_renewalLoaded
+      _load == _Load.ready && _openedSubscribed && _renewalWait != null
       ? _Load.loading
       : _load;
+
+  /// 갱신 정보를 기다리는 동안만 있다. 다 읽었거나 기다림이 끝나면 null.
+  Timer? _renewalWait;
 
   /// 화면에 그리는 상품. 구독 중이면 실제로 내는 가격이다.
   Map<SubscriptionPlan, SubscriptionProduct> get _shownProducts => _subscribed
@@ -738,6 +746,8 @@ class _PaywallScreenState extends State<PaywallScreen>
   Future<void> _loadRenewal() async {
     final renewal = await _purchases.loadRenewal();
     if (!mounted) return;
+    _renewalWait?.cancel();
+    _renewalWait = null;
     setState(() {
       _renewal = renewal;
       _renewalLoaded = true;
@@ -764,6 +774,9 @@ class _PaywallScreenState extends State<PaywallScreen>
     unawaited(_loadWinterDecor());
     unawaited(_loadLaunchPrice());
     if (_subscribed) {
+      _renewalWait = Timer(kPaywallRenewalWait, () {
+        if (mounted) setState(() => _renewalWait = null);
+      });
       unawaited(_loadRenewal());
     } else {
       unawaited(
@@ -775,6 +788,7 @@ class _PaywallScreenState extends State<PaywallScreen>
   @override
   void dispose() {
     _launchPriceEnd?.cancel();
+    _renewalWait?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _purchases.flow.removeListener(_onFlowChanged);
     super.dispose();

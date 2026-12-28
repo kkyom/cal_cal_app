@@ -1744,6 +1744,56 @@ void main() {
         expect(find.text('2,900원'), findsOneWidget);
         expectKeeps();
       });
+
+      testWidgets('답이 없으면 잠시 뒤 스토어 가격으로 그리고, 늦게 온 답을 반영한다', (tester) async {
+        final gate = Completer<SubscriptionRenewal?>();
+        await openAs(
+          tester,
+          SubscriptionPlan.monthly,
+          _FakePurchases(products: store(14900, 3900))..renewalGate = gate,
+          past,
+        );
+        expect(find.text('3,900원'), findsNothing);
+
+        await tester.pump(kPaywallRenewalWait);
+        await tester.pumpAndSettle();
+        expect(find.text('3,900원'), findsOneWidget);
+        await _tapPlan(tester, '6개월');
+        expect(
+          find.text(paywallChangeLabel(SubscriptionPlan.sixMonths)),
+          findsOneWidget,
+        );
+
+        gate.complete(renews(SubscriptionPlan.monthly, 2900));
+        await tester.pumpAndSettle();
+        expect(find.text('2,900원'), findsOneWidget);
+        expectKeeps();
+      });
+
+      testWidgets('연 뒤에 구독이 켜져도 가격과 안내가 사라지지 않고 문장만 바뀐다', (tester) async {
+        var subscribed = false;
+        FirestoreService.debugReset(
+          subscriptionDoc: {'productId': kProMonthlyProductId},
+        );
+        final gate = Completer<SubscriptionRenewal?>();
+        await _open(
+          tester,
+          _FakePurchases(products: store(11900, 2900))..renewalGate = gate,
+          isSubscribed: () => subscribed,
+          launch: launchOf(),
+        );
+        expect(_label(sentence), findsOneWidget);
+
+        subscribed = true;
+        await tester.tap(find.text('구독하기'));
+        await tester.pumpAndSettle();
+        expectKeeps();
+        expect(find.text('2,900원'), findsOneWidget);
+
+        gate.complete(renews(SubscriptionPlan.monthly, 2900));
+        await tester.pumpAndSettle();
+        expectKeeps();
+      });
     });
 
     testWidgets('통화가 원화가 아니면 안내 전체를 숨긴다', (tester) async {
