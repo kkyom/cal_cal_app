@@ -492,7 +492,10 @@ class _NewFlamesSheet extends StatelessWidget {
       Text(
         entry.badge.name,
         textAlign: TextAlign.center,
-        style: AppTextStyles.bodyStrong.copyWith(color: AppColors.textStrong),
+        style: AppTextStyles.bodyStrong.copyWith(
+          color: AppColors.textStrong,
+          fontWeight: AppFontWeight.bold,
+        ),
       ),
       const SizedBox(height: AppSpacing.xxs),
       Text(
@@ -528,7 +531,7 @@ class _NewFlamesSheet extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: AppTextStyles.caption.copyWith(
                       color: AppColors.textPrimary,
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                     ),
                   ),
                 ],

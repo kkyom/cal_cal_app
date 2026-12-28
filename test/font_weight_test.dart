@@ -425,6 +425,10 @@ void main() {
         await tester.tap(find.text('열기'));
         await tester.pumpAndSettle();
         expect(drawnText(tester).keys, contains(sample));
+        expect(
+          drawnText(tester)[dex.entries.first.badge.name],
+          AppFontWeight.bold,
+        );
         expect(thin(tester), isEmpty);
       });
     }
