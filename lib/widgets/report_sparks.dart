@@ -6,11 +6,11 @@ import '../theme/theme.dart';
 typedef _Spark = ({Offset at, double d, Color color, bool star});
 
 /// 불꽃이 리포트의 불티(작은 점 + 네 갈래 별). 평면 그림이고 장식이라 읽기
-/// 도구에서 빠진다. 좌표는 Figma 34절 라 그대로다.
+/// 도구에서 빠진다. 좌표는 Figma 34절 라(시상대는 59절 마) 그대로다.
 ///
 /// - [ReportSparks.coach]: 불꽃이 한마디 카드(밤색 면) 오른쪽 위(463:1900~1905).
 ///   카드 오른쪽 위에서 [coachOffset]만큼 들여 놓는다.
-/// - [ReportSparks.podium]: 시상대 1등 단 둘레(464:1766~1770). 상자 왼쪽 위가
+/// - [ReportSparks.podium]: 시상대 1등 단 둘레(59절 740:257). 상자 왼쪽 위가
 ///   1등 칸 가운데·1등 단 윗선에서 [podiumOffset]만큼 떨어진 자리다.
 class ReportSparks extends StatelessWidget {
   const ReportSparks.coach({super.key}) : _sparks = _coach, _size = coachSize;
@@ -27,8 +27,8 @@ class ReportSparks extends StatelessWidget {
   static const EdgeInsets coachOffset = EdgeInsets.only(top: 16, right: 15);
 
   /// 시상대 불티 상자 크기와, 1등 칸 가운데·1등 단 윗선에서 상자 왼쪽 위까지.
-  static const Size podiumSize = Size(118, 32);
-  static const Offset podiumOffset = Offset(-60, -44);
+  static const Size podiumSize = Size(106, 32);
+  static const Offset podiumOffset = Offset(-54, -44);
 
   static const List<_Spark> _coach = [
     (at: Offset(16, 10), d: 6, color: AppColors.reportSpark, star: false),
@@ -41,8 +41,8 @@ class ReportSparks extends StatelessWidget {
 
   static const List<_Spark> _podium = [
     (at: Offset(16, 6), d: 5, color: AppColors.reportSpark, star: false),
-    (at: Offset(108, 0), d: 7, color: AppColors.reportSpark, star: false),
-    (at: Offset(114, 24), d: 4, color: AppColors.reportSparkMuted, star: false),
+    (at: Offset(96, 0), d: 7, color: AppColors.reportSpark, star: false),
+    (at: Offset(102, 24), d: 4, color: AppColors.reportSparkMuted, star: false),
     (at: Offset(8, 28), d: 4, color: AppColors.reportSparkMuted, star: false),
     (at: Offset(0, 4), d: 12, color: AppColors.reportSpark, star: true),
   ];
