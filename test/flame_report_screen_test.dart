@@ -304,6 +304,35 @@ void main() {
     );
   }
 
+  testWidgets("탄단지 '목표까지' 막대: 바탕은 칸 폭 그대로, 채움은 내 평균 ÷ 목표", (tester) async {
+    _useTallNarrowView(tester);
+    await tester.pumpWidget(
+      _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
+    );
+    final tracks = find.byWidgetPredicate(
+      (w) => w is ColoredBox && w.color == AppColors.reportMacroTrack,
+    );
+    expect(tracks, findsNWidgets(3));
+    // 카드 안 폭(360 - 화면 좌우 - 카드 안쪽)을 틈 둘을 빼고 셋으로 나눈 폭.
+    const column =
+        (360 -
+            AppSpacing.screenHorizontal * 2 -
+            AppSpacing.md * 2 -
+            AppSpacing.sm * 2) /
+        3;
+    // 탄 230/250, 단 70/100, 지 61/60(넘으면 꽉 채움).
+    for (final (i, share) in [230 / 250, 70 / 100, 1.0].indexed) {
+      final track = tracks.at(i);
+      final fill = find.descendant(
+        of: track,
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getSize(track).width, closeTo(column, 0.01));
+      expect(tester.getSize(fill).width, closeTo(column * share, 0.01));
+      expect(tester.getTopLeft(fill).dx, tester.getTopLeft(track).dx);
+    }
+  });
+
   final chartCases = <String, FlameReport>{
     '하루': chartReport([1800]),
     '이틀': chartReport([1800, 2300]),

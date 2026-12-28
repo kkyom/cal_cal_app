@@ -2298,7 +2298,10 @@ class _MacroColumn extends StatelessWidget {
               borderRadius: BorderRadius.circular(
                 AppSizes.reportMacroBarHeight / 2,
               ),
+              // 폭을 칸 전체로 못 박는다. 비워 두면 바탕이 채움 폭만큼으로 줄어
+              // 목표까지 남은 자리가 보이지 않는다.
               child: SizedBox(
+                width: double.infinity,
                 height: AppSizes.reportMacroBarHeight,
                 child: ColoredBox(
                   color: AppColors.reportMacroTrack,
