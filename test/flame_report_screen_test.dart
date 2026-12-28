@@ -304,6 +304,59 @@ void main() {
     );
   }
 
+  for (final width in [320.0, 393.0]) {
+    testWidgets('$width폭: 최고·최저 날이 가까워도 값 글자와 선이 다른 값 글자를 지나지 않는다', (
+      tester,
+    ) async {
+      _useTallView(tester, width);
+      const n = 30;
+      for (final hi in [0, 1, 2, 3, 14, 26, 27, 28, 29]) {
+        for (final by in [-3, -2, -1, 1, 2, 3]) {
+          final lo = hi + by;
+          if (lo < 0 || lo >= n) continue;
+          final reason = '최고 $hi 최저 $lo';
+          final report = chartReport([
+            for (var i = 0; i < n; i++)
+              i == hi
+                  ? 2790
+                  : i == lo
+                  ? 1480
+                  : 2050,
+          ]);
+          await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+          expect(tester.takeException(), isNull, reason: reason);
+          final chart = tester.getRect(
+            find.byKey(const ValueKey('flame-report-day-chart')),
+          );
+          final plotRight =
+              tester.getRect(find.text('2,000')).left - AppSpacing.xs;
+          double center(int i) =>
+              chart.left + (plotRight - chart.left) / n * (i + 0.5);
+          // 타일 값은 단위까지 한 글자 묶음이라 걸리지 않는다.
+          final high = tester.getRect(find.text('2,790'));
+          final low = tester.getRect(find.text('1,480'));
+          expect(high.overlaps(low), isFalse, reason: reason);
+          for (final (text, other, day) in [(high, low, hi), (low, high, lo)]) {
+            // 글자에서 제 막대로 내려오는 길.
+            final path = Rect.fromLTRB(
+              center(day) - 1,
+              text.bottom,
+              center(day) + 1,
+              chart.bottom,
+            );
+            expect(path.overlaps(other), isFalse, reason: reason);
+            expect(text.right, lessThanOrEqualTo(plotRight + 0.01));
+            expect(
+              text.left,
+              greaterThanOrEqualTo(chart.left - AppSpacing.xs - 0.01),
+            );
+            expect(text.top, greaterThanOrEqualTo(chart.top - 0.01));
+          }
+        }
+      }
+    });
+  }
+
   testWidgets("탄단지 '목표까지' 막대: 바탕은 칸 폭 그대로, 채움은 내 평균 ÷ 목표", (tester) async {
     _useTallNarrowView(tester);
     await tester.pumpWidget(
