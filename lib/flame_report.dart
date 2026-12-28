@@ -721,8 +721,8 @@ class FlameReport {
   /// 단백질이 목표보다 하루 모자란 g(반올림). 목표나 탄단지 기록이 없으면 null.
   int? get proteinShortfall => _proteinShortfall(current, goals);
 
-  /// 목표에서 (비율로) 가장 많이 벗어난 탄단지 하나와 그 차이 g(평균 − 목표,
-  /// 반올림). 셋 다 [FlameReportThresholds.macroNearRatio] 안쪽이면 macro 가
+  /// 목표에서 (비율로) 가장 많이 벗어난 탄단지 하나와 그 차이 g(반올림한 평균 −
+  /// 반올림한 목표). 셋 다 [FlameReportThresholds.macroNearRatio] 안쪽이면 macro 가
   /// null 이다. 목표나 탄단지 기록이 없으면 통째로 null.
   ({ReportMacro? macro, int grams})? get macroGap {
     final m = current.macros;
@@ -738,7 +738,8 @@ class FlameReport {
         (x.value - x.goal).abs() / x.goal;
     // 비율이 같으면 앞(단백질)이 이긴다.
     final far = gaps.reduce((a, b) => _above(ratio(b), ratio(a)) ? b : a);
-    final grams = (far.value - far.goal).round();
+    // 카드에 보이는 두 수(반올림한 평균·목표)를 뺀 값과 같아야 한다.
+    final grams = far.value.round() - far.goal.round();
     if (grams == 0 || _atLeast(_T.macroNearRatio, ratio(far))) {
       return (macro: null, grams: 0);
     }
@@ -760,7 +761,8 @@ bool _below(double a, double b) => a < b - _eps;
 int? _proteinShortfall(FlameReportMonth m, ReportGoals? goals) {
   final macros = m.macros;
   if (goals == null || macros == null) return null;
-  return (goals.protein - macros.protein).round();
+  // 카드에 보이는 두 수(반올림한 목표·평균)를 뺀 값과 같아야 한다.
+  return goals.protein.round() - macros.protein.round();
 }
 
 /// 걸린 규칙을 위에서부터. [previous]는 지난달(기록이 없으면 견주는 칭찬이 걸리지

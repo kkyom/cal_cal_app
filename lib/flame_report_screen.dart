@@ -578,8 +578,9 @@ Size _measureSpan(BuildContext context, InlineSpan span) {
   return size;
 }
 
-/// [text]가 폭 [maxWidth] 안에서 [maxLines]줄에 들어가는 가장 큰 크기를 [sizes]
-/// (큰 것부터)에서 고른다. 다 안 되면 가장 작은 크기다(그때는 줄이 늘어난다).
+/// [text]가 폭 [maxWidth] 안에서 [maxLines]줄에 들어가고 낱말 가운데서 끊기지도
+/// 않는 가장 큰 크기를 [sizes](큰 것부터)에서 고른다. 다 안 되면 가장 작은 크기다
+/// (그때는 줄이 늘어난다).
 double _fittingFontSize(
   BuildContext context, {
   required String text,
@@ -588,8 +589,8 @@ double _fittingFontSize(
   required int maxLines,
   required double maxWidth,
 }) {
-  for (final size in sizes) {
-    final painter = TextPainter(
+  TextPainter layout(String text, double size, {int? maxLines, double? width}) {
+    return TextPainter(
       text: TextSpan(
         text: text,
         style: DefaultTextStyle.of(
@@ -599,9 +600,17 @@ double _fittingFontSize(
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: maxLines,
-    )..layout(maxWidth: maxWidth);
-    final fits = !painter.didExceedMaxLines;
-    painter.dispose();
+    )..layout(maxWidth: width ?? double.infinity);
+  }
+
+  // 낱말마다 한 줄씩 놓으면 그 폭이 가장 긴 낱말의 폭이다.
+  final words = text.replaceAll(' ', '\n');
+  for (final size in sizes) {
+    final whole = layout(text, size, maxLines: maxLines, width: maxWidth);
+    final longest = layout(words, size);
+    final fits = !whole.didExceedMaxLines && longest.width <= maxWidth;
+    whole.dispose();
+    longest.dispose();
     if (fits) return size;
   }
   return sizes.last;

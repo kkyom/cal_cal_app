@@ -953,6 +953,18 @@ void main() {
       expect(headline(carb: 275, protein: 90, fat: 66), '셋 다 목표에 가까웠어요');
       expect(headline(protein: 89), '단백질이 하루 11g 모자라요');
       expect(headline(protein: 70, goals: null), isNull);
+      // 카드에 '71g'·'목표 100g'으로 보이므로 차이도 그 두 수로 뺀다.
+      expect(headline(protein: 70.5), '단백질이 하루 29g 모자라요');
+    });
+
+    test('단백질이 목표를 크게 넘은 달: 한마디와 탄단지 카드의 말이 어긋나지 않는다', () {
+      String good(double protein) => flameReportLine(
+        _report(_novMacros(protein: protein)),
+        FlameReportRule.proteinGood,
+      ).text;
+      expect(good(95), '단백질을 목표만큼 먹었어요');
+      expect(good(110), '단백질을 목표만큼 먹었어요');
+      expect(good(160), '단백질을 목표보다 많이 먹었어요');
     });
 
     test('핵심이 되는 말은 그 줄 본문 안에 있다', () {

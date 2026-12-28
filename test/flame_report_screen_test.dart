@@ -638,6 +638,24 @@ void main() {
       }
     }
 
+    testWidgets('낱말이 칸보다 넓으면 끊지 않고 글자를 줄인다', (tester) async {
+      // 테스트 글꼴은 글자 폭 = 글자 크기다. 360폭의 칸은 88: 다섯 글자가 18이면
+      // 90이라 끊기고 16이면 80이라 한 줄이다.
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(
+          FlameReportScreen(report: _foodsReport(['아메리카노', '김치볶음밥', '우유'])),
+          1,
+        ),
+      );
+      final name = _text('아메리카노');
+      expect(tester.widget<Text>(name).style!.fontSize, AppFontSize.body);
+      expect(
+        tester.getSize(name).height,
+        moreOrLessEquals(tester.getSize(_text('우유')).height),
+      );
+    });
+
     testWidgets('짧은 이름은 1등만 한 단계 크다', (tester) async {
       _useTallNarrowView(tester);
       await tester.pumpWidget(

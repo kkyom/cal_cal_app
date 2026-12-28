@@ -164,7 +164,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
     case FlameReportRule.fatHigh:
       final over = goals == null || macros == null
           ? 0
-          : (macros.fat - goals.fat).round();
+          : macros.fat.round() - goals.fat.round();
       return FlameReportLine(
         '지방이 목표보다 하루 ${over}g 많아요',
         '튀긴 것 대신 구운 것을 골라보세요',
@@ -173,7 +173,7 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
     case FlameReportRule.carbHigh:
       final over = goals == null || macros == null
           ? 0
-          : (macros.carb - goals.carb).round();
+          : macros.carb.round() - goals.carb.round();
       return FlameReportLine(
         '탄수화물이 목표보다 하루 ${over}g 많아요',
         '탄수화물 많은 음식을 조금 덜어보세요',
@@ -202,7 +202,14 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
       );
     case FlameReportRule.proteinGood:
       return FlameReportLine(
-        '단백질을 목표만큼 먹었어요',
+        // 이 규칙은 위로 끝이 없다. 탄단지 카드가 '많아요'라고 할 만큼 넘었으면
+        // 두 카드의 말이 어긋나지 않게 말을 바꾼다.
+        macros != null &&
+                goals != null &&
+                macros.protein >
+                    goals.protein * (1 + FlameReportThresholds.macroNearRatio)
+            ? '단백질을 목표보다 많이 먹었어요'
+            : '단백질을 목표만큼 먹었어요',
         '하루 평균 ${withThousands((macros?.protein ?? 0).round())}g이에요',
         '단백질',
       );
