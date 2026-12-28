@@ -471,7 +471,7 @@ class _TotalKcalCard extends StatelessWidget {
                 child: Text(
                   '하루 목표',
                   style: AppTextStyles.body.copyWith(
-                    fontWeight: AppFontWeight.semibold,
+                    fontWeight: AppFontWeight.bold,
                     color: AppColors.textSecondary,
                   ),
                 ),

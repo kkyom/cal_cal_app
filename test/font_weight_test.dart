@@ -673,8 +673,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           drawnText(tester).keys,
-          containsAll(['하루 목표', tag, '70일 뒤', '544 kcal', 'g']),
+          containsAll([tag, 'g']),
         );
+        for (final text in ['하루 목표', '70일 뒤', '544 kcal']) {
+          expect(drawnText(tester)[text], AppFontWeight.bold, reason: text);
+        }
         expect(thin(tester), isEmpty);
       }
     });

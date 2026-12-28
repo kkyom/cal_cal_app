@@ -336,7 +336,7 @@ class _InlineRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.small.copyWith(
-                          fontWeight: AppFontWeight.semibold,
+                          fontWeight: AppFontWeight.bold,
                           color: AppColors.textSecondary,
                         ),
                       ),
