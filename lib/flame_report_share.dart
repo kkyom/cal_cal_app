@@ -82,6 +82,7 @@ class FlameReportShareImage extends StatelessWidget {
                   TextSpan(
                     style: AppTextStyles.small.copyWith(
                       color: AppColors.textSecondary,
+                      fontWeight: AppFontWeight.medium,
                     ),
                     children: const [
                       TextSpan(
