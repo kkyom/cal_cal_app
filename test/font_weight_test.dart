@@ -9,6 +9,7 @@ import 'package:cal_cal_app/home_meal_list.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
+import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_summary_card.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -288,11 +289,6 @@ void main() {
         FlameBadge.ofDays(7).id: (earnedOn: today, seen: true, told: true),
       },
     );
-    final locked = {
-      for (final e in dex.entries)
-        if (!e.earned)
-          e.badge.group == FlameBadgeGroup.secret ? '???' : e.badge.name,
-    };
 
     testWidgets('기록 탭: 안 고른 날짜만 500', (tester) async {
       tester.view.physicalSize = const Size(400, 1600);
@@ -317,6 +313,9 @@ void main() {
         drawnText(tester).keys,
         containsAll(['kcal', '달성', '기록한 날', '기록한 날 평균', '14개 중 1개']),
       );
+      for (final title in ['11월 리포트', '내가 모은 불꽃이']) {
+        expect(drawnText(tester)[title], AppFontWeight.bold, reason: title);
+      }
       expect(thin(tester), {
         for (var d = 1; d <= 30; d++)
           if (d != 20) '$d',
@@ -353,7 +352,7 @@ void main() {
       });
     }
 
-    testWidgets('도감: 못 모은 불꽃이 이름만 500', (tester) async {
+    testWidgets('도감: 판 제목과 모은 이름은 700, 못 모은 이름은 600', (tester) async {
       tester.view.physicalSize = const Size(400, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -362,7 +361,16 @@ void main() {
         drawnText(tester).keys,
         containsAll(['14개 중 1개를 모았어요', '1/6', '0/2']),
       );
-      expect(thin(tester), locked);
+      expect(thin(tester), isEmpty);
+      expect(drawnText(tester)['오늘의 불꽃이'], AppFontWeight.bold);
+      expect(
+        drawnText(tester)[FlameBadge.ofDays(7).name],
+        AppFontWeight.bold,
+      );
+      expect(
+        drawnText(tester)[FlameBadge.ofDays(30).name],
+        AppFontWeight.semibold,
+      );
 
     });
 
@@ -419,6 +427,40 @@ void main() {
         expect(drawnText(tester).keys, contains(sample));
         expect(thin(tester), isEmpty);
       });
+    }
+  });
+
+  testWidgets('불꽃이 말풍선은 어느 화면이든 bold 다', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const FlameBubble(text: '홈 카드', tailCenterX: 40),
+              const LightBubble('흰 면'),
+              const LightBubble('리포트', large: true),
+              const PaywallBubble('구독 화면'),
+              Expanded(
+                child: FittedBox(
+                  child: RecordShareImage(
+                    summary: MonthRecordSummary.of(
+                      DateTime(2026, 11),
+                      markKindFor: (_) => FlameMarkKind.big,
+                      today: DateTime(2026, 12, 14),
+                    ),
+                    shape: RecordShareShape.story,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final drawn = drawnText(tester);
+    for (final text in ['홈 카드', '흰 면', '리포트', '구독 화면', '11월도 잘 탔다!']) {
+      expect(drawn[text], AppFontWeight.bold, reason: text);
     }
   });
 }

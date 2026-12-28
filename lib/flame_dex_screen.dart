@@ -54,6 +54,7 @@ class FlameDexRow extends StatelessWidget {
                       '내가 모은 불꽃이',
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -200,6 +201,7 @@ class _GroupBoard extends StatelessWidget {
                       _groupTitle(group),
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),
@@ -278,8 +280,8 @@ class _BadgeCell extends StatelessWidget {
                         ? AppColors.textPrimary
                         : AppColors.textTertiary,
                     fontWeight: entry.earned
-                        ? AppFontWeight.semibold
-                        : AppFontWeight.medium,
+                        ? AppFontWeight.bold
+                        : AppFontWeight.semibold,
                   ),
                 ),
               ],

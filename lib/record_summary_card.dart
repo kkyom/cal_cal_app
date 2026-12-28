@@ -216,6 +216,7 @@ class RecordSummaryCard extends StatelessWidget {
                       '${month.month}월 리포트',
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),

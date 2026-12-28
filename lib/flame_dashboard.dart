@@ -641,7 +641,7 @@ class FlameBubble extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(
               color: AppColors.textOnDark,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
         ),
