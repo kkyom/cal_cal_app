@@ -741,7 +741,7 @@ class WeekFlameStrip extends StatelessWidget {
                     : '${first.month}.${first.day} – ${last.month}.${last.day}',
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textSecondary,
-                  fontWeight: AppFontWeight.semibold,
+                  fontWeight: AppFontWeight.bold,
                 ),
               ),
             ),
@@ -804,7 +804,11 @@ class WeekFlameStrip extends StatelessWidget {
                       : isToday
                       ? AppColors.textPrimary
                       : AppColors.textSecondary,
-                  fontWeight: isSelected || isToday
+                  // iOS 한글은 heavy 가 bold 와 똑같이 그려진다. 고른 날은 색과
+                  // 옅은 원이 함께 가른다.
+                  fontWeight: isSelected
+                      ? AppFontWeight.heavy
+                      : isToday
                       ? AppFontWeight.bold
                       : AppFontWeight.semibold,
                 ),

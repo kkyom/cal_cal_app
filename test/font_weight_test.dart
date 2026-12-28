@@ -218,7 +218,7 @@ void main() {
 
     final today = DateTime(2026, 12, 11);
 
-    testWidgets('홈 대시보드 카드와 주간 띠: 안 고른 요일도 600', (tester) async {
+    testWidgets('홈 대시보드 카드와 주간 띠: 요일은 고른 날·오늘·나머지 순으로 굵다', (tester) async {
       await pump(
         tester,
         Column(
@@ -255,11 +255,16 @@ void main() {
         containsAll(['이번 주', '오늘 먹은 칼로리', '탄수화물', '150 / 250g']),
       );
       expect(thin(tester), isEmpty);
+      expect(drawnText(tester)['이번 주'], AppFontWeight.bold);
       // 11일(금)은 오늘, 9일(수)은 고른 날이다.
       for (final day in '일월화수목금토'.split('')) {
         expect(
           drawnText(tester)[day],
-          '수금'.contains(day) ? AppFontWeight.bold : AppFontWeight.semibold,
+          switch (day) {
+            '수' => AppFontWeight.heavy,
+            '금' => AppFontWeight.bold,
+            _ => AppFontWeight.semibold,
+          },
           reason: day,
         );
       }
