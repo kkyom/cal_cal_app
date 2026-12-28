@@ -18,11 +18,17 @@ class FoodDetailScreen extends StatefulWidget {
   /// 결과의 수정). true면 하단 버튼이 '양 바꾸기'다.
   final bool editing;
 
+  /// 지금 양을 마이 식단의 기준량으로 저장하고, 저장된 음식을 돌려준다. 그사이
+  /// 다른 기기에서 지워져 저장할 항목이 없으면 null. 마이 식단에서 열 때만
+  /// 넘기고, 넘기면 주요 버튼 위에 '이 양을 마이 식단에 저장'이 보인다.
+  final FoodItem? Function(double amount)? onSaveServing;
+
   const FoodDetailScreen({
     super.key,
     required this.food,
     this.initialInputAmount,
     this.editing = false,
+    this.onSaveServing,
   });
 
   @override
@@ -42,7 +48,17 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   /// 토스트가 이 버튼을 비킬 때도 같은 값을 쓴다.
   static const double _buttonBottomGap = AppSpacing.lg;
 
-  FoodItem get _food => widget.food;
+  /// 보여 주는 음식. 기준량을 저장하면([_saveServing]) 저장된 것으로 바뀐다.
+  late FoodItem _food = widget.food;
+
+  /// 하단 버튼 묶음의 높이. 토스트가 버튼을 가리지 않게 띄울 때 쓴다.
+  double get _buttonsHeight => widget.onSaveServing == null
+      ? AppSizes.primaryButtonHeight
+      : AppSizes.primaryButtonHeight * 2 + AppSpacing.xs;
+
+  /// 지금 양이 저장된 기준량과 다른지. 화면에 보이는 소수 한 자리까지만 본다.
+  bool get _canSaveServing =>
+      _inputAmount >= 0.05 && (_inputAmount - _servingBase).abs() >= 0.05;
 
   /// 1개 용량(g 또는 ml). 없으면 0.
   double get _servingBase =>
@@ -131,17 +147,31 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     });
   }
 
-  void _addRecord() {
-    if (_inputAmount <= 0) {
-      showAppToast(
+  /// 방금 누른 하단 버튼을 가리지 않게 그 위로 토스트를 띄운다. 키보드가 올라오면
+  /// 이 화면은 줄어들지 않아 버튼이 키보드 밑에 가려지므로 더하지 않는다.
+  void _showToast(String message, AppToastKind kind) => showAppToast(
         context,
-        '섭취량을 0보다 큰 숫자로 입력해주세요',
-        kind: AppToastKind.error,
-        // 방금 누른 하단 버튼을 가리지 않게 그 위로 띄운다. 키보드가 올라오면
-        // 이 화면은 줄어들지 않아 버튼이 키보드 밑에 가려지므로 더하지 않는다.
-        extraBottomInset: _buttonBottomGap + AppSizes.primaryButtonHeight,
+        message,
+        kind: kind,
+        extraBottomInset: _buttonBottomGap + _buttonsHeight,
         extraBottomInsetWithKeyboard: 0,
       );
+
+  /// 지금 양을 마이 식단의 기준량으로 저장한다. 화면은 닫지 않아 이어서 기록에
+  /// 담을 수 있고, 개수 줄과 +/−는 새 기준량을 따른다.
+  void _saveServing() {
+    final saved = widget.onSaveServing!(_inputAmount);
+    if (saved == null) {
+      _showToast('마이 식단에서 삭제된 음식이에요', AppToastKind.error);
+      return;
+    }
+    setState(() => _food = saved);
+    _showToast('마이 식단에 저장했어요', AppToastKind.success);
+  }
+
+  void _addRecord() {
+    if (_inputAmount <= 0) {
+      _showToast('섭취량을 0보다 큰 숫자로 입력해주세요', AppToastKind.error);
       return;
     }
     final record = _food.toRecord(_inputAmount);
@@ -183,14 +213,15 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   /// 숫자 아래 한 줄: "2개(1개 105g)", 1개면 음식 카드처럼 "1개(105g)". 숫자만
   /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 가장 얇은 회색이다. 두부처럼
   /// 세는 말이 따로 있으면 "0.5모(1모 300g)"다. 1개 용량이 없으면 개수 없이
-  /// 용량만. 1개 무게를 모르는 원재료(소고기)는 양을 바꿔도 늘 "100g 기준"이다.
+  /// 용량만. 1개 무게를 모르는 원재료(소고기)는 양을 바꿔도 늘 "100g 기준"이고,
+  /// 마이 식단에서 기준량을 고친 검색 음식도 "110g 기준"이다.
   Widget _buildServingLine() {
     final count = _servingCount;
     final raw = _food.rawServingSize.trim();
     final secondary = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
     );
-    if (_food.isBasisAmount && raw.isNotEmpty) {
+    if ((_food.isBasisAmount || _food.isCustomServing) && raw.isNotEmpty) {
       return Text('$raw 기준', style: secondary);
     }
     if (count == null) {
@@ -418,15 +449,32 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   AppSpacing.screenHorizontal,
                   _buttonBottomGap,
                 ),
-                // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다.
-                child: SizedBox(
-                  width: double.infinity,
-                  height: AppSizes.primaryButtonHeight,
-                  child: FilledButton(
-                    onPressed: _addRecord,
-                    style: AppButtonStyles.primaryCta,
-                    child: Text(widget.editing ? '양 바꾸기' : '기록에 추가하기'),
-                  ),
+                // 토스트가 버튼 위치를 계산할 수 있게 높이를 토큰으로 고정한다
+                // ([_buttonsHeight]).
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.onSaveServing != null) ...[
+                      SizedBox(
+                        height: AppSizes.primaryButtonHeight,
+                        child: TextButton(
+                          onPressed: _canSaveServing ? _saveServing : null,
+                          style: AppButtonStyles.secondaryCtaFaceDisabled,
+                          child: const Text('이 양을 마이 식단에 저장'),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
+                    SizedBox(
+                      height: AppSizes.primaryButtonHeight,
+                      child: FilledButton(
+                        onPressed: _addRecord,
+                        style: AppButtonStyles.primaryCta,
+                        child: Text(widget.editing ? '양 바꾸기' : '기록에 추가하기'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

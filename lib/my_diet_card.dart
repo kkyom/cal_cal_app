@@ -28,7 +28,7 @@ class MyDietCard extends StatelessWidget {
     required this.item,
     required this.onTap,
     this.onMenu,
-    this.menuLabel = '수정·삭제',
+    this.menuLabel = '메뉴',
     this.starred = false,
     this.checked,
   }) : assert(checked == null || (onMenu == null && !starred));

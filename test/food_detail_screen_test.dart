@@ -246,8 +246,8 @@ void main() {
     });
 
     test('마이 식단에서 이름이나 기준량을 고쳐도 봉지 용량은 남는다', () {
-      expect(chicken().withServing(name: '내 닭안심', amount: 100).packAmount, 800);
-      expect(chicken().withServing(name: '내 닭안심', amount: 150).packAmount, 800);
+      expect(chicken().withServing(150).packAmount, 800);
+      expect(chicken().withEdits(chicken().toRecord(150)).packAmount, 800);
     });
 
     testWidgets('한 봉지를 통째로 저장한 마이 식단에는 없다', (tester) async {
@@ -257,6 +257,117 @@ void main() {
         FoodDetailScreen(food: FoodItem.fromFoodRecordAtLoggedAmount(record)),
       );
       expect(find.byType(TextButton), findsNothing);
+    });
+  });
+
+  group('이 양을 마이 식단에 저장', () {
+    const label = '이 양을 마이 식단에 저장';
+
+    TextButton button(WidgetTester tester) =>
+        tester.widget<TextButton>(find.widgetWithText(TextButton, label));
+
+    testWidgets('마이 식단에서 열 때만 "기록에 추가하기" 위에 있다', (tester) async {
+      await _open(tester, FoodDetailScreen(food: _food()));
+      expect(find.text(label), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await _open(
+        tester,
+        FoodDetailScreen(food: _food(), onSaveServing: (_) => _food()),
+      );
+      final save = tester.getRect(find.widgetWithText(TextButton, label));
+      final add = tester.getRect(find.widgetWithText(FilledButton, '기록에 추가하기'));
+      expect(add.top, closeTo(save.bottom + AppSpacing.xs, 0.5));
+      expect(save.width, add.width);
+    });
+
+    testWidgets('저장된 양과 다를 때만 눌리고, 꺼져도 면은 남는다', (tester) async {
+      await _open(
+        tester,
+        FoodDetailScreen(food: _food(), onSaveServing: (_) => _food()),
+      );
+      expect(button(tester).onPressed, isNull);
+      expect(
+        button(tester).style?.backgroundColor?.resolve({WidgetState.disabled}),
+        AppColors.brandPrimaryTint,
+      );
+
+      await tester.enterText(find.byType(TextField), '150');
+      await tester.pump();
+      expect(button(tester).onPressed, isNotNull);
+      for (final same in ['210', '0', '0.04', '']) {
+        await tester.enterText(find.byType(TextField), same);
+        await tester.pump();
+        expect(button(tester).onPressed, isNull, reason: same);
+      }
+    });
+
+    testWidgets('누르면 화면은 그대로 두고 새 기준량을 따르고, 이어서 기록에 담는다', (tester) async {
+      FoodRecord? result;
+      final saved = <double>[];
+      await _open(
+        tester,
+        FoodDetailScreen(
+          food: _food(),
+          onSaveServing: (amount) {
+            saved.add(amount);
+            return _food().withServing(amount);
+          },
+        ),
+        onResult: (r) => result = r,
+      );
+      await tester.enterText(find.byType(TextField), '150');
+      await tester.pump();
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(saved, [150]);
+      expect(find.text('마이 식단에 저장했어요'), findsOneWidget);
+      // 토스트가 버튼을 가리지 않는다.
+      expect(
+        tester.getRect(find.text('마이 식단에 저장했어요')).bottom,
+        lessThan(tester.getRect(find.widgetWithText(TextButton, label)).top),
+      );
+      expect(button(tester).onPressed, isNull);
+      // 숫자 아래 줄과 영양성분 카드 머리. "1개(150g)"가 아니다.
+      expect(find.text('150g 기준'), findsNWidgets(2));
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.tap(find.byTooltip('늘리기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('기록에 추가하기'));
+      await tester.pumpAndSettle();
+      expect(result?.sourceLoggedAmount, 300);
+    });
+
+    testWidgets('그사이 지워진 음식이면 알리고 바꾸지 않는다', (tester) async {
+      await _open(
+        tester,
+        FoodDetailScreen(food: _food(), onSaveServing: (_) => null),
+      );
+      await tester.enterText(find.byType(TextField), '150');
+      await tester.pump();
+      await tester.tap(find.text(label));
+      await tester.pump();
+      expect(find.text('마이 식단에서 삭제된 음식이에요'), findsOneWidget);
+      expect(button(tester).onPressed, isNotNull);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('360×640·글자 1.25배에서도 넘치지 않는다', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(
+        tester,
+        FoodDetailScreen(food: _food(), onSaveServing: (_) => _food()),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.text(label)).height, lessThan(30));
     });
   });
 
