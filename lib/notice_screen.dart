@@ -245,8 +245,9 @@ class NoticePost extends StatelessWidget {
                     Text(
                       keepAll(notice.title),
                       semanticsLabel: notice.title,
-                      style: AppTextStyles.bodyStrong.copyWith(
+                      style: AppTextStyles.body.copyWith(
                         color: AppColors.textPrimary,
+                        fontWeight: AppFontWeight.bold,
                         height: AppLineHeight.normal,
                       ),
                     ),

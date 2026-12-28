@@ -25,6 +25,7 @@ import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_summary_card.dart';
 import 'package:cal_cal_app/settings_screen.dart';
+import 'package:cal_cal_app/support_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -464,7 +465,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    testWidgets('설정: 줄 오른쪽 값은 600, 줄 설명과 계정 글자 버튼은 500', (tester) async {
+    testWidgets('설정: 줄 제목은 700, 값과 상태는 600, 안내와 계정 글자 버튼은 500', (tester) async {
       tallView(tester);
       AuthService.debugIsGuest = true;
       debugPaywallAvailableOverride = true;
@@ -477,15 +478,31 @@ void main() {
         FirestoreService.debugReset();
       });
       await pump(tester, const SettingsScreen());
-      expect(drawnText(tester).keys, containsAll(['구독 중', '켬']));
+      expect(
+        drawnText(tester).keys,
+        containsAll([
+          '구독 중',
+          '켬',
+          '사진 무제한 · 리포트 · 꾸미기',
+          notificationSummary(
+            dailyReminderEnabled: FirestoreService.loadDailyReminderEnabled(),
+            habitReminders: const [],
+          ),
+        ]),
+      );
+      for (final title in ['알림', '내 구독', '이용약관', '앱 정보']) {
+        expect(drawnText(tester)[title], AppFontWeight.bold, reason: title);
+      }
+      expect(thin(tester), {'로그인하면 지금 기록이 그대로 유지돼요', '기록 삭제'});
+    });
+
+    testWidgets('문의: 줄 제목은 700, 설명은 500', (tester) async {
+      await pump(tester, const SupportScreen());
+      expect(drawnText(tester)['문의하기'], AppFontWeight.bold);
       expect(thin(tester), {
-        '로그인하면 지금 기록이 그대로 유지돼요',
-        notificationSummary(
-          dailyReminderEnabled: FirestoreService.loadDailyReminderEnabled(),
-          habitReminders: const [],
-        ),
-        '사진 무제한 · 리포트 · 꾸미기',
-        '기록 삭제',
+        '기능 제안, 사용 중 궁금한 점',
+        '검색이 안 되거나 값이 이상할 때',
+        '메일 앱이 열리면서 앱 버전·기기 정보·사용자 식별자가 본문에 자동으로 채워져요. 문제를 빠르게 확인하는 데만 쓰이며, 원하지 않으면 지우고 보내도 돼요.',
       });
     });
 
@@ -544,6 +561,7 @@ void main() {
         ),
       );
       expect(drawnText(tester).keys, contains('2026.12.19'));
+      expect(drawnText(tester)['이용약관이 바뀌어요'], AppFontWeight.bold);
       expect(thin(tester), {'새 약관이 적용돼요.'});
     });
 
