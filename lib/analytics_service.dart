@@ -196,6 +196,21 @@ class AnalyticsService {
     ),
   );
 
+  /// AI 인식은 끝났지만 사진에서 건진 것이 없다(성분표의 탄단지를 하나도 못 읽음,
+  /// 음식을 못 찾음). 오류가 아니라서 [logAiScanFailed]와 나눠 센다. [feature] 는
+  /// [logMethodLabelScan] 또는 [logMethodPhotoAi], [source] 는 `camera`(촬영) 또는
+  /// `gallery`(앨범). 찍는 요령을 더 알려야 하는지 본다.
+  static Future<void> logAiScanEmpty({
+    required String feature,
+    required String source,
+  }) => _run(
+    'ai_scan_empty',
+    (a) => a.logEvent(
+      name: 'ai_scan_empty',
+      parameters: {'feature': feature, 'source': source},
+    ),
+  );
+
   /// 홈 화면 위젯을 눌러 앱에 들어왔다. [action] 은 `photo`(사진 기록 버튼)
   /// 또는 `today`(남은 칼로리 위젯). 위젯이 재방문을 얼마나 만드는지 본다.
   static Future<void> logWidgetTap({required String action}) => _run(
