@@ -63,7 +63,8 @@ class AppTextField extends StatefulWidget {
   /// 있으면 오류 상태: 빨강 테두리·레이블과 칸 아래 안내 문구.
   final String? errorText;
 
-  /// 칸 아래 회색 보조 안내(예: "비우면 자동 계산"). 오류가 있으면 오류 문구가 대신한다.
+  /// 칸 아래 회색 보조 줄(예: "사용할 수 있는 닉네임이에요"). 오류가 있으면 오류
+  /// 문구가 대신한다. 결과를 알리는 자리라 오류 줄과 같은 semibold 다.
   /// 반폭 칸의 자리표시는 18 글자라 길면 잘리므로 긴 안내는 여기에 둔다.
   final String? helperText;
 
@@ -242,6 +243,7 @@ class _AppTextFieldState extends State<AppTextField> {
                     Text(
                       suffix,
                       style: AppTextStyles.body.copyWith(
+                        fontWeight: AppFontWeight.semibold,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -284,6 +286,7 @@ class _AppTextFieldState extends State<AppTextField> {
               keepAll(helper),
               semanticsLabel: helper,
               style: AppTextStyles.caption.copyWith(
+                fontWeight: AppFontWeight.semibold,
                 color: AppColors.textTertiary,
                 height: AppLineHeight.normal,
               ),

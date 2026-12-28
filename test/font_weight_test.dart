@@ -1,17 +1,31 @@
+import 'package:cal_cal_app/auth_service.dart';
 import 'package:cal_cal_app/calendar_tab_screen.dart';
+import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/flame_dashboard.dart';
 import 'package:cal_cal_app/flame_dex.dart';
 import 'package:cal_cal_app/flame_dex_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/goal_edit_screen.dart';
 import 'package:cal_cal_app/home_meal_list.dart';
+import 'package:cal_cal_app/legal_document.dart';
+import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
+import 'package:cal_cal_app/notice.dart';
+import 'package:cal_cal_app/notice_screen.dart';
+import 'package:cal_cal_app/notification_permission.dart';
+import 'package:cal_cal_app/notification_settings_screen.dart';
+import 'package:cal_cal_app/onboarding_screen.dart';
+import 'package:cal_cal_app/paywall_screen.dart';
+import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_summary_card.dart';
+import 'package:cal_cal_app/settings_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
+import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -441,6 +455,224 @@ void main() {
         expect(thin(tester), isEmpty);
       });
     }
+
+    // 설정·알림·공지·온보딩·목표 수정. 화면마다 500 으로 남는 안내를 적는다.
+    void tallView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('설정: 줄 오른쪽 값은 600, 줄 설명과 계정 글자 버튼은 500', (tester) async {
+      tallView(tester);
+      AuthService.debugIsGuest = true;
+      debugPaywallAvailableOverride = true;
+      debugProOverride.value = true;
+      FirestoreService.debugReset();
+      addTearDown(() {
+        AuthService.debugIsGuest = null;
+        debugPaywallAvailableOverride = null;
+        debugProOverride.value = false;
+        FirestoreService.debugReset();
+      });
+      await pump(tester, const SettingsScreen());
+      expect(drawnText(tester).keys, containsAll(['구독 중', '켬']));
+      expect(thin(tester), {
+        '로그인하면 지금 기록이 그대로 유지돼요',
+        notificationSummary(
+          dailyReminderEnabled: FirestoreService.loadDailyReminderEnabled(),
+          habitReminders: const [],
+        ),
+        '사진 무제한 · 리포트 · 꾸미기',
+        '기록 삭제',
+      });
+    });
+
+    for (final (name, reminders, sample) in [
+      ('알림이 없을 때', const <HabitReminder>[], '아직 만든 알림이 없어요'),
+      (
+        '알림이 있을 때',
+        const [
+          HabitReminder(
+            id: 1,
+            name: '영양제 먹기',
+            hour: 9,
+            minute: 0,
+            weekdays: [1, 2, 3],
+            enabled: true,
+          ),
+        ],
+        '월, 화, 수 오전 9:00',
+      ),
+    ]) {
+      testWidgets('알림 설정: $name 설명만 500', (tester) async {
+        tallView(tester);
+        NotificationPermission.debugState = NotificationPermissionState.denied;
+        FirestoreService.debugReset(
+          userDoc: {
+            'habitReminders': [for (final r in reminders) r.toMap()],
+          },
+        );
+        addTearDown(() {
+          NotificationPermission.debugState = null;
+          FirestoreService.debugReset();
+        });
+        await pump(tester, const NotificationSettingsScreen());
+        expect(drawnText(tester).keys, contains(sample));
+        expect(thin(tester), {
+          '점심과 저녁에 기록이 없으면 알려드려요',
+          '알림을 받으려면 기기 설정에서 허용해주세요',
+        });
+      });
+    }
+
+    testWidgets('공지: 본문만 500', (tester) async {
+      await pump(
+        tester,
+        NoticePost(
+          notice: Notice(
+            id: 'n',
+            title: '이용약관이 바뀌어요',
+            body: '새 약관이 적용돼요.',
+            publishedAt: DateTime(2026, 12, 19),
+          ),
+          isNew: true,
+          expanded: false,
+          onToggle: () {},
+          onOpenLink: (_) {},
+        ),
+      );
+      expect(drawnText(tester).keys, contains('2026.12.19'));
+      expect(thin(tester), {'새 약관이 적용돼요.'});
+    });
+
+    for (final (name, load, sample) in [
+      ('빈 상태', () async => const <Notice>[], '아직 공지가 없어요'),
+      (
+        '오류',
+        () => Future<List<Notice>>.error(Exception('없음')),
+        '공지를 불러오지 못했어요',
+      ),
+    ]) {
+      testWidgets('공지: $name', (tester) async {
+        await pump(
+          tester,
+          NoticeScreen(
+            load: load,
+            lastSeenAt: () async => null,
+            markSeen: (_) async {},
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(drawnText(tester).keys, contains(sample));
+        expect(thin(tester), isEmpty);
+      });
+    }
+
+    testWidgets('약관: 읽지 못했다는 글은 600', (tester) async {
+      await pump(
+        tester,
+        LegalDocumentScreen(
+          document: LegalDocument.terms,
+          load: (_) async => throw Exception('없음'),
+        ),
+      );
+      await tester.pump();
+      expect(drawnText(tester).keys, contains('문서를 불러오지 못했어요'));
+      expect(thin(tester), isEmpty);
+    });
+
+    testWidgets('닉네임 수정: 쓸 수 있다는 결과는 600', (tester) async {
+      await pump(
+        tester,
+        NicknameEditDialog(
+          initialNickname: '불꽃',
+          checkAvailable: (_) async => true,
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), '새 불꽃');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(drawnText(tester).keys, contains('사용할 수 있는 닉네임이에요'));
+      expect(thin(tester), isEmpty);
+    });
+
+    testWidgets('웰컴: 시작하지 못했다는 오류는 600', (tester) async {
+      tallView(tester);
+      // 테스트에는 Firebase 가 없어 게스트 시작이 바로 실패한다.
+      await pump(tester, const WelcomeScreen());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('로그인 없이 사용하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(keepAll('동의하고 계속하기')));
+      await tester.pumpAndSettle();
+      expect(
+        drawnText(tester).keys,
+        contains('시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해주세요.'),
+      );
+      expect(thin(tester), {'불꽃이가 지켜보는 식단 기록'});
+    });
+
+    testWidgets('목표 수정', (tester) async {
+      for (final (autoGoals, tag) in [(true, '자동 계산'), (false, '직접 입력')]) {
+        tallView(tester);
+        await pump(
+          tester,
+          GoalEditScreen(
+            key: UniqueKey(),
+            initial: const GoalData(carb: 250, protein: 136, fat: 60),
+            showGoalDate: true,
+            goalDate: DateTime.now().add(const Duration(days: 70)),
+            autoGoals: autoGoals,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          drawnText(tester).keys,
+          containsAll(['하루 목표', tag, '70일 뒤', '544 kcal', 'g']),
+        );
+        expect(thin(tester), isEmpty);
+      }
+    });
+
+    testWidgets('온보딩: 단위와 이름은 600, 안내는 500', (tester) async {
+      tallView(tester);
+      await pump(tester, const OnboardingScreen());
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> type(String label, String value) => tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(AppTextField, label),
+          matching: find.byType(TextField),
+        ),
+        value,
+      );
+
+      await tap('다이어트');
+      await tap('보통');
+      expect(drawnText(tester).keys, containsAll(['세', 'cm', 'kg']));
+      expect(thin(tester), {'성별, 나이, 키와 현재·목표 체중을 입력해주세요'});
+
+      await tap('여성');
+      await type('나이', '30');
+      await type('키', '165');
+      await type('현재 체중', '70');
+      await type('목표 체중', '60');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tap('다음');
+      expect(drawnText(tester).keys, contains('일일 목표 칼로리'));
+      expect(thin(tester), {
+        '일주일에 0.3kg 감량을 기준으로 잡았어요',
+        '단백질은 체중 1kg당 2.2g을 넘지 않도록 조정했고, '
+            '남은 칼로리는 탄수화물과 지방에 비율대로 나눴어요',
+        '본 앱의 목표 칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.',
+      });
+    });
   });
 
   testWidgets('불꽃이 말풍선은 어느 화면이든 bold 다', (tester) async {

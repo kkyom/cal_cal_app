@@ -164,6 +164,7 @@ class _AppInlineTextFieldState extends State<AppInlineTextField> {
                           child: Text(
                             suffix,
                             style: AppTextStyles.body.copyWith(
+                              fontWeight: AppFontWeight.semibold,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -335,6 +336,7 @@ class _InlineRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.small.copyWith(
+                          fontWeight: AppFontWeight.semibold,
                           color: AppColors.textSecondary,
                         ),
                       ),

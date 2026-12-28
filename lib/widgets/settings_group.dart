@@ -166,6 +166,7 @@ class SettingsRow extends StatelessWidget {
                       value,
                       textAlign: TextAlign.end,
                       style: AppTextStyles.body.copyWith(
+                        fontWeight: AppFontWeight.semibold,
                         color: AppColors.textSecondary,
                       ),
                     ),

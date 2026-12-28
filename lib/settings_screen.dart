@@ -557,6 +557,7 @@ class _AccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.small.copyWith(
+                      fontWeight: AppFontWeight.semibold,
                       color: AppColors.textSecondary,
                     ),
                   ),

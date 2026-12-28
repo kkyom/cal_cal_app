@@ -471,6 +471,7 @@ class _TotalKcalCard extends StatelessWidget {
                 child: Text(
                   '하루 목표',
                   style: AppTextStyles.body.copyWith(
+                    fontWeight: AppFontWeight.semibold,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -559,6 +560,7 @@ class _GoalSourceTag extends StatelessWidget {
         autoCalculated ? '자동 계산' : '직접 입력',
         maxLines: 1,
         style: AppTextStyles.caption.copyWith(
+          fontWeight: AppFontWeight.semibold,
           color: autoCalculated
               ? AppColors.brandPrimary
               : AppColors.textSecondary,

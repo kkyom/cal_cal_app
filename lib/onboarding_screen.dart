@@ -890,6 +890,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Text(
                   '일일 목표 칼로리',
                   style: AppTextStyles.body.copyWith(
+                    fontWeight: AppFontWeight.semibold,
                     color: AppColors.textSecondary,
                   ),
                 ),
