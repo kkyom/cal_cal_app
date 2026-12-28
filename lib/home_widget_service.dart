@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -238,6 +239,37 @@ class HomeWidgetService {
       }
     } catch (e) {
       debugPrint('HomeWidget: 위젯 갱신 실패(무시): $e');
+    }
+  }
+
+  static int? _iosMajorVersion;
+
+  /// 테스트에서 iOS 버전을 정한다. null 이면 기기에서 읽는다.
+  @visibleForTesting
+  static set debugIosMajorVersion(int? version) => _iosMajorVersion = version;
+
+  /// iOS 큰 버전(예: 18). iOS가 아니거나 읽지 못하면 null.
+  static Future<int?> iosMajorVersion() async {
+    if (_iosMajorVersion != null) return _iosMajorVersion;
+    if (!_supported) return null;
+    try {
+      final info = await DeviceInfoPlugin().iosInfo;
+      return _iosMajorVersion = int.tryParse(
+        info.systemVersion.split('.').first,
+      );
+    } catch (e) {
+      debugPrint('HomeWidget: iOS 버전 확인 실패(무시): $e');
+      return null;
+    }
+  }
+
+  /// 홈 화면이나 잠금 화면에 우리 위젯을 하나라도 추가했는지. 읽지 못하면 null.
+  static Future<bool?> hasInstalledWidget() async {
+    try {
+      return (await HomeWidget.getInstalledWidgets()).isNotEmpty;
+    } catch (e) {
+      debugPrint('HomeWidget: 추가한 위젯 확인 실패(무시): $e');
+      return null;
     }
   }
 

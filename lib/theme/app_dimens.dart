@@ -551,4 +551,16 @@ abstract final class AppSizes {
   /// 설정 행(`SettingsRow`) 오른쪽 값 글자(앱 버전 등)의 최대 폭. 값은 이 폭
   /// 안에서 오른쪽 끝에 붙고, 제목은 남은 폭을 모두 쓴다. 넘으면 값이 줄을 바꾼다.
   static const double settingsRowValueMaxWidth = 160;
+
+  /// 여러 장짜리 대화창(`AppPagedDialog`)의 최대 폭. 그림이 폭에 맞춰 커지므로
+  /// iPad에서 화면을 다 덮지 않게 묶는다. Figma 변수 없음.
+  static const double pagedDialogMaxWidth = 400;
+
+  /// `AppPagedDialog`의 몇 번째 장인지 알리는 점 지름이자 점 사이. Figma 62절.
+  static const double dialogPageDot = 6;
+
+  /// 위젯 안내 그림(`WidgetGuideArt`)을 짜는 크기. 놓이는 폭에 맞춰 통째로
+  /// 키우거나 줄인다. Figma 62절.
+  static const double widgetGuideArtWidth = 320;
+  static const double widgetGuideArtHeight = 268;
 }

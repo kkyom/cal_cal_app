@@ -9,6 +9,7 @@ import 'app_info_screen.dart';
 import 'auth_service.dart';
 import 'firestore_service.dart';
 import 'guest_upgrade.dart';
+import 'home_widget_service.dart';
 import 'keyboard_dismiss.dart';
 import 'legal_document.dart';
 import 'legal_document_screen.dart';
@@ -20,6 +21,7 @@ import 'pro_access.dart';
 import 'responsive_content.dart';
 import 'support_screen.dart';
 import 'theme/theme.dart';
+import 'widget_guide.dart';
 import 'widgets/widgets.dart';
 
 /// 설정 첫 화면 알림 카드의 상태 요약. 식사 기록 리마인더가 켜졌는지와
@@ -68,6 +70,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 알림을 받아 다시 그린다(마이 식단 탭과 같은 방식).
   StreamSubscription<void>? _changesSub;
 
+  /// iOS 큰 버전. 읽기 전이거나 iOS가 아니면 null이고 "홈 화면 위젯" 줄이 없다.
+  int? _iosVersion;
+
   /// 닉네임 바꾸기. 새 닉네임을 바로 보이고 저장은 뒤에서 차례로 한다.
   late final NicknameUpdater _nicknameUpdater = NicknameUpdater(
     onChanged: () {
@@ -81,6 +86,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _changesSub = FirestoreService.changes.listen((_) {
       if (mounted) setState(() {});
     });
+    _loadIosVersion();
+  }
+
+  Future<void> _loadIosVersion() async {
+    final version = await HomeWidgetService.iosMajorVersion();
+    if (mounted && version != null) setState(() => _iosVersion = version);
   }
 
   @override
@@ -324,6 +335,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: '불꽃이 안내 다시 보기',
                       showChevron: false,
                       onTap: onReplayGuide,
+                    ),
+                  if (_iosVersion case final iosVersion?
+                      when widgetGuideSupported(iosVersion))
+                    SettingsRow(
+                      icon: LucideIcons.layoutGrid,
+                      title: '홈 화면 위젯',
+                      showChevron: false,
+                      onTap: () => showWidgetGuide(
+                        context,
+                        iosVersion: iosVersion,
+                        closeLabel: '닫기',
+                      ),
                     ),
                 ],
               ),

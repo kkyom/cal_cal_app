@@ -606,6 +606,7 @@ class FirestoreService {
     'onboardingCompleted',
     _photoAiIntroKey,
     _homeGuideSeenKey,
+    _widgetGuideSeenKey,
     'reminderPromptSeen',
     'reminderPromptLaterAt',
     'reminderPromptRetried',
@@ -1350,6 +1351,29 @@ class FirestoreService {
       );
     } catch (e) {
       debugPrint('FirestoreService: 불꽃이 안내 상태 저장 실패: $e');
+    }
+  }
+
+  // --- 위젯 안내 ---
+
+  static const String _widgetGuideSeenKey = 'widgetGuideSeen';
+
+  /// 홈 화면 위젯 안내를 본 적이 있는지. 안내가 뜨는 순간 저장한다.
+  static bool loadWidgetGuideSeen() =>
+      _userDoc[_widgetGuideSeenKey] as bool? ?? false;
+
+  static Future<void> markWidgetGuideSeen() async {
+    if (loadWidgetGuideSeen()) return;
+    _userDoc = {..._userDoc, _widgetGuideSeenKey: true};
+    final uid = _uid;
+    if (uid == null) return;
+    try {
+      await _userRef(uid).set(
+        {_widgetGuideSeenKey: true},
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('FirestoreService: 위젯 안내 상태 저장 실패: $e');
     }
   }
 

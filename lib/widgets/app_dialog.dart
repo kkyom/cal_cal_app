@@ -148,28 +148,7 @@ class AppDialog extends StatelessWidget {
                       header,
                       const SizedBox(height: AppSpacing.md),
                     ],
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        keepAll(title),
-                        semanticsLabel: title,
-                        style: AppTextStyles.headline.copyWith(
-                          color: AppColors.textStrong,
-                          height: AppLineHeight.normal,
-                        ),
-                      ),
-                    ),
-                    if (message != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        keepAll(message),
-                        semanticsLabel: message,
-                        style: AppTextStyles.body.copyWith(
-                          color: AppColors.textSecondary,
-                          height: AppLineHeight.relaxed,
-                        ),
-                      ),
-                    ],
+                    _DialogText(title: title, message: message),
                     if (content != null) ...[
                       const SizedBox(height: AppSpacing.sm),
                       content,
@@ -182,6 +161,293 @@ class AppDialog extends StatelessWidget {
             _ActionBar(actions: actions),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 대화창의 제목과 설명.
+class _DialogText extends StatelessWidget {
+  const _DialogText({required this.title, this.message});
+
+  final String title;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = this.message;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            keepAll(title),
+            semanticsLabel: title,
+            style: AppTextStyles.headline.copyWith(
+              color: AppColors.textStrong,
+              height: AppLineHeight.normal,
+            ),
+          ),
+        ),
+        if (message != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            keepAll(message),
+            semanticsLabel: message,
+            style: AppTextStyles.body.copyWith(
+              color: AppColors.textSecondary,
+              height: AppLineHeight.relaxed,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// [AppPagedDialog]의 한 장.
+class AppDialogPage {
+  const AppDialogPage({
+    required this.picture,
+    required this.title,
+    required this.message,
+  });
+
+  /// 창 위와 양옆 끝까지 채우는 그림.
+  final Widget picture;
+  final String title;
+  final String message;
+}
+
+/// 그림을 옆으로 넘겨 보는 대화창. 기능의 사용 순서를 짧게 알릴 때 쓴다.
+///
+/// 그림은 [AppDialog]와 달리 창 가장자리까지 채우고, 창 바깥 여백은 화면 좌우
+/// 여백과 같은 20이다. 밀거나 버튼으로 넘기며 저절로 넘어가지 않는다. 글이 가장
+/// 긴 장에 맞춰 높이를 잡아, 넘겨도 버튼 자리가 움직이지 않는다.
+///
+/// [actions]는 보고 있는 장의 버튼이다(왼쪽부터 1개 또는 2개, [AppDialog.actions]와
+/// 같다). `goTo`로 다른 장을 연다. 넘어가는 동안의 누름은 받지 않는다: 같은 자리의
+/// 버튼이 "다음"에서 닫는 버튼으로 바뀌므로, 두 번 누른 손가락이 창을 닫지 않게 한다.
+class AppPagedDialog extends StatefulWidget {
+  const AppPagedDialog({
+    super.key,
+    required this.pages,
+    required this.pictureAspectRatio,
+    required this.actions,
+  });
+
+  final List<AppDialogPage> pages;
+  final double pictureAspectRatio;
+  final List<AppDialogAction> Function(int index, ValueChanged<int> goTo)
+  actions;
+
+  @override
+  State<AppPagedDialog> createState() => _AppPagedDialogState();
+}
+
+class _AppPagedDialogState extends State<AppPagedDialog> {
+  final PageController _controller = PageController();
+  int _index = 0;
+  bool _moving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int index) {
+    if (_moving || index == _index) return;
+    if (index < 0 || index >= widget.pages.length) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToPage(index);
+      return;
+    }
+    _moving = true;
+    _controller
+        .animateToPage(
+          index,
+          duration: AppMotion.dialogPage,
+          curve: AppMotion.settle,
+        )
+        .whenComplete(() => _moving = false);
+  }
+
+  /// 그림 아래(점·글)를 밀어도 넘어간다.
+  void _onTextSwiped(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity == 0) return;
+    _goTo(velocity < 0 ? _index + 1 : _index - 1);
+  }
+
+  List<AppDialogAction> get _actions => [
+    for (final action in widget.actions(_index, _goTo))
+      AppDialogAction(
+        label: action.label,
+        variant: action.variant,
+        busy: action.busy,
+        onPressed: action.onPressed == null
+            ? null
+            : () {
+                if (!_moving) action.onPressed!();
+              },
+      ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = widget.pages;
+    return Dialog(
+      backgroundColor: AppColors.bgSurface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      // 그림을 둥근 모서리에 맞춰 자른다.
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xl,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppSizes.pagedDialogMaxWidth,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 화면이 낮거나 글자를 키워도 버튼은 늘 보이도록 위쪽만 스크롤한다.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: widget.pictureAspectRatio,
+                      child: PageView(
+                        controller: _controller,
+                        // 끝에서 더 당겨지면 그림 옆으로 창의 흰 면이 드러난다.
+                        physics: const ClampingScrollPhysics(),
+                        onPageChanged: (index) =>
+                            setState(() => _index = index),
+                        children: [for (final page in pages) page.picture],
+                      ),
+                    ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onHorizontalDragEnd: _onTextSwiped,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: AppSpacing.sm),
+                          _PageDots(count: pages.length, index: _index),
+                          const SizedBox(height: AppSpacing.md),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xl,
+                            ),
+                            child: _PagedText(
+                              controller: _controller,
+                              pages: pages,
+                              index: _index,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.xl,
+                AppSpacing.xl,
+                AppSpacing.lg,
+              ),
+              child: _ActionBar(actions: _actions),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.count, required this.index});
+
+  final int count;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$count장 중 ${index + 1}장',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: AppSizes.dialogPageDot),
+            Container(
+              width: AppSizes.dialogPageDot,
+              height: AppSizes.dialogPageDot,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i == index
+                    ? AppColors.flameNight
+                    : AppColors.dialogPageDot,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 모든 장의 글을 겹쳐 두고 보고 있는 장만 보인다. 가장 긴 글이 높이를 정한다.
+/// 그림이 넘어가는 만큼 앞 글이 옅어지고, 절반을 지나면 다음 글이 짙어진다.
+class _PagedText extends StatelessWidget {
+  const _PagedText({
+    required this.controller,
+    required this.pages,
+    required this.index,
+  });
+
+  final PageController controller;
+  final List<AppDialogPage> pages;
+  final int index;
+
+  double get _position =>
+      controller.hasClients && controller.position.hasContentDimensions
+      ? controller.page ?? index.toDouble()
+      : index.toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) => Stack(
+        children: [
+          for (var i = 0; i < pages.length; i++)
+            ExcludeSemantics(
+              excluding: i != index,
+              child: Opacity(
+                opacity: (1 - 2 * (_position - i).abs()).clamp(0.0, 1.0),
+                child: _DialogText(
+                  title: pages[i].title,
+                  message: pages[i].message,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

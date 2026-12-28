@@ -252,6 +252,11 @@ abstract final class AppMotion {
   /// 고른 알약이 가려져 있을 때 줄을 밀어 보이게 하는 시간. Figma 변수 없음.
   static const Duration categoryReveal = Duration(milliseconds: 220);
 
+  // --- 여러 장짜리 대화창(`lib/widgets/app_dialog.dart` `AppPagedDialog`) ---
+
+  /// 버튼으로 다음·이전 장을 볼 때 그림이 옆으로 넘어가는 시간. Figma 변수 없음.
+  static const Duration dialogPage = Duration(milliseconds: 300);
+
   // --- 곡선 ---
 
   /// 한 자리에서 다른 자리로 옮겨 가는 움직임(웰컴 불꽃이 비행). 천천히 떠나

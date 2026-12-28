@@ -37,6 +37,7 @@ import 'report_ready.dart';
 import 'responsive_content.dart';
 import 'scan_source_widgets.dart';
 import 'theme/theme.dart';
+import 'widget_guide.dart';
 import 'widgets/widgets.dart';
 
 // --- 색상 상수 ---
@@ -666,12 +667,21 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
   /// 음식을 기록한 직후. 아직 묻지 않았다면 식사 기록 리마인더를 받을지 묻는다.
   /// 홈이 보여 기록 직후 연출이 돌거나 곧 돌면 끝난 뒤에 묻는다(창이 불꽃이가
   /// 바뀌는 장면을 가리지 않게). 홈이 안 보이거나 연출이 없으면 바로 묻는다.
+  /// 그다음 위젯 안내를 띄울 차례인지 본다(리마인더를 물은 날은 띄우지 않는다).
   Future<void> _afterMealLogged() async {
     if (!mounted) return;
     await _reveal.whenSettled();
     if (!mounted) return;
     await maybeShowReminderPrompt(context);
+    if (!mounted) return;
+    await maybeShowWidgetGuide(context, isHomeShowing: _isHomeShowing);
   }
+
+  /// 홈 탭이 보이고 그 위에 화면·시트·대화창이 없는지.
+  bool _isHomeShowing() =>
+      mounted &&
+      TickerMode.valuesOf(context).enabled &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
 
   /// 목표 카드에서 여는 온보딩(목표 설정). 저장이 끝나면 대시보드로 돌아오고,
   /// 게스트에게는 방금 만든 목표를 계정에 저장하도록 로그인을 권한다.

@@ -65,6 +65,14 @@ ReminderPromptKind reminderPromptKindFor({
 /// 붙으므로 계정이 아니라 기기에 남긴다(앱을 지우면 같이 지워진다).
 const String _thisDeviceAskedKey = 'reminderPrompt.thisDeviceAsked';
 
+/// 이 기기에서 안내를 마지막으로 띄운 날(`yyyy-MM-dd`).
+const String _shownDateKey = 'reminderPrompt.shownDate';
+
+/// [day]에 이 기기에서 리마인더 안내를 띄웠는지. 같은 날 창이 두 번 뜨지 않게
+/// 위젯 안내(`lib/widget_guide.dart`)가 본다.
+bool reminderPromptShownOn(SharedPreferences prefs, DateTime day) =>
+    prefs.getString(_shownDateKey) == FirestoreService.dateStorageKey(day);
+
 /// 식단을 기록한 직후 부른다. 필요하면 식사 기록 리마인더를 받을지 묻고,
 /// "알림 받기"를 고르면 그 자리에서 OS 알림 권한을 요청해 켠다. 이미 거부한
 /// 기기는 OS 창을 다시 띄울 수 없어 기기 설정으로 보내고, 돌아왔을 때
@@ -126,6 +134,12 @@ Future<void> _maybeShowReminderPrompt(BuildContext context) async {
     case ReminderPromptKind.none:
       return;
   }
+  prefs
+      .setString(_shownDateKey, FirestoreService.dateStorageKey(DateTime.now()))
+      .catchError((Object e) {
+        ignore(e);
+        return false;
+      });
 
   final toaster = AppToaster.of(context);
   final wants = await showDialog<bool>(
