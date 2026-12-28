@@ -1390,9 +1390,9 @@ class _NoGoalCard extends StatelessWidget {
             style: const TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.caption),
           ),
           const SizedBox(height: 4),
-          RichText(
-            text: TextSpan(
-              style: const TextStyle(color: AppColors.textOnDark),
+          // `RichText` 로 그리면 기기의 글자 크기·'굵은 텍스트' 설정이 닿지 않는다.
+          Text.rich(
+            TextSpan(
               children: [
                 TextSpan(
                   text: kcalNumber(intakeKcal),
@@ -1403,9 +1403,14 @@ class _NoGoalCard extends StatelessWidget {
                 ),
                 const TextSpan(
                   text: ' kcal',
-                  style: TextStyle(fontSize: AppFontSize.title, fontWeight: AppFontWeight.semibold),
+                  style: TextStyle(fontSize: AppFontSize.title),
                 ),
               ],
+            ),
+            style: const TextStyle(
+              color: AppColors.textOnDark,
+              fontWeight: AppFontWeight.semibold,
+              height: AppLineHeight.tight,
             ),
           ),
           const SizedBox(height: 8),
