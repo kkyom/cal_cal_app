@@ -267,6 +267,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       icon: LucideIcons.crown,
       title: pro ? '내 구독' : '구독하기',
       subtitle: '사진 무제한 · 리포트 · 꾸미기',
+      infoSubtitle: true,
       value: pro ? '구독 중' : null,
       onTap: () => openPaywall(context, from: PaywallFrom.settings),
     );
@@ -306,6 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: LucideIcons.bell,
                     title: '알림',
                     subtitle: _notificationSummary,
+                    infoSubtitle: true,
                     onTap: _openNotificationSettings,
                   ),
                 ],
@@ -580,6 +582,7 @@ class _AccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.small.copyWith(
+                      fontWeight: AppFontWeight.semibold,
                       color: AppColors.textSecondary,
                     ),
                   ),

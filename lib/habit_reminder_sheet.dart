@@ -39,7 +39,7 @@ class HabitReminderDeleted extends HabitReminderEditResult {
 }
 
 /// 알림 설정에서 알림을 추가·수정하는 하단 시트. [initial]이 없으면 추가, 있으면
-/// 수정(제목 줄 오른쪽에 '삭제'). 내려서 닫거나 바깥을 누르면 묻지 않고 닫히고
+/// 수정(제목 줄 오른쪽에 삭제 휴지통). 내려서 닫거나 바깥을 누르면 묻지 않고 닫히고
 /// 입력은 버린다(null).
 Future<HabitReminderEditResult?> showHabitReminderSheet(
   BuildContext context, {
@@ -153,18 +153,21 @@ class _HabitReminderSheetState extends State<_HabitReminderSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSheetHeader(
-              title: _isEditing ? '알림 수정' : '알림 추가',
+              title: _isEditing ? '알림 설정' : '알림 추가',
               trailing: _isEditing
-                  ? TextButton(
+                  // 탭 영역 48은 머리 안에 두고, 그림만 오른쪽에 붙여 아래 칸들과
+                  // 끝을 맞춘다.
+                  ? IconButton(
                       onPressed: _confirmDelete,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textDanger,
-                        minimumSize: const Size(
-                          AppSizes.minTouch,
-                          AppSizes.minTouch,
-                        ),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(AppSizes.minTouch),
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerRight,
                       ),
-                      child: const Text('삭제'),
+                      icon: const Icon(LucideIcons.trash2),
+                      iconSize: AppSizes.iconMd,
+                      color: AppColors.textDanger,
+                      tooltip: '삭제',
                     )
                   : null,
             ),

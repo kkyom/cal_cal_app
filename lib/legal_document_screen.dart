@@ -78,6 +78,7 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                   keepAll(_failedMessage),
                   semanticsLabel: _failedMessage,
                   style: AppTextStyles.body.copyWith(
+                    fontWeight: AppFontWeight.semibold,
                     color: AppColors.textSecondary,
                   ),
                 ),
