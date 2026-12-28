@@ -729,6 +729,12 @@ class WeekFlameStrip extends StatelessWidget {
     final isThisWeek = days.any((d) => _same(d, today));
     final first = days.first;
     final last = days.last;
+    // 고른 날만 글자가 한 단계 크다. 모든 칸이 그 크기의 줄 높이를 잡아, 어느 날을
+    // 골라도 아래 표시가 옆 칸과 나란하다.
+    final labelStrut = StrutStyle.fromTextStyle(
+      DefaultTextStyle.of(context).style.merge(AppTextStyles.small),
+      forceStrutHeight: true,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -765,14 +771,14 @@ class WeekFlameStrip extends StatelessWidget {
         Row(
           children: [
             for (var i = 0; i < days.length; i++)
-              Expanded(child: _dayCell(days[i], i)),
+              Expanded(child: _dayCell(days[i], i, labelStrut)),
           ],
         ),
       ],
     );
   }
 
-  Widget _dayCell(DateTime day, int column) {
+  Widget _dayCell(DateTime day, int column, StrutStyle labelStrut) {
     final isToday = _same(day, today);
     final isSelected = _same(day, selected);
     final kind = markFor(day);
@@ -798,17 +804,15 @@ class WeekFlameStrip extends StatelessWidget {
             children: [
               Text(
                 _weekdays[column],
+                strutStyle: labelStrut,
                 style: AppTextStyles.caption.copyWith(
+                  fontSize: isSelected ? AppFontSize.small : null,
                   color: isSelected
                       ? AppColors.brandPrimary
                       : isToday
                       ? AppColors.textPrimary
                       : AppColors.textSecondary,
-                  // iOS 한글은 heavy 가 bold 와 똑같이 그려진다. 고른 날은 색과
-                  // 옅은 원이 함께 가른다.
-                  fontWeight: isSelected
-                      ? AppFontWeight.heavy
-                      : isToday
+                  fontWeight: isSelected || isToday
                       ? AppFontWeight.bold
                       : AppFontWeight.semibold,
                 ),

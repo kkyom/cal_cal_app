@@ -218,7 +218,7 @@ void main() {
 
     final today = DateTime(2026, 12, 11);
 
-    testWidgets('홈 대시보드 카드와 주간 띠: 요일은 고른 날·오늘·나머지 순으로 굵다', (tester) async {
+    testWidgets('홈 대시보드 카드와 주간 띠: 고른 날과 오늘 요일만 700', (tester) async {
       await pump(
         tester,
         Column(
@@ -260,11 +260,7 @@ void main() {
       for (final day in '일월화수목금토'.split('')) {
         expect(
           drawnText(tester)[day],
-          switch (day) {
-            '수' => AppFontWeight.heavy,
-            '금' => AppFontWeight.bold,
-            _ => AppFontWeight.semibold,
-          },
+          '수금'.contains(day) ? AppFontWeight.bold : AppFontWeight.semibold,
           reason: day,
         );
       }

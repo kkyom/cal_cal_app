@@ -1392,6 +1392,41 @@ void main() {
       expect(tester.getSize(find.byType(WeekFlameStrip)).height, height);
     });
 
+    for (final scale in const [1.0, 1.25]) {
+      testWidgets('글자 $scale배: 고른 날 요일만 한 단계 크고, 표시는 옆 칸과 나란하다', (tester) async {
+        _useNarrowView(tester);
+        for (final selected in [9, 11]) {
+          await tester.pumpWidget(
+            _app(
+              _screen(
+                WeekFlameStrip(
+                  days: sundayWeekOf(DateTime(2026, 12, 11)),
+                  today: DateTime(2026, 12, 11),
+                  selected: DateTime(2026, 12, selected),
+                  markFor: (_) => FlameMarkKind.empty,
+                  streak: 0,
+                  onDayTap: (_) {},
+                ),
+              ),
+              textScale: scale,
+            ),
+          );
+          for (final (i, day) in '일월화수목금토'.split('').indexed) {
+            expect(
+              tester.widget<Text>(find.text(day)).style!.fontSize,
+              i + 6 == selected ? AppFontSize.small : AppFontSize.caption,
+              reason: day,
+            );
+          }
+          final tops = {
+            for (final e in find.byType(FlameMarkRing).evaluate())
+              tester.getTopLeft(find.byWidget(e.widget)).dy,
+          };
+          expect(tops, hasLength(1));
+        }
+      });
+    }
+
     testWidgets('연속 0일이면 오른쪽을 비우고, 다른 주는 날짜 범위를 보여준다', (tester) async {
       _useNarrowView(tester);
       await tester.pumpWidget(
