@@ -150,7 +150,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_text('단백질이 목표보다 하루 79g 모자라요'), findsOneWidget);
       expect(
-        _text('세 끼에 27g씩 더 챙겨보세요\n닭가슴살 샐러드 한 번이 35g이에요'),
+        _text('세 끼에 27g씩 더 챙겨보세요\n현미밥 한 번이 10g이에요'),
         findsOneWidget,
       );
     });
@@ -166,7 +166,10 @@ void main() {
     expect(report.bubbleRule, FlameReportRule.proteinLow);
     expect(find.bySemanticsLabel('단백질 장작이 모자라'), findsOneWidget);
     expect(_text('단백질이 목표보다 하루 30g 모자라요'), findsOneWidget);
-    expect(_text('닭가슴살 샐러드 한 번이면 채워져요'), findsOneWidget);
+    // 샐러드는 '다른 음식도 섞어보세요'로 짚었으니 단백질 줄에서 권하지 않는다.
+    expect(report.findings, contains(FlameReportRule.oneFood));
+    expect(_text('다른 음식도 섞어보세요'), findsOneWidget);
+    expect(_text('세 끼에 10g씩 더 챙겨보세요\n현미밥 한 번이 10g이에요'), findsOneWidget);
     expect(report.findings.length, lessThanOrEqualTo(3));
 
     // 기록한 날: 숫자 + 세 묶음(근처·넘음·모자람). 합이 기록한 날과 같다. 목표

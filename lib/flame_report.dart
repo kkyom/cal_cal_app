@@ -643,6 +643,7 @@ class FlameReport {
 
     final matched = _matchRules(current, previous, goals);
     final bubble = pickFlameReportBubble(matched, skip: previousBubble);
+    final findings = pickFlameReportFindings(matched, bubble);
     return FlameReport._(
       current: current,
       previous: previous,
@@ -650,8 +651,13 @@ class FlameReport {
       today: today,
       matched: matched,
       bubbleRule: bubble,
-      findings: pickFlameReportFindings(matched, bubble),
-      proteinSuggestion: _proteinSuggestion(current, goals),
+      findings: findings,
+      proteinSuggestion: _proteinSuggestion(
+        current,
+        goals,
+        // 덜 먹어보라고 한 음식을 바로 옆 줄에서 다시 권하지 않는다.
+        skipTop: findings.contains(FlameReportRule.oneFood),
+      ),
       comparison: FlameReportComparison.of(current, previous),
     );
   }
@@ -845,12 +851,19 @@ List<FlameReportRule> pickFlameReportFindings(
 
 /// 이번 달 자주 먹은 음식 가운데 한 번 먹을 때 단백질이 가장 많은 것. 모자란 만큼을
 /// 한 번에 채우지도 못하고 [FlameReportThresholds.proteinSuggestMinGrams]에도 못
-/// 미치면 null(억지로 고르지 않는다).
-FrequentFood? _proteinSuggestion(FlameReportMonth m, ReportGoals? goals) {
+/// 미치면 null(억지로 고르지 않는다). [skipTop]이면 가장 자주 먹은 음식은 뺀다.
+FrequentFood? _proteinSuggestion(
+  FlameReportMonth m,
+  ReportGoals? goals, {
+  required bool skipTop,
+}) {
   final shortfall = _proteinShortfall(m, goals);
   if (shortfall == null || shortfall <= 0) return null;
   FrequentFood? best;
-  for (final food in m.foods.take(FlameReportThresholds.proteinSuggestPool)) {
+  final pool = m.foods
+      .take(FlameReportThresholds.proteinSuggestPool)
+      .skip(skipTop ? 1 : 0);
+  for (final food in pool) {
     if (best == null || food.protein > best.protein) best = food;
   }
   if (best == null) return null;

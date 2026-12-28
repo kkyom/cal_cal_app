@@ -290,6 +290,42 @@ void main() {
       expect(flameReportLine(none, FlameReportRule.proteinLow).sub, isNull);
     });
 
+    test('1. 단백질: 다른 음식도 섞어보라고 짚은 음식은 권하지 않는다', () {
+      FlameReport build({required double otherProtein}) {
+        final days = _novMacros(protein: 70);
+        for (var i = 0; i < _novDays.length; i++) {
+          _setNov(
+            days,
+            i,
+            (o) => _with(
+              o,
+              foods: [
+                _food('닭가슴살 샐러드', protein: 35),
+                if (i < 5) _food('두부', protein: otherProtein),
+              ],
+            ),
+          );
+        }
+        return _report(days);
+      }
+
+      final r = build(otherProtein: 32);
+      expect(r.findings, contains(FlameReportRule.oneFood));
+      expect(r.current.foods.first.name, '닭가슴살 샐러드');
+      expect(
+        flameReportLine(r, FlameReportRule.proteinLow).sub,
+        '두부 한 번이면 채워져요',
+      );
+      // 남은 음식의 단백질이 적으면 음식을 말하지 않는다.
+      expect(
+        flameReportLine(
+          build(otherProtein: 5),
+          FlameReportRule.proteinLow,
+        ).sub,
+        '세 끼에 10g씩 더 챙겨보세요',
+      );
+    });
+
     test('1. 단백질: 한 번으로 모자라고 30g 아래면 한 번에 채우는 g을 말한다', () {
       String? sub(double protein, double foodProtein) {
         final days = _novMacros(protein: protein);
