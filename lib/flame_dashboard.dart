@@ -684,9 +684,9 @@ class _BubblePainter extends CustomPainter {
 }
 
 /// 카드 위 "이번 주" 줄(Figma `F/Week Strip` 57:1749). 일~토 7칸, 칸을 누르면
-/// 그 날짜로 간다. 오늘은 남색 링, 보고 있는 날은 옅은 남색 원(채움)과 남색
-/// 굵은 요일 글자. 둘이 같은 날이면 원 안에 링이 들어간다. 다른 주로 가면
-/// 오늘 링은 보이지 않고 보고 있는 날 원만 남는다.
+/// 그 날짜로 간다. 오늘은 불꽃 표시 둘레의 남색 링, 보고 있는 날은 요일을 감싼
+/// 남색 알약이다(기록 탭 달력과 같다). 둘이 같은 날이면 함께 보이고, 다른 주로
+/// 가면 링 없이 알약만 남는다.
 class WeekFlameStrip extends StatelessWidget {
   const WeekFlameStrip({
     super.key,
@@ -796,9 +796,13 @@ class WeekFlameStrip extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 고른 날은 기록 탭 달력의 고른 날짜와 같은 남색 알약이다.
+              // 고른 날은 남색 알약이다. 모든 칸이 같은 안쪽 여백을 잡아, 보고 있는
+              // 날을 바꿔도 아래 표시와 줄 높이가 그대로다.
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.xxs / 2,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.brandPrimary
@@ -820,25 +824,12 @@ class WeekFlameStrip extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),
-              // 모든 칸이 같은 자리를 잡아, 보고 있는 날을 바꿔도 줄 높이가
-              // 그대로다. 오늘 링은 이 원 안쪽에 그대로 그린다.
-              Container(
-                width: AppSizes.weekDaySelectedDisc,
-                height: AppSizes.weekDaySelectedDisc,
-                alignment: Alignment.center,
-                decoration: isSelected
-                    ? const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.brandPrimaryTint,
-                      )
-                    : null,
-                child: FlameMarkRing(
-                  kind: kind,
-                  isToday: isToday,
-                  from: moving ? change.from : null,
-                  progress: moving ? change.progress : 1,
-                  pop: moving && change.pop,
-                ),
+              FlameMarkRing(
+                kind: kind,
+                isToday: isToday,
+                from: moving ? change.from : null,
+                progress: moving ? change.progress : 1,
+                pop: moving && change.pop,
               ),
             ],
           ),

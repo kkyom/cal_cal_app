@@ -1340,7 +1340,7 @@ void main() {
       });
     }
 
-    testWidgets('오늘은 링, 보고 있는 날은 채운 원으로 따로 보인다', (tester) async {
+    testWidgets('오늘은 링, 보고 있는 날은 요일 알약으로 따로 보인다', (tester) async {
       _useNarrowView(tester);
       Future<void> pump(DateTime selected) => tester.pumpWidget(
         _app(
@@ -1356,39 +1356,32 @@ void main() {
           ),
         ),
       );
-      final disc = find.byWidgetPredicate(
+      // 남색 알약 안에 든 요일.
+      final pill = find.byWidgetPredicate(
         (w) =>
             w is Container &&
             w.decoration is BoxDecoration &&
-            (w.decoration! as BoxDecoration).color ==
-                AppColors.brandPrimaryTint,
+            (w.decoration! as BoxDecoration).color == AppColors.brandPrimary,
       );
-      // 일~토 중 [column] 번째 칸이 원 안에 있는지.
-      bool inDisc(int column) => find
-          .ancestor(of: find.byType(FlameMarkRing).at(column), matching: disc)
-          .evaluate()
-          .isNotEmpty;
+      Finder picked(String day) =>
+          find.descendant(of: pill, matching: find.text(day));
       List<bool> rings() => [
         for (final e in find.byType(FlameMarkRing).evaluate())
           (e.widget as FlameMarkRing).isToday,
       ];
 
-      // 오늘(금)에서 수요일로 옮겨 가면 링은 금, 원은 수에 따로 있다.
+      // 오늘(금)에서 수요일로 옮겨 가면 링은 금, 알약은 수에 따로 있다.
       await pump(DateTime(2026, 12, 9));
       expect(rings(), [false, false, false, false, false, true, false]);
-      expect(disc, findsOneWidget);
-      expect(inDisc(3), isTrue);
-      expect(inDisc(5), isFalse);
-      expect(
-        tester.getSize(disc),
-        const Size.square(AppSizes.weekDaySelectedDisc),
-      );
+      expect(pill, findsOneWidget);
+      expect(picked('수'), findsOneWidget);
       final height = tester.getSize(find.byType(WeekFlameStrip)).height;
 
-      // 오늘을 보면 원 안에 링이 들어가고, 줄 높이는 그대로다.
+      // 오늘을 보면 같은 칸에 알약과 링이 있고, 줄 높이는 그대로다.
       await pump(DateTime(2026, 12, 11));
-      expect(disc, findsOneWidget);
-      expect(inDisc(5), isTrue);
+      expect(rings(), [false, false, false, false, false, true, false]);
+      expect(pill, findsOneWidget);
+      expect(picked('금'), findsOneWidget);
       expect(tester.getSize(find.byType(WeekFlameStrip)).height, height);
     });
 
