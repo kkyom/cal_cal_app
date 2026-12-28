@@ -560,6 +560,42 @@ void main() {
     });
   });
 
+  group('담은 음식의 별', () {
+    setUp(() {
+      FirestoreService.debugReset();
+      AuthService.debugIsGuest = false;
+    });
+    tearDown(() {
+      FirestoreService.debugReset();
+      AuthService.debugIsGuest = null;
+    });
+
+    testWidgets('계란 2개를 담고 눌러도 마이 식단에는 1개(55g)로 저장하고, '
+        '담은 양은 그대로다', (tester) async {
+      final eggs = FoodItem.fromApiRow(const {
+        'FOOD_CD': 'R1',
+        'FOOD_NM_KR': '계란',
+        'SERVING_SIZE': '100g',
+        'AMT_NUM1': '140',
+        'Z10500': '55g',
+        'UNIT_NAME': '개',
+      }, '계란').toRecord(110);
+      await _pushSearch(tester, initialFoods: [eggs]);
+
+      await tester.tap(find.byTooltip('마이 식단에 저장'));
+      await tester.pump();
+
+      final saved = FirestoreService.loadMyDiet().single;
+      expect(saved.food.servingLabel, '1개(55g)');
+      expect(saved.food.kcal, closeTo(77, 0.001));
+      expect(find.text('2개(110g)'), findsOneWidget);
+      expect(find.byTooltip('마이 식단에서 삭제'), findsOneWidget);
+      // 토스트 타이머를 흘려보낸다.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+  });
+
   group('게스트 (Figma 28절)', () {
     setUp(() {
       FirestoreService.debugReset();
