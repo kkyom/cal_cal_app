@@ -726,6 +726,77 @@ void main() {
     });
   });
 
+  group('제목 굵기와 시상대', () {
+    testWidgets('카드 제목이 가장 굵고 결론은 한 단계 가볍다', (tester) async {
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
+      );
+      for (final title in [
+        '불꽃이 한마디',
+        '지난달과 비교',
+        '기록한 날',
+        '하루 평균',
+        '탄단지 비율',
+        '자주 먹는 음식',
+      ]) {
+        final style = tester.widget<Text>(find.text(title)).style!;
+        expect(style.fontWeight, AppFontWeight.heavy, reason: title);
+        expect(style.fontSize, AppFontSize.title, reason: title);
+      }
+      for (final line in [
+        '단백질이 목표보다 하루 30g 모자라요',
+        '단백질이 하루 30g\u00A0모자라요',
+      ]) {
+        final style = tester.widget<Text>(_text(line)).style!;
+        expect(style.fontWeight, AppFontWeight.bold, reason: line);
+        expect(style.fontSize, AppFontSize.display, reason: line);
+      }
+    });
+
+    for (final preview in [false, true]) {
+      final name = preview ? '무료 미리보기' : '전부 보기';
+      testWidgets('$name: 1등만 자라는 중 그림, 2·3등은 예전 기본. 월계수는 1등만', (
+        tester,
+      ) async {
+        _useTallNarrowView(tester);
+        await tester.pumpWidget(
+          _app(
+            FlameReportScreen(
+              report: reports['넉넉한 달']!,
+              onUnlock: preview ? (_, _) async => false : null,
+            ),
+            1,
+          ),
+        );
+        FlameMascot flame(double height) => tester
+            .widgetList<FlameMascot>(find.byType(FlameMascot))
+            .singleWhere((f) => f.height == height);
+        expect(flame(AppSizes.reportPodiumMascotHeight).costume, isNull);
+        expect(
+          flame(AppSizes.reportPodiumMascotSecond).costume,
+          FlameCostume.plain,
+        );
+        expect(
+          flame(AppSizes.reportPodiumMascotThird).costume,
+          FlameCostume.plain,
+        );
+        // 숫자 1과 가운데가 같고, 숫자 색을 따른다.
+        final laurel = find.byType(ReportLaurel);
+        expect(laurel, findsOneWidget);
+        final one = find.descendant(
+          of: find.ancestor(of: laurel, matching: find.byType(Stack)).first,
+          matching: find.text('1'),
+        );
+        expect(tester.getCenter(laurel), tester.getCenter(one));
+        expect(
+          tester.widget<ReportLaurel>(laurel).color,
+          tester.widget<Text>(one).style!.color,
+        );
+      });
+    }
+  });
+
   group('라 안', () {
     final cases = <String, FlameReport>{
       '기록 1일': _report(days: 1),

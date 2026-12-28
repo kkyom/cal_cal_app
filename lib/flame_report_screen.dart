@@ -348,8 +348,10 @@ class _ReportCard extends StatelessWidget {
       header: true,
       child: Text(
         title,
+        // 카드 안에서 가장 굵다. 결론은 크기와 형광펜으로 도드라진다.
         style: AppTextStyles.title.copyWith(
           color: dark ? AppColors.textOnDark : AppColors.textStrong,
+          fontWeight: AppFontWeight.heavy,
         ),
       ),
     );
@@ -370,7 +372,7 @@ class _ReportCard extends StatelessWidget {
             ),
           if (headline case final headline?) ...[
             const SizedBox(height: AppSpacing.xxs),
-            _MarkedLine(line: headline, style: AppTextStyles.display),
+            _MarkedLine(line: headline, style: _headlineStyle),
           ],
           const SizedBox(height: AppSpacing.sm),
           ...children,
@@ -651,6 +653,10 @@ TextSpan _accentSpan(
   ],
 );
 
+/// 카드 결론의 글자. 카드 제목(가장 굵게)보다 한 단계 가볍다.
+TextStyle get _headlineStyle =>
+    AppTextStyles.display.copyWith(fontWeight: AppFontWeight.bold);
+
 /// 흰 카드의 결론 한 줄. 핵심이 되는 말([FlameReportLine.accent]) 뒤에 형광펜을
 /// 긋는다.
 class _MarkedLine extends StatelessWidget {
@@ -878,7 +884,7 @@ class _CoachHeadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final range = _accentRange(line);
-    final style = AppTextStyles.display.copyWith(
+    final style = _headlineStyle.copyWith(
       color: AppColors.textOnDark,
       height: AppLineHeight.normal,
     );
@@ -2869,7 +2875,9 @@ class _FoodsCard extends StatelessWidget {
   }
 }
 
-/// 시상대 단 하나. 단마다 불꽃이가 서고, 순위가 낮을수록 작다.
+/// 시상대 단 하나. 단마다 불꽃이가 서고, 순위가 낮을수록 작다. 1등만 팔을 든
+/// 자라는 중 그림이고, 2·3등은 팔과 볼터치가 없는 예전 기본 그림이다(작아도
+/// 또렷하고 1등이 도드라진다). 1등 숫자는 월계수 잎이 감싼다.
 class _PodiumBlock extends StatelessWidget {
   const _PodiumBlock({required this.rank, this.locked = false});
 
@@ -2909,10 +2917,19 @@ class _PodiumBlock extends StatelessWidget {
             _ => AppColors.reportLockedSoft,
           };
     final ink = locked ? AppColors.brandPrimary : openInk;
+    // 글자를 키워도 단 높이는 그대로라 숫자를 단 안에서 줄인다.
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text('$rank', style: AppTextStyles.display.copyWith(color: ink)),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FlameMascot(state: FlameState.growing, height: mascot),
+        FlameMascot(
+          state: FlameState.growing,
+          height: mascot,
+          costume: rank == 1 ? null : FlameCostume.plain,
+        ),
         Container(
           height: height,
           padding: const EdgeInsets.all(AppSpacing.xxs),
@@ -2923,14 +2940,15 @@ class _PodiumBlock extends StatelessWidget {
             ),
           ),
           alignment: Alignment.center,
-          // 글자를 키워도 단 높이는 그대로라 숫자를 단 안에서 줄인다.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$rank',
-              style: AppTextStyles.display.copyWith(color: ink),
-            ),
-          ),
+          child: rank == 1
+              ? Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ReportLaurel(color: ink),
+                    number,
+                  ],
+                )
+              : number,
         ),
       ],
     );
