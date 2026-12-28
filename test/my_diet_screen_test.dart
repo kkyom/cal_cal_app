@@ -818,6 +818,20 @@ void main() {
       expect(food.hasSameNutrition(photo().food), isTrue);
     });
 
+    testWidgets('숫자가 그대로면(식이섬유 "0"을 지움, "90.0") 칼로리를 다시 셈하지 않는다', (
+      tester,
+    ) async {
+      final food = await editPhoto(tester, () async {
+        await _tapAndSettle(tester, _inSheet(find.text('식이섬유')));
+        await tester.enterText(_field(5), '');
+        await tester.enterText(_field(2), '90.0');
+        await tester.pump();
+        expect(_inSheet(find.text('600 kcal')), findsOneWidget);
+      });
+      expect(food.kcal, 600);
+      expect(food.carb, 90);
+    });
+
     testWidgets('사진으로 분석한 음식의 탄단지를 고치면 칼로리를 다시 셈한다', (tester) async {
       final food = await editPhoto(tester, () async {
         await tester.enterText(_field(3), '30');
@@ -840,6 +854,33 @@ void main() {
       expect(food.kcalPerUnit, closeTo(1.5, 1e-9));
     });
 
+    testWidgets('칸에 반올림해 보인 영양도 이름만 고치면 원래 값이 남는다', (tester) async {
+      final yogurt = FoodItem.fromApiRow(const {
+        'FOOD_NM_KR': '요거트',
+        'SERVING_SIZE': '100g',
+        'Z10500': '85g',
+        'AMT_NUM1': '61.37',
+        'AMT_NUM3': '3.4567',
+        'AMT_NUM6': '4.7891',
+      }, '요거트');
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: 'y', food: yogurt)]),
+      );
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, more('요거트'));
+      await _tapAndSettle(tester, _pill('수정'));
+      await tester.enterText(_field(0), '아침 요거트');
+      await tester.tap(_inSheet(find.text('저장')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final saved = FirestoreService.loadMyDiet().single.food;
+      expect(saved.name, '아침 요거트');
+      expect(saved.carb, yogurt.carb);
+      expect(saved.proteinPerUnit, yogurt.proteinPerUnit);
+      expect(saved.kcal, yogurt.kcal);
+      await _waitToast(tester);
+    });
+
     testWidgets('탄단지가 모두 0인 음식도 이름만 고칠 수 있다', (tester) async {
       FirestoreService.debugReset(
         myDietDoc: _doc([
@@ -860,6 +901,7 @@ void main() {
       // 양 칸은 그 음식의 단위로 보인다.
       expect(_inSheet(find.text('ml')), findsOneWidget);
       await tester.enterText(_field(0), '점심 콜라');
+      await tester.enterText(_field(2), '');
       await tester.tap(_inSheet(find.text('저장')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

@@ -191,23 +191,29 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
     );
   }
 
-  /// 고치는 음식의 처음 글자 그대로인 칸인지. 새로 적을 때는 늘 false.
+  /// 고치는 음식의 처음 숫자 그대로인 칸인지. 새로 적을 때는 늘 false. 글자가 아니라
+  /// 숫자로 견준다. "0"을 지우거나 "90"을 "90.0"으로 적은 것은 고친 것이 아니다.
   bool _isUntouched(
     TextEditingController ctrl,
     double Function(FoodItem food) pick,
   ) {
     final food = widget.initialFood;
-    return food != null && ctrl.text == _inputText(pick(food));
+    return food != null &&
+        _parseGram(ctrl.text) == _parseGram(_inputText(pick(food)));
   }
 
-  /// 칸의 숫자. 처음 글자 그대로면 [_inputText]로 반올림하기 전의 값을 쓴다.
+  /// 칸의 숫자. 처음 숫자 그대로면 [_inputText]로 반올림하기 전의 값을 쓴다.
   /// 이름만 고쳤는데 영양이 조금 달라지지 않게 한다.
   double? _valueOf(
     TextEditingController ctrl,
     double Function(FoodItem food) pick,
-  ) => ctrl.text.isNotEmpty && _isUntouched(ctrl, pick)
-      ? pick(widget.initialFood!)
-      : _parseGram(ctrl.text);
+  ) {
+    if (_isUntouched(ctrl, pick)) {
+      final exact = pick(widget.initialFood!);
+      if (exact.isFinite) return exact;
+    }
+    return _parseGram(ctrl.text);
+  }
 
   /// 고칠 때 영양 칸을 하나도 바꾸지 않았는지. 그러면 원래 칼로리를 그대로 둔다.
   /// 사진 분석이나 성분표의 칼로리는 탄단지로 셈한 값과 다를 수 있다.
