@@ -30,10 +30,13 @@ abstract final class AppFontSize {
   static const double paywallFeatureTitle = 26;
 }
 
-/// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다.
+/// 글자 굵기 5종. 그 밖의 굵기는 쓰지 않는다.
 abstract final class AppFontWeight {
   /// 본문.
   static const FontWeight regular = FontWeight.w400;
+
+  /// 안내 줄. 앱에서 [regular] 를 빼는 중이라, 옮긴 화면은 이것이 가장 얇다.
+  static const FontWeight medium = FontWeight.w500;
 
   /// 목록 제목, 버튼, 약한 강조.
   static const FontWeight semibold = FontWeight.w600;

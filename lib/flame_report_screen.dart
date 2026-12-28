@@ -313,9 +313,10 @@ TextStyle get _subStyle => AppTextStyles.small.copyWith(
   height: AppLineHeight.normal,
 );
 
-/// 기준을 알리는 안내 줄. 이 화면에서 보통 굵기(400)는 여기에만 쓴다.
+/// 기준을 알리는 안내 줄. 이 화면에서 가장 얇은 글자다(400 은 쓰지 않는다).
 TextStyle get _noteStyle => AppTextStyles.small.copyWith(
   color: AppColors.textSecondary,
+  fontWeight: AppFontWeight.medium,
   height: AppLineHeight.normal,
 );
 

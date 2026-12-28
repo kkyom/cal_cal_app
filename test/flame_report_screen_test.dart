@@ -797,8 +797,9 @@ void main() {
       return found;
     }
 
-    testWidgets('기준을 알리는 안내 줄 말고는 보통 굵기로 그리지 않는다', (tester) async {
+    testWidgets('400 은 쓰지 않고, 500 은 기준을 알리는 안내 줄에만 쓴다', (tester) async {
       _useTallNarrowView(tester);
+      expect(await thinner(tester, AppFontWeight.medium), isEmpty);
       final month = DateTime(2026, 11);
       final thin = await thinner(tester, AppFontWeight.semibold);
       expect(
