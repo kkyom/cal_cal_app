@@ -60,13 +60,6 @@ String _inputText(double v) {
   return v.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
 }
 
-/// 읽기 전용 영양 줄의 숫자. 목록 카드와 같이 정수 근처면 정수, 아니면 한 자리.
-String _displayText(double v) {
-  if (v.isNaN || v.isInfinite) return '0';
-  if ((v - v.round()).abs() < 0.05) return v.round().toString();
-  return v.toStringAsFixed(1);
-}
-
 /// 빈 칸은 0, 숫자가 아니거나 음수면 null. 소수점은 쉼표도 받는다.
 double? _parseGram(String raw) {
   final t = raw.trim().replaceAll(',', '.');
@@ -83,9 +76,8 @@ double? _parseGram(String raw) {
 ///   둔다.
 /// - 마이 식단 "직접 입력": 제목 '직접 입력', 칸 이름 '기준량', 버튼 '마이 식단에
 ///   저장'.
-/// - 마이 식단 "음식 수정": 제목 '음식 수정', 버튼 '저장'. 직접 입력한 음식은
-///   [initialFood]로 모든 칸을 채워 열고, 검색한 음식은 [nutritionLocked]로 이름과
-///   기준량만 받고 영양은 1g(ml)당 값으로 셈해 읽기 전용으로 보인다.
+/// - 마이 식단 "음식 수정": 제목 '음식 수정', 버튼 '저장'. [initialFood]로 모든
+///   칸을 채워 연다. 검색한 음식(식품코드가 있는 것)은 이 시트로 고치지 않는다.
 ///
 /// 입력이 모자라거나 틀리면 버튼 위 한 줄로 알리고 그 칸으로 옮긴다. 버튼 줄은
 /// 스크롤 밖 아래에 붙어 있어, 작은 화면에서 키보드가 올라와 칸이 스크롤돼도
@@ -100,8 +92,7 @@ class DirectRecordSheet extends StatefulWidget {
     this.offerMyDietSave = false,
     this.validate,
     this.initialFood,
-    this.nutritionLocked = false,
-  }) : assert(!nutritionLocked || initialFood != null);
+  });
 
   /// 시트 제목.
   final String title;
@@ -124,13 +115,9 @@ class DirectRecordSheet extends StatefulWidget {
   final String? Function(FoodRecord record)? validate;
 
   /// 고칠 때 칸에 미리 채울 음식(이름·기준량·탄단지·식이섬유). 식이섬유가
-  /// 있으면 그 칸을 펼쳐 둔다. 주면 [initialName]은 쓰지 않는다.
+  /// 있으면 그 칸을 펼쳐 둔다. 주면 [initialName]은 쓰지 않는다. 양 칸 단위는 이
+  /// 음식의 단위(g 또는 ml)다.
   final FoodItem? initialFood;
-
-  /// 검색한 음식을 고칠 때(Figma 20절 I-2): 이름과 양만 받고, 영양은
-  /// [initialFood]의 1g(ml)당 값에 양을 곱해 읽기 전용으로 보인다. 양 칸 단위는
-  /// 그 음식의 단위(g 또는 ml)다.
-  final bool nutritionLocked;
 
   @override
   State<DirectRecordSheet> createState() => _DirectRecordSheetState();
@@ -173,8 +160,7 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
 
   /// "+ 식이섬유"를 눌러 식이섬유 칸을 펼쳤는가. 한 번 펼치면 접지 않는다.
   /// 고치는 음식에 식이섬유가 있으면 펼친 채로 연다.
-  late bool _fiberOpen =
-      !widget.nutritionLocked && (widget.initialFood?.fiber ?? 0) > 0;
+  late bool _fiberOpen = (widget.initialFood?.fiber ?? 0) > 0;
 
   /// '마이 식단에도 저장' 스위치. 시트를 열 때마다 꺼진 채로 시작한다.
   bool _saveToMyDiet = false;
@@ -191,16 +177,12 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
 
   bool get _hasFieldFocus => _focusNodes.any((n) => n.hasFocus);
 
-  /// 키보드 완료 바의 위아래 이동 순서. 접힌 식이섬유 칸은 건너뛴다. 영양을
-  /// 고칠 수 없으면 음식명·양뿐이다.
-  List<FocusNode> get _visibleFocusNodes {
-    if (widget.nutritionLocked) return _focusNodes.sublist(0, 2);
-    return _fiberOpen ? _focusNodes : _focusNodes.sublist(0, 5);
-  }
+  /// 키보드 완료 바의 위아래 이동 순서. 접힌 식이섬유 칸은 건너뛴다.
+  List<FocusNode> get _visibleFocusNodes =>
+      _fiberOpen ? _focusNodes : _focusNodes.sublist(0, 5);
 
-  /// 양 칸 단위. 검색한 음식은 그 음식의 단위(g 또는 ml).
-  String get _amountUnit =>
-      widget.nutritionLocked ? widget.initialFood!.servingUnit : 'g';
+  /// 양 칸 단위. 고칠 때는 그 음식의 단위(g 또는 ml).
+  String get _amountUnit => widget.initialFood?.servingUnit ?? 'g';
 
   TextEditingController _initial(double Function(FoodItem food) pick) {
     final food = widget.initialFood;
@@ -208,6 +190,38 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
       text: food == null ? '' : _inputText(pick(food)),
     );
   }
+
+  /// 고치는 음식의 처음 숫자 그대로인 칸인지. 새로 적을 때는 늘 false. 글자가 아니라
+  /// 숫자로 견준다. "0"을 지우거나 "90"을 "90.0"으로 적은 것은 고친 것이 아니다.
+  bool _isUntouched(
+    TextEditingController ctrl,
+    double Function(FoodItem food) pick,
+  ) {
+    final food = widget.initialFood;
+    return food != null &&
+        _parseGram(ctrl.text) == _parseGram(_inputText(pick(food)));
+  }
+
+  /// 칸의 숫자. 처음 숫자 그대로면 [_inputText]로 반올림하기 전의 값을 쓴다.
+  /// 이름만 고쳤는데 영양이 조금 달라지지 않게 한다.
+  double? _valueOf(
+    TextEditingController ctrl,
+    double Function(FoodItem food) pick,
+  ) {
+    if (_isUntouched(ctrl, pick)) {
+      final exact = pick(widget.initialFood!);
+      if (exact.isFinite) return exact;
+    }
+    return _parseGram(ctrl.text);
+  }
+
+  /// 고칠 때 영양 칸을 하나도 바꾸지 않았는지. 그러면 원래 칼로리를 그대로 둔다.
+  /// 사진 분석이나 성분표의 칼로리는 탄단지로 셈한 값과 다를 수 있다.
+  bool get _nutritionUntouched =>
+      _isUntouched(_carbCtrl, (f) => f.carb) &&
+      _isUntouched(_proteinCtrl, (f) => f.protein) &&
+      _isUntouched(_fatCtrl, (f) => f.fat) &&
+      _isUntouched(_fiberCtrl, (f) => f.fiber);
 
   @override
   void initState() {
@@ -246,14 +260,16 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
   }
 
   /// 입력 중인 탄단지로 셈한 칼로리. 기록과 같은 식([FoodRecord.kcal])을 쓴다.
-  /// 숫자가 아닌 칸은 0으로 본다.
-  double get _kcal => FoodRecord(
-    name: '',
-    carb: _parseGram(_carbCtrl.text) ?? 0,
-    protein: _parseGram(_proteinCtrl.text) ?? 0,
-    fat: _parseGram(_fatCtrl.text) ?? 0,
-    fiber: _parseGram(_fiberCtrl.text) ?? 0,
-  ).kcal;
+  /// 숫자가 아닌 칸은 0으로 본다. 고칠 때 영양을 안 바꿨으면 그 음식의 칼로리다.
+  double get _kcal => _nutritionUntouched
+      ? widget.initialFood!.kcal
+      : FoodRecord(
+          name: '',
+          carb: _valueOf(_carbCtrl, (f) => f.carb) ?? 0,
+          protein: _valueOf(_proteinCtrl, (f) => f.protein) ?? 0,
+          fat: _valueOf(_fatCtrl, (f) => f.fat) ?? 0,
+          fiber: _valueOf(_fiberCtrl, (f) => f.fiber) ?? 0,
+        ).kcal;
 
   /// 식이섬유 칸을 펼치고, 그려진 뒤 그 칸으로 옮긴다.
   void _openFiber() {
@@ -279,11 +295,12 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
   void _submit() {
     if (!mounted) return;
     final name = _nameCtrl.text.trim();
-    final amount = _parseGram(_amountCtrl.text);
-    final carb = _parseGram(_carbCtrl.text);
-    final protein = _parseGram(_proteinCtrl.text);
-    final fat = _parseGram(_fatCtrl.text);
-    final fiber = _parseGram(_fiberCtrl.text);
+    final amount = _valueOf(_amountCtrl, (f) => f.servingAmount);
+    final carb = _valueOf(_carbCtrl, (f) => f.carb);
+    final protein = _valueOf(_proteinCtrl, (f) => f.protein);
+    final fat = _valueOf(_fatCtrl, (f) => f.fat);
+    final fiber = _valueOf(_fiberCtrl, (f) => f.fiber);
+    final keepNutrition = _nutritionUntouched;
 
     if (name.isEmpty) {
       return _reject('음식명을 입력해주세요', _nameFocus);
@@ -292,20 +309,6 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
       return _reject(
         '${withObjectParticle(widget.amountLabel)} 숫자로 입력해주세요',
         _amountFocus,
-      );
-    }
-    if (widget.nutritionLocked) {
-      final food = widget.initialFood!;
-      return _accept(
-        FoodRecord(
-          name: name,
-          carb: food.carbFor(amount),
-          protein: food.proteinFor(amount),
-          fat: food.fatFor(amount),
-          fiber: food.fiberFor(amount),
-          kcalOverride: food.kcalFor(amount),
-          sourceLoggedAmount: amount,
-        ),
       );
     }
     if (carb == null) {
@@ -320,10 +323,12 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
     if (fiber == null) {
       return _reject('식이섬유는 숫자로 입력해주세요', _fiberFocus);
     }
-    if ((carb + protein + fat) <= 0) {
+    // 이미 저장된 값은 다시 따지지 않는다(탄단지가 모두 0인 제로 음료의 이름만
+    // 바꿀 수 있어야 한다).
+    if (!keepNutrition && (carb + protein + fat) <= 0) {
       return _reject('탄수화물·단백질·지방 중 하나는 입력해주세요', _carbFocus);
     }
-    if (fiber > carb) {
+    if (!keepNutrition && fiber > carb) {
       return _reject('식이섬유는 탄수화물보다 많을 수 없어요', _fiberFocus);
     }
 
@@ -334,6 +339,7 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
         protein: protein,
         fat: fat,
         fiber: fiber,
+        kcalOverride: keepNutrition ? widget.initialFood!.kcal : null,
         sourceLoggedAmount: amount,
       ),
     );
@@ -377,24 +383,14 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
     );
   }
 
-  static const String _lockedNote = '검색한 음식은 영양 값을 고칠 수 없어요';
-
   /// 스크롤하는 칸들: 머리 → 음식명·양 → 탄단지 → (식이섬유) → 칼로리 줄 →
-  /// (스위치). 검색한 음식을 고칠 때는 탄단지 대신 읽기 전용 영양 상자.
+  /// (스위치).
   Widget _fields(int kcal) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppSheetHeader(title: widget.title),
-        if (widget.nutritionLocked) ...[
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            keepAll(_lockedNote),
-            semanticsLabel: _lockedNote,
-            style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
         const SizedBox(height: AppSpacing.md),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,22 +411,12 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                 controller: _amountCtrl,
                 focusNode: _amountFocus,
                 unit: _amountUnit,
-                action: widget.nutritionLocked
-                    ? TextInputAction.done
-                    : TextInputAction.next,
-                onSubmitted: widget.nutritionLocked ? (_) => _submit() : null,
               ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        if (widget.nutritionLocked)
-          _LockedNutrition(
-            food: widget.initialFood!,
-            amount: _parseGram(_amountCtrl.text) ?? 0,
-          )
-        else
-          ..._macroFields(kcal),
+        ..._macroFields(kcal),
         if (widget.offerMyDietSave)
           _MyDietSaveSwitch(
             value: _saveToMyDiet,
@@ -440,7 +426,7 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
     );
   }
 
-  /// 탄단지 줄 → (식이섬유) → 칼로리 줄. 영양을 고칠 수 있을 때만.
+  /// 탄단지 줄 → (식이섬유) → 칼로리 줄.
   List<Widget> _macroFields(int kcal) {
     return [
       Row(
@@ -634,66 +620,6 @@ class _MyDietSaveSwitch extends StatelessWidget {
           ),
           AppSwitch(value: value, onChanged: onChanged),
         ],
-      ),
-    );
-  }
-}
-
-/// 검색한 음식을 고칠 때의 영양(Figma 20절 I-2): 지금 양에 맞춰 셈한 kcal 과
-/// 탄단지 한 줄. 고칠 수 없어 입력칸이 아니라 옅은 면 위 글자다. 양을 바꾸면
-/// 읽기 도구가 바뀐 값을 알린다.
-class _LockedNutrition extends StatelessWidget {
-  const _LockedNutrition({required this.food, required this.amount});
-
-  final FoodItem food;
-  final double amount;
-
-  @override
-  Widget build(BuildContext context) {
-    final basis = FoodItem.formatServingLabel(amount, food.servingUnit);
-    final kcal = _displayText(food.kcalFor(amount));
-    final secondary = AppTextStyles.small.copyWith(
-      color: AppColors.textSecondary,
-    );
-    return Semantics(
-      liveRegion: true,
-      child: MergeSemantics(
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.bgApp,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(child: Text('영양성분 ($basis 기준)', style: secondary)),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    '${groupThousands(kcal)} kcal',
-                    style: AppTextStyles.bodyStrong.copyWith(
-                      color: AppColors.textStrong,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              FoodMacroLine(
-                carb: _displayText(food.carbFor(amount)),
-                protein: _displayText(food.proteinFor(amount)),
-                fat: _displayText(food.fatFor(amount)),
-                style: AppTextStyles.small,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

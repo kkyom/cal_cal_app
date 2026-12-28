@@ -94,7 +94,8 @@ enum NoRecordScene {
     }
   }
 
-  /// 작은 위젯 그림과 한마디. 좁은 폭에서 낱말 중간에 끊기지 않게 줄을 직접 나눈다.
+  /// 작은 위젯 그림과 한마디. 한 줄에 들어가게 짧게 쓰고(앱 말풍선 "기록해서 불 좀 붙여줘..."는
+  /// 넘친다), 못 줄이면 두 줄 길이가 비슷하게 직접 나눈다.
   var smallPose: FlamePose {
     switch self {
     case .waiting: return .beforeRecord
@@ -105,7 +106,7 @@ enum NoRecordScene {
 
   var smallLine: String {
     switch self {
-    case .waiting: return "기록해서 불 좀\n붙여줘..."
+    case .waiting: return "불 좀 붙여줘..."
     case .watching: return "흠... 점심은\n어디 갔지?"
     case .fading: return "나 꺼질 것 같아..."
     }
