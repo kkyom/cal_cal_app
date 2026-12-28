@@ -1266,8 +1266,8 @@ class _CompareCell extends StatelessWidget {
     return Semantics(
       container: true,
       label:
-          '${d.label}, $previousMonth월 ${d.spoken(d.pair.previous)}, '
-          '$currentMonth월 ${d.spoken(d.pair.current)}, ${d.spokenDiff}',
+          '${d.label}, $previousMonth월에 ${d.spoken(d.pair.previous)}, '
+          '$currentMonth월에 ${d.spoken(d.pair.current)}, ${d.spokenDiff}',
       excludeSemantics: true,
       child: Column(
         children: [

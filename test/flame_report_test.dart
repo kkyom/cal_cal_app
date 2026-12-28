@@ -598,8 +598,8 @@ void main() {
       expect(r.matched, contains(FlameReportRule.moreDays));
       final line = flameReportLine(r, FlameReportRule.moreDays);
       expect(line.text, '기록한 날이 지난달보다 3일 늘었어요');
-      expect(line.sub, '10월 7일 → 11월 10일');
-      expect(line.subLabel, '10월 7일에서 11월 10일');
+      expect(line.sub, '10월에는 7일, 11월에는 10일 기록했어요');
+      expect(line.subLabel, '10월에는 7일, 11월에는 10일 기록했어요');
       expect(
         _report(octDays(8)).matched,
         isNot(contains(FlameReportRule.moreDays)),
@@ -624,7 +624,7 @@ void main() {
       expect(r.matched, contains(FlameReportRule.moreNear));
       expect(
         flameReportLine(r, FlameReportRule.moreNear).sub,
-        '10월 3일 → 11월 5일',
+        '10월에는 3일, 11월에는 5일이에요',
       );
       expect(
         _report(octNear(4)).matched,
@@ -649,6 +649,7 @@ void main() {
       final line = flameReportLine(r, FlameReportRule.proteinUp);
       expect(line.text, '단백질이 지난달보다 하루 10g 늘었어요');
       expect(line.sub, '10월 75g → 11월 85g');
+      expect(line.subLabel, '10월 75g에서 11월 85g');
       expect(
         _report(octProtein(76)).matched,
         isNot(contains(FlameReportRule.proteinUp)),
