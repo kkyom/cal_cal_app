@@ -48,6 +48,8 @@ class AppConfigKeys {
   /// 구독 화면의 출시 가격 안내(끝 날짜와 나중 가격, JSON 글자). 모양은
   /// `PaywallLaunchPrice`(`paywall_launch_price.dart`)에 적었다. 값을 못 받은
   /// 기기에서 지난 날짜의 안내가 뜨지 않게 앱 기본값은 빈 글자(안내 없음)다.
+  /// 끝 날짜가 지나도 콘솔 값을 지우지 않는다. 출시 가격으로 구독 중인 사람의
+  /// 안내가 이 값의 나중 가격과 견줘 뜬다.
   static const String paywallLaunchPrice = 'paywall_launch_price';
 }
 
