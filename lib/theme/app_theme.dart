@@ -250,7 +250,7 @@ abstract final class AppButtonStyles {
     foregroundColor: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.disabled)
           ? AppColors.textMuted
-          : AppColors.flameNight,
+          : AppColors.textStrong,
     ),
     animationDuration: Duration.zero,
   );
