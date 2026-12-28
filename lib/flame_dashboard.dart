@@ -729,12 +729,6 @@ class WeekFlameStrip extends StatelessWidget {
     final isThisWeek = days.any((d) => _same(d, today));
     final first = days.first;
     final last = days.last;
-    // 고른 날만 글자가 한 단계 크다. 모든 칸이 그 크기의 줄 높이를 잡아, 어느 날을
-    // 골라도 아래 표시가 옆 칸과 나란하다.
-    final labelStrut = StrutStyle.fromTextStyle(
-      DefaultTextStyle.of(context).style.merge(AppTextStyles.small),
-      forceStrutHeight: true,
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -771,14 +765,14 @@ class WeekFlameStrip extends StatelessWidget {
         Row(
           children: [
             for (var i = 0; i < days.length; i++)
-              Expanded(child: _dayCell(days[i], i, labelStrut)),
+              Expanded(child: _dayCell(days[i], i)),
           ],
         ),
       ],
     );
   }
 
-  Widget _dayCell(DateTime day, int column, StrutStyle labelStrut) {
+  Widget _dayCell(DateTime day, int column) {
     final isToday = _same(day, today);
     final isSelected = _same(day, selected);
     final kind = markFor(day);
@@ -802,19 +796,27 @@ class WeekFlameStrip extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                _weekdays[column],
-                strutStyle: labelStrut,
-                style: AppTextStyles.caption.copyWith(
-                  fontSize: isSelected ? AppFontSize.small : null,
+              // 고른 날은 기록 탭 달력의 고른 날짜와 같은 남색 알약이다.
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+                decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.brandPrimary
-                      : isToday
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
-                  fontWeight: isSelected || isToday
-                      ? AppFontWeight.bold
-                      : AppFontWeight.semibold,
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  _weekdays[column],
+                  style: AppTextStyles.caption.copyWith(
+                    color: isSelected
+                        ? AppColors.textOnDark
+                        : isToday
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontWeight: isSelected || isToday
+                        ? AppFontWeight.bold
+                        : AppFontWeight.semibold,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),

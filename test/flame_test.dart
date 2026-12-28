@@ -1393,7 +1393,7 @@ void main() {
     });
 
     for (final scale in const [1.0, 1.25]) {
-      testWidgets('글자 $scale배: 고른 날 요일만 한 단계 크고, 표시는 옆 칸과 나란하다', (tester) async {
+      testWidgets('글자 $scale배: 고른 날 요일만 남색 알약이고, 표시는 옆 칸과 나란하다', (tester) async {
         _useNarrowView(tester);
         for (final selected in [9, 11]) {
           await tester.pumpWidget(
@@ -1412,9 +1412,25 @@ void main() {
             ),
           );
           for (final (i, day) in '일월화수목금토'.split('').indexed) {
+            final picked = i + 6 == selected;
+            final pill = tester.widget<Container>(
+              find
+                  .ancestor(of: find.text(day), matching: find.byType(Container))
+                  .first,
+            );
             expect(
-              tester.widget<Text>(find.text(day)).style!.fontSize,
-              i + 6 == selected ? AppFontSize.small : AppFontSize.caption,
+              (pill.decoration! as BoxDecoration).color,
+              picked ? AppColors.brandPrimary : Colors.transparent,
+              reason: day,
+            );
+            expect(
+              tester.widget<Text>(find.text(day)).style!.color,
+              picked
+                  ? AppColors.textOnDark
+                  // 11일(금)은 오늘이다.
+                  : day == '금'
+                  ? AppColors.textPrimary
+                  : AppColors.textSecondary,
               reason: day,
             );
           }
