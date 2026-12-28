@@ -38,8 +38,8 @@ class FoodItem {
   final String unitName;
 
   /// [servingAmount]가 상품 1개 용량이 아니라 기준량(100g)인지. 1개 무게를
-  /// 모르는 원재료(소고기, 쌀)만 true이고, 상세 화면이 "1개(100g)" 대신
-  /// "100g 기준"으로 보여 준다. [unitName]만으로는 포장 상품과 갈리지 않아
+  /// 모르는 원재료(소고기, 쌀)와 마이 식단에서 기준량을 고친 음식([withServing])만
+  /// true이고, 상세 화면이 "1개(100g)" 대신 "100g 기준"으로 보여 준다. [unitName]만으로는 포장 상품과 갈리지 않아
   /// 따로 둔다. 이 값을 저장하지 않던 예전 항목은 false라 전과 같이 보인다.
   final bool isBasisAmount;
 
@@ -281,7 +281,9 @@ class FoodItem {
 
   /// 마이 식단에서 검색한 음식을 고칠 때: 이름과 기준량만 바꾸고 1g(ml)당
   /// 영양은 그대로 둔다. 기준량이 같으면 개수 이름·용량 표시([unitName]·
-  /// [rawServingSize])와 영양 값도 그대로, 바뀌면 "350g"처럼 용량만 보인다.
+  /// [rawServingSize])와 영양 값도 그대로, 바뀌면 "350g"처럼 용량만 보인다. 바꾼
+  /// 양은 1개 용량이 아니므로 [isBasisAmount]를 켠다(계란 110g이 "1개(110g)"로
+  /// 보이지 않는다).
   ///
   /// 이름을 바꾸면 [foodCode]는 버린다. 남기면 검색 화면에서 원래 음식의 별을
   /// 끌 때 사용자가 이름을 붙인 이 항목이 지워지고, 원래 음식을 따로 저장할
@@ -297,7 +299,7 @@ class FoodItem {
       servingAmount: amount,
       servingUnit: servingUnit,
       unitName: same ? unitName : '',
-      isBasisAmount: isBasisAmount,
+      isBasisAmount: same ? isBasisAmount : true,
       packAmount: packAmount,
       kcal: same ? kcal : kcalFor(amount),
       carb: same ? carb : carbFor(amount),

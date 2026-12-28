@@ -155,6 +155,9 @@ void main() {
     final bigger = egg.withServing(name: '계란', amount: 110);
     expect(bigger.servingLabel, '110g');
     expect(bigger.unitName, isEmpty);
+    // 110g은 1개가 아니라 고친 기준량이다.
+    expect(bigger.isBasisAmount, isTrue);
+    expect(renamed.isBasisAmount, isFalse);
     expect(bigger.kcal, closeTo(154, 0.001));
     expect(bigger.kcalPerUnit, egg.kcalPerUnit);
     expect(bigger.proteinFor(100), closeTo(12.44, 0.001));

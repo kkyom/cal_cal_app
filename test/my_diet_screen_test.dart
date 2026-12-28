@@ -453,6 +453,57 @@ void main() {
     });
   });
 
+  group('상세에서 "이 양을 마이 식단에 저장"', () {
+    final egg = FoodItem.fromApiRow(const {
+      'FOOD_CD': 'R1',
+      'FOOD_NM_KR': '계란',
+      'SERVING_SIZE': '100g',
+      'AMT_NUM1': '140',
+      'Z10500': '55g',
+      'UNIT_NAME': '개',
+    }, '계란');
+
+    for (final source in MyDietSource.values) {
+      testWidgets('기준량만 바뀌고 들어온 길(${source.name})과 id는 그대로다. 식사에는 '
+          '담지 않는다', (tester) async {
+        FirestoreService.debugReset(
+          myDietDoc: _doc([MyDietItem(id: 'e', food: egg, source: source)]),
+        );
+        final recorded = await _pumpTab(tester);
+        await _tapAndSettle(tester, find.text('계란'));
+        await _tapAndSettle(tester, find.byTooltip('늘리기'));
+        await _tapAndSettle(tester, find.text('이 양을 마이 식단에 저장'));
+
+        final saved = FirestoreService.loadMyDiet().single;
+        expect(saved.id, 'e');
+        expect(saved.source, source);
+        expect(saved.food.servingAmount, 110);
+        expect(saved.food.foodCode, 'R1');
+        expect(saved.food.kcal, closeTo(154, 0.001));
+        expect(recorded, isEmpty);
+
+        await _waitToast(tester);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('110g'), findsOneWidget);
+        expect(find.text('154 kcal'), findsOneWidget);
+      });
+    }
+
+    testWidgets('저장하지 않고 담으면 이번 식사에만 고친 양이 들어간다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: 'e', food: egg)]),
+      );
+      final recorded = await _pumpTab(tester);
+      await _tapAndSettle(tester, find.text('계란'));
+      await _tapAndSettle(tester, find.byTooltip('늘리기'));
+      await _tapAndSettle(tester, find.text('기록에 추가하기'));
+
+      expect(recorded.single.sourceLoggedAmount, 110);
+      expect(FirestoreService.loadMyDiet().single.food.servingAmount, 55);
+    });
+  });
+
   group('카드 "⋯" 메뉴', () {
     MyDietItem manualPoke() => MyDietItem(
       id: 'poke',

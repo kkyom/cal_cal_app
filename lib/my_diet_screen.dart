@@ -399,7 +399,12 @@ class _MyDietScreenState extends State<MyDietScreen> {
   Future<void> _openDetail(MyDietItem item) async {
     final record = await Navigator.push<FoodRecord>(
       context,
-      MaterialPageRoute(builder: (_) => FoodDetailScreen(food: item.food)),
+      MaterialPageRoute(
+        builder: (_) => FoodDetailScreen(
+          food: item.food,
+          onSaveServing: (amount) => _saveServing(item, amount),
+        ),
+      ),
     );
     if (!mounted || record == null) return;
     final onRecord = widget.onRecord;
@@ -408,6 +413,15 @@ class _MyDietScreenState extends State<MyDietScreen> {
     } else {
       Navigator.pop(context, record);
     }
+  }
+
+  /// 상세의 '이 양을 마이 식단에 저장': 기준량만 [amount]로 바꾼다. 이름과 1g당
+  /// 영양이 그대로라 다른 항목과 같은 음식이 될 일이 없다. 그사이 지워졌으면 null.
+  FoodItem? _saveServing(MyDietItem item, double amount) {
+    final food = item.food.withServing(name: item.food.name, amount: amount);
+    final updated = FirestoreService.updateMyDietItem(item.id, food);
+    _reload();
+    return updated ? food : null;
   }
 
   /// 카드의 '⋯'를 누르거나 카드를 길게 누르면, 카드를 덮개 위 그 자리에 두고

@@ -217,6 +217,19 @@ abstract final class AppButtonStyles {
     foregroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
   );
 
+  /// [secondaryCta]와 같고, 꺼졌을 때(`onPressed: null`)도 옅은 면을 남기고 글자만
+  /// [AppColors.textMuted]로 낮춘다. 면이 사라지면 글자만 남아 버튼인 줄 모른다.
+  /// 아직 누를 수 없어도 무엇을 할 수 있는지 보여야 하는 자리에 쓴다(마이 식단에서
+  /// 연 음식 상세의 "이 양을 마이 식단에 저장").
+  static final ButtonStyle secondaryCtaFaceDisabled = secondaryCta.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.brandPrimaryTint),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.textMuted
+          : AppColors.brandPrimary,
+    ),
+  );
+
   /// 연한 네이비 알약 버튼(대시보드 캘린더·목표일). 보이는 높이 40, 탭 영역 48.
   static final ButtonStyle pillTonal = TextButton.styleFrom(
     foregroundColor: AppColors.brandPrimary,
