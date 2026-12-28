@@ -211,7 +211,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   }
 
   /// 숫자 아래 한 줄: "2개(1개 105g)", 1개면 음식 카드처럼 "1개(105g)". 숫자만
-  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 보통 굵기 회색이다. 두부처럼
+  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 가장 얇은 회색이다. 두부처럼
   /// 세는 말이 따로 있으면 "0.5모(1모 300g)"다. 1개 용량이 없으면 개수 없이
   /// 용량만. 1개 무게를 모르는 원재료(소고기)는 양을 바꿔도 늘 "100g 기준"이고,
   /// 마이 식단에서 기준량을 고친 검색 음식도 "110g 기준"이다.
@@ -233,7 +233,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final unit = _food.unitName.isEmpty ? '개' : _food.unitName;
     return Text.rich(
       TextSpan(
-        style: secondary,
         children: [
           TextSpan(
             text: countText,
@@ -247,6 +246,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
           ),
         ],
       ),
+      style: secondary,
     );
   }
 
@@ -525,7 +525,7 @@ class _NutrientRow extends StatelessWidget {
             style: AppTextStyles.body.copyWith(
               fontWeight: isHighlight
                   ? AppFontWeight.bold
-                  : AppFontWeight.regular,
+                  : AppFontWeight.medium,
               color: AppColors.textStrong,
             ),
           ),
@@ -533,17 +533,21 @@ class _NutrientRow extends StatelessWidget {
         // RichText 는 기기 글자 크기 설정을 따르지 않아 Text.rich 로 쓴다.
         Text.rich(
           TextSpan(
-            style: TextStyle(
-              fontSize: isHighlight ? AppFontSize.display : AppFontSize.body,
-              fontWeight: AppFontWeight.bold,
-              color: AppColors.textStrong,
-            ),
             children: [
-              TextSpan(text: value),
+              TextSpan(
+                text: value,
+                style: TextStyle(
+                  fontSize: isHighlight
+                      ? AppFontSize.display
+                      : AppFontSize.body,
+                  fontWeight: AppFontWeight.bold,
+                  color: AppColors.textStrong,
+                ),
+              ),
               TextSpan(
                 text: ' $unit',
-                style: AppTextStyles.small.copyWith(
-                  fontWeight: AppFontWeight.regular,
+                style: const TextStyle(
+                  fontSize: AppFontSize.small,
                   color: AppColors.textSecondary,
                 ),
               ),

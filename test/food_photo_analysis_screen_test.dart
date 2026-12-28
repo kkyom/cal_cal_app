@@ -14,6 +14,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'drawn_text.dart';
+
 /// 1x1 투명 PNG.
 const List<int> _kTinyPng = [
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
@@ -195,6 +197,23 @@ void main() {
       expect(find.text('단백질 28g'), findsOneWidget);
       expect(find.text('지방 21g'), findsOneWidget);
       _expectRecordButton('점심에 기록하기', '616 kcal');
+    });
+
+    testWidgets("400 이 없고, '굵은 텍스트'를 켜면 단위까지 모두 굵어진다", (tester) async {
+      for (final bold in [false, true]) {
+        if (bold) useBoldText(tester);
+        await tester.pumpWidget(const SizedBox());
+        await _open(tester, _Harness(analyze: (_) async => _twoFoods));
+        expect(drawnText(tester), contains('kcal'));
+        expect(drawnText(tester), contains('g'));
+        expect(
+          drawnThinnerThan(
+            tester,
+            bold ? AppFontWeight.bold : AppFontWeight.medium,
+          ),
+          isEmpty,
+        );
+      }
     });
 
     testWidgets('사진 바로 아래 오늘 남은 횟수를 보여준다', (tester) async {

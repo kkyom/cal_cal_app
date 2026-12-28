@@ -14,6 +14,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'drawn_text.dart';
+
 /// 1x1 투명 PNG.
 const List<int> _kTinyPng = [
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
@@ -131,6 +133,22 @@ void main() {
         (t) => t.style?.fontWeight == AppFontWeight.bold,
       );
       expect(bold.map((t) => t.text), [keepAll('100g 기준')]);
+    });
+
+    testWidgets("400 이 없고, '굵은 텍스트'를 켜면 기준 안내까지 모두 굵어진다", (tester) async {
+      for (final bold in [false, true]) {
+        if (bold) useBoldText(tester);
+        await tester.pumpWidget(const SizedBox());
+        await _open(tester, recognize: (_) async => _fullReading);
+        expect(drawnText(tester), contains('아래 수치는'));
+        expect(
+          drawnThinnerThan(
+            tester,
+            bold ? AppFontWeight.bold : AppFontWeight.medium,
+          ),
+          isEmpty,
+        );
+      }
     });
 
     for (final loggedIn in [true, false]) {

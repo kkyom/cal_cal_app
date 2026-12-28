@@ -789,7 +789,6 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     );
     final basisLine = Text.rich(
       TextSpan(
-        style: plain,
         children: [
           TextSpan(text: keepAll(lead)),
           TextSpan(
@@ -802,6 +801,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
           TextSpan(text: keepAll(tail)),
         ],
       ),
+      style: plain,
       semanticsLabel: '$lead$strong$tail',
     );
     if (top == null) return basisLine;

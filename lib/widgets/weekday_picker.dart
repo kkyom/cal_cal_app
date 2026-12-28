@@ -110,7 +110,7 @@ class _WeekdayCell extends StatelessWidget {
                               : AppColors.textSecondary,
                           fontWeight: selected
                               ? AppFontWeight.bold
-                              : AppFontWeight.regular,
+                              : AppFontWeight.medium,
                         ),
                       ),
                     ),

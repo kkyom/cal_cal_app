@@ -599,7 +599,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 Text(
                   '${kcalNumber(kcal)} kcal',
                   maxLines: 1,
-                  style: const TextStyle(fontWeight: AppFontWeight.regular),
+                  style: const TextStyle(fontWeight: AppFontWeight.medium),
                 ),
               ],
             ),
@@ -629,11 +629,7 @@ TextSpan _numberUnit(
       ),
       TextSpan(
         text: unit,
-        style: TextStyle(
-          fontSize: unitSize,
-          fontWeight: AppFontWeight.regular,
-          color: AppColors.textSecondary,
-        ),
+        style: TextStyle(fontSize: unitSize, color: AppColors.textSecondary),
       ),
     ],
   );
@@ -742,9 +738,6 @@ class _SummaryCard extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         text: '${p.$1} ',
-                        style: AppTextStyles.small.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
                         children: [
                           _numberUnit(
                             _fmt(p.$2),
@@ -753,6 +746,9 @@ class _SummaryCard extends StatelessWidget {
                             unitSize: AppFontSize.small,
                           ),
                         ],
+                      ),
+                      style: AppTextStyles.small.copyWith(
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
