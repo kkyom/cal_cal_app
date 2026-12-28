@@ -76,6 +76,44 @@ void main() {
     );
   });
 
+  testWidgets('신체 정보: 만 14세 미만이면 나이 칸에 알리고 "다음"이 꺼져 있다', (tester) async {
+    final tooYoung = keepAll('만 14세부터 이용할 수 있어요');
+    _useNarrowView(tester);
+    await _pumpBodyStep(tester);
+    await _fillBody(tester);
+
+    await tester.enterText(_field('나이'), '13');
+    await tester.pumpAndSettle();
+    expect(find.text(tooYoung), findsOneWidget);
+    expect(_button(tester, '다음').onPressed, isNull);
+
+    await tester.enterText(_field('나이'), '14');
+    await tester.pumpAndSettle();
+    expect(find.text(tooYoung), findsNothing);
+    expect(_button(tester, '다음').onPressed, isNotNull);
+  });
+
+  testWidgets('신체 정보: 나이 한 자리는 치는 동안 알리지 않고, 칸을 벗어나면 알린다', (tester) async {
+    final tooYoung = keepAll('만 14세부터 이용할 수 있어요');
+    _useNarrowView(tester);
+    await _pumpBodyStep(tester);
+    await _fillBody(tester);
+
+    await tester.enterText(_field('나이'), '3');
+    await tester.pumpAndSettle();
+    expect(find.text(tooYoung), findsNothing);
+    expect(_button(tester, '다음').onPressed, isNull);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(find.text(tooYoung), findsOneWidget);
+
+    await tester.enterText(_field('나이'), '0');
+    await tester.pumpAndSettle();
+    expect(find.text(keepAll('올바른 나이를 다시 입력해주세요')), findsOneWidget);
+    expect(find.text(tooYoung), findsNothing);
+  });
+
   testWidgets('목표 점검: 칼로리 숫자를 크게, 탄수화물 카드에 빼꼼 불꽃이, "완료"는 밤색', (tester) async {
     _useNarrowView(tester);
     final saving = Completer<void>();

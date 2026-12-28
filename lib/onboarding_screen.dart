@@ -92,12 +92,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const int _bodyStep = 2;
 
+  /// 이용할 수 있는 가장 어린 만 나이(이용약관 제13조, 이 값 이상만 유효).
+  static const int _minAgeYears = 14;
+
   /// 입력 허용 상한(이 값 미만만 유효).
   static const int _maxAgeYears = 150;
   static const double _maxHeightCm = 300;
   static const double _maxWeightKg = 350;
 
   static const String _ageErrorText = '올바른 나이를 다시 입력해주세요';
+  static const String _ageTooYoungText = '만 $_minAgeYears세부터 이용할 수 있어요';
   static const String _heightErrorText = '올바른 키를 다시 입력해주세요';
   static const String _weightErrorText = '올바른 체중을 다시 입력해주세요';
   static const String _genericErrorText = '올바른 값으로 다시 입력해주세요';
@@ -142,6 +146,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void initState() {
     super.initState();
     _ageCtrl = TextEditingController();
+    _ageFocus.addListener(_onAgeFocusChanged);
     _heightCtrl = TextEditingController();
     _startWeightCtrl = TextEditingController();
     _goalWeightCtrl = TextEditingController();
@@ -181,7 +186,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool get _ageValid {
     final v = _parseAge();
-    return v != null && v > 0 && v < _maxAgeYears;
+    return v != null && v >= _minAgeYears && v < _maxAgeYears;
+  }
+
+  /// 나이 칸 아래 오류 문구. 비었거나 맞는 값이면 null.
+  String? get _ageError {
+    if (_ageCtrl.text.trim().isEmpty || _ageValid) return null;
+    final v = _parseAge();
+    if (v == null || v <= 0 || v >= _maxAgeYears) return _ageErrorText;
+    // "30"을 치려고 "3"을 누른 순간에는 알리지 않고, 칸을 벗어나면 알린다.
+    if (v < 10 && _ageFocus.hasFocus) return null;
+    return _ageTooYoungText;
   }
 
   bool get _heightValid {
@@ -454,6 +469,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _goalWeightKg = v);
   }
 
+  // [_ageError] 가 포커스에 따라 달라진다.
+  void _onAgeFocusChanged() => setState(() {});
+
   void _updateAge(String raw) {
     final v = int.tryParse(raw.trim());
     setState(() => _ageYears = v);
@@ -687,7 +705,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // 키보드가 한 번만 올라오고, 필드 사이는 키보드의 "다음"으로 이동한다.
   Widget _buildBodyStep() {
     final bool isMaintain = _isMaintain;
-    final bool showAgeError = _ageCtrl.text.trim().isNotEmpty && !_ageValid;
     final bool showHeightError =
         _heightCtrl.text.trim().isNotEmpty && !_heightValid;
     final bool showStartError =
@@ -735,7 +752,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             label: '나이',
             hint: '만 나이',
             suffix: '세',
-            errorText: showAgeError ? _ageErrorText : null,
+            errorText: _ageError,
             controller: _ageCtrl,
             focusNode: _ageFocus,
             keyboardType: TextInputType.number,
