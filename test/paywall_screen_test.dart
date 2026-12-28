@@ -1681,7 +1681,7 @@ void main() {
         expect(find.text('2,900원'), findsOneWidget);
         expect(find.text('11,900원'), findsOneWidget);
         await _tapPlan(tester, '6개월');
-        expect(_label('2월 15일부터 6개월마다 11,900원이 결제돼요'), findsOneWidget);
+        expect(_label('2월 15일부터 6개월 구독으로 바뀌어요'), findsOneWidget);
       });
 
       testWidgets('내는 가격을 모르면 끝 날짜까지만 안내한다', (tester) async {
@@ -1880,14 +1880,25 @@ void main() {
       expect(find.byType(AppToastBar), findsNothing);
     });
 
-    for (final (productId, name, other, otherPlan, label, summary, toast) in [
+    for (final (
+          productId,
+          name,
+          other,
+          otherPlan,
+          label,
+          summary,
+          status,
+          toast,
+        )
+        in [
       (
         kProSixMonthsProductId,
         '6개월',
         '1개월',
         SubscriptionPlan.monthly,
         '1개월 구독으로 바꾸기',
-        '다음 결제일부터 매달 2,400원이 결제돼요',
+        '다음 결제일부터 1개월 구독으로 바뀌어요',
+        PurchaseFlowStatus.changeScheduled,
         '1개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
       ),
       (
@@ -1896,8 +1907,9 @@ void main() {
         '6개월',
         SubscriptionPlan.sixMonths,
         '6개월 구독으로 바꾸기',
-        '다음 결제일부터 6개월마다 9,900원이 결제돼요',
-        '6개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
+        '오늘 9,900원이 결제되고 6개월마다 갱신돼요\n1개월 구독의 남은 기간은 Apple이 환불해요',
+        PurchaseFlowStatus.changed,
+        '6개월 구독으로 바꿨어요',
       ),
     ]) {
       testWidgets('쓰는 상품($name)이 골라져 있고 "이용 중"이 붙으며 버튼은 눌리지 않는다', (
@@ -1936,7 +1948,7 @@ void main() {
         FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
         final purchases = _FakePurchases()
           ..nextResult = PurchaseFlowState(
-            PurchaseFlowStatus.changeScheduled,
+            status,
             action: PurchaseFlowAction.purchase,
             plan: otherPlan,
           );
@@ -1965,7 +1977,7 @@ void main() {
         await tester.pump();
 
         expect(purchases.buys, [otherPlan]);
-        expect(host.result, isTrue, reason: '변경을 예약하면 닫는다');
+        expect(host.result, isTrue, reason: '바꾸면 닫는다');
         expect(_toast(toast), findsOneWidget);
         await tester.pumpAndSettle();
       });
@@ -2013,7 +2025,8 @@ void main() {
       await _tapPlan(tester, '6개월');
       expect(find.text(kPaywallScheduledLabel), findsOneWidget);
       expect(find.text('6개월 구독으로 바꾸기'), findsNothing);
-      expect(_label('다음 결제일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
+      // 이미 예약했으니 '오늘 결제'가 아니라 바뀌는 때를 알린다.
+      expect(_label('다음 결제일부터 6개월 구독으로 바뀌어요'), findsOneWidget);
       expect(_cta(tester).onPressed, isNull);
       expect(purchases.buys, isEmpty);
 
@@ -2141,24 +2154,56 @@ void main() {
         expect(_label('1월 31일까지 이용할 수 있어요'), findsNothing);
       });
 
-      testWidgets('다른 상품을 고르면 날짜 줄 대신 그날부터의 바꾸기 요약을 보인다', (
+      testWidgets('1개월로 바꾸면 날짜 줄 대신 그날부터 바뀐다고 알린다', (
         tester,
       ) async {
         FirestoreService.debugReset(
-          subscriptionDoc: {'productId': kProMonthlyProductId},
+          subscriptionDoc: {'productId': kProSixMonthsProductId},
         );
         final purchases = _FakePurchases()
           ..renewal = SubscriptionRenewal(willAutoRenew: true, periodEnd: end);
         await _open(tester, purchases, isSubscribed: () => true);
 
-        await _tapPlan(tester, '6개월');
+        await _tapPlan(tester, '1개월');
         expect(_label('1월 31일에 갱신 예정'), findsNothing);
         // 바뀌는 날을 알아 '다음 결제일' 대신 그 날짜를 쓴다.
-        expect(_label('1월 31일부터 6개월마다 9,900원이 결제돼요'), findsOneWidget);
+        expect(_label('1월 31일부터 1개월 구독으로 바뀌어요'), findsOneWidget);
 
-        await _tapPlan(tester, '1개월');
+        await _tapPlan(tester, '6개월');
         expect(_label('1월 31일에 갱신 예정'), findsOneWidget);
       });
+
+      // 상품 카드 끝이 바에 걸릴락 말락 하는 높이들. 바가 한 줄 높아져도 위쪽 간격을
+      // 다시 좁히지 않는다.
+      for (final height in [852.0, 888.0, 904.0, 928.0]) {
+        testWidgets('6개월로 바꾸면 오늘 결제와 환불을 알리고, 카드는 움직이지 않는다($height)', (
+          tester,
+        ) async {
+          FirestoreService.debugReset(
+            subscriptionDoc: {'productId': kProMonthlyProductId},
+          );
+          final purchases = _FakePurchases()
+            ..renewal = SubscriptionRenewal(
+              willAutoRenew: true,
+              periodEnd: end,
+            );
+          await _open(tester, purchases, isSubscribed: () => true);
+          tester.view.physicalSize = Size(1170, height * 3);
+          await tester.pumpAndSettle();
+          final card = find.bySemanticsLabel(RegExp('^6개월, '));
+          final before = tester.getTopLeft(card).dy;
+          final cta = tester.getBottomLeft(find.byType(FilledButton)).dy;
+
+          await tester.tap(card);
+          await tester.pumpAndSettle();
+          expect(
+            _label('오늘 9,900원이 결제되고 6개월마다 갱신돼요\n1개월 구독의 남은 기간은 Apple이 환불해요'),
+            findsOneWidget,
+          );
+          expect(tester.getTopLeft(card).dy, before);
+          expect(tester.getBottomLeft(find.byType(FilledButton)).dy, cta);
+        });
+      }
 
       test('이미 지난 날짜면 줄이 없다(결제 재시도 중 등)', () {
         expect(
@@ -2182,12 +2227,20 @@ void main() {
         );
       });
 
-      test('바꾸기 요약은 날짜를 알면 그날부터, 모르면 다음 결제일부터', () {
+      test('나중에 바뀌는 안내는 날짜를 알면 그날부터, 모르면 다음 결제일부터', () {
         expect(
-          paywallChangeSummary(_six, from: end),
-          '1월 31일부터 6개월마다 9,900원이 결제돼요',
+          paywallChangeLaterSummary(SubscriptionPlan.monthly, from: end),
+          '1월 31일부터 1개월 구독으로 바뀌어요',
         );
-        expect(paywallChangeSummary(_six), '다음 결제일부터 6개월마다 9,900원이 결제돼요');
+        expect(
+          paywallChangeLaterSummary(SubscriptionPlan.monthly),
+          '다음 결제일부터 1개월 구독으로 바뀌어요',
+        );
+      });
+
+      test('6개월로만 바로 결제된다(App Store Connect 등급과 같다)', () {
+        expect(paywallChangesNow(SubscriptionPlan.sixMonths), isTrue);
+        expect(paywallChangesNow(SubscriptionPlan.monthly), isFalse);
       });
 
       testWidgets('날짜를 모르면 줄이 없다', (tester) async {
@@ -3270,6 +3323,7 @@ void main() {
 
     // 구독 중에 상품을 바꾸다 예약이 아니라 새 거래로 끝나도 새 구독이 아니다.
     for (final status in [
+      PurchaseFlowStatus.changed,
       PurchaseFlowStatus.changeScheduled,
       PurchaseFlowStatus.success,
     ]) {
@@ -3328,6 +3382,7 @@ void main() {
 
     for (final (name, result) in [
       ('자동 복원', _restore(PurchaseFlowStatus.success)),
+      ('바로 변경', _purchase(PurchaseFlowStatus.changed)),
       ('변경 예약', _purchase(PurchaseFlowStatus.changeScheduled)),
       ('취소', _purchase(PurchaseFlowStatus.cancelled)),
       ('승인 대기', _purchase(PurchaseFlowStatus.awaitingApproval)),

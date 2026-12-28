@@ -111,12 +111,20 @@ String? paywallLaterPriceText(PaywallLaunchPrice launch, SubscriptionProduct p) 
 const String kPaywallScheduledLabel = '다음 결제일부터 바뀌어요';
 
 /// 페이월이 일을 마치고 닫힌 까닭. 구독을 연결했거나(구매·복원), 구독 중인
-/// 사용자가 다른 기간 상품으로 바꾸기를 예약했다.
+/// 사용자가 다른 기간 상품으로 바로 바꿨거나 바꾸기를 예약했다.
 enum PaywallOutcome {
   subscribed,
   restored,
+  changedToSixMonths,
+  changedToMonthly,
   changeToSixMonths,
   changeToMonthly;
+
+  /// [plan]으로 바로 바꾸고 닫힐 때의 값.
+  static PaywallOutcome changedTo(SubscriptionPlan plan) => switch (plan) {
+    SubscriptionPlan.sixMonths => changedToSixMonths,
+    SubscriptionPlan.monthly => changedToMonthly,
+  };
 
   /// [plan]으로 바꾸기를 예약하고 닫힐 때의 값.
   static PaywallOutcome changeTo(SubscriptionPlan plan) => switch (plan) {
@@ -125,11 +133,13 @@ enum PaywallOutcome {
   };
 }
 
-/// 닫힐 때 연 쪽 화면에 띄우는 토스트 문구. 상품 변경은 다음 결제일부터 바뀐다
-/// (같은 구독 묶음의 같은 등급이라 바로 바뀌지 않는다).
+/// 닫힐 때 연 쪽 화면에 띄우는 토스트 문구. 상품 변경은 스토어가 알려준 결과대로
+/// 바로 바뀌었는지, 다음 결제일부터인지를 가른다.
 String paywallOutcomeMessage(PaywallOutcome outcome) => switch (outcome) {
   PaywallOutcome.subscribed => '구독을 시작했어요',
   PaywallOutcome.restored => '구독을 다시 연결했어요',
+  PaywallOutcome.changedToSixMonths => '6개월 구독으로 바꿨어요',
+  PaywallOutcome.changedToMonthly => '1개월 구독으로 바꿨어요',
   PaywallOutcome.changeToSixMonths => '6개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
   PaywallOutcome.changeToMonthly => '1개월 구독으로 바꿨어요. 다음 결제일부터 적용돼요',
 };
@@ -140,14 +150,31 @@ String paywallChangeLabel(SubscriptionPlan plan) => switch (plan) {
   SubscriptionPlan.monthly => '1개월 구독으로 바꾸기',
 };
 
-/// 구독 중인 사용자가 다른 상품을 골랐을 때의 버튼 위 한 줄. 언제부터 얼마가
-/// 결제되는지 알린다. 바뀌는 날([from], [paywallPeriodEnd])을 알면 "1월 31일부터",
-/// 모르면 "다음 결제일부터"로 쓴다.
-String paywallChangeSummary(SubscriptionProduct p, {DateTime? from}) {
-  final price = paywallPriceText(p);
-  final cycle = p.months == 1 ? '매달 $price' : '${p.months}개월마다 $price';
+/// 구독 중인 사용자가 [plan]으로 바꾸면 바로 결제되는지. App Store Connect 구독
+/// 묶음에서 6개월이 1단계, 1개월이 2단계라 1개월 → 6개월은 바로 결제되고 6개월 →
+/// 1개월은 다음 결제일에 바뀐다. 두 등급을 같게 두면 둘 다 다음 결제일로 밀려
+/// [paywallChangeNowSummary]가 틀린 안내가 된다.
+///
+/// 바로 결제하게 둔 까닭: 가격 인상 전에 바꾸기를 고른 사람이 결제일이 인상 뒤여도
+/// 출시 가격을 받게 한다(2026-12-28 사용자 결정).
+bool paywallChangesNow(SubscriptionPlan plan) =>
+    plan == SubscriptionPlan.sixMonths;
+
+/// 바로 결제되는 상품을 골랐을 때의 버튼 위 두 줄. 이미 낸 이용료가 있는데 새로
+/// 결제돼 두 번 낸 것처럼 보이지 않게, 남은 기간의 환불을 함께 알린다.
+String paywallChangeNowSummary(SubscriptionProduct p) =>
+    '오늘 ${paywallPriceText(p)}이 결제되고 ${p.months}개월마다 갱신돼요\n'
+    '1개월 구독의 남은 기간은 Apple이 환불해요';
+
+/// 다음 결제일에 바뀌는 상품을 골랐을 때의 버튼 위 한 줄. 바뀌는 날([from],
+/// [paywallPeriodEnd])을 알면 "1월 31일부터", 모르면 "다음 결제일부터"로 쓴다.
+/// 금액은 쓰지 않는다. 그 사이 가격이 오르면 얼마가 결제될지 앱이 알 수 없다.
+String paywallChangeLaterSummary(SubscriptionPlan plan, {DateTime? from}) {
   final start = from == null ? '다음 결제일' : paywallMonthDay(from);
-  return '$start부터 $cycle이 결제돼요';
+  return switch (plan) {
+    SubscriptionPlan.sixMonths => '$start부터 6개월 구독으로 바뀌어요',
+    SubscriptionPlan.monthly => '$start부터 1개월 구독으로 바뀌어요',
+  };
 }
 
 /// 위 고정 바의 구매 복원 버튼 글자. '구매 복원'보다 누가 눌러야 하는지가 바로
@@ -444,6 +471,13 @@ String paywallPlanSummary(SubscriptionProduct p) {
         ),
         kind: AppToastKind.success,
       );
+    case PurchaseFlowStatus.changed:
+      final plan = state.plan;
+      if (plan == null) return null;
+      return (
+        message: paywallOutcomeMessage(PaywallOutcome.changedTo(plan)),
+        kind: AppToastKind.success,
+      );
     case PurchaseFlowStatus.changeScheduled:
       final plan = state.plan;
       if (plan == null) return null;
@@ -507,10 +541,11 @@ enum _Load { loading, ready, failed }
 /// 이미 구독 중인 사용자에게는 혜택을 다시 보고 상품을 바꾸는 화면이다(설정
 /// "구독하기" 줄). 쓰는 상품이 골라져 있고 '이용 중'이 붙으며, 버튼은 눌리지 않는
 /// "구독 중이에요", 구매 복원은 없다. 다른 상품을 고르면 버튼이 "○개월 구독으로
-/// 바꾸기"가 된다. 두 상품이 같은 구독 묶음의 같은 등급이라 StoreKit은 새 거래
-/// 없이 다음 결제일부터 바뀌도록 예약하고([PurchaseFlowStatus.changeScheduled]),
-/// 화면은 닫히며 그 사실을 토스트로 알린다. 해지는 앱에서 보내지 않고 글로만
-/// 알린다. 쓰는 상품을 모르는 구독(손으로 켠 문서 등)은 고르지 못한다.
+/// 바꾸기"가 된다. 6개월로는 바로 결제되며 바뀌고([PurchaseFlowStatus.changed]),
+/// 1개월로는 다음 결제일부터 바뀌도록 예약된다([PurchaseFlowStatus.changeScheduled],
+/// [paywallChangesNow]). 화면은 닫히며 그 사실을 토스트로 알린다. 해지는 앱에서
+/// 보내지 않고 글로만 알린다. 쓰는 상품을 모르는 구독(손으로 켠 문서 등)은 고르지
+/// 못한다.
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({
     super.key,
@@ -843,8 +878,8 @@ class _PaywallScreenState extends State<PaywallScreen>
         unawaited(_loadRenewal());
         return;
       }
-      // 구독 중: 쓰는 상품과 다른 상품을 골랐을 때만 바꾸기를 건다. 같은 구독
-      // 묶음이라 StoreKit이 다음 결제일부터 바뀌도록 예약한다.
+      // 구독 중: 쓰는 상품과 다른 상품을 골랐을 때만 바꾸기를 건다. 바로
+      // 바뀌는지 다음 결제일부터인지는 StoreKit이 상품 등급으로 정한다.
       if (!_isChange || _selected == _scheduledPlan) return;
       // 게스트는 여기서도 결제하지 않는다(손으로 켠 문서, 디버그 스위치).
       if (_isGuest) return _loginFirst();
@@ -882,7 +917,7 @@ class _PaywallScreenState extends State<PaywallScreen>
     _finish(result);
   }
 
-  /// 성공(상품 변경 예약 포함)하면 닫으며 결과를 돌려준다(성공 토스트는
+  /// 성공(상품 변경과 그 예약 포함)하면 닫으며 결과를 돌려준다(성공 토스트는
   /// [openPaywall]이 연 쪽에 띄운다). 그 밖의 결과는 화면에 남아 토스트로 알린다.
   void _finish(PurchaseFlowState result) {
     final outcome = switch (result.status) {
@@ -890,6 +925,9 @@ class _PaywallScreenState extends State<PaywallScreen>
         result.action == PurchaseFlowAction.restore
             ? PaywallOutcome.restored
             : PaywallOutcome.subscribed,
+      PurchaseFlowStatus.changed => PaywallOutcome.changedTo(
+        result.plan ?? _selected,
+      ),
       PurchaseFlowStatus.changeScheduled => PaywallOutcome.changeTo(
         result.plan ?? _selected,
       ),
@@ -984,8 +1022,11 @@ class _PaywallScreenState extends State<PaywallScreen>
   /// 딱 그만큼 좁혀 카드 끝과 바 사이에 `sm`이 남게 한다. 다 좁혀도
   /// ([paywallMaxTighten]) 안 들어가는 화면(작은 기기, 큰 글자)은 시안 간격 그대로
   /// 두고 스크롤로 본다.
+  ///
+  /// 구독 중에 다른 상품을 고른 동안은 다시 재지 않는다. 바의 안내가 두 줄로 늘어난
+  /// 만큼 위쪽 간격이 좁아져, 누른 카드가 손가락 밑에서 움직여 보인다.
   void _fitPlans() {
-    if (!mounted) return;
+    if (!mounted || _isChange) return;
     final viewport =
         _viewportKey.currentContext?.findRenderObject() as RenderBox?;
     final content =
@@ -1171,14 +1212,16 @@ class _PaywallScreenState extends State<PaywallScreen>
     final other = subscribed && _isChange && ready;
     final scheduled = other && _selected == _scheduledPlan;
     final change = other && !scheduled;
-    // 구독 중이면 쓰는 상품을 보고 있을 때 다음 결제일을, 다른 상품을 고르면
-    // 그날부터의 바꾸기 요약을 알린다. 날짜는 갱신 정보를 다 읽은 뒤에만 쓴다
+    // 구독 중이면 쓰는 상품을 보고 있을 때 다음 결제일을, 다른 상품을 고르면 바로
+    // 결제되는지 그날부터 바뀌는지를 알린다. 날짜는 갱신 정보를 다 읽은 뒤에만 쓴다
     // (서버 날짜를 먼저 썼다가 기기 날짜로 바뀌어 보이지 않게).
     final serverExpiresAt = FirestoreService.loadProExpiresAt();
     final now = DateTime.now();
-    final String? summary = other
-        ? paywallChangeSummary(
-            product,
+    final String? summary = change && paywallChangesNow(_selected)
+        ? paywallChangeNowSummary(product)
+        : other
+        ? paywallChangeLaterSummary(
+            _selected,
             from: _renewalLoaded
                 ? paywallPeriodEnd(
                     renewal: _renewal,

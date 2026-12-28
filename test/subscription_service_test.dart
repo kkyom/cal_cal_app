@@ -33,11 +33,12 @@ PurchaseDetails _purchase(
   PurchaseStatus status, {
   String? id,
   String date = '1000',
+  String json = '',
 }) => PurchaseDetails(
   purchaseID: id,
   productID: plan.productId,
   verificationData: PurchaseVerificationData(
-    localVerificationData: '',
+    localVerificationData: json,
     serverVerificationData: '',
     source: 'app_store',
   ),
@@ -234,8 +235,8 @@ void main() {
     });
 
     group('구독 중에 다른 기간 상품으로 바꾸기', () {
-      // 같은 구독 묶음의 같은 등급이라 StoreKit은 새 거래를 만들지 않는다. 결제
-      // 창이 닫힌 뒤 지금 구독(1개월)의 거래를 돌려준다.
+      // 등급이 더 높은 상품이면 새 거래가 오고, 아니면 결제 창이 닫힌 뒤 지금 구독의
+      // 거래가 돌아온다.
       Future<PurchaseFlowState> changeToSixMonths(
         List<PurchaseDetails> afterSheet,
       ) async {
@@ -245,6 +246,68 @@ void main() {
         store.emit(afterSheet);
         return result;
       }
+
+      test('새 상품의 거래가 오면 바로 변경으로 끝난다', () async {
+        replaceService(create(isProActive: () => true));
+        final result = await changeToSixMonths([
+          _purchase(
+            SubscriptionPlan.sixMonths,
+            PurchaseStatus.purchased,
+            id: '20',
+          ),
+        ]);
+
+        expect(
+          result,
+          const PurchaseFlowState(
+            PurchaseFlowStatus.changed,
+            action: PurchaseFlowAction.purchase,
+            plan: SubscriptionPlan.sixMonths,
+          ),
+        );
+        expect(service.flow.value, result);
+        expect(store.completed.single.purchaseID, '20');
+      });
+
+      test('바로 바뀌며 끝난 옛 거래가 먼저 와도 새 거래로 끝난다', () async {
+        replaceService(create(isProActive: () => true));
+        final result = service.buy(SubscriptionPlan.sixMonths);
+        await pumpEventQueue();
+        store.emit([
+          _purchase(
+            SubscriptionPlan.monthly,
+            PurchaseStatus.purchased,
+            id: '21',
+            json: '{"productId":"$kProMonthlyProductId","isUpgraded":true}',
+          ),
+        ]);
+        await pumpEventQueue();
+        expect(service.flow.value.isBusy, isTrue, reason: '예약으로 끝내지 않는다');
+        expect(store.completed.single.purchaseID, '21');
+
+        store.emit([
+          _purchase(
+            SubscriptionPlan.sixMonths,
+            PurchaseStatus.purchased,
+            id: '22',
+          ),
+        ]);
+        expect((await result).status, PurchaseFlowStatus.changed);
+      });
+
+      test('바로 변경을 서버가 확인하지 못하면 확인 지연으로 끝난다', () async {
+        replaceService(create(isProActive: () => true));
+        verifier.results['23'] = PurchaseVerification.retryLater;
+        final result = await changeToSixMonths([
+          _purchase(
+            SubscriptionPlan.sixMonths,
+            PurchaseStatus.purchased,
+            id: '23',
+          ),
+        ]);
+        expect(result.status, PurchaseFlowStatus.failed);
+        expect(result.failure, SubscriptionFailure.notConfirmed);
+      });
 
       test('지금 구독의 거래가 돌아오고 살아 있으면 변경 예약으로 끝난다', () async {
         final result = await changeToSixMonths([
