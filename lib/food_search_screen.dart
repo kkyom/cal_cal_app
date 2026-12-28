@@ -1120,9 +1120,7 @@ class _RecordedFoodList extends StatelessWidget {
                   fat: food.fat,
                 ),
               ),
-              _FavoriteStarButton(
-                food: FoodItem.fromFoodRecordAtLoggedAmount(food),
-              ),
+              _FavoriteStarButton(food: FoodItem.forMyDiet(food)),
               IconButton(
                 onPressed: () => onDelete(index),
                 icon: const Icon(LucideIcons.trash2),
