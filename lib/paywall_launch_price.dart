@@ -22,6 +22,10 @@ import 'subscription_service.dart';
 /// - `six_months` / `monthly`: 다음 날부터의 새 구독자 가격(원, 정수).
 ///
 /// 하나라도 없거나 모양이 틀리면 안내 전체를 숨긴다([tryParse]가 null).
+///
+/// 출시 가격으로 구독 중인 사람에게는 끝 날짜가 지나도 [keepSentence]를 보인다
+/// (Figma 32절 아-1~3, 2026-12-28 사용자 확정). 그래서 2월 1일이 지나도 Remote
+/// Config 값을 지우지 않는다.
 @immutable
 class PaywallLaunchPrice {
   const PaywallLaunchPrice({required this.lastDay, required this.laterPrices});
@@ -103,7 +107,14 @@ class PaywallLaunchPrice {
 
   /// 자동 갱신 고지에 더하는 문장.
   String get renewalNoticeSentence =>
-      '$lastDayText까지 구독하면 구독을 유지하는 동안 지금 가격으로 갱신돼요. '
+      '$lastDayText까지 구독하면 $keepRenewalNoticeSentence';
+
+  /// 출시 가격으로 구독 중인 사람에게 [noticeSentence] 대신 보이는 문장.
+  static const String keepSentence = '구독을 유지하면 지금 가격 그대로';
+
+  /// 출시 가격으로 구독 중인 사람의 자동 갱신 고지에 더하는 문장.
+  static const String keepRenewalNoticeSentence =
+      '구독을 유지하는 동안 지금 가격으로 갱신돼요. '
       '해지한 뒤 다시 구독하면 그때의 가격이 적용돼요.';
 
   /// [plan]의 나중 가격(원). 지금 스토어 가격 [currentWon]보다 높지 않으면 null이다.

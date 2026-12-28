@@ -321,11 +321,11 @@ const List<String> paywallRenewalNoticeItems = [
   _noticeRestore,
 ];
 
-/// 화면에 그리는 고지 줄. 출시 가격 안내가 보이는 동안([launch])에는 갱신 문장
-/// 바로 뒤에 출시 가격으로 갱신된다는 문장을 더한다.
-List<String> paywallRenewalNoticeLines({PaywallLaunchPrice? launch}) => [
+/// 화면에 그리는 고지 줄. 출시 가격 안내가 보이는 동안에는 갱신 문장 바로 뒤에
+/// 출시 가격으로 갱신된다는 문장([launchSentence])을 더한다.
+List<String> paywallRenewalNoticeLines({String? launchSentence}) => [
   _noticeRenewal,
-  ?launch?.renewalNoticeSentence,
+  ?launchSentence,
   _noticeBilling,
   _noticeCancel,
   _noticeRestore,
@@ -384,6 +384,25 @@ String paywallPriceText(SubscriptionProduct p) => p.currencyCode == 'KRW'
 String paywallPerMonthText(SubscriptionProduct p) => p.currencyCode == 'KRW'
     ? '월 ${withThousands(p.rawPricePerMonth.round())}원'
     : '월 ${p.currencySymbol}${p.rawPricePerMonth.toStringAsFixed(2)}';
+
+/// 구독 중인 사용자에게 보일 상품. 이미 내고 있거나(쓰는 상품) 내기로 한(예약한
+/// 상품) 가격을 갱신 정보([renewal])에서 알면 그 값으로 바꾼다. 스토어 가격은 새로
+/// 살 때의 값이라, 가격을 올리며 기존 구독자 가격을 유지하면 실제로 내는 돈과
+/// 다르다. 원화가 아니면 가격 글자를 스토어가 만들어야 해서 그대로 둔다.
+SubscriptionProduct paywallSubscriberProduct(
+  SubscriptionProduct p,
+  SubscriptionRenewal? renewal,
+) {
+  final price = p.currencyCode == 'KRW' ? renewal?.priceOf(p) : null;
+  if (price == null || price == p.rawPrice) return p;
+  return SubscriptionProduct(
+    plan: p.plan,
+    priceLabel: '${p.currencySymbol}${withThousands(price.round())}',
+    rawPrice: price,
+    currencyCode: p.currencyCode,
+    currencySymbol: p.currencySymbol,
+  );
+}
 
 /// 6개월 상품이 매달 결제보다 몇 % 싼지. 두 상품의 통화가 다르거나 싸지 않으면 null.
 int? paywallSavingsPercent(
@@ -552,6 +571,8 @@ class _PaywallScreenState extends State<PaywallScreen>
   double _tighten = 0;
 
   _Load _load = _Load.loading;
+
+  /// 스토어에서 받은 상품(새로 살 때의 가격). 화면에는 [_shownProducts]를 그린다.
   Map<SubscriptionPlan, SubscriptionProduct> _products = const {};
   SubscriptionPlan _selected = SubscriptionPlan.sixMonths;
 
@@ -619,15 +640,34 @@ class _PaywallScreenState extends State<PaywallScreen>
     _scheduleLaunchPriceEnd();
   }
 
-  /// 지금 보일 출시 가격 안내. 값이 없거나, 끝났거나, 가격을 아직 못 받았거나,
-  /// 스토어 통화가 원화가 아니거나, 이미 구독 중이면('이용 중') null이다. null이면
-  /// 안내 한 줄·나중 가격 줄·고지 문장·줄인 여백이 모두 없다.
+  /// 구독하지 않은 사용자에게 지금 보일 출시 가격 안내. 값이 없거나, 끝났거나,
+  /// 가격을 아직 못 받았거나, 스토어 통화가 원화가 아니면 null이다. 구독 중이면
+  /// 이것 대신 [_keepsLaunchPrice]를 따진다. 둘 다 아니면 안내 한 줄·나중 가격
+  /// 줄·고지 문장·줄인 여백이 모두 없다.
   PaywallLaunchPrice? get _activeLaunchPrice {
     final launch = _launchPrice;
     if (launch == null || _subscribed || _load != _Load.ready) return null;
     if (!launch.isActiveAt(_paywallNow())) return null;
     if (_products.values.any((p) => p.currencyCode != 'KRW')) return null;
     return launch;
+  }
+
+  /// 구독 중인 사용자가 출시 가격으로 갱신되는지. 날짜가 아니라 내는 가격이 나중
+  /// 가격보다 낮은지로 따져, 끝 날짜가 지나도 출시 가격 구독자에게만 안내가 남는다.
+  /// 이 기기에서 내는 가격을 모르면(다른 Apple 계정으로 산 구독) 끝 날짜까지만
+  /// 스토어 가격으로 본다. 그 전에 산 구독은 모두 출시 가격이다.
+  ///
+  /// 바꾸기를 예약했으면 다음 결제부터 다른 가격이라 '지금 가격 그대로'가 아니다.
+  bool get _keepsLaunchPrice {
+    final launch = _launchPrice;
+    final product = _products[_currentPlan];
+    if (launch == null || product == null) return false;
+    if (_plansLoad != _Load.ready || !_renewalLoaded) return false;
+    if (_scheduledPlan != null || product.currencyCode != 'KRW') return false;
+    final price =
+        _renewal?.priceOf(product) ??
+        (launch.isActiveAt(_paywallNow()) ? product.rawPrice : null);
+    return price != null && launch.laterPriceAbove(product.plan, price) != null;
   }
 
   Future<void> _loadWinterDecor() async {
@@ -661,13 +701,32 @@ class _PaywallScreenState extends State<PaywallScreen>
     return productId == null ? null : SubscriptionPlan.fromProductId(productId);
   }
 
-  /// 지금 구독의 갱신 정보([SubscriptionPurchases.loadRenewal]). 다음 결제일과
-  /// 예약해 둔 상품을 여기서 읽는다.
+  /// 지금 구독의 갱신 정보([SubscriptionPurchases.loadRenewal]). 다음 결제일,
+  /// 실제로 내는 가격, 예약해 둔 상품을 여기서 읽는다.
   SubscriptionRenewal? _renewal;
 
   /// 갱신 정보를 다 읽었는지. 읽기 전에는 결제일 줄을 그리지 않는다. 서버
   /// 만료일로 '까지 이용'을 먼저 그렸다가 '갱신 예정'으로 바뀌어 보이지 않게 한다.
   bool _renewalLoaded = false;
+
+  /// 구독 중으로 연 화면인지. 이때는 갱신 정보까지 읽은 뒤에 가격을 그린다
+  /// ([_plansLoad]).
+  late final bool _openedSubscribed;
+
+  /// 상품 카드가 그릴 단계. 구독 중으로 열었으면 실제로 내는 가격을 알 때까지 회색
+  /// 막대로 기다려, 스토어 가격을 먼저 그렸다가 바뀌어 보이지 않게 한다. 연 뒤에
+  /// 구독이 켜진 화면은 이미 그린 가격을 지우지 않는다.
+  _Load get _plansLoad =>
+      _load == _Load.ready && _openedSubscribed && !_renewalLoaded
+      ? _Load.loading
+      : _load;
+
+  /// 화면에 그리는 상품. 구독 중이면 실제로 내는 가격이다.
+  Map<SubscriptionPlan, SubscriptionProduct> get _shownProducts => _subscribed
+      ? _products.map(
+          (plan, p) => MapEntry(plan, paywallSubscriberProduct(p, _renewal)),
+        )
+      : _products;
 
   /// 바꾸기를 예약해 둔 상품. 예약이 없으면(또는 쓰는 상품을 모르면) null.
   SubscriptionPlan? get _scheduledPlan {
@@ -696,6 +755,7 @@ class _PaywallScreenState extends State<PaywallScreen>
   void initState() {
     super.initState();
     _subscribed = _isSubscribedNow;
+    _openedSubscribed = _subscribed;
     _selected = _currentPlan ?? _selected;
     _lastBusy = _purchases.flow.value.isBusy;
     _purchases.flow.addListener(_onFlowChanged);
@@ -933,7 +993,11 @@ class _PaywallScreenState extends State<PaywallScreen>
 
   Widget _scrollBody(bool busy) {
     final launch = _activeLaunchPrice;
-    _laidOutLaunchPrice = launch != null;
+    final keeps = _keepsLaunchPrice;
+    final launchNotice = keeps
+        ? PaywallLaunchPrice.keepSentence
+        : launch?.noticeSentence;
+    _laidOutLaunchPrice = launchNotice != null;
     // 가격이 오거나 아래 바 높이가 바뀌면 다시 잰다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _fitPlans());
     // 위로 당기면 머리 블록 위에 빈자리가 드러난다. 머리 블록과 같은 밤색 면을
@@ -956,11 +1020,11 @@ class _PaywallScreenState extends State<PaywallScreen>
                     tighten: _tighten,
                     fromReport: widget.fromReport,
                   ),
-                  _BenefitsCard(tighten: _tighten, compact: launch != null),
+                  _BenefitsCard(tighten: _tighten, compact: launchNotice != null),
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       AppSpacing.screenHorizontal,
-                      launch == null
+                      launchNotice == null
                           ? _tightened(AppSpacing.md, AppSpacing.sm, _tighten)
                           : _tightened(AppSpacing.sm, AppSpacing.xs, _tighten),
                       AppSpacing.screenHorizontal,
@@ -969,8 +1033,8 @@ class _PaywallScreenState extends State<PaywallScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (launch != null) ...[
-                          _LaunchPriceNotice(launch.noticeSentence),
+                        if (launchNotice != null) ...[
+                          _LaunchPriceNotice(launchNotice),
                           const SizedBox(height: AppSpacing.xs),
                         ],
                         Column(
@@ -997,7 +1061,11 @@ class _PaywallScreenState extends State<PaywallScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _RenewalNotice(launch: launch),
+                        _RenewalNotice(
+                          launchSentence: keeps
+                              ? PaywallLaunchPrice.keepRenewalNoticeSentence
+                              : launch?.renewalNoticeSentence,
+                        ),
                         const SizedBox(height: AppSpacing.xs),
                         const _LegalLinks(),
                       ],
@@ -1027,7 +1095,7 @@ class _PaywallScreenState extends State<PaywallScreen>
     final current = _currentPlan;
     final scheduled = _scheduledPlan;
     final canPick = !_subscribed || current != null;
-    switch (_load) {
+    switch (_plansLoad) {
       case _Load.failed:
         return [_LoadFailedCard(onRetry: busy ? null : _loadProducts)];
       case _Load.loading:
@@ -1044,21 +1112,22 @@ class _PaywallScreenState extends State<PaywallScreen>
           ],
         ];
       case _Load.ready:
-        final six = _products[SubscriptionPlan.sixMonths];
-        final monthly = _products[SubscriptionPlan.monthly];
+        final products = _shownProducts;
+        final six = products[SubscriptionPlan.sixMonths];
+        final monthly = products[SubscriptionPlan.monthly];
         final savings = six != null && monthly != null
             ? paywallSavingsPercent(six, monthly)
             : null;
-        final shown = SubscriptionPlan.values.where(_products.containsKey);
+        final shown = SubscriptionPlan.values.where(products.containsKey);
         return [
           for (final plan in shown) ...[
             if (plan != shown.first) const SizedBox(height: AppSpacing.xs),
             _PlanCard(
               plan: plan,
-              product: _products[plan],
+              product: products[plan],
               laterPrice: launch == null
                   ? null
-                  : paywallLaterPriceText(launch, _products[plan]!),
+                  : paywallLaterPriceText(launch, products[plan]!),
               selected: canPick && plan == _selected,
               tag: plan == current
                   ? kPaywallCurrentPlanTag
@@ -1080,7 +1149,7 @@ class _PaywallScreenState extends State<PaywallScreen>
 
   Widget _bottomBar(bool busy) {
     final guest = _isGuest;
-    final product = _products[_selected];
+    final product = _shownProducts[_selected];
     final ready = _load == _Load.ready && product != null;
     final subscribed = _subscribed;
     // 구독 중인데 다른 상품을 골랐다: 그 상품으로 바꾸기. 이미 그 상품으로 바꾸기를
@@ -1781,7 +1850,8 @@ class _Skeleton extends StatelessWidget {
 }
 
 /// 상품 카드 바로 위 출시 가격 안내 한 줄: 꼬리표 '출시 가격' + "1월 31일까지
-/// 구독하면 이 가격 그대로"(Figma 32절 사 507:1469). 꼬리표는 남색이다. 주황은
+/// 구독하면 이 가격 그대로"(Figma 32절 사 507:1469). 출시 가격으로 구독 중이면
+/// 문장이 "구독을 유지하면 지금 가격 그대로"다(아-1 727:1413). 꼬리표는 남색이다. 주황은
 /// 6개월 카드의 'N% 아껴요'와 강조가 겹친다. 글자를 키워 줄이 넘치면 문장만
 /// 다음 줄로 이어진다.
 class _LaunchPriceNotice extends StatelessWidget {
@@ -1863,12 +1933,12 @@ class _LoadFailedCard extends StatelessWidget {
 }
 
 /// 자동 갱신 고지. 문장마다 '·'로 시작하는 줄로 나누고, 줄이 넘치면 글머리표 뒤에
-/// 맞춰 들여 쓴다. 출시 가격 안내가 보이는 동안([launch])에는 출시 가격으로
-/// 갱신된다는 줄이 더해진다([paywallRenewalNoticeLines]).
+/// 맞춰 들여 쓴다. 출시 가격 안내가 보이는 동안에는 출시 가격으로 갱신된다는
+/// 줄([launchSentence])이 더해진다([paywallRenewalNoticeLines]).
 class _RenewalNotice extends StatelessWidget {
-  const _RenewalNotice({required this.launch});
+  const _RenewalNotice({required this.launchSentence});
 
-  final PaywallLaunchPrice? launch;
+  final String? launchSentence;
 
   @override
   Widget build(BuildContext context) {
@@ -1876,7 +1946,7 @@ class _RenewalNotice extends StatelessWidget {
       color: AppColors.textTertiary,
       height: AppLineHeight.normal,
     );
-    final lines = paywallRenewalNoticeLines(launch: launch);
+    final lines = paywallRenewalNoticeLines(launchSentence: launchSentence);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

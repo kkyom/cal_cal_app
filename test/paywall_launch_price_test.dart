@@ -141,7 +141,9 @@ void main() {
     test('고지 줄은 안내가 있을 때만 갱신 문장 바로 뒤에 한 줄 더한다', () {
       expect(paywallRenewalNoticeLines(), paywallRenewalNoticeItems);
       final launch = PaywallLaunchPrice.tryParse(valid)!;
-      final lines = paywallRenewalNoticeLines(launch: launch);
+      final lines = paywallRenewalNoticeLines(
+        launchSentence: launch.renewalNoticeSentence,
+      );
       expect(lines, hasLength(paywallRenewalNoticeItems.length + 1));
       expect(lines[0], paywallRenewalNoticeItems[0]);
       expect(lines[1], launch.renewalNoticeSentence);

@@ -49,8 +49,8 @@ enum SubscriptionPlan {
   }
 }
 
-/// 이 기기 Apple 계정 구독의 갱신 정보(StoreKit). 구독 화면이 다음 결제일과
-/// 예약해 둔 상품을 보이는 데 쓴다. 화면에 보이기만 하는 값이고, 구독 여부는
+/// 이 기기 Apple 계정 구독의 갱신 정보(StoreKit). 구독 화면이 다음 결제일, 실제로
+/// 내는 가격, 예약해 둔 상품을 보이는 데 쓴다. 화면에 보이기만 하는 값이고, 구독 여부는
 /// 서버 문서(`subscriptions/{uid}`)로 따진다.
 @immutable
 class SubscriptionRenewal {
@@ -58,6 +58,10 @@ class SubscriptionRenewal {
     required this.willAutoRenew,
     this.periodEnd,
     this.nextPlan,
+    this.plan,
+    this.price,
+    this.nextPrice,
+    this.currencyCode,
   });
 
   /// 스토어 창구가 준 맵([PurchaseStore.renewalInfo])을 읽는다. 모르는 값은
@@ -66,16 +70,26 @@ class SubscriptionRenewal {
     final willAutoRenew = info['willAutoRenew'] == true;
     final millis = info['expiresAtMillis'];
     final next = info['nextProductId'];
+    final product = info['productId'];
+    final currency = info['currency'];
+    final nextPlan = willAutoRenew && next is String
+        ? SubscriptionPlan.fromProductId(next)
+        : null;
     return SubscriptionRenewal(
       willAutoRenew: willAutoRenew,
       periodEnd: millis is int
           ? DateTime.fromMillisecondsSinceEpoch(millis)
           : null,
-      nextPlan: willAutoRenew && next is String
-          ? SubscriptionPlan.fromProductId(next)
-          : null,
+      nextPlan: nextPlan,
+      plan: product is String ? SubscriptionPlan.fromProductId(product) : null,
+      price: _positive(info['price']),
+      nextPrice: nextPlan == null ? null : _positive(info['nextPrice']),
+      currencyCode: currency is String ? currency : null,
     );
   }
+
+  static double? _positive(Object? value) =>
+      value is num && value > 0 ? value.toDouble() : null;
 
   /// 자동 갱신이 켜져 있는지. 꺼져 있으면 [periodEnd]에 구독이 끝난다.
   final bool willAutoRenew;
@@ -86,6 +100,28 @@ class SubscriptionRenewal {
   /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품.
   /// 예약이 없거나(다음에도 지금 상품) 자동 갱신을 껐으면 null.
   final SubscriptionPlan? nextPlan;
+
+  /// 지금 쓰는 상품. [price]가 어느 상품의 값인지 알린다. 모르면 null.
+  final SubscriptionPlan? plan;
+
+  /// [plan]에 실제로 내는 가격. 스토어 가격을 올려도 기존 구독자 가격을 유지하면
+  /// [SubscriptionProduct.rawPrice](새로 살 때의 가격)와 다르다. 모르면 null.
+  final double? price;
+
+  /// [nextPlan]의 갱신 가격. 예약이 없거나 모르면 null.
+  final double? nextPrice;
+
+  /// [price]·[nextPrice]의 ISO 4217 통화 코드.
+  final String? currencyCode;
+
+  /// 이 구독자가 [product]에 내는(예약했으면 낼) 가격. 이 구독과 상관없는
+  /// 상품이거나, 통화가 다르거나, 모르면 null.
+  double? priceOf(SubscriptionProduct product) {
+    if (currencyCode != product.currencyCode) return null;
+    if (product.plan == plan) return price;
+    if (product.plan == nextPlan) return nextPrice;
+    return null;
+  }
 }
 
 /// 스토어에서 불러온 상품 하나. 가격은 스토어가 현지화한 값이다.

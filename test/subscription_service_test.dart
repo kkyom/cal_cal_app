@@ -831,6 +831,50 @@ void main() {
       expect(renewal.nextPlan, isNull);
     });
 
+    test('실제로 내는 가격과 예약한 상품의 갱신 가격을 상품에 맞춰 읽는다', () async {
+      SubscriptionProduct product(
+        SubscriptionPlan plan, {
+        String currency = 'KRW',
+      }) => SubscriptionProduct(
+        plan: plan,
+        priceLabel: '',
+        rawPrice: 9900,
+        currencyCode: currency,
+      );
+      const monthly = SubscriptionPlan.monthly;
+      const six = SubscriptionPlan.sixMonths;
+
+      store.renewal = {
+        'willAutoRenew': true,
+        'productId': kProMonthlyProductId,
+        'price': 2900.0,
+        'currency': 'KRW',
+      };
+      var renewal = (await service.loadRenewal())!;
+      expect(renewal.priceOf(product(monthly)), 2900);
+      expect(renewal.priceOf(product(six)), isNull);
+      expect(renewal.priceOf(product(monthly, currency: 'USD')), isNull);
+
+      store.renewal = {
+        ...store.renewal!,
+        'nextProductId': kProSixMonthsProductId,
+        'nextPrice': 11900,
+      };
+      renewal = (await service.loadRenewal())!;
+      expect(renewal.priceOf(product(monthly)), 2900);
+      expect(renewal.priceOf(product(six)), 11900);
+
+      // 통화를 모르거나 값이 0 이하면 가격을 모르는 것으로 본다.
+      store.renewal = {
+        'willAutoRenew': true,
+        'productId': kProMonthlyProductId,
+        'price': 0,
+        'currency': 'KRW',
+      };
+      renewal = (await service.loadRenewal())!;
+      expect(renewal.priceOf(product(monthly)), isNull);
+    });
+
     test('자동 갱신을 껐으면 예약한 상품이 있어도 보지 않는다', () async {
       store.renewal = {
         'willAutoRenew': false,
