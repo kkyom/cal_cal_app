@@ -52,7 +52,7 @@ import 'package:cal_cal_app/theme/theme.dart'; // 하위 폴더, test/
 | 구독 화면(페이월) 주 버튼 | `FilledButton(style: AppButtonStyles.primaryCtaFlame, ...)` / 처리 중 `primaryCtaFlameBusy` (주황 면 `paywallCta` + 잉크 글자 `onPaywallCta`, `title` 18 heavy. 꺼진 동안은 옅은 주황 면 + 흐린 글자. 구독 화면 아래 고정 바의 "구독하기"·"로그인하고 구독하기"에만 쓴다(2026-12-16 사용자 결정: 이 화면은 시선을 끌도록 디자인 시스템보다 조금 화려하게 간다). 다른 화면의 구독 입구(횟수 소진 시트 "구독하기")는 밤색 `primaryCta` 그대로) |
 | 그 밖의 채운 버튼 | `FilledButton`(스타일 지정 없음) |
 | 보조 버튼 | `OutlinedButton` 또는 `TextButton`(스타일 지정 없음) |
-| 주요 버튼 아래 큰 보조 버튼(높이 52) | `TextButton(style: AppButtonStyles.secondaryCta, ...)` (옅은 브랜드 면 + 남색 굵은 글자. 사진 인식 "앨범에서 선택", 목표 수정 "처음부터 다시 설정". 주요 버튼 아래 보조 동작은 면 없는 글자만 두지 않고 이것으로 둔다(11절 "누름 반응")). 꺼져도 무엇을 할 수 있는지 보여야 하면 면이 남는 `secondaryCtaFaceDisabled`(글자만 `textMuted`). 마이 식단에서 연 음식 상세의 "이 양을 마이 식단에 저장"만 쓰고, 이 버튼은 주요 버튼 **위**에 둔다(2026-12-28 사용자 결정. 고친 양 바로 아래에서 먼저 보이고, "기록에 추가하기"는 다른 길로 연 상세와 같은 자리에 남는다) |
+| 주요 버튼 아래 큰 보조 버튼(높이 52) | `TextButton(style: AppButtonStyles.secondaryCta, ...)` (옅은 브랜드 면 + 남색 굵은 글자. 사진 인식 "앨범에서 선택", 목표 수정 "처음부터 다시 설정". 주요 버튼 아래 보조 동작은 면 없는 글자만 두지 않고 이것으로 둔다(11절 "누름 반응")). 켜지고 꺼지는 것이 바로 보여야 하면 `secondaryCtaContrast`(꺼지면 `bgNeutralButton` 면 + `textMuted`, 켜지면 `brandPrimary25` 면 + `textStrong`, 색은 서서히 바꾸지 않는다. 2026-12-29 사용자 의견: 옅은 면에서 글자색만 바꾸면 티가 안 나고 0.2초 전환은 늦어 보인다). 마이 식단에서 연 음식 상세의 "이 양을 마이 식단에 저장"만 쓰고, 이 버튼은 주요 버튼 **위**에 둔다(2026-12-28 사용자 결정. 고친 양 바로 아래에서 먼저 보이고, "기록에 추가하기"는 다른 길로 연 상세와 같은 자리에 남는다) |
 | 연한 네이비 알약 버튼 | `TextButton(style: AppButtonStyles.pillTonal, ...)`(보이는 높이 40). 제목 줄처럼 높이 48인 줄에 두면 작은 `pillTonalSmall`(보이는 높이 `AppSizes.pillSmallHeight` 32, 탭 영역은 그대로 48) |
 | 밝은 면 위 삭제 버튼·삭제 아이콘 | `TextButton.styleFrom(foregroundColor: AppColors.textDanger)` / `Icon(..., color: AppColors.textDanger)` |
 | 흰 글자를 얹는 삭제 버튼 면 | `AppColors.dangerFill`(`showConfirmDialog(destructive: true)`가 지정) |
@@ -196,7 +196,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 | `noticeUnread` | 안 읽은 공지 표시 점만(홈 머리줄 벨 위 지름 8, 공지 글 날짜 옆 지름 `AppSizes.noticeNewDot` 6). 값은 `dangerFill`과 같지만 뜻이 달라 따로 둔다. 글자·버튼·다른 배지에 쓰지 않는다. 색만으로 알리지 않는다: 벨은 읽기 도구 이름이 '공지사항, 새 공지 있음'으로 바뀌고 글의 점은 '새 글'로 읽힌다 |
 | `statusOver` | 목표 초과·삭제를 나타내는 면: 진행 막대, 어두운 면 위 수치, 흰 아이콘만 얹는 밀어서 삭제 바탕. 글자를 얹지 않고 밝은 면 위 글자·아이콘에도 쓰지 않는다(흰색과 대비 약 3:1) |
 | `bgInverse`, `onInverseSuccess` / `onInverseDanger` | 토스트 면과 그 위 종류 아이콘만 |
-| `bgNeutralButton` | 확인 창 취소처럼 중립 버튼 면, 메뉴 알약 '삭제'의 원 바탕(`MenuPill` `danger`) |
+| `bgNeutralButton` | 확인 창 취소처럼 중립 버튼 면, 꺼진 `secondaryCtaContrast` 면, 메뉴 알약 '삭제'의 원 바탕(`MenuPill` `danger`) |
 | `bgSurfaceTint` | 흰 시트 위 옅은 파랑 면만: 마이 식단 카테고리의 이모지 원, 순서 바꾸기 줄. 선택 표시에 쓰지 않는다(고른 이모지 칸은 `bgChoiceSelected`) |
 | `tagNeutral` | 흰 카드 위 회색 꼬리표 면만(마이 식단 '직접 입력', 글자 `textSecondary`). 누르는 면이 아니다 |
 | `bgBubbleLight` | 흰 면(대화창·카드) 위 불꽃이 말풍선 면만(`navy/100`, `LightBubble`). `bgApp`은 흰 면 위에서 너무 옅다 |
@@ -211,7 +211,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - 새 코드는 `app_colors.dart`에서 "Figma 변수 없음"이 붙은 토큰보다 Figma 변수 토큰을 먼저 고른다. "Figma 변수 없음" 토큰은 기존 화면 값을 옮기려고 둔 것이다.
 - 오류 빨강은 둘이다: 글자·테두리·레이블은 `textDanger`, 버튼 면은 `dangerFill`. 시안의 `v2/danger` 하나를 글자에 그대로 쓰지 않는다.
 - Figma 변수와 코드 토큰은 이름이 같아도 값이 다를 수 있다. 코드 값이 기준이다. 알려진 것: Figma `border/subtle`(#DDE3EB) ≠ 코드 `borderSubtle`(#EEEEEE, Figma 값은 `borderChip`과 같다), Figma `text/faint`(#00000042) ≠ 코드 `textFaint`(#B0B0B0, Figma 값은 `textDisabled`와 같다). 시안 값을 옮길 때는 이름이 아니라 값으로 토큰을 고른다.
-- 반투명: 화면 코드에서 `.withValues(alpha: ...)`를 쓰지 않고, 새 반투명 변형 토큰도 만들지 않는다. 2절 표의 단계(`brandPrimaryTint` / `brandPrimary45`, 꺼진 주 버튼 `flameNight40`, `scrimLight`, `scrimMenu`(기록 메뉴·식사 메뉴 전용), `scrimGuide`(불꽃이 안내 전용), 어두운 면 위 `textOnDarkMuted`) 중 가장 가까운 것을 쓴다. 나머지 알파 토큰(`brandPrimary85` / `80` / `25` / `12` / `8` 등)은 기존 화면 값을 옮긴 것이고 리디자인 때 줄일 대상이다. 그림자 색(`AppShadows`)은 이 규칙 밖이다(0절 5의 예외).
+- 반투명: 화면 코드에서 `.withValues(alpha: ...)`를 쓰지 않고, 새 반투명 변형 토큰도 만들지 않는다. 2절 표의 단계(`brandPrimaryTint` / `brandPrimary45`, 꺼진 주 버튼 `flameNight40`, `scrimLight`, `scrimMenu`(기록 메뉴·식사 메뉴 전용), `scrimGuide`(불꽃이 안내 전용), 어두운 면 위 `textOnDarkMuted`) 중 가장 가까운 것을 쓴다. 나머지 알파 토큰(`brandPrimary85` / `80` / `25` / `12` / `8` 등)은 기존 화면 값을 옮긴 것이고 리디자인 때 줄일 대상이다(예외: `brandPrimary25`는 켜진 `secondaryCtaContrast` 면에도 쓴다. `brandPrimaryTint`로는 켜진 티가 안 났다). 그림자 색(`AppShadows`)은 이 규칙 밖이다(0절 5의 예외).
 
 ## 6. 테마가 처리하는 것
 

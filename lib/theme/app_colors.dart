@@ -648,7 +648,8 @@ abstract final class AppColors {
   /// 보조 버튼 테두리(브랜드 45%).
   static const Color brandPrimary45 = Color(0x73525D8B);
 
-  /// 페이지 점의 비활성(브랜드 25%).
+  /// 페이지 점의 비활성, 켜진 [AppButtonStyles.secondaryCtaContrast] 면(브랜드 25%).
+  /// [bgApp] 위에서 [textStrong] 글자 대비 약 9.8:1.
   static const Color brandPrimary25 = Color(0x40525D8B);
 
   /// 대화창 확인 글자(브랜드 80%).
