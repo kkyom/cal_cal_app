@@ -577,7 +577,10 @@ class FirestoreService {
     try {
       await batch.commit().timeout(const Duration(seconds: 5));
     } catch (e) {
-      debugPrint('FirestoreService: 옛 필드 옮기기 끝을 못 봄(다음에 다시): $e');
+      // 문서가 없어 update가 실패하면 서버 오류 글에 문서 경로(uid)가 들어올 수 있어
+      // 글은 빼고 코드만 남긴다.
+      final reason = e is FirebaseException ? e.code : e.runtimeType;
+      debugPrint('FirestoreService: 옛 필드 옮기기 끝을 못 봄(다음에 다시): $reason');
     }
   }
 
