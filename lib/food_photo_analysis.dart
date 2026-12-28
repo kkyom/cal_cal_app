@@ -94,6 +94,7 @@ class FoodPhotoItem {
     'proteinPerUnit': protein / grams,
     'fatPerUnit': fat / grams,
     'fiberPerUnit': 0.0,
+    'isFromPhoto': true,
   });
 
   /// 추정 양 그대로 기록할 [FoodRecord].

@@ -5,6 +5,7 @@ import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/models.dart';
+import 'package:cal_cal_app/my_diet_card.dart';
 import 'package:cal_cal_app/my_diet_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
@@ -808,6 +809,23 @@ void main() {
       expect(saved.isManual, isFalse);
       return saved.food;
     }
+
+    testWidgets('사진으로 분석한 음식의 이름 옆에 "사진 분석"을 붙인다. 표시가 없는 예전 '
+        '음식에는 없다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([
+          photo(),
+          manualPoke(),
+          MyDietItem(id: 'old', food: _item('예전 음식')),
+        ]),
+      );
+      await _pumpTab(tester);
+      Finder tag(String name, String label) =>
+          find.descendant(of: card(name), matching: find.text(label));
+      expect(tag('비빔밥', '사진 분석'), findsOneWidget);
+      expect(tag('회사 앞 포케', '직접 입력'), findsOneWidget);
+      expect(find.byType(GreyTag), findsNWidgets(2));
+    });
 
     testWidgets('사진으로 분석한 음식은 이름만 고치면 칼로리와 영양이 그대로다', (tester) async {
       final food = await editPhoto(tester, () async {

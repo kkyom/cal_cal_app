@@ -55,6 +55,11 @@ class FoodItem {
   /// 그대로라 [unitName]과 달리 버리지 않는다.
   final double packAmount;
 
+  /// 음식 사진 분석으로 들어온 음식인지. 마이 식단 카드에 '사진 분석' 꼬리표를
+  /// 붙인다. 사용자가 이름이나 영양을 고쳐도 남는다. 이 값을 저장하지 않던 예전
+  /// 기록은 직접 입력과 가를 수 없어 false다.
+  final bool isFromPhoto;
+
   /// [servingAmount] 기준 영양소 값
   final double kcal;
   final double carb;
@@ -81,6 +86,7 @@ class FoodItem {
     this.isBasisAmount = false,
     this.isCustomServing = false,
     this.packAmount = 0,
+    this.isFromPhoto = false,
     required this.kcal,
     required this.carb,
     required this.protein,
@@ -169,6 +175,7 @@ class FoodItem {
         if (isBasisAmount) 'isBasisAmount': true,
         if (isCustomServing) 'isCustomServing': true,
         if (packAmount > 0) 'packAmount': packAmount,
+        if (isFromPhoto) 'isFromPhoto': true,
         'kcal': kcal,
         'carb': carb,
         'protein': protein,
@@ -194,6 +201,7 @@ class FoodItem {
       isBasisAmount: m['isBasisAmount'] == true,
       isCustomServing: m['isCustomServing'] == true,
       packAmount: d('packAmount'),
+      isFromPhoto: m['isFromPhoto'] == true,
       kcal: d('kcal'),
       carb: d('carb'),
       protein: d('protein'),
@@ -261,6 +269,7 @@ class FoodItem {
       servingUnit: base.servingUnit,
       isBasisAmount: base.isBasisAmount,
       packAmount: base.packAmount,
+      isFromPhoto: base.isFromPhoto,
       kcal: base.kcalPerUnit * amount,
       carb: base.carbPerUnit * amount,
       protein: base.proteinPerUnit * amount,
@@ -314,7 +323,7 @@ class FoodItem {
   }
 
   /// 마이 식단의 '음식 수정' 결과 [r]를 담은 음식. 이름·기준량·영양을 [r]의 값으로
-  /// 바꾸고 브랜드, 단위(g·ml), 한 봉지 용량은 남긴다. [r]의 영양은 새 기준량의
+  /// 바꾸고 브랜드, 단위(g·ml), 한 봉지 용량, [isFromPhoto]는 남긴다. [r]의 영양은 새 기준량의
   /// 값이다. 영양과 기준량이 그대로면 1g(ml)당 값도 다시 나누지 않는다.
   ///
   /// [foodCode]는 버린다. 사용자가 고친 음식이 코드로 원래 음식과 같다고 여겨지면,
@@ -371,6 +380,7 @@ class FoodItem {
       isBasisAmount: isBasisAmount,
       isCustomServing: same ? isCustomServing : !isManual,
       packAmount: packAmount,
+      isFromPhoto: isFromPhoto,
       kcal: kcal,
       carb: carb,
       protein: protein,
