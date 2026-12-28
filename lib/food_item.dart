@@ -234,8 +234,9 @@ class FoodItem {
 
   /// [FoodItem.fromFoodRecord]와 같지만, 기록 당시 실제 섭취량
   /// ([FoodRecord.sourceLoggedAmount])을 "1단위" 기준으로 삼는다.
-  /// "마이 식단"에 저장할 때, 나중에 다시 열었을 때 기본값이 실제 먹은 양과
-  /// 같도록 하기 위해 쓴다. 기준량이 1개가 아니게 되므로 [unitName]은 버린다.
+  /// 직접 입력한 음식처럼 1개 용량이 따로 없을 때 적은 양을 기준량으로 쓴다.
+  /// 기준량이 1개가 아니게 되므로 [unitName]은 버린다. 담은 음식의 별은
+  /// [FoodItem.forMyDiet]를 쓴다.
   factory FoodItem.fromFoodRecordAtLoggedAmount(FoodRecord r) {
     final base = FoodItem.fromFoodRecord(r);
     final amount = r.sourceLoggedAmount;
@@ -262,6 +263,20 @@ class FoodItem {
       fatPerUnit: base.fatPerUnit,
       fiberPerUnit: base.fiberPerUnit,
     );
+  }
+
+  /// 담은 음식의 별로 "마이 식단"에 저장할 음식. 검색한 음식([foodCode]가 있는
+  /// 것)은 먹은 양과 상관없이 검색 결과의 별처럼 1개(1회분, 모르면 100g)를
+  /// 기준량으로 저장한다. 계란 2개를 먹은 날 저장해도 "1개(55g)"다.
+  ///
+  /// 식품코드가 없는 직접 입력과 사진 분석은 먹은 양을 기준량으로 둔다. 1개라고
+  /// 할 양이 없고, 사진 분석의 처음 값은 사용자가 고치기 전의 추정치다. 코드를
+  /// 저장하지 않던 예전 기록은 사진 분석과 가를 수 없어 같이 먹은 양을 쓴다.
+  factory FoodItem.forMyDiet(FoodRecord r) {
+    final food = FoodItem.fromFoodRecord(r);
+    return food.foodCode.isNotEmpty
+        ? food
+        : FoodItem.fromFoodRecordAtLoggedAmount(r);
   }
 
   /// 마이 식단에서 검색한 음식을 고칠 때: 이름과 기준량만 바꾸고 1g(ml)당

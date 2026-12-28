@@ -1,4 +1,5 @@
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,7 +60,72 @@ void main() {
     expect(FoodItem.fromJson(egg.toJson()).servingLabel, '1개(55g)');
   });
 
-  test('2개를 먹고 마이 식단에 저장하면 "1개(110g)"라고 하지 않는다', () {
+  group('담은 음식을 마이 식단에 저장할 때(forMyDiet)', () {
+    test('검색한 음식은 먹은 양과 상관없이 1개로 저장한다', () {
+      final egg = FoodItem.fromApiRow(
+        eggRow(unitWeight: '55g', unitName: '개'),
+        '계란',
+      );
+
+      for (final amount in [27.5, 55.0, 110.0]) {
+        final saved = FoodItem.forMyDiet(egg.toRecord(amount));
+        expect(saved.servingLabel, '1개(55g)', reason: '$amount');
+        expect(saved.kcal, closeTo(77, 0.001), reason: '$amount');
+      }
+    });
+
+    test('1개 무게를 모르는 원재료는 100g 기준으로 저장한다', () {
+      final beef = FoodItem.fromApiRow(const {
+        'FOOD_CD': 'R209-001000001-0000',
+        'FOOD_NM_KR': '소고기',
+        'SERVING_SIZE': '100g',
+        'AMT_NUM1': '200',
+      }, '소고기');
+
+      final saved = FoodItem.forMyDiet(beef.toRecord(250));
+      expect(saved.servingAmount, 100);
+      expect(saved.isBasisAmount, isTrue);
+    });
+
+    test('마이 식단에서 기준량을 고친 음식은 고친 양을 지킨다', () {
+      final egg = FoodItem.fromApiRow(
+        eggRow(unitWeight: '55g', unitName: '개'),
+        '계란',
+      ).withServing(name: '계란', amount: 110);
+
+      expect(FoodItem.forMyDiet(egg.toRecord(220)).servingAmount, 110);
+    });
+
+    test('사진으로 분석한 음식은 고쳐 담은 양으로 저장한다', () {
+      const photo = FoodPhotoItem(
+        name: '비빔밥',
+        portion: '1그릇',
+        grams: 400,
+        kcal: 600,
+        carb: 90,
+        protein: 20,
+        fat: 16,
+      );
+
+      final saved = FoodItem.forMyDiet(photo.toFoodItem().toRecord(300));
+      expect(saved.servingAmount, 300);
+      expect(saved.kcal, closeTo(450, 0.001));
+    });
+
+    test('직접 입력한 음식은 적은 양으로 저장한다', () {
+      const poke = FoodRecord(
+        name: '회사 앞 포케',
+        carb: 52,
+        protein: 28,
+        fat: 14,
+        sourceLoggedAmount: 350,
+      );
+
+      expect(FoodItem.forMyDiet(poke).servingLabel, '350g');
+    });
+  });
+
+  test('먹은 양을 기준량으로 삼으면 "1개(110g)"라고 하지 않는다', () {
     final egg = FoodItem.fromApiRow(
       eggRow(unitWeight: '55g', unitName: '개'),
       '계란',
