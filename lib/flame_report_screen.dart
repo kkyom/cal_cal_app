@@ -654,7 +654,7 @@ TextSpan _accentSpan(
   ],
 );
 
-/// 카드 결론의 글자. 카드 제목(가장 굵게)보다 한 단계 가볍다.
+/// 카드 결론의 글자. 카드 제목(가장 굵게)보다 가볍다.
 TextStyle get _headlineStyle =>
     AppTextStyles.display.copyWith(fontWeight: AppFontWeight.bold);
 

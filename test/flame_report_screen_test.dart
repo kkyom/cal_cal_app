@@ -727,7 +727,7 @@ void main() {
   });
 
   group('제목 굵기와 시상대', () {
-    testWidgets('카드 제목이 가장 굵고 결론은 한 단계 가볍다', (tester) async {
+    testWidgets('카드 제목이 가장 굵고 결론은 그보다 가볍다', (tester) async {
       _useTallNarrowView(tester);
       await tester.pumpWidget(
         _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
