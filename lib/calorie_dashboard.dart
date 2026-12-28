@@ -1124,45 +1124,50 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
                       color: AppColors.textPrimary,
                       tooltip: '이전 날',
                     ),
-                    // 큰 글자에서 날짜 묶음이 넘치지 않도록 탭 대상이 아닌 이
-                    // 묶음만 줄인다.
+                    // 칸 폭을 고정해 날짜·꼬리표 글자가 바뀌어도 화살표가 제자리에
+                    // 있게 한다. 자리가 모자란 큰 글자·좁은 화면에서는 탭 대상이
+                    // 아닌 이 묶음만 줄인다.
                     Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${_selectedDate.month}.${_selectedDate.day}',
-                              style: AppTextStyles.headline.copyWith(
-                                color: AppColors.textStrong,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _isSelectedToday()
-                                    ? AppColors.brandPrimary
-                                    : AppColors.textDisabled,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.pill),
-                              ),
-                              child: Text(
-                                _isSelectedToday()
-                                    ? '오늘'
-                                    : _weekdayShortKo[
-                                        _selectedDate.weekday - 1],
-                                style: AppTextStyles.caption.copyWith(
-                                  color: AppColors.textOnDark,
-                                  fontWeight: AppFontWeight.bold,
+                      child: SizedBox(
+                        width: MediaQuery.textScalerOf(context)
+                            .scale(AppSizes.homeDateWidth),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${_selectedDate.month}.${_selectedDate.day}',
+                                style: AppTextStyles.headline.copyWith(
+                                  color: AppColors.textStrong,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: AppSpacing.xs),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _isSelectedToday()
+                                      ? AppColors.brandPrimary
+                                      : AppColors.textDisabled,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.pill),
+                                ),
+                                child: Text(
+                                  _isSelectedToday()
+                                      ? '오늘'
+                                      : _weekdayShortKo[
+                                          _selectedDate.weekday - 1],
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.textOnDark,
+                                    fontWeight: AppFontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
