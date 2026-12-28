@@ -177,6 +177,8 @@ void main() {
       expect(find.text('오후 7:00'), findsOneWidget);
       expect(_saveButton(tester).onPressed, isNotNull);
       // 탭 영역은 48이고, 휴지통 그림의 오른쪽 끝이 아래 저장 버튼과 맞는다.
+      // 글자가 없으니 읽기 이름이 있어야 한다.
+      expect(find.byTooltip('삭제'), findsOneWidget);
       final delete = tester.getSize(_deleteButton);
       expect(delete.width, greaterThanOrEqualTo(AppSizes.minTouch));
       expect(delete.height, greaterThanOrEqualTo(AppSizes.minTouch));
