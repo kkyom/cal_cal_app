@@ -480,18 +480,16 @@ exports.deleteAccount = functions
     const userRef = db.collection("users").doc(uid);
 
     try {
-      const [mealsSnap, dataSnap, nicknamesSnap, userSnap] = await Promise.all([
-        userRef.collection("meals").get(),
-        userRef.collection("data").get(),
-        nicknameReservationsOf(db, uid).get(),
-        userRef.get(),
-      ]);
+      const [mealsSnap, dataSnap, nicknamesSnap, userSnap, appleRefreshToken] =
+        await Promise.all([
+          userRef.collection("meals").get(),
+          userRef.collection("data").get(),
+          nicknameReservationsOf(db, uid).get(),
+          userRef.get(),
+          // 연결은 맨 나중에 끊지만, 문서를 지우기 전에 읽어 둬야 한다.
+          readAppleRefreshToken(db, uid),
+        ]);
       const userData = userSnap.data();
-      // 아래에서 문서를 지우기 전에, 그리고 사용자 문서를 읽은 뒤에 읽어야 한다.
-      const appleRefreshToken = await readAppleRefreshToken(db, {
-        uid,
-        userSnap,
-      });
 
       let batch = db.batch();
       let ops = 0;
