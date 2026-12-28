@@ -226,13 +226,15 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
     case FlameReportRule.moreDays:
       return FlameReportLine(
         '기록한 날이 지난달보다 ${m.recordedDays - p.recordedDays}일 늘었어요',
-        '$previousMonth월 ${p.recordedDays}일 → $month월 ${m.recordedDays}일',
+        // '11월 1일 → 12월 10일'로 쓰면 날 수가 아니라 날짜로 읽힌다.
+        '$previousMonth월에는 ${p.recordedDays}일, '
+            '$month월에는 ${m.recordedDays}일 기록했어요',
         '기록한 날',
       );
     case FlameReportRule.moreNear:
       return FlameReportLine(
         '목표 근처인 날이 ${m.near - p.near}일 늘었어요',
-        '$previousMonth월 ${p.near}일 → $month월 ${m.near}일',
+        '$previousMonth월에는 ${p.near}일, $month월에는 ${m.near}일이에요',
         '목표 근처',
       );
     case FlameReportRule.proteinUp:

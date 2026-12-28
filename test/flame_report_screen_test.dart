@@ -871,7 +871,7 @@ void main() {
         _app(FlameReportScreen(report: _report(previousDays: 1)), 1),
       );
       expect(
-        find.bySemanticsLabel('기록한 날, 10월 1일, 11월 20일, 19일 더'),
+        find.bySemanticsLabel('기록한 날, 10월에 1일, 11월에 20일, 19일 더'),
         findsOneWidget,
       );
       expect(find.bySemanticsLabel(RegExp('^하루 평균, 10월')), findsOneWidget);
@@ -888,15 +888,15 @@ void main() {
       final report = cases['진행 중']!;
       await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
       expect(
-        find.bySemanticsLabel('기록한 날, 11월 30일, 12월 15일, 15일 적게'),
+        find.bySemanticsLabel('기록한 날, 11월에 30일, 12월에 15일, 15일 적게'),
         findsOneWidget,
       );
       final c = report.comparison;
       final kcal = c.averageKcal;
       expect(
         find.bySemanticsLabel(
-          '하루 평균, 11월 ${kcal.previous} 킬로칼로리, '
-          '12월 ${kcal.current} 킬로칼로리, '
+          '하루 평균, 11월에 ${kcal.previous} 킬로칼로리, '
+          '12월에 ${kcal.current} 킬로칼로리, '
           '${flameReportCompareKcalSpoken(kcal.current - kcal.previous)}',
         ),
         findsOneWidget,
@@ -916,7 +916,7 @@ void main() {
       );
       expect(find.bySemanticsLabel(RegExp('^하루 평균, 10월')), findsOneWidget);
       expect(
-        find.bySemanticsLabel('목표 근처, 10월 0일, 11월 0일, 같아요'),
+        find.bySemanticsLabel('목표 근처, 10월에 0일, 11월에 0일, 같아요'),
         findsOneWidget,
       );
       semantics.dispose();
