@@ -11,7 +11,10 @@ enum WidgetGuideScene {
   /// 1장: 홈 화면 위젯 네 가지와 이름.
   widgets,
 
-  /// 2장, iOS 18 이상: 빈 곳을 길게 누르고 '편집' 메뉴에서 '위젯 추가'.
+  /// 2장, iOS 27 이상: 빈 곳을 길게 누르고 붓 버튼 메뉴에서 '위젯 추가'.
+  brushMenu,
+
+  /// 2장, iOS 18~26: 붓 대신 '편집', 체크 대신 '완료' 글자다. 메뉴는 같다.
   editMenu,
 
   /// 2장, iOS 17: '편집' 자리에 '+' 버튼이 있고 메뉴는 없다.
@@ -22,6 +25,7 @@ enum WidgetGuideScene {
 
   String get label => switch (this) {
     widgets => '홈 화면 위젯 네 가지. 남은 칼로리 두 크기, 탄단지, 사진으로 기록',
+    brushMenu => "홈 화면의 빈 곳을 길게 누르고, 왼쪽 위 붓 버튼 메뉴에서 '위젯 추가'를 고르는 그림",
     editMenu => "홈 화면의 빈 곳을 길게 누르고, 편집 메뉴에서 '위젯 추가'를 고르는 그림",
     plusButton => "홈 화면의 빈 곳을 길게 누르고, 왼쪽 위 '+' 버튼을 누르는 그림",
     gallery => "위젯 고르는 화면에서 '$appName'을 찾아 위젯을 추가하는 그림",
@@ -62,10 +66,9 @@ class WidgetGuideArt extends StatelessWidget {
                   height: AppSizes.widgetGuideArtHeight,
                   child: switch (scene) {
                     WidgetGuideScene.widgets => const _WidgetsScene(),
-                    WidgetGuideScene.editMenu => const _HomeScene(menu: true),
-                    WidgetGuideScene.plusButton => const _HomeScene(
-                      menu: false,
-                    ),
+                    WidgetGuideScene.brushMenu ||
+                    WidgetGuideScene.editMenu ||
+                    WidgetGuideScene.plusButton => _HomeScene(scene),
                     WidgetGuideScene.gallery => const _GalleryScene(),
                   },
                 ),
@@ -168,7 +171,7 @@ class _Named extends StatelessWidget {
           alignment: Alignment.center,
           style: AppTextStyles.caption.copyWith(
             color: AppColors.textPrimary,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
             height: AppLineHeight.tight,
           ),
         ),
@@ -578,12 +581,12 @@ class _PhotoSmall extends StatelessWidget {
 // 2장: 흔들리는 홈 화면
 // ---------------------------------------------------------------------------
 
-/// 홈 화면을 길게 누른 모습. [menu]면 '편집' 메뉴가 열려있고(iOS 18 이상), 아니면
-/// 왼쪽 위에 '+' 버튼만 있다(iOS 17).
+/// 홈 화면을 길게 누른 모습. iOS 버전마다 위쪽 버튼이 다르다([WidgetGuideScene]).
+/// iOS 17에는 메뉴가 없고 왼쪽 위 '+' 버튼뿐이다.
 class _HomeScene extends StatelessWidget {
-  const _HomeScene({required this.menu});
+  const _HomeScene(this.scene);
 
-  final bool menu;
+  final WidgetGuideScene scene;
 
   static const double _pillTop = 15.5;
   static const double _pillHeight = 31;
@@ -614,11 +617,12 @@ class _HomeScene extends StatelessWidget {
   ];
 
   static const double _menuTop = 54.2;
-  static const double _menuWidth = 144.5;
-  static const double _menuRowHeight = 36.1;
+  static const double _menuWidth = 152;
+  static const double _menuRowHeight = 35;
 
   @override
   Widget build(BuildContext context) {
+    final menu = scene != WidgetGuideScene.plusButton;
     return Stack(
       children: [
         for (final app in _apps) ...[
@@ -652,21 +656,28 @@ class _HomeScene extends StatelessWidget {
               decoration: BoxDecoration(shape: BoxShape.circle, color: color),
             ),
           ),
-        const Positioned(
+        Positioned(
           right: _pillLeft,
           top: _pillTop,
           width: _pillWidth,
           height: _pillHeight,
-          child: _Pill('완료'),
+          child: scene == WidgetGuideScene.brushMenu
+              ? const _Pill.icon(LucideIcons.check)
+              : const _Pill('완료'),
         ),
         Positioned(
           left: _pillLeft,
           top: _pillTop,
           width: menu ? _pillWidth : _plusWidth,
           height: _pillHeight,
-          child: menu
-              ? const _Pill('편집', dark: true)
-              : const _Pill('+', dark: true, large: true),
+          child: switch (scene) {
+            WidgetGuideScene.brushMenu => const _Pill.icon(
+              LucideIcons.paintbrush,
+              dark: true,
+            ),
+            WidgetGuideScene.editMenu => const _Pill('편집', dark: true),
+            _ => const _Pill.icon(LucideIcons.plus, dark: true),
+          },
         ),
         if (menu)
           Positioned(
@@ -684,9 +695,27 @@ class _HomeScene extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _MenuRow('위젯 추가', selected: true, height: _menuRowHeight),
-                  _MenuRow('사용자화', height: _menuRowHeight),
-                  _MenuRow('페이지 편집', height: _menuRowHeight),
+                  _MenuRow(
+                    '위젯 추가',
+                    icon: LucideIcons.grid2x2Plus,
+                    selected: true,
+                    height: _menuRowHeight,
+                  ),
+                  _MenuRow(
+                    '사용자화',
+                    icon: LucideIcons.paintbrush,
+                    height: _menuRowHeight,
+                  ),
+                  _MenuRow(
+                    '배경화면 편집',
+                    icon: LucideIcons.flower,
+                    height: _menuRowHeight,
+                  ),
+                  _MenuRow(
+                    '페이지 편집',
+                    icon: LucideIcons.copy,
+                    height: _menuRowHeight,
+                  ),
                 ],
               ),
             ),
@@ -719,42 +748,73 @@ class _RemoveBadge extends StatelessWidget {
 
 /// 홈 화면 위쪽의 알약 버튼. [dark]가 이번에 누를 버튼이다.
 class _Pill extends StatelessWidget {
-  const _Pill(this.label, {this.dark = false, this.large = false});
+  const _Pill(String this.label, {this.dark = false}) : icon = null;
 
-  final String label;
+  const _Pill.icon(IconData this.icon, {this.dark = false}) : label = null;
+
+  final String? label;
+  final IconData? icon;
   final bool dark;
-  final bool large;
 
   @override
   Widget build(BuildContext context) {
+    final color = dark ? AppColors.textOnDark : AppColors.textStrong;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: dark ? AppColors.flameNight : AppColors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Center(
-        child: _Line(
-          label,
-          style: (large ? AppTextStyles.title : AppTextStyles.small).copyWith(
-            color: dark ? AppColors.textOnDark : AppColors.textStrong,
-            fontWeight: AppFontWeight.bold,
-            height: AppLineHeight.tight,
+        child: switch (label) {
+          final label? => _Line(
+            label,
+            style: AppTextStyles.small.copyWith(
+              color: color,
+              fontWeight: AppFontWeight.bold,
+              height: AppLineHeight.tight,
+            ),
           ),
-        ),
+          null => _SystemIcon(icon!, size: AppSizes.iconSm, color: color),
+        },
       ),
     );
   }
 }
 
+/// iOS 화면의 아이콘을 닮은 Lucide 아이콘. 붓은 iOS와 반대로 손잡이가 오른쪽 위에
+/// 있어 반 바퀴 돌린다. 사용자가 이 모양을 보고 버튼을 찾는다.
+class _SystemIcon extends StatelessWidget {
+  const _SystemIcon(this.icon, {required this.size, required this.color});
+
+  final IconData icon;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return RotatedBox(
+      quarterTurns: icon == LucideIcons.paintbrush ? 2 : 0,
+      child: Icon(icon, size: size, color: color),
+    );
+  }
+}
+
 class _MenuRow extends StatelessWidget {
-  const _MenuRow(this.label, {this.selected = false, required this.height});
+  const _MenuRow(
+    this.label, {
+    required this.icon,
+    this.selected = false,
+    required this.height,
+  });
 
   final String label;
+  final IconData icon;
   final bool selected;
   final double height;
 
   @override
   Widget build(BuildContext context) {
+    final color = selected ? AppColors.textStrong : AppColors.textSecondary;
     return Container(
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -763,13 +823,23 @@ class _MenuRow extends StatelessWidget {
         color: selected ? AppColors.widgetGuideBackdrop : null,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: _Line(
-        label,
-        style: AppTextStyles.small.copyWith(
-          color: selected ? AppColors.textStrong : AppColors.textSecondary,
-          fontWeight: selected ? AppFontWeight.bold : AppFontWeight.medium,
-          height: AppLineHeight.tight,
-        ),
+      child: Row(
+        children: [
+          _SystemIcon(icon, size: AppSizes.iconXs, color: color),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _Line(
+              label,
+              style: AppTextStyles.small.copyWith(
+                color: color,
+                fontWeight: selected
+                    ? AppFontWeight.bold
+                    : AppFontWeight.medium,
+                height: AppLineHeight.tight,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

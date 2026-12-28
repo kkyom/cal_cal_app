@@ -168,10 +168,15 @@ class AppDialog extends StatelessWidget {
 
 /// 대화창의 제목과 설명.
 class _DialogText extends StatelessWidget {
-  const _DialogText({required this.title, this.message});
+  const _DialogText({
+    required this.title,
+    this.message,
+    this.messageWeight = AppFontWeight.medium,
+  });
 
   final String title;
   final String? message;
+  final FontWeight messageWeight;
 
   @override
   Widget build(BuildContext context) {
@@ -198,6 +203,7 @@ class _DialogText extends StatelessWidget {
             semanticsLabel: message,
             style: AppTextStyles.body.copyWith(
               color: AppColors.textSecondary,
+              fontWeight: messageWeight,
               height: AppLineHeight.relaxed,
             ),
           ),
@@ -444,6 +450,7 @@ class _PagedText extends StatelessWidget {
                 child: _DialogText(
                   title: pages[i].title,
                   message: pages[i].message,
+                  messageWeight: AppFontWeight.semibold,
                 ),
               ),
             ),

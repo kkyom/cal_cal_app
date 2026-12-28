@@ -60,6 +60,14 @@ void main() {
       expect(_show(hasWidget: null), isFalse);
     });
 
+    test('둘째 장은 iOS 버전의 홈 화면 편집 버튼을 따른다', () {
+      expect(widgetGuideAddScene(17), WidgetGuideScene.plusButton);
+      expect(widgetGuideAddScene(18), WidgetGuideScene.editMenu);
+      expect(widgetGuideAddScene(26), WidgetGuideScene.editMenu);
+      expect(widgetGuideAddScene(27), WidgetGuideScene.brushMenu);
+      expect(widgetGuideAddScene(28), WidgetGuideScene.brushMenu);
+    });
+
     test('앞날에 넣어둔 기록은 기록한 날로 세지 않는다', () {
       final now = DateTime(2026, 12, 29, 9);
       expect(
@@ -182,6 +190,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(scene(tester), WidgetGuideScene.plusButton);
       expect(label("왼쪽 위에 '+' 버튼이 나타나요.\n그 버튼을 눌러주세요."), findsOneWidget);
+    });
+
+    testWidgets('iOS 27은 "편집" 대신 붓 버튼을 알린다', (tester) async {
+      await pump(tester, iosVersion: 27);
+      await tester.tap(label('방법 보기'));
+      await tester.pumpAndSettle();
+      expect(scene(tester), WidgetGuideScene.brushMenu);
+      expect(label("왼쪽 위에 붓 버튼이 나타나요.\n눌러서 '위젯 추가'를 골라주세요."), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('동작 줄이기면 바로 넘어간다', (tester) async {

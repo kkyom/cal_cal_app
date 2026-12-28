@@ -12,8 +12,13 @@ import 'widgets/widgets.dart';
 /// 최소 버전과 같아야 한다.
 const int widgetGuideMinIosVersion = 17;
 
-/// 홈 화면 편집 버튼이 '+'에서 '편집' 메뉴로 바뀐 iOS.
-const int widgetGuideEditMenuIosVersion = 18;
+/// [iosVersion]의 홈 화면 편집 버튼에 맞는 둘째 장. 버튼은 17에서 '+', 18부터 '편집'
+/// 메뉴, 27부터 붓 아이콘 메뉴다(27.2.1 실기기와 26.5 시뮬레이터에서 확인).
+WidgetGuideScene widgetGuideAddScene(int iosVersion) => switch (iosVersion) {
+  >= 27 => WidgetGuideScene.brushMenu,
+  >= 18 => WidgetGuideScene.editMenu,
+  _ => WidgetGuideScene.plusButton,
+};
 
 /// 안내를 띄우기 전에 기록한 날이 며칠이어야 하는지. 첫날에는 기록하는 법부터
 /// 익히게 두고, 다시 온 사람에게 알린다(2026-12-29 사용자 결정).
@@ -140,7 +145,7 @@ class WidgetGuideDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final editMenu = iosVersion >= widgetGuideEditMenuIosVersion;
+    final addScene = widgetGuideAddScene(iosVersion);
     // 설명은 짧은 두 문장을 한 줄에 하나씩 보인다(DESIGN_RULES 8절 줄바꿈 예외).
     return AppPagedDialog(
       pictureAspectRatio: WidgetGuideArt.aspectRatio,
@@ -151,13 +156,15 @@ class WidgetGuideDialog extends StatelessWidget {
           message: '네 가지 중에 골라보세요.\n홈 화면에서 바로 보고 기록해요.',
         ),
         AppDialogPage(
-          picture: WidgetGuideArt(
-            editMenu ? WidgetGuideScene.editMenu : WidgetGuideScene.plusButton,
-          ),
+          picture: WidgetGuideArt(addScene),
           title: '빈 곳을 길게 눌러요',
-          message: editMenu
-              ? "왼쪽 위에 '편집'이 나타나요.\n'위젯 추가'를 골라주세요."
-              : "왼쪽 위에 '+' 버튼이 나타나요.\n그 버튼을 눌러주세요.",
+          message: switch (addScene) {
+            WidgetGuideScene.brushMenu =>
+              "왼쪽 위에 붓 버튼이 나타나요.\n눌러서 '위젯 추가'를 골라주세요.",
+            WidgetGuideScene.editMenu =>
+              "왼쪽 위에 '편집'이 나타나요.\n'위젯 추가'를 골라주세요.",
+            _ => "왼쪽 위에 '+' 버튼이 나타나요.\n그 버튼을 눌러주세요.",
+          },
         ),
         const AppDialogPage(
           picture: WidgetGuideArt(WidgetGuideScene.gallery),
