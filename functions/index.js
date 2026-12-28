@@ -525,12 +525,11 @@ exports.deleteAccount = functions
       ops += 1;
       await commitIfNeeded();
 
+      // 토큰과 사용자 문서는 한 배치로 함께 지운다. 하나만 지워진 채 멈추면 다시
+      // 탈퇴할 때 Apple 연결을 끊지 못한다.
       batch.delete(appleRefreshTokenRef(db, uid));
-      ops += 1;
-      await commitIfNeeded();
-
       batch.delete(userRef);
-      ops += 1;
+      ops += 2;
       await commitIfNeeded(true);
 
       if (appleRefreshToken) {
