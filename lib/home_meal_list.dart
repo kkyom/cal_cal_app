@@ -291,7 +291,8 @@ class _MealCardState extends State<MealCard>
                     ),
                     TextSpan(
                       text: ' kcal',
-                      style: AppTextStyles.caption.copyWith(
+                      style: const TextStyle(
+                        fontSize: AppFontSize.caption,
                         color: AppColors.textSecondary,
                       ),
                     ),

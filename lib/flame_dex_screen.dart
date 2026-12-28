@@ -276,7 +276,7 @@ class _BadgeCell extends StatelessWidget {
                         : AppColors.textTertiary,
                     fontWeight: entry.earned
                         ? AppFontWeight.semibold
-                        : AppFontWeight.regular,
+                        : AppFontWeight.medium,
                   ),
                 ),
               ],

@@ -256,7 +256,7 @@ class _CategoryRow extends StatelessWidget {
                             : AppColors.textPrimary,
                         fontWeight: selected
                             ? AppFontWeight.bold
-                            : AppFontWeight.regular,
+                            : AppFontWeight.medium,
                       ),
                     ),
                   ),

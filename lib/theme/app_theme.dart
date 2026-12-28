@@ -20,13 +20,31 @@ abstract final class AppTheme {
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     final t = base.textTheme;
 
-    // 기본 textTheme 을 새로 만들지 않고 크기만 바꾼다(letterSpacing·height 유지).
-    // 13 미만 슬롯을 13 으로 올려 기본 위젯(도움말·카운터·범례)도 하한을 지키게 한다.
+    // 기본 textTheme 을 새로 만들지 않고 크기와 굵기만 바꾼다(letterSpacing·height
+    // 유지). 13 미만 슬롯을 13 으로 올려 기본 위젯(도움말·카운터·범례)도 하한을
+    // 지키게 하고, 기본이 400 인 슬롯은 모두 medium 으로 올린다. 굵기를 지정하지
+    // 않은 글자(`TextStyle(fontSize:, color:)`), 길게 누르면 뜨는 이름표,
+    // 오픈소스 라이선스 화면이 이 값을 쓴다.
+    const medium = TextStyle(fontWeight: AppFontWeight.medium);
     final textTheme = t.copyWith(
-      bodySmall: t.bodySmall?.copyWith(fontSize: AppFontSize.caption),
+      displayLarge: t.displayLarge?.merge(medium),
+      displayMedium: t.displayMedium?.merge(medium),
+      displaySmall: t.displaySmall?.merge(medium),
+      headlineLarge: t.headlineLarge?.merge(medium),
+      headlineMedium: t.headlineMedium?.merge(medium),
+      headlineSmall: t.headlineSmall?.merge(medium),
+      bodyLarge: t.bodyLarge?.merge(medium),
+      bodyMedium: t.bodyMedium?.merge(medium),
+      bodySmall: t.bodySmall?.copyWith(
+        fontSize: AppFontSize.caption,
+        fontWeight: AppFontWeight.medium,
+      ),
       labelMedium: t.labelMedium?.copyWith(fontSize: AppFontSize.caption),
       labelSmall: t.labelSmall?.copyWith(fontSize: AppFontSize.caption),
-      titleLarge: t.titleLarge?.copyWith(fontSize: AppFontSize.headline),
+      titleLarge: t.titleLarge?.copyWith(
+        fontSize: AppFontSize.headline,
+        fontWeight: AppFontWeight.medium,
+      ),
     );
 
     const buttonText = AppTextStyles.button;
@@ -92,12 +110,12 @@ abstract final class AppTheme {
       // 글자가 커져 오류 문구가 길어지면 말줄임 대신 줄바꿈한다.
       inputDecorationTheme: const InputDecorationThemeData(errorMaxLines: 3),
       dialogTheme: DialogThemeData(
-        contentTextStyle: t.bodyLarge?.copyWith(
+        contentTextStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        contentTextStyle: t.bodyLarge?.copyWith(
+        contentTextStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onInverseSurface,
         ),
       ),
