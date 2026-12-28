@@ -1387,7 +1387,11 @@ class _NoGoalCard extends StatelessWidget {
         children: [
           Text(
             headerLabel,
-            style: const TextStyle(color: AppColors.textOnDarkMuted, fontSize: AppFontSize.caption),
+            style: const TextStyle(
+              color: AppColors.textOnDarkMuted,
+              fontSize: AppFontSize.caption,
+              fontWeight: AppFontWeight.semibold,
+            ),
           ),
           const SizedBox(height: 4),
           // `RichText` 로 그리면 기기의 글자 크기·'굵은 텍스트' 설정이 닿지 않는다.
@@ -1422,7 +1426,11 @@ class _NoGoalCard extends StatelessWidget {
                 Text(
                   '$name ${gram.toStringAsFixed(0)}g',
                   softWrap: false,
-                  style: const TextStyle(color: AppColors.textMacroLabel, fontSize: AppFontSize.small),
+                  style: const TextStyle(
+                    color: AppColors.textMacroLabel,
+                    fontSize: AppFontSize.small,
+                    fontWeight: AppFontWeight.semibold,
+                  ),
                 ),
             ],
           ),

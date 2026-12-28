@@ -63,7 +63,7 @@ class FlameDashboardCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   headerLabel,
-                  style: AppTextStyles.body.copyWith(
+                  style: AppTextStyles.bodyStrong.copyWith(
                     color: AppColors.textMacroLabel,
                   ),
                 ),
@@ -322,11 +322,12 @@ class _MacroBarLabel extends StatelessWidget {
   // 한 줄 판정에서 라벨과 값 사이에 남길 최소 간격.
   static const double _minGap = AppSpacing.sm;
 
-  static final TextStyle _labelStyle = AppTextStyles.body.copyWith(
+  static final TextStyle _labelStyle = AppTextStyles.bodyStrong.copyWith(
     color: AppColors.textOnDark,
   );
   static final TextStyle _gramsStyle = AppTextStyles.small.copyWith(
     color: AppColors.textMacroLabel,
+    fontWeight: AppFontWeight.semibold,
   );
   static final TextStyle _percentStyle = AppTextStyles.small.copyWith(
     color: AppColors.textOnDark,
@@ -740,6 +741,7 @@ class WeekFlameStrip extends StatelessWidget {
                     : '${first.month}.${first.day} – ${last.month}.${last.day}',
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textSecondary,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
             ),

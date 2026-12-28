@@ -1697,13 +1697,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets("목표 없는 카드: '굵은 텍스트'·글자 크기 설정이 kcal 까지 닿는다",
+    testWidgets("목표 없는 카드: 정보 글자는 600이고 '굵은 텍스트'·글자 크기 설정이 kcal 까지 닿는다",
         (tester) async {
       _useNarrowView(tester);
       final kcal = find.textContaining(' kcal', findRichText: true).first;
 
       await tester.pumpWidget(_app(realShell()));
       await tester.pumpAndSettle();
+      final drawn = drawnText(tester);
+      for (final text in ['오늘 먹은 칼로리', 'kcal', '탄수화물 0g', '이번 주', '아직 기록이 없어요']) {
+        expect(drawn[text], AppFontWeight.semibold, reason: text);
+      }
       final height = tester.getSize(kcal).height;
 
       await tester.pumpWidget(const SizedBox());

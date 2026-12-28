@@ -364,6 +364,7 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
                       item.label,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.semibold,
                       ),
                     ),
                   ],
