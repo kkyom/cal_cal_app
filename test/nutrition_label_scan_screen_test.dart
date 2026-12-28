@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'drawn_text.dart';
+import 'fake_analytics.dart';
 
 /// 1x1 투명 PNG.
 const List<int> _kTinyPng = [
@@ -217,6 +218,46 @@ void main() {
       expect(_notice('지금은 인식이 원활하지 않아요'), findsOneWidget);
       expect(find.text('오류 신고'), findsOneWidget);
       expect(find.text('다시 시도'), findsOneWidget);
+    });
+
+    testWidgets('못 읽을 때마다 사진을 가져온 곳과 함께 Analytics 에 남긴다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      await _open(tester, recognize: (_) async => NutritionLabelReading.empty);
+
+      expect(analytics.named('ai_scan_empty'), [
+        {'feature': 'label_scan', 'source': 'camera'},
+      ]);
+
+      await tester.tap(find.text('앨범에서 선택'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+
+      expect(analytics.named('ai_scan_empty'), [
+        {'feature': 'label_scan', 'source': 'camera'},
+        {'feature': 'label_scan', 'source': 'gallery'},
+      ]);
+      // 오류가 아니므로 실패로는 세지 않는다.
+      expect(analytics.named('ai_scan_failed'), isEmpty);
+    });
+
+    testWidgets('일부라도 읽었거나 오류면 못 읽음으로 남기지 않는다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      await _open(
+        tester,
+        recognize: (_) async => const NutritionLabelReading(protein: 9.8),
+      );
+      expect(_notice('일부만 인식했어요'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await _open(
+        tester,
+        recognize: (_) async =>
+            throw FirebaseFunctionsException(message: 'boom', code: 'internal'),
+      );
+
+      expect(analytics.named('ai_scan_empty'), isEmpty);
+      expect(analytics.named('ai_scan_failed'), hasLength(1));
     });
   });
 

@@ -112,6 +112,10 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
 
   String _unit = 'g';
   String? _imagePath;
+
+  /// [_imagePath] 사진을 찍었는지 앨범에서 골랐는지(Analytics 용).
+  late ImageSource _imageSource = widget.initialSource;
+
   bool _busy = true;
   String? _error;
 
@@ -243,7 +247,10 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     }
 
     // 인식 실패해도 사진과 입력 폼은 남겨 직접 입력할 수 있게 한다.
-    setState(() => _imagePath = picked!.path);
+    setState(() {
+      _imagePath = picked!.path;
+      _imageSource = source;
+    });
     _capturedImagePaths.add(picked.path);
 
     // 네이티브 카메라에서 복귀한 직후 포커스/제스처 상태가 꼬일 수 있어 정리한다.
@@ -273,6 +280,13 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   Future<void> _recognizeAndApply(File file) async {
     try {
       final reading = await _recognizeLabel(file);
+      // 화면이 "값을 인식하지 못했어요"를 띄우는 기준(_buildNotice)과 같다.
+      if (!reading.hasAnyMacro) {
+        AnalyticsService.logAiScanEmpty(
+          feature: AnalyticsService.logMethodLabelScan,
+          source: _imageSource.name,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _reading = reading;
