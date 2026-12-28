@@ -727,6 +727,64 @@ void main() {
   });
 
   group('제목 굵기와 시상대', () {
+    // 굵기를 지정하지 않으면 400 이라 빠뜨려도 코드에 드러나지 않는다. 실제로
+    // 그리는 글자를 모두 훑는다.
+    testWidgets('기준을 알리는 안내 줄 말고는 보통 굵기로 그리지 않는다', (tester) async {
+      _useTallNarrowView(tester);
+      final month = DateTime(2026, 11);
+      final notes = {
+        '목표에서 300 kcal 안쪽이면 목표 근처,',
+        '100 kcal 안쪽이면 달성이에요',
+        '목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요',
+        '기록한 날만 평균에 넣어요',
+        '탄단지가 있는 기록 기준이에요',
+        '비율은 열량으로 따져요',
+        flameReportFirstMonthBody,
+        flameReportCompareNote(month, ongoing: false),
+        flameReportAverageNote,
+        flameReportMacroNote,
+        flameReportFoodsNote(month, ongoing: false),
+      };
+      final thin = <String>{};
+      void walk(InlineSpan span, TextStyle inherited) {
+        if (span is! TextSpan) return;
+        final style = inherited.merge(span.style);
+        final text = keepAllPlain(span.text ?? '').trim();
+        final icon = style.fontFamily?.contains('Lucide') ?? false;
+        if (text.isNotEmpty &&
+            !icon &&
+            (style.fontWeight ?? AppFontWeight.regular).value <
+                AppFontWeight.semibold.value) {
+          thin.add(text);
+        }
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          walk(child, style);
+        }
+      }
+
+      for (final report in reports.values) {
+        for (final preview in [false, true]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            _app(
+              FlameReportScreen(
+                report: report,
+                onUnlock: preview ? (_, _) async => false : null,
+              ),
+              1,
+            ),
+          );
+          for (final text in tester.widgetList<RichText>(
+            find.byType(RichText),
+          )) {
+            walk(text.text, const TextStyle());
+          }
+        }
+      }
+      expect(thin.difference(notes), isEmpty);
+      expect(thin, contains('기록한 날만 평균에 넣어요'));
+    });
+
     testWidgets('카드 제목은 bold, 결론은 그보다 가벼운 semibold 다', (tester) async {
       _useTallNarrowView(tester);
       await tester.pumpWidget(
