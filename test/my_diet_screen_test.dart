@@ -474,7 +474,7 @@ void main() {
         .first;
 
     Finder more(String name) =>
-        find.descendant(of: card(name), matching: find.byTooltip('수정·삭제'));
+        find.descendant(of: card(name), matching: find.byTooltip('수정·카테고리·삭제'));
 
     testWidgets('"⋯"와 길게 누르기가 같은 메뉴를 카드 바로 아래 오른쪽 끝에 맞춰 '
         '띄운다. 카드는 흰 면, 바탕은 다른 탭과 같은 bgApp 이다', (tester) async {
@@ -549,7 +549,7 @@ void main() {
       );
       await _pumpTab(tester);
       // 화면 아래 끝에 붙여 메뉴가 들어갈 자리를 없앤다.
-      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
       await tester.pumpAndSettle();
       final cardRect = tester.getRect(card('음식 7'));
       await _tapAndSettle(tester, more('음식 7'));
@@ -727,7 +727,7 @@ void main() {
       expect(find.byType(AppPageTitle), findsOneWidget);
       expect(find.text('바나나'), findsNothing);
       expect(find.text('추가'), findsNothing);
-      expect(find.byTooltip('수정·삭제'), findsNothing);
+      expect(find.byTooltip('수정·카테고리·삭제'), findsNothing);
       expect(find.text('예시'), findsOneWidget);
       for (final name in ['닭가슴살 샐러드', '그릭요거트', '삶은 계란']) {
         expect(find.text(name), findsOneWidget);

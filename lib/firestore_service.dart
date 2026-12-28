@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'food_item.dart';
 import 'home_widget_service.dart';
 import 'models.dart';
+import 'my_diet_category.dart';
 import 'onboarding_screen.dart';
 
 /// 이미 다른 사용자가 쓰고 있는 닉네임으로 [FirestoreService.updateNickname]을
@@ -198,6 +199,9 @@ class FirestoreService {
   /// `data/myDiet` 문서(`{items: [...]}`). 없으면 빈 맵.
   static Map<String, dynamic> _myDietDoc = {};
 
+  /// `data/myDietCategories` 문서(`{categories: [...]}`). 없으면 빈 맵.
+  static Map<String, dynamic> _myDietCategoriesDoc = {};
+
   /// `data/flameDex` 문서(도감 장부). 문서가 없으면 null — 장부를 쓴 적 없는 계정.
   static Map<String, dynamic>? _flameDexDoc;
 
@@ -235,6 +239,10 @@ class FirestoreService {
       _userRef(uid).collection('data');
 
   static const String _myDietDocId = 'myDiet';
+
+  /// 마이 식단 문서에 함께 두지 않는다. 그 문서는 저장할 때마다 `{items: ...}`로
+  /// 통째로 바뀌어서, 카테고리를 모르는 옛 버전 앱이 저장하면 지워진다.
+  static const String _myDietCategoriesDocId = 'myDietCategories';
   static const String _flameDexDocId = 'flameDex';
 
   /// 예전에 마이 식단·도감 장부를 담던 사용자 문서 필드. 앱을 켤 때
@@ -501,6 +509,7 @@ class FirestoreService {
     _userDoc = {};
     _subscriptionDoc = {};
     _myDietDoc = {};
+    _myDietCategoriesDoc = {};
     _flameDexDoc = null;
     _mealsCache.clear();
     _goalKcalCache.clear();
@@ -513,6 +522,8 @@ class FirestoreService {
     switch (id) {
       case _myDietDocId:
         _myDietDoc = data ?? {};
+      case _myDietCategoriesDocId:
+        _myDietCategoriesDoc = data ?? {};
       case _flameDexDocId:
         _flameDexDoc = data;
     }
@@ -897,9 +908,15 @@ class FirestoreService {
     if (item.foodCode.isEmpty) {
       final index = items.indexWhere((e) => e.food.isSameFood(item));
       if (index < 0) return;
-      items.removeAt(index);
+      final removed = items.removeAt(index);
+      _dropFromMyDietCategories({removed.id});
     } else {
-      items.removeWhere((e) => e.food.isSameFood(item));
+      final removed = {
+        for (final e in items)
+          if (e.food.isSameFood(item)) e.id,
+      };
+      items.removeWhere((e) => removed.contains(e.id));
+      _dropFromMyDietCategories(removed);
     }
     _writeMyDiet(items);
   }
@@ -918,7 +935,152 @@ class FirestoreService {
 
   static void removeFromMyDietById(String id) {
     final items = loadMyDiet()..removeWhere((e) => e.id == id);
+    _dropFromMyDietCategories({id});
     _writeMyDiet(items);
+  }
+
+  // --- 마이 식단 카테고리 ---
+
+  /// `data/myDietCategories` 문서의 `categories` 목록. 목록 순서가 화면 순서다.
+  static List<MyDietCategory> loadMyDietCategories() {
+    final raw = _myDietCategoriesDoc['categories'];
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map(MyDietCategory.fromMap).toList();
+  }
+
+  static void _writeMyDietCategories(List<MyDietCategory> categories) {
+    _myDietCategoriesDoc = {
+      'categories': categories.map((e) => e.toMap()).toList(),
+    };
+    _writeDataDoc(_myDietCategoriesDocId, _myDietCategoriesDoc);
+  }
+
+  /// 맨 뒤에 새로 만든다. 이미 [maxMyDietCategories]개면 null. 이름 검사
+  /// ([myDietCategoryNameError])는 부르는 쪽(만들기 시트)이 한다.
+  static MyDietCategory? addMyDietCategory({
+    required String name,
+    String? emoji,
+    List<String> itemIds = const [],
+  }) {
+    final categories = loadMyDietCategories();
+    if (categories.length >= maxMyDietCategories) return null;
+    final category = MyDietCategory(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name,
+      emoji: emoji,
+      itemIds: itemIds,
+    );
+    _writeMyDietCategories([...categories, category]);
+    return category;
+  }
+
+  /// [id] 카테고리를 [change]한 것으로 바꾼다. 없으면(다른 기기에서 지웠으면) null.
+  static MyDietCategory? _updateMyDietCategory(
+    String id,
+    MyDietCategory Function(MyDietCategory old) change,
+  ) {
+    final categories = loadMyDietCategories();
+    final index = categories.indexWhere((e) => e.id == id);
+    if (index < 0) return null;
+    final updated = categories[index] = change(categories[index]);
+    _writeMyDietCategories(categories);
+    return updated;
+  }
+
+  /// 이름과 이모지를 바꾼다. 담은 음식과 자리는 그대로다. 없으면 null.
+  static MyDietCategory? editMyDietCategory(
+    String id, {
+    required String name,
+    String? emoji,
+  }) => _updateMyDietCategory(
+    id,
+    (old) => MyDietCategory(
+      id: old.id,
+      name: name,
+      emoji: emoji,
+      itemIds: old.itemIds,
+    ),
+  );
+
+  /// 카테고리만 지운다. 담은 음식은 마이 식단에 남는다.
+  static void removeMyDietCategory(String id) => _writeMyDietCategories(
+    loadMyDietCategories()..removeWhere((e) => e.id == id),
+  );
+
+  /// [ids] 순서로 늘어놓는다. [ids]에 없는 카테고리(그사이 다른 기기에서 만든
+  /// 것)는 맨 뒤에 둔다.
+  static void reorderMyDietCategories(List<String> ids) {
+    final categories = loadMyDietCategories();
+    _writeMyDietCategories([
+      for (final id in ids) ...categories.where((e) => e.id == id),
+      ...categories.where((e) => !ids.contains(e.id)),
+    ]);
+  }
+
+  /// 담은 음식을 [chosen]으로 바꾼다. 지금 마이 식단에 없는 id 는 고르는 화면에
+  /// 보이지 않아 뺀 것이 아니므로 그대로 둔다. 카테고리가 없으면 false.
+  static bool setMyDietCategoryItems(String id, Set<String> chosen) {
+    final known = {for (final e in loadMyDiet()) e.id};
+    final updated = _updateMyDietCategory(
+      id,
+      (old) => old.withItemIds([
+        ...old.itemIds.where((e) => !known.contains(e)),
+        ...chosen,
+      ]),
+    );
+    return updated != null;
+  }
+
+  /// 음식 하나([itemId])가 들어갈 카테고리를 [categoryIds]로 바꾼다.
+  static void setCategoriesOfMyDietItem(
+    String itemId,
+    Set<String> categoryIds,
+  ) => _writeMyDietCategories([
+    for (final e in loadMyDietCategories())
+      e.withItemIds([
+        ...e.itemIds.where((id) => id != itemId),
+        if (categoryIds.contains(e.id)) itemId,
+      ]),
+  ]);
+
+  /// 마이 식단에 저장한, [food]와 같은 음식을 [id] 카테고리에 담는다. 저장한 적
+  /// 없는 음식이거나 카테고리가 없으면 false.
+  static bool addToMyDietCategory(String id, FoodItem food) {
+    final item = loadMyDiet()
+        .where((e) => e.food.isSameFood(food))
+        .firstOrNull;
+    if (item == null) return false;
+    final updated = _updateMyDietCategory(
+      id,
+      (old) => old.itemIds.contains(item.id)
+          ? old
+          : old.withItemIds([...old.itemIds, item.id]),
+    );
+    return updated != null;
+  }
+
+  /// [food]와 같은 음식을 [id] 카테고리에서만 뺀다. 마이 식단에는 남는다.
+  static void removeFromMyDietCategory(String id, FoodItem food) {
+    final same = {
+      for (final e in loadMyDiet())
+        if (e.food.isSameFood(food)) e.id,
+    };
+    _updateMyDietCategory(
+      id,
+      (old) => old.withItemIds(
+        old.itemIds.where((e) => !same.contains(e)).toList(),
+      ),
+    );
+  }
+
+  /// 마이 식단에서 지운 음식을 카테고리에서도 뺀다. 담은 곳이 없으면 쓰지 않는다.
+  static void _dropFromMyDietCategories(Set<String> itemIds) {
+    final categories = loadMyDietCategories();
+    if (!categories.any((e) => e.itemIds.any(itemIds.contains))) return;
+    _writeMyDietCategories([
+      for (final e in categories)
+        e.withItemIds(e.itemIds.where((id) => !itemIds.contains(id)).toList()),
+    ]);
   }
 
   // --- 목표 수치 ---
@@ -1018,17 +1180,20 @@ class FirestoreService {
 
   /// 테스트에서 로그인 없이 사용자 문서를 채운다(목표가 있는 대시보드 등).
   /// 식사 캐시와 `data` 문서(마이 식단·도감 장부)도 비운다. 마이 식단은
-  /// [myDietDoc]으로 채울 수 있다(예전 모양 문서 읽기 등). 구독 문서
+  /// [myDietDoc]으로, 그 카테고리는 [myDietCategoriesDoc]으로 채울 수 있다(예전
+  /// 모양 문서 읽기 등). 구독 문서
   /// (`subscriptions/{uid}`)는 [subscriptionDoc]으로 바꿔 끼운다. 서버에는
   /// 아무것도 쓰지 않는다.
   @visibleForTesting
   static void debugReset({
     Map<String, dynamic> userDoc = const {},
     Map<String, dynamic> myDietDoc = const {},
+    Map<String, dynamic> myDietCategoriesDoc = const {},
     Map<String, dynamic> subscriptionDoc = const {},
   }) {
     _userDoc = {...userDoc};
     _myDietDoc = {...myDietDoc};
+    _myDietCategoriesDoc = {...myDietCategoriesDoc};
     _subscriptionDoc = {...subscriptionDoc};
     _flameDexDoc = null;
     _mealsCache.clear();

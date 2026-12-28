@@ -38,6 +38,10 @@ abstract final class AppColors {
   /// 연한 푸른 입력창 바탕(음식 검색 직접 입력). Figma 변수 없음.
   static const Color bgFieldTint = Color(0xFFF6F8FB);
 
+  /// `surface/tint` 흰 시트 위 옅은 파랑 면: 마이 식단 카테고리의 이모지 원과 순서
+  /// 바꾸기 줄. [bgFieldTint]는 흰 시트 위에서 거의 보이지 않는다.
+  static const Color bgSurfaceTint = Color(0xFFE8EEF6);
+
   /// 선택된 항목 바탕(연한 파랑). Figma 변수 없음.
   static const Color bgSelected = Color(0xFFEAF0FB);
 

@@ -247,6 +247,11 @@ abstract final class AppMotion {
   static const Duration welcomeTextFade = Duration(milliseconds: 400);
   static const double welcomeTextRise = 8;
 
+  // --- 마이 식단 카테고리 줄(`lib/my_diet_category_bar.dart`) ---
+
+  /// 고른 알약이 가려져 있을 때 줄을 밀어 보이게 하는 시간. Figma 변수 없음.
+  static const Duration categoryReveal = Duration(milliseconds: 220);
+
   // --- 곡선 ---
 
   /// 한 자리에서 다른 자리로 옮겨 가는 움직임(웰컴 불꽃이 비행). 천천히 떠나
