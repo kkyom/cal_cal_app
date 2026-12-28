@@ -364,13 +364,38 @@ void main() {
       );
       expect(thin(tester), locked);
 
-      // 뱃지를 누르면 뜨는 시트의 조건과 남은 날.
-      final name = FlameBadge.ofDays(30).name;
-      await tester.tap(find.text(keepAll(name)));
-      await tester.pumpAndSettle();
-      expect(drawnText(tester).keys, contains('21일 남았어요'));
-      expect(thin(tester), locked);
     });
+
+    // 뱃지를 누르면 뜨는 시트의 조건과 보조 줄.
+    for (final (badge, sample, guide) in [
+      (FlameBadge.ofDays(7), '2026년 12월 11일에 만났어요', <String>{}),
+      (FlameBadge.ofDays(30), '21일 남았어요', <String>{}),
+      (
+        FlameBadge.all.firstWhere((b) => b.group == FlameBadgeGroup.secret),
+        '만나면 조건을 알 수 있어요',
+        {'만나면 조건을 알 수 있어요'},
+      ),
+    ]) {
+      testWidgets('도감 뱃지 시트: $sample', (tester) async {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showFlameBadgeSheet(
+                context,
+                entry: dex.entries.firstWhere((e) => e.badge.id == badge.id),
+                recordedDays: 9,
+              ),
+              child: const Text('열기'),
+            ),
+          ),
+        );
+        await tester.tap(find.text('열기'));
+        await tester.pumpAndSettle();
+        expect(drawnText(tester).keys, contains(sample));
+        expect(thin(tester), guide);
+      });
+    }
 
     for (final (count, sample) in [
       (1, FlameBadge.all.first.condition),

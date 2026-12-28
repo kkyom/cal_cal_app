@@ -348,6 +348,8 @@ class _BadgeSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (main, sub) = _lines();
+    final hidden =
+        !entry.earned && entry.badge.group == FlameBadgeGroup.secret;
     return _SheetFrame(
       children: [
         _tile(entry, AppSizes.flameBadgeLarge, showNew: false),
@@ -378,7 +380,8 @@ class _BadgeSheet extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(
               color: AppColors.textSecondary,
-              fontWeight: AppFontWeight.semibold,
+              // 못 만난 비밀 불꽃이의 줄은 정보가 아니라 안내다.
+              fontWeight: hidden ? AppFontWeight.medium : AppFontWeight.semibold,
               height: AppLineHeight.normal,
             ),
           ),
