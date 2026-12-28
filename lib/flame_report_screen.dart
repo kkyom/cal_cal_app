@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show BoxHeightStyle, ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +78,7 @@ enum FlameReportUnlockFrom { button, compare, average, macros, foods }
 List<Widget> _reportCards(FlameReport report) => [
   _CoachCard(report: report),
   const SizedBox(height: AppSpacing.sm),
-  _CompareCard(comparison: report.comparison),
+  _CompareCard(report: report),
   const SizedBox(height: AppSpacing.sm),
   _DaysCard(month: report.current),
   const SizedBox(height: AppSpacing.sm),
@@ -322,6 +322,7 @@ class _ReportCard extends StatelessWidget {
   const _ReportCard({
     required this.title,
     required this.children,
+    this.headline,
     this.dark = false,
     this.ornament,
     this.trailing,
@@ -329,6 +330,9 @@ class _ReportCard extends StatelessWidget {
 
   final String title;
   final List<Widget> children;
+
+  /// 제목 바로 아래 크게 보이는 결론 한 줄. 핵심이 되는 말에 형광펜을 긋는다.
+  final FlameReportLine? headline;
   final bool dark;
   final Widget? ornament;
 
@@ -364,6 +368,10 @@ class _ReportCard extends StatelessWidget {
                 trailing,
               ],
             ),
+          if (headline case final headline?) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            _MarkedLine(line: headline, style: AppTextStyles.display),
+          ],
           const SizedBox(height: AppSpacing.sm),
           ...children,
         ],
@@ -570,6 +578,197 @@ Size _measureSpan(BuildContext context, InlineSpan span) {
   return size;
 }
 
+/// [text]가 폭 [maxWidth] 안에서 [maxLines]줄에 들어가고 낱말 가운데서 끊기지도
+/// 않는 가장 큰 크기를 [sizes](큰 것부터)에서 고른다. 다 안 되면 가장 작은 크기다
+/// (그때는 줄이 늘어난다).
+double _fittingFontSize(
+  BuildContext context, {
+  required String text,
+  required TextStyle style,
+  required List<double> sizes,
+  required int maxLines,
+  required double maxWidth,
+}) {
+  TextPainter layout(String text, double size, {int? maxLines, double? width}) {
+    return TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(style).copyWith(fontSize: size),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: maxLines,
+    )..layout(maxWidth: width ?? double.infinity);
+  }
+
+  // 낱말마다 한 줄씩 놓으면 그 폭이 가장 긴 낱말의 폭이다.
+  final words = text.replaceAll(' ', '\n');
+  for (final size in sizes) {
+    final whole = layout(text, size, maxLines: maxLines, width: maxWidth);
+    final longest = layout(words, size);
+    final fits = !whole.didExceedMaxLines && longest.width <= maxWidth;
+    whole.dispose();
+    longest.dispose();
+    if (fits) return size;
+  }
+  return sizes.last;
+}
+
+/// [line]의 본문을 [keepAll]로 묶은 글자와, 그 안에서 핵심이 되는 말의 자리.
+({String shown, int start, int end}) _accentRange(FlameReportLine line) {
+  final shown = keepAll(line.text);
+  final accent = line.accent;
+  final from = accent == null ? -1 : line.text.indexOf(accent);
+  if (from < 0) return (shown: shown, start: 0, end: 0);
+  final to = from + accent!.length;
+  // keepAll 은 글자 사이에 U+2060 만 끼우므로 그것만 빼고 세면 원문 자리다.
+  var plain = 0, start = 0, end = shown.length;
+  for (var i = 0; i < shown.length; i++) {
+    if (shown[i] == '\u2060') continue;
+    if (plain == from) start = i;
+    plain++;
+    if (plain == to) {
+      end = i + 1;
+      break;
+    }
+  }
+  return (shown: shown, start: start, end: end);
+}
+
+TextSpan _accentSpan(
+  ({String shown, int start, int end}) range, {
+  required Color? color,
+}) => TextSpan(
+  children: [
+    TextSpan(text: range.shown.substring(0, range.start)),
+    TextSpan(
+      text: range.shown.substring(range.start, range.end),
+      style: TextStyle(color: color),
+    ),
+    TextSpan(text: range.shown.substring(range.end)),
+  ],
+);
+
+/// 흰 카드의 결론 한 줄. 핵심이 되는 말([FlameReportLine.accent]) 뒤에 형광펜을
+/// 긋는다.
+class _MarkedLine extends StatelessWidget {
+  const _MarkedLine({required this.line, required this.style});
+
+  final FlameReportLine line;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final range = _accentRange(line);
+    return Semantics(
+      container: true,
+      child: _Marker(
+        start: range.start,
+        end: range.end,
+        child: Text.rich(
+          _accentSpan(range, color: null),
+          semanticsLabel: line.textLabel,
+          style: style.copyWith(
+            color: AppColors.textStrong,
+            height: AppLineHeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 자식 글자의 [start]~[end] 뒤에 형광펜 면을 깐다. 글자가 실제로 놓인 자리를
+/// 물어 그리므로 줄이 갈리면 줄마다 하나씩 그린다. 글자 배경색
+/// ([TextStyle.backgroundColor])은 모서리를 둥글릴 수 없고, 숫자와 한글의 글꼴이
+/// 다르면 면 높이가 어긋나서 쓰지 않는다.
+class _Marker extends SingleChildRenderObjectWidget {
+  const _Marker({required this.start, required this.end, required super.child});
+
+  final int start;
+  final int end;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMarker(start, end);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMarker renderObject) =>
+      renderObject.setRange(start, end);
+}
+
+class _RenderMarker extends RenderProxyBox {
+  _RenderMarker(this._start, this._end);
+
+  /// 면 아래쪽에서 덜어 내는 몫(줄 높이 기준).
+  static const double _bottomTrim = 0.1;
+
+  int _start;
+  int _end;
+
+  void setRange(int start, int end) {
+    if (start == _start && end == _end) return;
+    _start = start;
+    _end = end;
+    markNeedsPaint();
+  }
+
+  static RenderParagraph? _paragraph(RenderObject? node) {
+    if (node == null || node is RenderParagraph) return node as RenderParagraph?;
+    RenderParagraph? found;
+    node.visitChildren((child) => found ??= _paragraph(child));
+    return found;
+  }
+
+  /// 형광펜 면들(줄마다 하나, 이 상자 기준).
+  List<Rect> get marks {
+    final text = _paragraph(child);
+    if (text == null || _start >= _end) return const [];
+    final lines = <Rect>[];
+    // 글꼴이 바뀌는 자리마다 상자가 갈리므로 같은 줄끼리 합친다.
+    for (final box in text.getBoxesForSelection(
+      TextSelection(baseOffset: _start, extentOffset: _end),
+      boxHeightStyle: BoxHeightStyle.max,
+    )) {
+      final rect = box.toRect();
+      if (lines.isNotEmpty && (lines.last.top - rect.top).abs() < 1) {
+        lines.last = lines.last.expandToInclude(rect);
+      } else {
+        lines.add(rect);
+      }
+    }
+    final origin = text.localToGlobal(Offset.zero, ancestor: this);
+    return [
+      for (final r in lines)
+        Rect.fromLTRB(
+          r.left - AppSizes.reportMarkerBleed,
+          r.top,
+          // 낱말 가운데서 끊긴 줄은 끝 공백이 글자 상자 밖으로 나간다.
+          math.min(r.right, text.size.width) + AppSizes.reportMarkerBleed,
+          // 한글은 줄 상자의 위쪽에 앉아 아래가 더 비어 보인다.
+          r.bottom - r.height * _bottomTrim,
+        ).shift(origin),
+    ];
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final paint = Paint()..color = AppColors.reportMarker;
+    for (final rect in marks) {
+      context.canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          rect.shift(offset),
+          const Radius.circular(AppRadius.xs),
+        ),
+        paint,
+      );
+    }
+    super.paint(context, offset);
+  }
+}
+
 // --- 1. 불꽃이 한마디 ---
 
 class _CoachCard extends StatelessWidget {
@@ -610,26 +809,30 @@ class _CoachCard extends StatelessWidget {
             ],
           ),
         ),
-        for (final line in lines) ...[
+        for (final (i, line) in lines.indexed) ...[
           const SizedBox(height: AppSpacing.sm),
-          // 줄마다 본문과 보조 줄을 한 번에 읽힌다.
-          _CoachLine(
-            children: [
-              Text(
-                keepAll(line.text),
-                semanticsLabel: line.text,
-                style: _bodyStyle.copyWith(color: AppColors.textOnDark),
-              ),
-              if (line.sub case final sub?) ...[
-                const SizedBox(height: AppSpacing.xxs / 2),
+          // 첫 줄은 이 달의 결론이라 크게. 짚을 말이 없는 안내 줄은 그대로 둔다.
+          if (i == 0 && line.accent != null)
+            _CoachHeadline(line: line)
+          else
+            // 줄마다 본문과 보조 줄을 한 번에 읽힌다.
+            _CoachLine(
+              children: [
                 Text(
-                  keepAll(sub),
-                  semanticsLabel: line.subLabel,
-                  style: _subStyle.copyWith(color: AppColors.textOnDarkMuted),
+                  keepAll(line.text),
+                  semanticsLabel: line.text,
+                  style: _bodyStyle.copyWith(color: AppColors.textOnDark),
                 ),
+                if (line.sub case final sub?) ...[
+                  const SizedBox(height: AppSpacing.xxs / 2),
+                  Text(
+                    keepAll(sub),
+                    semanticsLabel: line.subLabel,
+                    style: _subStyle.copyWith(color: AppColors.textOnDarkMuted),
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
         ],
         if (hidden > 0) ...[
           for (final (i, topic) in flameReportHiddenTopics(report).indexed) ...[
@@ -661,6 +864,58 @@ class _CoachCard extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 찾은 것 첫 줄: 점 없이 크게, 핵심이 되는 말만 주황으로. 음식 이름이 길어 세
+/// 줄을 넘으면 글자를 줄인다(이름은 자르지 않는다). 보조 줄과 한 번에 읽힌다.
+class _CoachHeadline extends StatelessWidget {
+  const _CoachHeadline({required this.line});
+
+  final FlameReportLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final range = _accentRange(line);
+    final style = AppTextStyles.display.copyWith(
+      color: AppColors.textOnDark,
+      height: AppLineHeight.normal,
+    );
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) => Text.rich(
+              _accentSpan(range, color: AppColors.reportCoachAccent),
+              semanticsLabel: line.textLabel,
+              style: style.copyWith(
+                fontSize: _fittingFontSize(
+                  context,
+                  text: range.shown,
+                  style: style,
+                  sizes: const [
+                    AppFontSize.display,
+                    AppFontSize.headline,
+                    AppFontSize.title,
+                  ],
+                  maxLines: 3,
+                  maxWidth: constraints.maxWidth,
+                ),
+              ),
+            ),
+          ),
+          if (line.sub case final sub?) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              keepAll(sub),
+              semanticsLabel: line.subLabel,
+              style: _subStyle.copyWith(color: AppColors.textOnDarkMuted),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -886,13 +1141,13 @@ class _RenderEyeLevelRow extends RenderBox
 /// 달이 첫 기준' 안내만 둔다. 퍼센트·분모는 쓰지 않고,
 /// 하루 평균은 많고 적음만 말한다(좋고 나쁨을 색으로 가르지 않는다).
 class _CompareCard extends StatelessWidget {
-  const _CompareCard({required this.comparison});
+  const _CompareCard({required this.report});
 
-  final FlameReportComparison comparison;
+  final FlameReport report;
 
   @override
   Widget build(BuildContext context) {
-    final c = comparison;
+    final c = report.comparison;
     if (c.kind == FlameReportCompareKind.firstMonth) {
       return _ReportCard(
         title: flameReportCompareTitle,
@@ -962,6 +1217,7 @@ class _CompareCard extends StatelessWidget {
     ];
     return _ReportCard(
       title: flameReportCompareTitle,
+      headline: flameReportCompareHeadline(report),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1354,6 +1610,14 @@ class _AverageCard extends StatelessWidget {
           excludeSemantics: true,
           child: _BigValue(number: withThousands(averageKcal), unit: ' kcal'),
         ),
+        if (goal != null)
+          _MarkedLine(
+            line: flameReportAverageHeadline(
+              averageKcal - goal.round(),
+              varied: month.goalKcalVaried,
+            ),
+            style: AppTextStyles.title,
+          ),
         if (month.dayKcals.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
           _DayBarChart(days: month.dayKcals, goalKcal: goal),
@@ -1372,10 +1636,6 @@ class _AverageCard extends StatelessWidget {
             label: month.goalKcalVaried ? '내 목표 평균' : '내 목표',
             value: '${flameReportKcal(goal)} kcal',
             semanticsValue: '${goal.round()} 킬로칼로리',
-          ),
-          _ValueRow(
-            label: '목표와 차이',
-            value: flameReportKcalDiff(averageKcal - goal.round()),
           ),
           const SizedBox(height: AppSpacing.xxs),
         ],
@@ -2189,6 +2449,7 @@ class _MacroCard extends StatelessWidget {
     ];
     return _ReportCard(
       title: flameReportMacroTitle,
+      headline: flameReportMacroHeadline(report),
       children: [
         _Donut([for (final r in rows) (value: r.percent, color: r.color)]),
         const SizedBox(height: AppSpacing.md),
@@ -2522,6 +2783,23 @@ class _FoodsCard extends StatelessWidget {
           build: (i) => _PodiumName(rank: i + 1, food: foods[i]),
           align: CrossAxisAlignment.start,
         ),
+        const SizedBox(height: AppSpacing.xxs),
+        // 이름이 몇 줄이든 횟수는 같은 높이에 온다. 이름 쪽에서 함께 읽힌다.
+        ExcludeSemantics(
+          child: _podiumColumns(
+            count: foods.length,
+            build: (i) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${foods[i].count}번',
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            align: CrossAxisAlignment.start,
+          ),
+        ),
         if (rest.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
           Table(
@@ -2562,8 +2840,6 @@ class _FoodsCard extends StatelessWidget {
                         excludeSemantics: true,
                         child: Text(
                           keepAll(food.name),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.body.copyWith(
                             color: AppColors.textStrong,
                             fontWeight: AppFontWeight.bold,
@@ -2661,8 +2937,9 @@ class _PodiumBlock extends StatelessWidget {
   }
 }
 
-/// 시상대 단 아래: 음식 이름(두 줄 자리) → 횟수. 이름이 한 줄이어도 횟수는 같은
-/// 높이에 온다.
+/// 시상대 단 아래의 음식 이름. 1등은 한 단계 크다. 칸이 좁아(약 88) 긴 이름은 두
+/// 줄을 넘기 쉬우므로, 넘치면 글자를 줄이고 그래도 길면 줄을 늘린다. 이름은
+/// 자르지 않는다. 읽기 도구에는 순위와 횟수까지 한 번에 읽힌다.
 class _PodiumName extends StatelessWidget {
   const _PodiumName({required this.rank, required this.food});
 
@@ -2671,49 +2948,36 @@ class _PodiumName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nameStyle = AppTextStyles.body.copyWith(
+    final style = AppTextStyles.body.copyWith(
       color: AppColors.textStrong,
       fontWeight: AppFontWeight.bold,
       height: AppLineHeight.normal,
     );
+    final name = keepAll(food.name);
     return Semantics(
       container: true,
       sortKey: OrdinalSortKey(rank.toDouble()),
       label: '$rank위 ${food.name} ${food.count}번',
       excludeSemantics: true,
-      child: Column(
-        children: [
-          Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              // 두 줄 자리를 잡아 둔다.
-              Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Text('\n', style: nameStyle),
-              ),
-              Text(
-                keepAll(food.name),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: nameStyle,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '${food.count}번',
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.textPrimary,
-              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Text(
+          name,
+          textAlign: TextAlign.center,
+          style: style.copyWith(
+            fontSize: _fittingFontSize(
+              context,
+              text: name,
+              style: style,
+              sizes: [
+                if (rank == 1) AppFontSize.title,
+                AppFontSize.body,
+                AppFontSize.small,
+              ],
+              maxLines: 2,
+              maxWidth: constraints.maxWidth,
             ),
           ),
-        ],
+        ),
       ),
     );
   }

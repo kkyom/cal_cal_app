@@ -388,6 +388,9 @@ abstract final class AppSizes {
   static const double reportMascotHeight = 96;
   static const double reportMascotTopCrop = 20;
 
+  /// 불꽃이 리포트 결론의 형광펜 면이 글자 좌우로 나가는 폭.
+  static const double reportMarkerBleed = 3;
+
   /// 홈 월초 리포트 안내 배너의 짚는 불꽃이 상자 높이와 위를 잘라 쓰는 높이(보이는
   /// 높이 약 43). 리포트 한마디 카드와 같은 비율로 줄였다. Figma 58절 712:2012.
   static const double reportReadyMascotHeight = 57;

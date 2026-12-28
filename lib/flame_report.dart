@@ -62,6 +62,9 @@ abstract final class FlameReportThresholds {
   /// 단백질이 나아졌음: 하루 평균이 지난달보다 이 g 이상.
   static const double proteinUpGrams = 10;
 
+  /// 탄단지 결론: 셋 다 목표에서 이 비율 안쪽이면 '가까웠어요'라고 말한다.
+  static const double macroNearRatio = 0.1;
+
   /// 자주 먹는 음식 카드에 보이는 수.
   static const int topFoodCount = 5;
 
@@ -706,9 +709,46 @@ class FlameReport {
   /// [today]가 든 달(아직 끝나지 않은 달)인지.
   bool get isOngoing => month.year == today.year && month.month == today.month;
 
+  /// 이 달에 아직 기록할 수 있는 날 수(기록하지 않은 오늘부터 끝 날까지). 끝난
+  /// 달은 0.
+  int get daysLeft {
+    if (!isOngoing) return 0;
+    final last = DateTime(month.year, month.month + 1, 0).day;
+    final recordedToday = current.dayKcals.any((d) => d.date.day == today.day);
+    return last - today.day + (recordedToday ? 0 : 1);
+  }
+
   /// 단백질이 목표보다 하루 모자란 g(반올림). 목표나 탄단지 기록이 없으면 null.
   int? get proteinShortfall => _proteinShortfall(current, goals);
+
+  /// 목표에서 (비율로) 가장 많이 벗어난 탄단지 하나와 그 차이 g(반올림한 평균 −
+  /// 반올림한 목표). 셋 다 [FlameReportThresholds.macroNearRatio] 안쪽이면 macro 가
+  /// null 이다. 목표나 탄단지 기록이 없으면 통째로 null.
+  ({ReportMacro? macro, int grams})? get macroGap {
+    final m = current.macros;
+    final g = goals;
+    if (m == null || g == null) return null;
+    if (g.carb <= 0 || g.protein <= 0 || g.fat <= 0) return null;
+    final gaps = [
+      (macro: ReportMacro.protein, value: m.protein, goal: g.protein),
+      (macro: ReportMacro.carb, value: m.carb, goal: g.carb),
+      (macro: ReportMacro.fat, value: m.fat, goal: g.fat),
+    ];
+    double ratio(({double goal, ReportMacro macro, double value}) x) =>
+        (x.value - x.goal).abs() / x.goal;
+    // 비율이 같으면 앞(단백질)이 이긴다.
+    final far = gaps.reduce((a, b) => _above(ratio(b), ratio(a)) ? b : a);
+    // 카드에 보이는 두 수(반올림한 평균·목표)를 뺀 값과 같아야 한다.
+    final grams = far.value.round() - far.goal.round();
+    if (grams == 0 || _atLeast(_T.macroNearRatio, ratio(far))) {
+      return (macro: null, grams: 0);
+    }
+    return (macro: far.macro, grams: grams);
+  }
 }
+
+/// 탄단지 하나.
+enum ReportMacro { carb, protein, fat }
 
 typedef _T = FlameReportThresholds;
 
@@ -721,7 +761,8 @@ bool _below(double a, double b) => a < b - _eps;
 int? _proteinShortfall(FlameReportMonth m, ReportGoals? goals) {
   final macros = m.macros;
   if (goals == null || macros == null) return null;
-  return (goals.protein - macros.protein).round();
+  // 카드에 보이는 두 수(반올림한 목표·평균)를 뺀 값과 같아야 한다.
+  return goals.protein.round() - macros.protein.round();
 }
 
 /// 걸린 규칙을 위에서부터. [previous]는 지난달(기록이 없으면 견주는 칭찬이 걸리지

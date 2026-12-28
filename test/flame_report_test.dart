@@ -880,10 +880,115 @@ void main() {
   });
 
   group('문구', () {
-    test('목표와 차이', () {
-      expect(flameReportKcalDiff(-160), '160 kcal 적어요');
-      expect(flameReportKcalDiff(1240), '1,240 kcal 많아요');
-      expect(flameReportKcalDiff(0), '목표와 같아요');
+    test('하루 평균 결론: 목표와의 차이', () {
+      String headline(int diff, {bool varied = false}) =>
+          flameReportAverageHeadline(diff, varied: varied).textLabel;
+      expect(headline(-160), '목표보다 160 킬로칼로리 적어요');
+      expect(headline(1240), '목표보다 1,240 킬로칼로리 많아요');
+      expect(headline(0), '목표와 같아요');
+      // 달 안에 목표를 바꿨으면 그 달 목표의 평균과 견준 값이다.
+      expect(headline(-160, varied: true), '목표 평균보다 160 킬로칼로리 적어요');
+      expect(headline(0, varied: true), '목표 평균과 같아요');
+      expect(
+        flameReportAverageHeadline(-160, varied: false).text,
+        '목표보다 160\u00A0kcal\u00A0적어요',
+      );
+    });
+
+    test('지난달과 비교 결론: 끝난 달은 많고 적음, 진행 중이면 남은 날로 말한다', () {
+      String? headline({
+        required int previous,
+        required int current,
+        DateTime? today,
+      }) => flameReportCompareHeadline(
+        _report({
+          for (var d = 1; d <= previous; d++) _d(10, d): _day(2000),
+          for (var d = 1; d <= current; d++) _d(11, d): _day(2000),
+        }, today: today),
+      )?.textLabel;
+      expect(headline(previous: 0, current: 10), isNull);
+      expect(headline(previous: 8, current: 10), '지난달보다 2일 더 기록했어요');
+      expect(headline(previous: 10, current: 8), '지난달보다 2일 적게 기록했어요');
+      expect(headline(previous: 9, current: 9), '지난달과 똑같이 9일 기록했어요');
+      // 11월 20일까지 기록: 남은 날은 21~30일 열흘.
+      final today = _d(11, 20);
+      expect(
+        headline(previous: 30, current: 20, today: today),
+        '10일 더 기록하면 지난달과 같아요',
+      );
+      expect(
+        headline(previous: 31, current: 20, today: today),
+        '지난달보다 11일 적게 기록했어요',
+      );
+      // 오늘을 아직 기록하지 않았으면 오늘도 남은 날이다.
+      expect(
+        headline(previous: 30, current: 19, today: today),
+        '11일 더 기록하면 지난달과 같아요',
+      );
+      expect(
+        headline(previous: 8, current: 20, today: today),
+        '지난달보다 12일 더 기록했어요',
+      );
+    });
+
+    test('탄단지 결론: 목표에서 비율로 가장 많이 벗어난 것 하나', () {
+      String? headline({
+        double carb = 250,
+        double protein = 100,
+        double fat = 60,
+        ReportGoals? goals = _goals,
+      }) => flameReportMacroHeadline(
+        _report({
+          for (var d = 1; d <= 8; d++)
+            _d(11, d): _day(2000, carb: carb, protein: protein, fat: fat),
+        }, goals: goals),
+      )?.textLabel;
+      expect(headline(protein: 70), '단백질이 하루 30g 모자라요');
+      expect(headline(protein: 160), '단백질이 하루 60g 많아요');
+      expect(headline(carb: 150), '탄수화물이 하루 100g 적어요');
+      expect(headline(fat: 90), '지방이 하루 30g 많아요');
+      // g 이 아니라 비율로 고른다: 탄수화물 -30g(12%)보다 지방 +12g(20%).
+      expect(headline(carb: 220, fat: 72), '지방이 하루 12g 많아요');
+      // 딱 10%까지는 가까운 것이다.
+      expect(headline(carb: 275, protein: 90, fat: 66), '셋 다 목표에 가까웠어요');
+      expect(headline(protein: 89), '단백질이 하루 11g 모자라요');
+      expect(headline(protein: 70, goals: null), isNull);
+      // 카드에 '71g'·'목표 100g'으로 보이므로 차이도 그 두 수로 뺀다.
+      expect(headline(protein: 70.5), '단백질이 하루 29g 모자라요');
+    });
+
+    test('단백질이 목표를 크게 넘은 달: 한마디와 탄단지 카드의 말이 어긋나지 않는다', () {
+      String good(double protein) => flameReportLine(
+        _report(_novMacros(protein: protein)),
+        FlameReportRule.proteinGood,
+      ).text;
+      expect(good(95), '단백질을 목표만큼 먹었어요');
+      expect(good(110), '단백질을 목표만큼 먹었어요');
+      expect(good(160), '단백질을 목표보다 많이 먹었어요');
+    });
+
+    test('핵심이 되는 말은 그 줄 본문 안에 있다', () {
+      final r = _report(
+        _novMacros(protein: 70, fat: 80, carb: 320)
+          ..[_d(11, 7)] = _day(2600)
+          ..[_d(11, 8)] = _day(2600),
+      );
+      final lines = [
+        for (final rule in FlameReportRule.values) flameReportLine(r, rule),
+        ...flameReportFacts(r),
+        ?flameReportCompareHeadline(r),
+        ?flameReportMacroHeadline(r),
+        for (final diff in [-160, 0, 160])
+          for (final varied in [false, true])
+            flameReportAverageHeadline(diff, varied: varied),
+      ];
+      for (final line in lines) {
+        expect(line.accent, isNotNull, reason: line.text);
+        expect(line.text, contains(line.accent!), reason: line.text);
+      }
+      // 기록이 적은 달의 안내 줄은 결론이 아니라 짚을 말이 없다.
+      final low = _report({_d(11, 1): _day(2000)});
+      expect(flameReportLines(low).single.accent, isNull);
     });
 
     test('천 단위 쉼표', () {

@@ -206,6 +206,14 @@ abstract final class AppColors {
   /// 불꽃이 한마디 카드의 찾은 것 줄머리 점. 불꽃이 몸 색과 같은 값이다.
   static const Color reportCoachDot = flameBody;
 
+  /// 불꽃이 한마디 카드 첫 줄에서 핵심이 되는 말(밤색 면 위, 대비 약 6.4:1).
+  /// 불꽃이 몸 색과 같은 값이다.
+  static const Color reportCoachAccent = flameBody;
+
+  /// 흰 카드의 결론에서 핵심이 되는 말 뒤에 까는 형광펜 면. 불꽃이 몸 색 36%를
+  /// 흰 면에 얹은 값이고, 위 글자는 [textStrong]이다.
+  static const Color reportMarker = Color(0xFFFFE0B8);
+
   /// 한마디 카드 오른쪽 위와 시상대 1등 둘레의 불티(점·네 갈래 별): 주황(불꽃이
   /// 몸 색), 흰색(밤색 면 위에서만), `navy/300`.
   static const Color reportSpark = flameBody;

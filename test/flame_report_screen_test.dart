@@ -9,7 +9,7 @@ import 'package:cal_cal_app/number_text.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 불꽃이 리포트 화면(구독 전용).
@@ -99,6 +99,25 @@ Iterable<String> _texts(WidgetTester tester) => tester
     .map((t) => keepAllPlain(t.data ?? t.textSpan!.toPlainText()));
 
 Finder _text(String s) => find.text(keepAll(s));
+
+/// 결론의 형광펜(화면 파일 안에만 있는 위젯이라 이름으로 찾는다).
+bool _isMarker(Widget w) => w.runtimeType.toString() == '_Marker';
+
+/// 음식을 [names] 순서대로 1등부터 5등까지로 만든 11월 리포트.
+FlameReport _foodsReport(List<String> names) => FlameReport.of(
+  DateTime(2026, 11),
+  today: _today,
+  dayFor: (d) => d.year == 2026 && d.month == 11 && d.day <= 10
+      ? _day(
+          1840,
+          foods: [
+            for (final (i, name) in names.indexed)
+              if (d.day <= 10 - i) _food(name),
+          ],
+        )
+      : null,
+  goals: _goals,
+);
 
 void main() {
   final reports = {
@@ -195,8 +214,16 @@ void main() {
     expect(find.bySemanticsLabel('하루 평균 $average 킬로칼로리'), findsOneWidget);
     expect(_text('내 목표'), findsOneWidget);
     expect(_text('2,000 kcal'), findsOneWidget);
-    expect(_text('목표와 차이'), findsOneWidget);
-    expect(_text('${2000 - average} kcal 적어요'), findsOneWidget);
+    // 목표와의 차이는 큰 숫자 바로 아래 결론 줄 하나로만 말한다.
+    expect(
+      _text('목표보다 ${2000 - average}\u00A0kcal\u00A0적어요'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('목표보다 ${2000 - average} 킬로칼로리 적어요'),
+      findsOneWidget,
+    );
+    expect(_text('목표와 차이'), findsNothing);
     expect(_text('기록한 날만 평균에 넣어요'), findsOneWidget);
 
     // 날마다 막대: 최고·최저 값은 막대 위 글자, 목표 값은 오른쪽 두 줄. 아래
@@ -554,13 +581,149 @@ void main() {
       _app(FlameReportScreen(report: reports['목표 없는 계정']!), 1),
     );
     expect(_text('내 목표'), findsNothing);
-    expect(_text('목표와 차이'), findsNothing);
+    expect(find.textContaining('목표보다'), findsNothing);
+    expect(find.byWidgetPredicate(_isMarker), findsNothing);
     expect(find.text('목표'), findsNothing);
     expect(find.text('내 평균'), findsOneWidget);
     expect(find.bySemanticsLabel('목표 없던 날 20일'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^목표 근처')), findsNothing);
     expect(_text('목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요'), findsOneWidget);
     semantics.dispose();
+  });
+
+  group('결론 포인트', () {
+    const longNames = [
+      '아주 긴 이름의 편의점 도시락 불고기 정식 곱빼기',
+      '프로틴오트밀크랜베리아몬드에너지바',
+      '저당 그릭요거트 무가당 플레인 대용량 450g 한 통',
+      '제육볶음과 계란말이가 들어간 엄마손 백반 도시락 특대',
+      '닭가슴살스테이크청양고추맛오리지널훈제',
+    ];
+    for (final width in [320.0, 360.0, 393.0]) {
+      for (final scale in [1.0, 1.25, 2.0]) {
+        testWidgets('$width폭·글자 $scale배: 긴 음식 이름을 자르지 않는다', (tester) async {
+          _useTallView(tester, width);
+          await tester.pumpWidget(
+            _app(FlameReportScreen(report: _foodsReport(longNames)), scale),
+          );
+          expect(tester.takeException(), isNull);
+          for (final name in longNames) {
+            final finder = _text(name);
+            expect(finder, findsOneWidget, reason: name);
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.descendant(of: finder, matching: find.byType(RichText)),
+            );
+            expect(paragraph.didExceedMaxLines, isFalse, reason: name);
+            expect(paragraph.maxLines, isNull, reason: name);
+            expect(
+              paragraph.text.style!.fontSize,
+              greaterThanOrEqualTo(AppFontSize.small),
+              reason: name,
+            );
+          }
+          // 이름 줄 수가 달라도 1~3등의 횟수는 같은 높이에, 이름과 겹치지 않게.
+          final counts = [
+            for (final n in [10, 9, 8]) tester.getRect(find.text('$n번')),
+          ];
+          for (final (i, rect) in counts.indexed) {
+            expect(rect.top, moreOrLessEquals(counts.first.top));
+            expect(
+              rect.top,
+              greaterThanOrEqualTo(
+                tester.getRect(_text(longNames[i])).bottom,
+              ),
+            );
+          }
+        });
+      }
+    }
+
+    testWidgets('낱말이 칸보다 넓으면 끊지 않고 글자를 줄인다', (tester) async {
+      // 테스트 글꼴은 글자 폭 = 글자 크기다. 360폭의 칸은 88: 다섯 글자가 18이면
+      // 90이라 끊기고 16이면 80이라 한 줄이다.
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(
+          FlameReportScreen(report: _foodsReport(['아메리카노', '김치볶음밥', '우유'])),
+          1,
+        ),
+      );
+      final name = _text('아메리카노');
+      expect(tester.widget<Text>(name).style!.fontSize, AppFontSize.body);
+      expect(
+        tester.getSize(name).height,
+        moreOrLessEquals(tester.getSize(_text('우유')).height),
+      );
+    });
+
+    testWidgets('짧은 이름은 1등만 한 단계 크다', (tester) async {
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: _foodsReport(['김밥', '우유', '사과'])), 1),
+      );
+      double size(String s) =>
+          tester.widget<Text>(find.text(keepAll(s))).style!.fontSize!;
+      expect(size('김밥'), AppFontSize.title);
+      expect(size('우유'), AppFontSize.body);
+      expect(size('사과'), AppFontSize.body);
+    });
+
+    for (final width in [320.0, 393.0]) {
+      for (final scale in [1.0, 1.25, 2.0]) {
+        testWidgets('$width폭·글자 $scale배: 형광펜은 핵심 말을 덮고 카드 안에 있다', (
+          tester,
+        ) async {
+          _useTallView(tester, width);
+          await tester.pumpWidget(
+            _app(FlameReportScreen(report: _report(previousDays: 8)), scale),
+          );
+          expect(tester.takeException(), isNull);
+          final markers = find.byWidgetPredicate(_isMarker);
+          // 지난달과 비교·하루 평균·탄단지. 카드마다 하나뿐이다.
+          expect(markers, findsNWidgets(3));
+          for (final element in markers.evaluate()) {
+            final dynamic render = element.renderObject;
+            final marks = render.marks as List<Rect>;
+            final size = (render as RenderBox).size;
+            expect(marks, isNotEmpty);
+            for (final mark in marks) {
+              expect(mark.width, greaterThan(AppSizes.reportMarkerBleed * 2));
+              expect(mark.top, greaterThanOrEqualTo(-0.5));
+              expect(mark.bottom, lessThanOrEqualTo(size.height + 0.5));
+              expect(mark.left, greaterThanOrEqualTo(-3.5));
+              final right = render.localToGlobal(mark.topRight).dx;
+              expect(right, lessThan(width - AppSpacing.screenHorizontal));
+            }
+          }
+        });
+      }
+    }
+
+    testWidgets('한마디 첫 줄만 크고, 핵심 말만 주황이다', (tester) async {
+      _useTallNarrowView(tester);
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
+      );
+      final text = tester.widget<Text>(_text('단백질이 목표보다 하루 30g 모자라요'));
+      expect(text.style!.fontSize, AppFontSize.display);
+      final orange = <String>[];
+      text.textSpan!.visitChildren((span) {
+        if (span is TextSpan &&
+            span.style?.color == AppColors.reportCoachAccent) {
+          orange.add(keepAllPlain(span.text!));
+        }
+        return true;
+      });
+      expect(orange, ['단백질']);
+      // 기록이 적은 달의 안내는 결론이 아니라 크게 하지 않는다.
+      await tester.pumpWidget(
+        _app(FlameReportScreen(report: reports['7일 미만 달']!), 1),
+      );
+      final guide = tester.widget<Text>(
+        _text('7일 이상 기록하면 불꽃이가 찾은 것을 알려줘요'),
+      );
+      expect(guide.style!.fontSize, AppFontSize.body);
+    });
   });
 
   group('라 안', () {
