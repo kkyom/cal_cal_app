@@ -346,18 +346,10 @@ class _ReportCard extends StatelessWidget {
     final heading = Semantics(
       container: true,
       header: true,
-      // 기기의 '굵은 텍스트'를 켜면 Text 가 굵기를 모두 700으로 덮어써 제목이
-      // 도리어 얇아진다. 제목은 이미 그보다 굵으니 덮어쓰기에서 뺀다.
-      child: MediaQuery(
-        data: MediaQuery.of(context).copyWith(boldText: false),
-        child: Text(
-          title,
-          // 카드 안에서 가장 굵다. 결론은 크기와 형광펜으로 도드라진다.
-          // heavy(800)는 iOS 한글에서 결론의 bold 와 똑같이 그려진다.
-          style: AppTextStyles.title.copyWith(
-            color: dark ? AppColors.textOnDark : AppColors.textStrong,
-            fontWeight: AppFontWeight.black,
-          ),
+      child: Text(
+        title,
+        style: AppTextStyles.title.copyWith(
+          color: dark ? AppColors.textOnDark : AppColors.textStrong,
         ),
       ),
     );
@@ -659,9 +651,9 @@ TextSpan _accentSpan(
   ],
 );
 
-/// 카드 결론의 글자. 카드 제목(가장 굵게)보다 가볍다.
+/// 카드 결론의 글자. 카드 제목(bold)보다 가볍고, 크기와 형광펜으로 도드라진다.
 TextStyle get _headlineStyle =>
-    AppTextStyles.display.copyWith(fontWeight: AppFontWeight.bold);
+    AppTextStyles.display.copyWith(fontWeight: AppFontWeight.semibold);
 
 /// 흰 카드의 결론 한 줄. 핵심이 되는 말([FlameReportLine.accent]) 뒤에 형광펜을
 /// 긋는다.
@@ -1628,7 +1620,7 @@ class _AverageCard extends StatelessWidget {
               averageKcal - goal.round(),
               varied: month.goalKcalVaried,
             ),
-            style: AppTextStyles.title,
+            style: _headlineStyle.copyWith(fontSize: AppFontSize.title),
           ),
         if (month.dayKcals.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
