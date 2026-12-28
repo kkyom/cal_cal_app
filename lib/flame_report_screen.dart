@@ -499,9 +499,7 @@ class _BigValue extends StatelessWidget {
               text: unit,
               style: TextStyle(
                 fontSize: unitSize,
-                fontWeight: unitStrong
-                    ? AppFontWeight.bold
-                    : AppFontWeight.semibold,
+                fontWeight: unitStrong ? AppFontWeight.bold : null,
                 color: unitStrong
                     ? AppColors.textStrong
                     : AppColors.textSecondary,
@@ -509,6 +507,9 @@ class _BigValue extends StatelessWidget {
             ),
           ],
         ),
+        // 단위의 굵기는 여기서 물려준다. 조각에 직접 주면 기기의 '굵은 텍스트'가
+        // 닿지 않아 단위만 얇게 남는다.
+        style: const TextStyle(fontWeight: AppFontWeight.semibold),
         maxLines: 1,
         softWrap: false,
       ),
@@ -1764,11 +1765,12 @@ TextStyle get _chartTagStyle => AppTextStyles.caption.copyWith(
   fontWeight: AppFontWeight.semibold,
 );
 
+/// 바탕 글자([_chartTagStyle])는 그리거나 재는 쪽에서 준다. 조각에 직접 주면 기기의
+/// '굵은 텍스트'가 날짜에 닿지 않는다.
 TextSpan _tagSpan(ReportDayKcal day) {
   final tag = flameReportDayTag(day);
   return TextSpan(
     text: '${tag.date} ',
-    style: _chartTagStyle,
     children: [
       TextSpan(
         text: tag.value,
@@ -2009,7 +2011,10 @@ class _ChartGeometry {
     Rect? tag;
     if (selected != null) {
       final w =
-          _measureSpan(context, _tagSpan(days[selected])).width +
+          _measureSpan(
+            context,
+            TextSpan(style: _chartTagStyle, children: [_tagSpan(days[selected])]),
+          ).width +
           AppSizes.reportChartTagPaddingH * 2;
       tag = Rect.fromLTWH(
         (bars[selected].center.dx - w / 2).clamp(
@@ -2276,6 +2281,7 @@ class _DayBarChartState extends State<_DayBarChart> {
                           child: Center(
                             child: Text.rich(
                               _tagSpan(days[selected!]),
+                              style: _chartTagStyle,
                               maxLines: 1,
                               softWrap: false,
                             ),

@@ -727,25 +727,10 @@ void main() {
   });
 
   group('제목 굵기와 시상대', () {
-    // 굵기를 지정하지 않으면 400 이라 빠뜨려도 코드에 드러나지 않는다. 실제로
-    // 그리는 글자를 모두 훑는다.
-    testWidgets('기준을 알리는 안내 줄 말고는 보통 굵기로 그리지 않는다', (tester) async {
-      _useTallNarrowView(tester);
-      final month = DateTime(2026, 11);
-      final notes = {
-        '목표에서 300 kcal 안쪽이면 목표 근처,',
-        '100 kcal 안쪽이면 달성이에요',
-        '목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요',
-        '기록한 날만 평균에 넣어요',
-        '탄단지가 있는 기록 기준이에요',
-        '비율은 열량으로 따져요',
-        flameReportFirstMonthBody,
-        flameReportCompareNote(month, ongoing: false),
-        flameReportAverageNote,
-        flameReportMacroNote,
-        flameReportFoodsNote(month, ongoing: false),
-      };
-      final thin = <String>{};
+    /// 리포트의 여러 상태를 그려, 실제로 그리는 굵기가 [below]보다 얇은 글자를
+    /// 모은다. 굵기를 지정하지 않으면 400 이라 빠뜨려도 코드에 드러나지 않는다.
+    Future<Set<String>> thinner(WidgetTester tester, FontWeight below) async {
+      final found = <String>{};
       void walk(InlineSpan span, TextStyle inherited) {
         if (span is! TextSpan) return;
         final style = inherited.merge(span.style);
@@ -753,16 +738,42 @@ void main() {
         final icon = style.fontFamily?.contains('Lucide') ?? false;
         if (text.isNotEmpty &&
             !icon &&
-            (style.fontWeight ?? AppFontWeight.regular).value <
-                AppFontWeight.semibold.value) {
-          thin.add(text);
+            (style.fontWeight ?? AppFontWeight.regular).value < below.value) {
+          found.add(text);
         }
         for (final child in span.children ?? const <InlineSpan>[]) {
           walk(child, style);
         }
       }
 
-      for (final report in reports.values) {
+      void collect() {
+        for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+          walk(text.text, const TextStyle());
+        }
+      }
+
+      final empty = DateTime(2026, 11, 3);
+      for (final report in [
+        ...reports.values,
+        _report(previousDays: 10),
+        // 열량만 있고 탄단지도 이름도 없는 달.
+        FlameReport.of(
+          DateTime(2026, 11),
+          today: _today,
+          dayFor: (d) => d == empty
+              ? const ReportDay(
+                  intake: DayIntake(
+                    kcal: 1800,
+                    carb: 0,
+                    protein: 0,
+                    fat: 0,
+                  ),
+                  goalKcal: 2000,
+                )
+              : null,
+          goals: _goals,
+        ),
+      ]) {
         for (final preview in [false, true]) {
           await tester.pumpWidget(const SizedBox());
           await tester.pumpWidget(
@@ -774,15 +785,60 @@ void main() {
               1,
             ),
           );
-          for (final text in tester.widgetList<RichText>(
-            find.byType(RichText),
-          )) {
-            walk(text.text, const TextStyle());
-          }
+          collect();
+          final chart = find.byKey(const ValueKey('flame-report-day-chart'));
+          if (chart.evaluate().isEmpty) continue;
+          // 막대를 누르면 뜨는 꼬리표.
+          await tester.tapAt(tester.getBottomLeft(chart) + const Offset(2, -30));
+          await tester.pump();
+          collect();
         }
       }
-      expect(thin.difference(notes), isEmpty);
+      return found;
+    }
+
+    testWidgets('기준을 알리는 안내 줄 말고는 보통 굵기로 그리지 않는다', (tester) async {
+      _useTallNarrowView(tester);
+      final month = DateTime(2026, 11);
+      final thin = await thinner(tester, AppFontWeight.semibold);
+      expect(
+        thin.difference({
+          '목표에서 300 kcal 안쪽이면 목표 근처,',
+          '100 kcal 안쪽이면 달성이에요',
+          '목표를 정한 뒤 기록한 날부터 나눠볼 수 있어요',
+          '기록한 날만 평균에 넣어요',
+          '탄단지가 있는 기록 기준이에요',
+          '비율은 열량으로 따져요',
+          flameReportFirstMonthBody,
+          flameReportCompareNote(month, ongoing: false),
+          flameReportAverageNote,
+          flameReportMacroNote,
+          flameReportFoodsNote(month, ongoing: false),
+        }),
+        isEmpty,
+      );
       expect(thin, contains('기록한 날만 평균에 넣어요'));
+      // 훑은 화면에 아래 상태가 들어 있었는지.
+      final all = await thinner(tester, FontWeight.w900);
+      expect(
+        all,
+        containsAll([
+          '1일 (일)',
+          '10월',
+          '탄단지가 있는 기록이 없어요',
+          '이름이 있는 음식 기록이 없어요',
+        ]),
+      );
+    });
+
+    testWidgets("기기의 '굵은 텍스트'를 켜면 모든 글자가 굵어진다", (tester) async {
+      _useTallNarrowView(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(boldText: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      expect(await thinner(tester, AppFontWeight.bold), isEmpty);
     });
 
     testWidgets('카드 제목은 bold, 결론은 그보다 가벼운 semibold 다', (tester) async {
