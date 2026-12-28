@@ -806,7 +806,7 @@ class WeekFlameStrip extends StatelessWidget {
                       : AppColors.textSecondary,
                   fontWeight: isSelected || isToday
                       ? AppFontWeight.bold
-                      : AppFontWeight.medium,
+                      : AppFontWeight.semibold,
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),

@@ -1709,9 +1709,7 @@ void main() {
         drawn.keys,
         containsAll(['오늘 먹은 칼로리', 'kcal', '탄수화물 0g', '이번 주', '아직 기록이 없어요']),
       );
-      // 요일은 오늘이 언제냐에 따라 고른 칸이 달라 뺀다.
-      final thin = drawnThinnerThan(tester, AppFontWeight.semibold).keys.toSet()
-        ..removeAll('일월화수목금토'.split(''));
+      final thin = drawnThinnerThan(tester, AppFontWeight.semibold).keys.toSet();
       expect(thin, {
         '내 몸에 맞는 하루 목표를 계산해드려요',
         '음식 사진 한 장이면 칼로리를 계산해요',
