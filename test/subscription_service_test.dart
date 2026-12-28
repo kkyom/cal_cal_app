@@ -309,6 +309,24 @@ void main() {
         expect(result.failure, SubscriptionFailure.notConfirmed);
       });
 
+      test('확인이 늦어진 바로 변경을 다시 누르면 새 결제 없이 변경으로 끝난다', () async {
+        replaceService(create(isProActive: () => true));
+        verifier.results['24'] = PurchaseVerification.retryLater;
+        final first = await changeToSixMonths([
+          _purchase(
+            SubscriptionPlan.sixMonths,
+            PurchaseStatus.purchased,
+            id: '24',
+          ),
+        ]);
+        expect(first.failure, SubscriptionFailure.notConfirmed);
+
+        verifier.results['24'] = PurchaseVerification.active;
+        final second = await service.buy(SubscriptionPlan.sixMonths);
+        expect(second.status, PurchaseFlowStatus.changed);
+        expect(store.boughtTokens, hasLength(1));
+      });
+
       test('지금 구독의 거래가 돌아오고 살아 있으면 변경 예약으로 끝난다', () async {
         final result = await changeToSixMonths([
           _purchase(

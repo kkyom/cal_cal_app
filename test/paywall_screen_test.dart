@@ -1947,6 +1947,7 @@ void main() {
       ) async {
         FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
         final purchases = _FakePurchases()
+          ..renewal = const SubscriptionRenewal(willAutoRenew: true)
           ..nextResult = PurchaseFlowState(
             status,
             action: PurchaseFlowAction.purchase,
@@ -1997,6 +1998,54 @@ void main() {
         expect(purchases.buys, isEmpty);
       });
     }
+
+    testWidgets('이 기기의 Apple 계정에 구독이 없으면 환불을 약속하지 않는다', (tester) async {
+      // 다른 Apple 계정으로 산 구독이면 바뀌는 것이 아니라 따로 결제된다.
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      await _open(tester, _FakePurchases(), isSubscribed: () => true);
+
+      await _tapPlan(tester, '6개월');
+      expect(_label('오늘 9,900원이 결제되고 6개월마다 갱신돼요'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('환불')), findsNothing);
+    });
+
+    testWidgets('바로 바뀐 구독 문서가 먼저 도착해도 닫히는 동안 모양이 그대로다', (tester) async {
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProMonthlyProductId},
+      );
+      final gate = Completer<PurchaseFlowState>();
+      final purchases = _FakePurchases()
+        ..renewal = const SubscriptionRenewal(willAutoRenew: true)
+        ..resultGate = gate;
+      final host = await _open(tester, purchases, isSubscribed: () => true);
+      await _tapPlan(tester, '6개월');
+      await tester.tap(find.text('6개월 구독으로 바꾸기'));
+      await tester.pump();
+
+      FirestoreService.debugReset(
+        subscriptionDoc: {'productId': kProSixMonthsProductId},
+      );
+      gate.complete(
+        const PurchaseFlowState(
+          PurchaseFlowStatus.changed,
+          action: PurchaseFlowAction.purchase,
+          plan: SubscriptionPlan.sixMonths,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(host.result, isTrue);
+      expect(find.text('6개월 구독으로 바꾸기'), findsOneWidget);
+      expect(find.text(kPaywallSubscribedLabel), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp('^1개월, .*이용 중')),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('바꾸기를 예약해 뒀으면 그 상품에 "다음 결제일부터"가 붙고, 골라도 다시 걸지 않는다', (
       tester,

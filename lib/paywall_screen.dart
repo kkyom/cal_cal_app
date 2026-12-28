@@ -162,9 +162,12 @@ bool paywallChangesNow(SubscriptionPlan plan) =>
 
 /// 바로 결제되는 상품을 골랐을 때의 버튼 위 두 줄. 이미 낸 이용료가 있는데 새로
 /// 결제돼 두 번 낸 것처럼 보이지 않게, 남은 기간의 환불을 함께 알린다.
-String paywallChangeNowSummary(SubscriptionProduct p) =>
-    '오늘 ${paywallPriceText(p)}이 결제되고 ${p.months}개월마다 갱신돼요\n'
-    '1개월 구독의 남은 기간은 Apple이 환불해요';
+///
+/// 환불 줄은 이 기기의 Apple 계정에 그 구독이 있을 때만([refunds]) 쓴다. 다른
+/// Apple 계정으로 산 구독이면 바뀌는 것이 아니라 따로 결제되어 환불이 없다.
+String paywallChangeNowSummary(SubscriptionProduct p, {required bool refunds}) =>
+    '오늘 ${paywallPriceText(p)}이 결제되고 ${p.months}개월마다 갱신돼요'
+    '${refunds ? '\n1개월 구독의 남은 기간은 Apple이 환불해요' : ''}';
 
 /// 다음 결제일에 바뀌는 상품을 골랐을 때의 버튼 위 한 줄. 바뀌는 날([from],
 /// [paywallPeriodEnd])을 알면 "1월 31일부터", 모르면 "다음 결제일부터"로 쓴다.
@@ -736,9 +739,14 @@ class _PaywallScreenState extends State<PaywallScreen>
   /// 구독 중인 상품. 상품을 모르는 구독(손으로 켠 문서 등)이면 null.
   SubscriptionPlan? get _currentPlan {
     if (!_subscribed) return null;
+    if (_changingFrom != null) return _changingFrom;
     final productId = currentProProductId();
     return productId == null ? null : SubscriptionPlan.fromProductId(productId);
   }
+
+  /// 바꾸는 동안 붙잡아 둔 쓰던 상품. 바로 바뀌면 구독 문서가 먼저 도착해, 화면이
+  /// 닫히는 동안 '이용 중'과 버튼이 새 상품 모양으로 바뀌어 보이는 것을 막는다.
+  SubscriptionPlan? _changingFrom;
 
   /// 지금 구독의 갱신 정보([SubscriptionPurchases.loadRenewal]). 다음 결제일,
   /// 실제로 내는 가격, 예약해 둔 상품을 여기서 읽는다.
@@ -883,6 +891,7 @@ class _PaywallScreenState extends State<PaywallScreen>
       if (!_isChange || _selected == _scheduledPlan) return;
       // 게스트는 여기서도 결제하지 않는다(손으로 켠 문서, 디버그 스위치).
       if (_isGuest) return _loginFirst();
+      _changingFrom = _currentPlan;
       await _request(() => _purchases.buy(_selected));
       return;
     }
@@ -952,6 +961,8 @@ class _PaywallScreenState extends State<PaywallScreen>
       navigator.pop(outcome);
       return;
     }
+    // 화면에 남으면 쓰는 상품을 다시 구독 문서에서 읽는다.
+    if (_changingFrom != null) setState(() => _changingFrom = null);
     final toast = paywallResultToast(result);
     if (toast != null) _toaster().show(toast.message, kind: toast.kind);
   }
@@ -1218,7 +1229,7 @@ class _PaywallScreenState extends State<PaywallScreen>
     final serverExpiresAt = FirestoreService.loadProExpiresAt();
     final now = DateTime.now();
     final String? summary = change && paywallChangesNow(_selected)
-        ? paywallChangeNowSummary(product)
+        ? paywallChangeNowSummary(product, refunds: _renewal != null)
         : other
         ? paywallChangeLaterSummary(
             _selected,

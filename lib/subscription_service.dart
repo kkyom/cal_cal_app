@@ -536,6 +536,9 @@ class SubscriptionService implements SubscriptionPurchases {
     );
     _ensureListening();
 
+    // 앞선 결제를 다시 확인하면 구독 문서가 바뀔 수 있어 그 전에 읽어 둔다.
+    final replacing = _isProActive();
+
     // 이 상품의 앞선 결제를 서버 확인 없이 남겨 두었으면 새 결제 창 대신 그것을
     // 다시 확인한다. 만료·거절로 끝난 결제였으면 새로 산다.
     final earlier = (await _retryUnconfirmed())[plan.productId];
@@ -543,7 +546,10 @@ class SubscriptionService implements SubscriptionPurchases {
         earlier != PurchaseVerification.inactive &&
         earlier != PurchaseVerification.rejected) {
       if (earlier == PurchaseVerification.active) await _awaitProActive();
-      final (status, failure) = _purchaseResultOf(earlier);
+      final (status, failure) = _purchaseResultOf(
+        earlier,
+        replacing: replacing,
+      );
       return _settle(
         PurchaseFlowState(
           status,
@@ -578,7 +584,7 @@ class SubscriptionService implements SubscriptionPurchases {
       return _settle(failedWith(SubscriptionFailure.preparationFailed));
     }
 
-    final pending = _PendingPurchase(plan, replacing: _isProActive());
+    final pending = _PendingPurchase(plan, replacing: replacing);
     _pendingPurchase = pending;
     try {
       final started = await _store.buySubscription(
@@ -884,11 +890,10 @@ class SubscriptionService implements SubscriptionPurchases {
           if (verification == PurchaseVerification.active) {
             await _awaitProActive();
           }
-          var (status, failure) = _purchaseResultOf(verification);
-          // 구독 중에 새 거래가 왔으면 새 구독이 아니라 상품이 바로 바뀐 것이다.
-          if (status == PurchaseFlowStatus.success && pending.replacing) {
-            status = PurchaseFlowStatus.changed;
-          }
+          final (status, failure) = _purchaseResultOf(
+            verification,
+            replacing: pending.replacing,
+          );
           // 처음 잡은 그 구매만 끝낸다. 확인이 길어져 시간을 넘긴 사이 시작된 다음
           // 구매를 이 결과로 끝내지 않는다.
           _resolvePurchase(pending, status, failure);
@@ -908,17 +913,26 @@ class SubscriptionService implements SubscriptionPurchases {
             await _awaitProActive();
             _resolvePurchase(changeFor, PurchaseFlowStatus.changeScheduled);
           } else {
-            final (status, failure) = _purchaseResultOf(verification);
+            final (status, failure) = _purchaseResultOf(
+              verification,
+              replacing: true,
+            );
             _resolvePurchase(changeFor, status, failure);
           }
         }
     }
   }
 
+  /// 고른 상품의 거래를 서버가 본 결과. 구독 중에 산 것이면([replacing]) 새
+  /// 구독이 아니라 상품이 바로 바뀐 것이다.
   static (PurchaseFlowStatus, SubscriptionFailure?) _purchaseResultOf(
-    PurchaseVerification verification,
-  ) => switch (verification) {
-    PurchaseVerification.active => (PurchaseFlowStatus.success, null),
+    PurchaseVerification verification, {
+    required bool replacing,
+  }) => switch (verification) {
+    PurchaseVerification.active => (
+      replacing ? PurchaseFlowStatus.changed : PurchaseFlowStatus.success,
+      null,
+    ),
     PurchaseVerification.otherAccount => (
       PurchaseFlowStatus.otherAccount,
       null,
