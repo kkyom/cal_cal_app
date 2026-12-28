@@ -63,7 +63,7 @@ class FlameDashboardCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   headerLabel,
-                  style: AppTextStyles.body.copyWith(
+                  style: AppTextStyles.bodyStrong.copyWith(
                     color: AppColors.textMacroLabel,
                   ),
                 ),
@@ -322,11 +322,12 @@ class _MacroBarLabel extends StatelessWidget {
   // 한 줄 판정에서 라벨과 값 사이에 남길 최소 간격.
   static const double _minGap = AppSpacing.sm;
 
-  static final TextStyle _labelStyle = AppTextStyles.body.copyWith(
+  static final TextStyle _labelStyle = AppTextStyles.bodyStrong.copyWith(
     color: AppColors.textOnDark,
   );
   static final TextStyle _gramsStyle = AppTextStyles.small.copyWith(
     color: AppColors.textMacroLabel,
+    fontWeight: AppFontWeight.semibold,
   );
   static final TextStyle _percentStyle = AppTextStyles.small.copyWith(
     color: AppColors.textOnDark,
@@ -640,7 +641,7 @@ class FlameBubble extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(
               color: AppColors.textOnDark,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
         ),
@@ -683,9 +684,9 @@ class _BubblePainter extends CustomPainter {
 }
 
 /// 카드 위 "이번 주" 줄(Figma `F/Week Strip` 57:1749). 일~토 7칸, 칸을 누르면
-/// 그 날짜로 간다. 오늘은 남색 링, 보고 있는 날은 옅은 남색 원(채움)과 남색
-/// 굵은 요일 글자. 둘이 같은 날이면 원 안에 링이 들어간다. 다른 주로 가면
-/// 오늘 링은 보이지 않고 보고 있는 날 원만 남는다.
+/// 그 날짜로 간다. 오늘은 불꽃 표시 둘레의 남색 링, 보고 있는 날은 요일을 감싼
+/// 남색 알약이다(기록 탭 달력과 같다). 둘이 같은 날이면 함께 보이고, 다른 주로
+/// 가면 링 없이 알약만 남는다.
 class WeekFlameStrip extends StatelessWidget {
   const WeekFlameStrip({
     super.key,
@@ -740,6 +741,7 @@ class WeekFlameStrip extends StatelessWidget {
                     : '${first.month}.${first.day} – ${last.month}.${last.day}',
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textSecondary,
+                  fontWeight: AppFontWeight.bold,
                 ),
               ),
             ),
@@ -759,7 +761,8 @@ class WeekFlameStrip extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: AppSpacing.xxs),
+        // 고른 날 알약이 윗줄에 붙어 보이지 않을 만큼 띄운다.
+        const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
             for (var i = 0; i < days.length; i++)
@@ -787,6 +790,12 @@ class WeekFlameStrip extends StatelessWidget {
       child: InkWell(
         onTap: () => onDayTap(day),
         borderRadius: BorderRadius.circular(AppRadius.md),
+        // 누르면 바로 알약이 옮겨 와 반응이 되므로 물결·눌림 면은 그리지 않는다.
+        // 외장 키보드 포커스만 테마 색으로 보인다.
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: AppSizes.weekDayCellMinHeight,
@@ -794,39 +803,40 @@ class WeekFlameStrip extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                _weekdays[column],
-                style: AppTextStyles.caption.copyWith(
+              // 고른 날은 남색 알약이다. 모든 칸이 같은 안쪽 여백을 잡아, 보고 있는
+              // 날을 바꿔도 아래 표시와 줄 높이가 그대로다.
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.xxs / 2,
+                ),
+                decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.brandPrimary
-                      : isToday
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
-                  fontWeight: isSelected || isToday
-                      ? AppFontWeight.bold
-                      : AppFontWeight.medium,
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  _weekdays[column],
+                  style: AppTextStyles.caption.copyWith(
+                    color: isSelected
+                        ? AppColors.textOnDark
+                        : isToday
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontWeight: isSelected || isToday
+                        ? AppFontWeight.bold
+                        : AppFontWeight.semibold,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xxs),
-              // 모든 칸이 같은 자리를 잡아, 보고 있는 날을 바꿔도 줄 높이가
-              // 그대로다. 오늘 링은 이 원 안쪽에 그대로 그린다.
-              Container(
-                width: AppSizes.weekDaySelectedDisc,
-                height: AppSizes.weekDaySelectedDisc,
-                alignment: Alignment.center,
-                decoration: isSelected
-                    ? const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.brandPrimaryTint,
-                      )
-                    : null,
-                child: FlameMarkRing(
-                  kind: kind,
-                  isToday: isToday,
-                  from: moving ? change.from : null,
-                  progress: moving ? change.progress : 1,
-                  pop: moving && change.pop,
-                ),
+              FlameMarkRing(
+                kind: kind,
+                isToday: isToday,
+                from: moving ? change.from : null,
+                progress: moving ? change.progress : 1,
+                pop: moving && change.pop,
               ),
             ],
           ),

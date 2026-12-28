@@ -54,6 +54,7 @@ class FlameDexRow extends StatelessWidget {
                       '내가 모은 불꽃이',
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -69,6 +70,7 @@ class FlameDexRow extends StatelessWidget {
                           '${dex.total}개 중 ${dex.earnedCount}개',
                           style: AppTextStyles.small.copyWith(
                             color: AppColors.textSecondary,
+                            fontWeight: AppFontWeight.semibold,
                           ),
                         ),
                         if (newCount > 0)
@@ -141,6 +143,7 @@ class FlameDexScreen extends StatelessWidget {
                 '${dex.total}개 중 ${dex.earnedCount}개를 모았어요',
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textSecondary,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
               for (final group in FlameBadgeGroup.values) ...[
@@ -198,6 +201,7 @@ class _GroupBoard extends StatelessWidget {
                       _groupTitle(group),
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),
@@ -207,6 +211,7 @@ class _GroupBoard extends StatelessWidget {
                   semanticsLabel: '${entries.length}개 중 $earned개',
                   style: AppTextStyles.small.copyWith(
                     color: AppColors.textSecondary,
+                    fontWeight: AppFontWeight.semibold,
                   ),
                 ),
               ],
@@ -275,8 +280,8 @@ class _BadgeCell extends StatelessWidget {
                         ? AppColors.textPrimary
                         : AppColors.textTertiary,
                     fontWeight: entry.earned
-                        ? AppFontWeight.semibold
-                        : AppFontWeight.medium,
+                        ? AppFontWeight.bold
+                        : AppFontWeight.semibold,
                   ),
                 ),
               ],
@@ -345,6 +350,8 @@ class _BadgeSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (main, sub) = _lines();
+    final hidden =
+        !entry.earned && entry.badge.group == FlameBadgeGroup.secret;
     return _SheetFrame(
       children: [
         _tile(entry, AppSizes.flameBadgeLarge, showNew: false),
@@ -362,7 +369,7 @@ class _BadgeSheet extends StatelessWidget {
           keepAll(main),
           semanticsLabel: main,
           textAlign: TextAlign.center,
-          style: AppTextStyles.body.copyWith(
+          style: AppTextStyles.bodyStrong.copyWith(
             color: AppColors.textPrimary,
             height: AppLineHeight.normal,
           ),
@@ -375,6 +382,8 @@ class _BadgeSheet extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(
               color: AppColors.textSecondary,
+              // 못 만난 비밀 불꽃이의 줄은 정보가 아니라 안내다.
+              fontWeight: hidden ? AppFontWeight.medium : AppFontWeight.semibold,
               height: AppLineHeight.normal,
             ),
           ),
@@ -483,7 +492,10 @@ class _NewFlamesSheet extends StatelessWidget {
       Text(
         entry.badge.name,
         textAlign: TextAlign.center,
-        style: AppTextStyles.bodyStrong.copyWith(color: AppColors.textStrong),
+        style: AppTextStyles.bodyStrong.copyWith(
+          color: AppColors.textStrong,
+          fontWeight: AppFontWeight.bold,
+        ),
       ),
       const SizedBox(height: AppSpacing.xxs),
       Text(
@@ -492,6 +504,7 @@ class _NewFlamesSheet extends StatelessWidget {
         textAlign: TextAlign.center,
         style: AppTextStyles.small.copyWith(
           color: AppColors.textSecondary,
+          fontWeight: AppFontWeight.semibold,
           height: AppLineHeight.normal,
         ),
       ),
@@ -518,7 +531,7 @@ class _NewFlamesSheet extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: AppTextStyles.caption.copyWith(
                       color: AppColors.textPrimary,
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                     ),
                   ),
                 ],
@@ -530,7 +543,10 @@ class _NewFlamesSheet extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         Text(
           '외 $rest개',
-          style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.small.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: AppFontWeight.semibold,
+          ),
         ),
       ],
     ];
