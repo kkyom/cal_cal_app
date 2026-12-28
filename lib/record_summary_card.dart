@@ -540,7 +540,8 @@ class _StatValue extends StatelessWidget {
             TextSpan(text: number, style: _number),
             TextSpan(
               text: unit,
-              style: AppTextStyles.small.copyWith(
+              style: const TextStyle(
+                fontSize: AppFontSize.small,
                 color: AppColors.textSecondary,
               ),
             ),

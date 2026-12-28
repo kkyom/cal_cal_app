@@ -202,7 +202,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final unit = _food.unitName.isEmpty ? '개' : _food.unitName;
     return Text.rich(
       TextSpan(
-        style: secondary,
         children: [
           TextSpan(
             text: countText,
@@ -216,6 +215,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
           ),
         ],
       ),
+      style: secondary,
     );
   }
 
@@ -485,17 +485,21 @@ class _NutrientRow extends StatelessWidget {
         // RichText 는 기기 글자 크기 설정을 따르지 않아 Text.rich 로 쓴다.
         Text.rich(
           TextSpan(
-            style: TextStyle(
-              fontSize: isHighlight ? AppFontSize.display : AppFontSize.body,
-              fontWeight: AppFontWeight.bold,
-              color: AppColors.textStrong,
-            ),
             children: [
-              TextSpan(text: value),
+              TextSpan(
+                text: value,
+                style: TextStyle(
+                  fontSize: isHighlight
+                      ? AppFontSize.display
+                      : AppFontSize.body,
+                  fontWeight: AppFontWeight.bold,
+                  color: AppColors.textStrong,
+                ),
+              ),
               TextSpan(
                 text: ' $unit',
-                style: AppTextStyles.small.copyWith(
-                  fontWeight: AppFontWeight.regular,
+                style: const TextStyle(
+                  fontSize: AppFontSize.small,
                   color: AppColors.textSecondary,
                 ),
               ),

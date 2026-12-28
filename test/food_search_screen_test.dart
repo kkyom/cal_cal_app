@@ -134,15 +134,10 @@ void main() {
       expect(carb, findsOneWidget);
       expect(tester.getRect(kcal).bottom,
           lessThanOrEqualTo(tester.getRect(carb).top));
-      double? valueSize;
-      tester.widget<RichText>(carb).text.visitChildren((span) {
-        if (span is TextSpan && span.text == '20g') {
-          valueSize = span.style?.fontSize;
-          return false;
-        }
-        return true;
-      });
-      expect(valueSize, AppFontSize.caption);
+      expect(
+        tester.widget<RichText>(carb).text.style?.fontSize,
+        AppFontSize.caption,
+      );
       expect(tester.widget<Text>(kcal).style?.fontSize, AppFontSize.small);
       expect(_dotSeparated(), findsNothing);
     });

@@ -124,8 +124,9 @@ class FoodMacroLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = style.copyWith(color: AppColors.textSecondary);
-    final value = style.copyWith(color: AppColors.textPrimary);
+    // 조각에는 색만 준다. 굵기까지 주면 기기의 '굵은 텍스트'가 닿지 않는다.
+    const label = TextStyle(color: AppColors.textSecondary);
+    const value = TextStyle(color: AppColors.textPrimary);
     Widget group(String name, String grams) => Text.rich(
       TextSpan(
         children: [
@@ -133,6 +134,7 @@ class FoodMacroLine extends StatelessWidget {
           TextSpan(text: '${grams}g', style: value),
         ],
       ),
+      style: style,
       maxLines: 1,
       softWrap: false,
     );

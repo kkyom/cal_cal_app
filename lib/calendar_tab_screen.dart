@@ -230,7 +230,8 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                     ),
                     TextSpan(
                       text: ' kcal',
-                      style: AppTextStyles.small.copyWith(
+                      style: const TextStyle(
+                        fontSize: AppFontSize.small,
                         color: AppColors.textSecondary,
                       ),
                     ),

@@ -332,9 +332,7 @@ void main() {
         final footer = tester.widget<RichText>(
           find.text(_footer, findRichText: true),
         );
-        // Text.rich 는 기본 글자 모양 span 안에 우리 span 을 넣는다.
-        final span = (footer.text as TextSpan).children!.single as TextSpan;
-        expect(span.style?.color, palette.appName);
+        expect(footer.text.style?.color, palette.appName);
 
         // 찍힌 그림에서 바탕(왼쪽 위 모서리)과 말풍선 면(글자 왼쪽 여백)을 읽는다.
         final image = tester.getRect(find.byType(RecordShareImage));

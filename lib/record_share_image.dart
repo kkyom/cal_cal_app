@@ -120,9 +120,8 @@ class RecordShareImage extends StatelessWidget {
     // 앱을 모르는 사람이 보는 그림이라 이름 뒤에 무슨 앱인지 붙인다. 한 줄에 색
     // 하나, 이름만 굵게 둬 로고처럼 읽힌다.
     final appNameLine = Text.rich(
-      TextSpan(
-        style: AppTextStyles.small.copyWith(color: style.palette.appName),
-        children: const [
+      const TextSpan(
+        children: [
           TextSpan(
             text: appName,
             style: TextStyle(fontWeight: AppFontWeight.bold),
@@ -130,6 +129,7 @@ class RecordShareImage extends StatelessWidget {
           TextSpan(text: ' $appTagline'),
         ],
       ),
+      style: AppTextStyles.small.copyWith(color: style.palette.appName),
       maxLines: 1,
     );
 
