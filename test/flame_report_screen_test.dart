@@ -150,7 +150,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_text('단백질이 목표보다 하루 79g 모자라요'), findsOneWidget);
       expect(
-        _text('세 끼에 27g씩 더 챙겨보세요\n닭가슴살 샐러드 한 번이 35g이에요'),
+        _text('세 끼에 27g씩 더 챙겨보세요\n현미밥 한 번이 10g이에요'),
         findsOneWidget,
       );
     });
@@ -166,7 +166,10 @@ void main() {
     expect(report.bubbleRule, FlameReportRule.proteinLow);
     expect(find.bySemanticsLabel('단백질 장작이 모자라'), findsOneWidget);
     expect(_text('단백질이 목표보다 하루 30g 모자라요'), findsOneWidget);
-    expect(_text('닭가슴살 샐러드 한 번이면 채워져요'), findsOneWidget);
+    // 샐러드는 '다른 음식도 섞어보세요'로 짚었으니 단백질 줄에서 권하지 않는다.
+    expect(report.findings, contains(FlameReportRule.oneFood));
+    expect(_text('다른 음식도 섞어보세요'), findsOneWidget);
+    expect(_text('세 끼에 10g씩 더 챙겨보세요\n현미밥 한 번이 10g이에요'), findsOneWidget);
     expect(report.findings.length, lessThanOrEqualTo(3));
 
     // 기록한 날: 숫자 + 세 묶음(근처·넘음·모자람). 합이 기록한 날과 같다. 목표
@@ -300,6 +303,88 @@ void main() {
       goals: _goals,
     );
   }
+
+  for (final width in [320.0, 393.0]) {
+    testWidgets('$width폭: 최고·최저 날이 가까워도 값 글자와 선이 다른 값 글자를 지나지 않는다', (
+      tester,
+    ) async {
+      _useTallView(tester, width);
+      const n = 30;
+      for (final hi in [0, 1, 2, 3, 14, 26, 27, 28, 29]) {
+        for (final by in [-3, -2, -1, 1, 2, 3]) {
+          final lo = hi + by;
+          if (lo < 0 || lo >= n) continue;
+          final reason = '최고 $hi 최저 $lo';
+          final report = chartReport([
+            for (var i = 0; i < n; i++)
+              i == hi
+                  ? 2790
+                  : i == lo
+                  ? 1480
+                  : 2050,
+          ]);
+          await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+          expect(tester.takeException(), isNull, reason: reason);
+          final chart = tester.getRect(
+            find.byKey(const ValueKey('flame-report-day-chart')),
+          );
+          final plotRight =
+              tester.getRect(find.text('2,000')).left - AppSpacing.xs;
+          double center(int i) =>
+              chart.left + (plotRight - chart.left) / n * (i + 0.5);
+          // 타일 값은 단위까지 한 글자 묶음이라 걸리지 않는다.
+          final high = tester.getRect(find.text('2,790'));
+          final low = tester.getRect(find.text('1,480'));
+          expect(high.overlaps(low), isFalse, reason: reason);
+          for (final (text, other, day) in [(high, low, hi), (low, high, lo)]) {
+            // 글자에서 제 막대로 내려오는 길.
+            final path = Rect.fromLTRB(
+              center(day) - 1,
+              text.bottom,
+              center(day) + 1,
+              chart.bottom,
+            );
+            expect(path.overlaps(other), isFalse, reason: reason);
+            expect(text.right, lessThanOrEqualTo(plotRight + 0.01));
+            expect(
+              text.left,
+              greaterThanOrEqualTo(chart.left - AppSpacing.xs - 0.01),
+            );
+            expect(text.top, greaterThanOrEqualTo(chart.top - 0.01));
+          }
+        }
+      }
+    });
+  }
+
+  testWidgets("탄단지 '목표까지' 막대: 바탕은 칸 폭 그대로, 채움은 내 평균 ÷ 목표", (tester) async {
+    _useTallNarrowView(tester);
+    await tester.pumpWidget(
+      _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
+    );
+    final tracks = find.byWidgetPredicate(
+      (w) => w is ColoredBox && w.color == AppColors.reportMacroTrack,
+    );
+    expect(tracks, findsNWidgets(3));
+    // 카드 안 폭(360 - 화면 좌우 - 카드 안쪽)을 틈 둘을 빼고 셋으로 나눈 폭.
+    const column =
+        (360 -
+            AppSpacing.screenHorizontal * 2 -
+            AppSpacing.md * 2 -
+            AppSpacing.sm * 2) /
+        3;
+    // 탄 230/250, 단 70/100, 지 61/60(넘으면 꽉 채움).
+    for (final (i, share) in [230 / 250, 70 / 100, 1.0].indexed) {
+      final track = tracks.at(i);
+      final fill = find.descendant(
+        of: track,
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getSize(track).width, closeTo(column, 0.01));
+      expect(tester.getSize(fill).width, closeTo(column * share, 0.01));
+      expect(tester.getTopLeft(fill).dx, tester.getTopLeft(track).dx);
+    }
+  });
 
   final chartCases = <String, FlameReport>{
     '하루': chartReport([1800]),

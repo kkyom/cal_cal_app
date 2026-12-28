@@ -1631,9 +1631,63 @@ class _ChartGeometry {
       ));
     }
 
+    // 최고·최저 날이 가까우면 위로 올린 최저 값의 선이 최고 값 글자를 지난다.
+    // 한 글자는 제 막대 위로 올려 선으로 잇고, 다른 글자는 그 선 옆으로 비킨다.
+    // 비킬 자리가 그래프 끝에 걸리면 두 글자의 역할을 바꾼다.
+    void separateValues() {
+      final [high, low] = values;
+      final (top, bottom) = connectors.single;
+      final line = Rect.fromPoints(top, bottom).inflate(AppSizes.reportBarGap);
+      if (!line.overlaps(high.rect)) return;
+      for (final (raised, aside) in [(lo, hi), (hi, lo)]) {
+        final raisedText = raised == hi ? high : low;
+        final asideText = aside == hi ? high : low;
+        final x = bars[raised].center.dx;
+        // 최고 값 높이라 어느 막대에도 닿지 않는다.
+        final r = Rect.fromLTWH(
+          aside < raised ? x - gap - asideText.rect.width : x + gap,
+          high.rect.top,
+          asideText.rect.width,
+          asideText.rect.height,
+        );
+        if (r.left < -AppSpacing.xs || r.right > plotWidth) continue;
+        final up = Rect.fromLTWH(
+          (x - raisedText.rect.width / 2).clamp(
+            0.0,
+            math.max(plotWidth - raisedText.rect.width, 0.0),
+          ),
+          r.top - gap - 1 - raisedText.rect.height,
+          raisedText.rect.width,
+          raisedText.rect.height,
+        );
+        final highRect = raised == hi ? up : r;
+        final lowRect = raised == hi ? r : up;
+        values
+          ..clear()
+          ..add((text: high.text, rect: highRect, strong: true))
+          ..add((text: low.text, rect: lowRect, strong: true));
+        connectors
+          ..clear()
+          ..addAll([
+            for (final (i, rect) in [
+              if (raised == hi) (hi, highRect),
+              (lo, lowRect),
+            ])
+              (
+                Offset(bars[i].center.dx, rect.bottom + 1),
+                Offset(bars[i].center.dx, bars[i].top - 1),
+              ),
+          ]);
+        return;
+      }
+    }
+
     if (n > 0) {
       placeValue(hi);
-      if (lo != hi) placeValue(lo);
+      if (lo != hi) {
+        placeValue(lo);
+        if (connectors.length == 1) separateValues();
+      }
     }
 
     // 날짜. 칸마다 들어가면 모두, 아니면 최고·최저·처음·끝만(누른 날이 있으면 그
@@ -2298,7 +2352,10 @@ class _MacroColumn extends StatelessWidget {
               borderRadius: BorderRadius.circular(
                 AppSizes.reportMacroBarHeight / 2,
               ),
+              // 폭을 칸 전체로 못 박는다. 비워 두면 바탕이 채움 폭만큼으로 줄어
+              // 목표까지 남은 자리가 보이지 않는다.
               child: SizedBox(
+                width: double.infinity,
                 height: AppSizes.reportMacroBarHeight,
                 child: ColoredBox(
                   color: AppColors.reportMacroTrack,

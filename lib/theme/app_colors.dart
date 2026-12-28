@@ -222,8 +222,9 @@ abstract final class AppColors {
   /// `navy/100` 하루 평균 그래프의 목표 근처 띠(목표 ±300kcal, 막대 뒤).
   static const Color reportNearBand = Color(0xFFE7EBF6);
 
-  /// `navy/100` 탄단지 칸 아래 '목표까지' 막대의 빈 바탕. 채움은 `macro*OnLight`.
-  static const Color reportMacroTrack = Color(0xFFE7EBF6);
+  /// `navy/200` 탄단지 칸 아래 '목표까지' 막대의 빈 바탕. 채움은 `macro*OnLight`.
+  /// 막대가 얇아 `navy/100`으로는 흰 카드에 묻힌다.
+  static const Color reportMacroTrack = Color(0xFFDCE1EF);
 
   /// 무료 미리보기의 잠긴 카드(Figma 55절 다): 정해진 모양의 막대·원·시상대와 값
   /// 자리 막대를 칠하는 `navy/300`·`200`·`100`. 자물쇠도 [reportLockedStrong]이다.
