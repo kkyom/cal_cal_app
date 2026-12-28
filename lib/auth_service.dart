@@ -143,7 +143,7 @@ class AuthService {
     debugPrint('구글: 로그인 시작');
     await _ensureGoogleInitialized();
     final googleUser = await GoogleSignIn.instance.authenticate();
-    debugPrint('구글: 계정 선택 완료 (${googleUser.email})');
+    debugPrint('구글: 계정 선택 완료');
     final idToken = googleUser.authentication.idToken;
     if (idToken == null) {
       throw StateError('Google 로그인에서 ID 토큰을 받지 못했습니다.');
@@ -163,7 +163,7 @@ class AuthService {
     onProviderDone?.call();
     debugPrint('구글: Firebase credential 로그인');
     final result = await _auth.signInWithCredential(credential);
-    debugPrint('구글: 로그인 성공 (uid: ${result.user?.uid})');
+    debugPrint('구글: 로그인 성공');
     _logLogin(result, 'google');
     return result;
   }
@@ -193,7 +193,7 @@ class AuthService {
     if (user == null) return _auth.signInWithCredential(credential);
     try {
       final result = await user.linkWithCredential(credential);
-      debugPrint('게스트 연결 성공 (uid 유지: ${result.user?.uid})');
+      debugPrint('게스트 연결 성공 (uid 유지)');
       return result;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'credential-already-in-use' ||
@@ -373,11 +373,10 @@ class AuthService {
 
   // 로그아웃
   static Future<void> signOut() async {
-    final uid = _auth.currentUser?.uid;
     final providerIds =
         _auth.currentUser?.providerData.map((p) => p.providerId).toList() ??
         const [];
-    debugPrint('로그아웃 시작 (uid: ${uid ?? '없음'}, providers: $providerIds)');
+    debugPrint('로그아웃 시작 (providers: $providerIds)');
     // 아직 이 계정으로 쓸 수 있을 때 리마인더 받는 기기에서 뺀다.
     await PushNotificationService.detachForSignOut();
     // Auth가 끊기기 전에 Firestore 리스너를 먼저 해제한다.
@@ -401,7 +400,7 @@ class AuthService {
     final providerIds =
         user.providerData.map((p) => p.providerId).toList(growable: false);
     final isKakao = uid.startsWith('kakao:');
-    debugPrint('회원 탈퇴 시작 (uid: $uid, providers: $providerIds)');
+    debugPrint('회원 탈퇴 시작 (providers: $providerIds)');
 
     // Auth/문서가 사라지기 전에 리스너를 끊는다.
     SubscriptionService.instance.stop();
