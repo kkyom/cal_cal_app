@@ -295,7 +295,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '150');
       await tester.pump();
       expect(button(tester).onPressed, isNotNull);
-      for (final same in ['210', '0', '']) {
+      for (final same in ['210', '0', '0.04', '']) {
         await tester.enterText(find.byType(TextField), same);
         await tester.pump();
         expect(button(tester).onPressed, isNull, reason: same);

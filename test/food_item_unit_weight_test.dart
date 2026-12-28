@@ -156,8 +156,16 @@ void main() {
     expect(bigger.servingLabel, '110g');
     expect(bigger.unitName, isEmpty);
     // 110g은 1개가 아니라 고친 기준량이다.
-    expect(bigger.isBasisAmount, isTrue);
-    expect(renamed.isBasisAmount, isFalse);
+    expect(bigger.isCustomServing, isTrue);
+    expect(FoodItem.fromJson(bigger.toJson()).isCustomServing, isTrue);
+    expect(renamed.isCustomServing, isFalse);
+    // 원재료의 "100g 기준"과는 다른 값이다(리포트가 다르게 센다).
+    expect(bigger.isBasisAmount, isFalse);
+    // 직접 입력한 음식은 적은 양이 곧 1개다.
+    expect(
+      egg.withServing(name: '계란', amount: 110, isManual: true).isCustomServing,
+      isFalse,
+    );
     expect(bigger.kcal, closeTo(154, 0.001));
     expect(bigger.kcalPerUnit, egg.kcalPerUnit);
     expect(bigger.proteinFor(100), closeTo(12.44, 0.001));

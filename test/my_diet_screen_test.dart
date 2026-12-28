@@ -490,6 +490,62 @@ void main() {
       });
     }
 
+    testWidgets('상세를 연 사이 다른 기기에서 고친 이름과 영양은 남기고 양만 바꾼다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: 'e', food: egg)]),
+      );
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, find.text('계란'));
+      await _tapAndSettle(tester, find.byTooltip('늘리기'));
+      FirestoreService.updateMyDietItem(
+        'e',
+        egg.withServing(name: '아침 계란', amount: 60),
+      );
+      await _tapAndSettle(tester, find.text('이 양을 마이 식단에 저장'));
+
+      final saved = FirestoreService.loadMyDiet().single.food;
+      expect(saved.name, '아침 계란');
+      expect(saved.foodCode, isEmpty);
+      expect(saved.servingAmount, 110);
+      await _waitToast(tester);
+    });
+
+    testWidgets('상세를 연 사이 지워졌으면 다시 만들지 않는다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: 'e', food: egg)]),
+      );
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, find.text('계란'));
+      await _tapAndSettle(tester, find.byTooltip('늘리기'));
+      FirestoreService.removeFromMyDietById('e');
+      await _tapAndSettle(tester, find.text('이 양을 마이 식단에 저장'));
+
+      expect(FirestoreService.loadMyDiet(), isEmpty);
+      await _waitToast(tester);
+    });
+
+    testWidgets('고쳤다가 처음 양으로 되돌리면 "1개(55g)"로 돌아온다', (tester) async {
+      FirestoreService.debugReset(
+        myDietDoc: _doc([MyDietItem(id: 'e', food: egg)]),
+      );
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, find.text('계란'));
+      await _tapAndSettle(tester, find.byTooltip('늘리기'));
+      await _tapAndSettle(tester, find.text('이 양을 마이 식단에 저장'));
+      expect(find.text('110g 기준'), findsNWidgets(2));
+      await _waitToast(tester);
+
+      await tester.enterText(find.byType(TextField), '55');
+      await tester.pump();
+      await _tapAndSettle(tester, find.text('이 양을 마이 식단에 저장'));
+      expect(find.text('1개(55g)'), findsOneWidget);
+      expect(
+        FirestoreService.loadMyDiet().single.food.servingLabel,
+        '1개(55g)',
+      );
+      await _waitToast(tester);
+    });
+
     testWidgets('저장하지 않고 담으면 이번 식사에만 고친 양이 들어간다', (tester) async {
       FirestoreService.debugReset(
         myDietDoc: _doc([MyDietItem(id: 'e', food: egg)]),

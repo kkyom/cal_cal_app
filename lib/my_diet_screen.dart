@@ -415,10 +415,29 @@ class _MyDietScreenState extends State<MyDietScreen> {
     }
   }
 
-  /// 상세의 '이 양을 마이 식단에 저장': 기준량만 [amount]로 바꾼다. 이름과 1g당
-  /// 영양이 그대로라 다른 항목과 같은 음식이 될 일이 없다. 그사이 지워졌으면 null.
+  /// 상세의 '이 양을 마이 식단에 저장': 기준량만 [amount]로 바꾼다. 상세를 연 사이
+  /// 다른 기기에서 이름이나 영양을 고쳤을 수 있어 지금 저장된 음식을 고친다.
+  /// 그사이 지워졌으면 null.
   FoodItem? _saveServing(MyDietItem item, double amount) {
-    final food = item.food.withServing(name: item.food.name, amount: amount);
+    final now = FirestoreService.loadMyDiet()
+        .where((e) => e.id == item.id)
+        .firstOrNull
+        ?.food;
+    if (now == null) {
+      _reload();
+      return null;
+    }
+    // 이름과 영양이 그대로면 상세를 열 때의 음식에서 셈한다. 고쳤다가 처음 양으로
+    // 되돌리면 "1개(55g)"도 되살아난다.
+    final unchanged =
+        now.name == item.food.name &&
+        now.foodCode == item.food.foodCode &&
+        now.hasSameNutrition(item.food);
+    final food = (unchanged ? item.food : now).withServing(
+      name: now.name,
+      amount: amount,
+      isManual: item.isManual,
+    );
     final updated = FirestoreService.updateMyDietItem(item.id, food);
     _reload();
     return updated ? food : null;

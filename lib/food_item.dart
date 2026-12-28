@@ -38,10 +38,16 @@ class FoodItem {
   final String unitName;
 
   /// [servingAmount]가 상품 1개 용량이 아니라 기준량(100g)인지. 1개 무게를
-  /// 모르는 원재료(소고기, 쌀)와 마이 식단에서 기준량을 고친 음식([withServing])만
-  /// true이고, 상세 화면이 "1개(100g)" 대신 "100g 기준"으로 보여 준다. [unitName]만으로는 포장 상품과 갈리지 않아
+  /// 모르는 원재료(소고기, 쌀)만 true이고, 상세 화면이 "1개(100g)" 대신
+  /// "100g 기준"으로 보여 준다. [unitName]만으로는 포장 상품과 갈리지 않아
   /// 따로 둔다. 이 값을 저장하지 않던 예전 항목은 false라 전과 같이 보인다.
   final bool isBasisAmount;
+
+  /// [servingAmount]가 마이 식단에서 사용자가 고친 기준량인지([withServing]).
+  /// 상세 화면이 "1개(110g)" 대신 "110g 기준"으로 보여 준다. [isBasisAmount]와
+  /// 나눈 까닭: 불꽃이 리포트는 그 값이 켜진 음식의 기록한 양 전체를 한 번 먹은
+  /// 양으로 세는데, 고친 기준량은 전처럼 한 번 먹는 양으로 세야 한다.
+  final bool isCustomServing;
 
   /// 1회분으로 보여 주는 대용량 상품의 한 봉지 용량([servingUnit] 단위). 서버가
   /// 1회분으로 바꾼 상품에만 보내고(functions/pack-serving-sizes.js), 없으면 0이다.
@@ -73,6 +79,7 @@ class FoodItem {
     required this.servingUnit,
     this.unitName = '',
     this.isBasisAmount = false,
+    this.isCustomServing = false,
     this.packAmount = 0,
     required this.kcal,
     required this.carb,
@@ -160,6 +167,7 @@ class FoodItem {
         'servingUnit': servingUnit,
         'unitName': unitName,
         if (isBasisAmount) 'isBasisAmount': true,
+        if (isCustomServing) 'isCustomServing': true,
         if (packAmount > 0) 'packAmount': packAmount,
         'kcal': kcal,
         'carb': carb,
@@ -184,6 +192,7 @@ class FoodItem {
       servingUnit: (m['servingUnit'] ?? 'g').toString(),
       unitName: (m['unitName'] ?? '').toString(),
       isBasisAmount: m['isBasisAmount'] == true,
+      isCustomServing: m['isCustomServing'] == true,
       packAmount: d('packAmount'),
       kcal: d('kcal'),
       carb: d('carb'),
@@ -282,13 +291,18 @@ class FoodItem {
   /// 마이 식단에서 검색한 음식을 고칠 때: 이름과 기준량만 바꾸고 1g(ml)당
   /// 영양은 그대로 둔다. 기준량이 같으면 개수 이름·용량 표시([unitName]·
   /// [rawServingSize])와 영양 값도 그대로, 바뀌면 "350g"처럼 용량만 보인다. 바꾼
-  /// 양은 1개 용량이 아니므로 [isBasisAmount]를 켠다(계란 110g이 "1개(110g)"로
-  /// 보이지 않는다).
+  /// 양은 1개 용량이 아니므로 [isCustomServing]을 켠다(계란 110g이 "1개(110g)"로
+  /// 보이지 않는다). 직접 입력한 음식([isManual])은 사용자가 적은 양이 곧 1개라
+  /// 켜지 않는다.
   ///
   /// 이름을 바꾸면 [foodCode]는 버린다. 남기면 검색 화면에서 원래 음식의 별을
   /// 끌 때 사용자가 이름을 붙인 이 항목이 지워지고, 원래 음식을 따로 저장할
   /// 수도 없다.
-  FoodItem withServing({required String name, required double amount}) {
+  FoodItem withServing({
+    required String name,
+    required double amount,
+    bool isManual = false,
+  }) {
     final same = amount == servingAmount;
     return FoodItem._(
       name: name,
@@ -299,7 +313,8 @@ class FoodItem {
       servingAmount: amount,
       servingUnit: servingUnit,
       unitName: same ? unitName : '',
-      isBasisAmount: same ? isBasisAmount : true,
+      isBasisAmount: isBasisAmount,
+      isCustomServing: same ? isCustomServing : !isManual,
       packAmount: packAmount,
       kcal: same ? kcal : kcalFor(amount),
       carb: same ? carb : carbFor(amount),

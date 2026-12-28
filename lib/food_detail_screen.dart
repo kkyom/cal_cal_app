@@ -58,7 +58,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
 
   /// 지금 양이 저장된 기준량과 다른지. 화면에 보이는 소수 한 자리까지만 본다.
   bool get _canSaveServing =>
-      _inputAmount > 0 && (_inputAmount - _servingBase).abs() >= 0.05;
+      _inputAmount >= 0.05 && (_inputAmount - _servingBase).abs() >= 0.05;
 
   /// 1개 용량(g 또는 ml). 없으면 0.
   double get _servingBase =>
@@ -214,14 +214,14 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 보통 굵기 회색이다. 두부처럼
   /// 세는 말이 따로 있으면 "0.5모(1모 300g)"다. 1개 용량이 없으면 개수 없이
   /// 용량만. 1개 무게를 모르는 원재료(소고기)는 양을 바꿔도 늘 "100g 기준"이고,
-  /// 마이 식단에서 기준량을 고친 음식도 "110g 기준"이다.
+  /// 마이 식단에서 기준량을 고친 검색 음식도 "110g 기준"이다.
   Widget _buildServingLine() {
     final count = _servingCount;
     final raw = _food.rawServingSize.trim();
     final secondary = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
     );
-    if (_food.isBasisAmount && raw.isNotEmpty) {
+    if ((_food.isBasisAmount || _food.isCustomServing) && raw.isNotEmpty) {
       return Text('$raw 기준', style: secondary);
     }
     if (count == null) {
