@@ -150,13 +150,27 @@ final AppRouteStack appRouteStack = AppRouteStack();
 /// 화면으로도 꺼져서 "다른 탭에 갔다 왔다"와 "홈에서 연 화면이 닫혔다"를 가를
 /// 수 없다. 그래서 탭 고름만 따로 내려 준다.
 class MainTabActive extends InheritedWidget {
-  const MainTabActive({super.key, required this.active, required super.child});
+  const MainTabActive({
+    super.key,
+    required this.active,
+    this.covered = false,
+    required super.child,
+  });
 
   final bool active;
+
+  /// 셸이 탭 위에 펼친 층(기록 메뉴, 불꽃이 안내)이 있는지. 이 층은 route 가 아니라
+  /// `ModalRoute.isCurrent`로는 알 수 없다.
+  final bool covered;
 
   /// 위에 셸이 없으면 null.
   static bool? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<MainTabActive>()?.active;
+
+  /// 지금 [covered]인지. 창을 띄우기 직전처럼 한 번 물을 때 쓴다. 메뉴를 여닫을
+  /// 때마다 탭이 다시 그려지지 않도록 바뀜을 알리지는 않는다.
+  static bool isCovered(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MainTabActive>()?.covered ?? false;
 
   @override
   bool updateShouldNotify(MainTabActive oldWidget) =>

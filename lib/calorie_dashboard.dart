@@ -677,10 +677,12 @@ class _CalorieDashboardPageState extends State<CalorieDashboardPage>
     await maybeShowWidgetGuide(context, isHomeShowing: _isHomeShowing);
   }
 
-  /// 홈 탭이 보이고 그 위에 화면·시트·대화창이 없는지.
+  /// 홈 탭이 보이고 그 위에 화면·시트·대화창이나 셸이 펼친 층(기록 메뉴, 불꽃이
+  /// 안내)이 없는지.
   bool _isHomeShowing() =>
       mounted &&
       TickerMode.valuesOf(context).enabled &&
+      !MainTabActive.isCovered(context) &&
       (ModalRoute.of(context)?.isCurrent ?? true);
 
   /// 목표 카드에서 여는 온보딩(목표 설정). 저장이 끝나면 대시보드로 돌아오고,

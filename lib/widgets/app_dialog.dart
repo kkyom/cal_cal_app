@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
@@ -257,9 +259,11 @@ class _AppPagedDialogState extends State<AppPagedDialog> {
   final PageController _controller = PageController();
   int _index = 0;
   bool _moving = false;
+  Timer? _jumpLock;
 
   @override
   void dispose() {
+    _jumpLock?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -267,11 +271,13 @@ class _AppPagedDialogState extends State<AppPagedDialog> {
   void _goTo(int index) {
     if (_moving || index == _index) return;
     if (index < 0 || index >= widget.pages.length) return;
+    _moving = true;
     if (MediaQuery.disableAnimationsOf(context)) {
+      // 바로 바뀌어도 두 번 누른 손가락은 같은 시간만큼 막는다.
       _controller.jumpToPage(index);
+      _jumpLock = Timer(AppMotion.dialogPage, () => _moving = false);
       return;
     }
-    _moving = true;
     _controller
         .animateToPage(
           index,
@@ -287,6 +293,12 @@ class _AppPagedDialogState extends State<AppPagedDialog> {
     if (velocity == 0) return;
     _goTo(velocity < 0 ? _index + 1 : _index - 1);
   }
+
+  /// 장마다의 버튼 글자. 나란히 놓을지 쌓을지를 모든 장에 똑같이 정한다.
+  List<List<String>> get _labelsByPage => [
+    for (var i = 0; i < widget.pages.length; i++)
+      [for (final action in widget.actions(i, _goTo)) action.label],
+  ];
 
   List<AppDialogAction> get _actions => [
     for (final action in widget.actions(_index, _goTo))
@@ -377,7 +389,10 @@ class _AppPagedDialogState extends State<AppPagedDialog> {
                 AppSpacing.xl,
                 AppSpacing.lg,
               ),
-              child: _ActionBar(actions: _actions),
+              child: _ActionBar(
+                actions: _actions,
+                labelsByPage: _labelsByPage,
+              ),
             ),
           ],
         ),
@@ -461,9 +476,13 @@ class _PagedText extends StatelessWidget {
 }
 
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.actions});
+  const _ActionBar({required this.actions, this.labelsByPage});
 
   final List<AppDialogAction> actions;
+
+  /// 여러 장짜리 창의 장별 버튼 글자. 한 장이라도 나란히 안 들어가면 모든 장에서
+  /// 쌓는다. 비우면 [actions]만 본다.
+  final List<List<String>>? labelsByPage;
 
   static const TextStyle _labelStyle = TextStyle(
     fontSize: AppFontSize.body,
@@ -472,13 +491,18 @@ class _ActionBar extends StatelessWidget {
   static const double _gap = AppSpacing.xs;
   static const double _hPadding = AppSpacing.md;
 
-  bool _fitsSideBySide(BuildContext context, double maxWidth) {
-    final slot = (maxWidth - _gap * (actions.length - 1)) / actions.length;
+  bool _fitsSideBySide(
+    BuildContext context,
+    List<String> labels,
+    double maxWidth,
+  ) {
+    if (labels.length < 2) return true;
+    final slot = (maxWidth - _gap * (labels.length - 1)) / labels.length;
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
-    return actions.every((a) {
+    return labels.every((label) {
       final painter = TextPainter(
-        text: TextSpan(text: a.label, style: _labelStyle),
+        text: TextSpan(text: label, style: _labelStyle),
         textDirection: direction,
         textScaler: scaler,
         maxLines: 1,
@@ -491,10 +515,13 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelsByPage =
+        this.labelsByPage ?? [[for (final action in actions) action.label]];
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (actions.length == 1 ||
-            _fitsSideBySide(context, constraints.maxWidth)) {
+        if (labelsByPage.every(
+          (labels) => _fitsSideBySide(context, labels, constraints.maxWidth),
+        )) {
           return Row(
             children: [
               for (var i = 0; i < actions.length; i++) ...[

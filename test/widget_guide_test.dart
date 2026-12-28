@@ -34,8 +34,8 @@ bool _show({
   reminderPromptShownToday: reminderPromptShownToday,
 );
 
-void _useNarrowView(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2340);
+void _useNarrowView(WidgetTester tester, {double width = 360}) {
+  tester.view.physicalSize = Size(width * 3, 2340);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 }
@@ -86,9 +86,10 @@ void main() {
       WidgetTester tester, {
       int iosVersion = 18,
       double textScale = 1,
+      double width = 360,
       bool reduceMotion = false,
     }) async {
-      _useNarrowView(tester);
+      _useNarrowView(tester, width: width);
       final closed = <String>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -206,6 +207,38 @@ void main() {
       await tester.tap(label('방법 보기'));
       await tester.pump();
       expect(scene(tester), WidgetGuideScene.editMenu);
+    });
+
+    testWidgets('동작 줄이기에서도 두 번 누른 "다음"이 마지막 장을 닫지 않는다', (tester) async {
+      final closed = await pump(tester, reduceMotion: true);
+      await tester.tap(label('방법 보기'));
+      await tester.pump(AppMotion.dialogPage);
+      final button = tester.getCenter(find.byType(FilledButton).last);
+      await tester.tapAt(button);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(label('확인했어요'), findsOneWidget);
+      await tester.tapAt(button);
+      await tester.pump(AppMotion.dialogPage);
+      expect(closed, isEmpty);
+
+      // 잠깐 뒤에는 눌린다.
+      await tester.tapAt(button);
+      expect(closed, ['닫음']);
+    });
+
+    testWidgets('한 장의 버튼이라도 쌓이면 모든 장에서 쌓아 자리가 그대로다', (tester) async {
+      await pump(tester, width: 320, textScale: 1.25);
+      final buttons = find.byType(FilledButton);
+      List<Rect> rects() => [
+        for (var i = 0; i < 2; i++) tester.getRect(buttons.at(i)),
+      ];
+      final first = rects();
+      expect(first[0].left, first[1].left);
+      for (final next in ['방법 보기', '다음']) {
+        await tester.tap(label(next));
+        await tester.pumpAndSettle();
+        expect(rects(), first);
+      }
     });
 
     testWidgets('360폭·글자 2배에서도 넘치지 않는다', (tester) async {
@@ -385,6 +418,29 @@ void main() {
       await record(tester);
       await settle(tester);
       expect(find.byType(WidgetGuideDialog), findsOneWidget);
+      // 열어 둔 채 끝내면 "이미 띄우는 중" 표시가 다음 테스트까지 남는다.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('기록 메뉴가 펼쳐져 있으면 미루고, 접고 기록할 때 뜬다', (tester) async {
+      await pumpHome(tester);
+      recordYesterday();
+      await record(tester);
+      await tester.tap(find.bySemanticsLabel('기록 추가'));
+      await settle(tester);
+      expect(find.bySemanticsLabel('닫기'), findsWidgets);
+      expect(find.byType(WidgetGuideDialog), findsNothing);
+      expect(FirestoreService.loadWidgetGuideSeen(), isFalse);
+
+      await tester.tap(find.bySemanticsLabel('닫기').last);
+      await settle(tester);
+      expect(find.byType(WidgetGuideDialog), findsNothing);
+      await record(tester);
+      await settle(tester);
+      expect(find.byType(WidgetGuideDialog), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('설정의 "홈 화면 위젯"에서 다시 보고, 첫 장 버튼은 "닫기"다', (tester) async {
