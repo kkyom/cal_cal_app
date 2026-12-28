@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -146,6 +147,10 @@ class _MyDietScreenState extends State<MyDietScreen> {
 
   bool get _inTab => widget.onRecord != null;
 
+  /// 카테고리 줄이 위에 붙을 때까지 스크롤되는 제목 줄의 높이.
+  double get _titleExtent =>
+      _inTab ? AppSpacing.xxs + AppSizes.minTouch : 0;
+
   /// 고른 카테고리. 그사이 지워졌으면(다른 기기) null, 곧 '전체'다.
   MyDietCategory? get _selected =>
       _categories.where((e) => e.id == _selectedId).firstOrNull;
@@ -174,6 +179,9 @@ class _MyDietScreenState extends State<MyDietScreen> {
   void _load() {
     _items = FirestoreService.loadMyDiet();
     _categories = FirestoreService.loadMyDietCategories();
+    // 음식이 없으면 카테고리 줄도 없다. 보이지 않는 카테고리가 골라진 채로
+    // 남으면 '음식 추가'로 넣은 것이 거기에 담긴다.
+    if (_items.isEmpty) _selectedId = null;
   }
 
   /// '추가'·'음식 추가'를 누르면 그 버튼([button], 덮개 위에 그릴 모양) 바로
@@ -237,13 +245,13 @@ class _MyDietScreenState extends State<MyDietScreen> {
 
   /// 카테고리를 바꾸면 목록을 맨 위부터 보인다. 줄이 위에 붙어 있을 만큼 내렸으면
   /// 제목이 다시 나올 만큼은 올리지 않는다(방금 누른 알약이 손 밑에서 움직인다).
+  /// 짧은 목록에서도 그 자리에 있게 [_buildList]가 끝에 빈 자리를 둔다.
   void _select(String? id) {
     if (id == _selectedId) return;
     setState(() => _selectedId = id);
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll == null || !scroll.hasClients) return;
-    final top = _inTab ? AppSpacing.xxs + AppSizes.minTouch : 0.0;
-    if (scroll.offset > top) scroll.jumpTo(top);
+    if (scroll.offset > _titleExtent) scroll.jumpTo(_titleExtent);
   }
 
   /// 만들면 그 카테고리를 고르고 바로 담을 음식을 고르게 한다. 고르지 않고
@@ -647,6 +655,21 @@ class _MyDietScreenState extends State<MyDietScreen> {
                   menuLabel: _inTab ? '수정·카테고리·삭제' : '수정·삭제',
                 );
               },
+            ),
+          ),
+        // 화면보다 짧은 목록도 제목 줄만큼은 스크롤되게 모자란 만큼 채운다. 없으면
+        // 내린 채로 음식이 적은 카테고리를 골랐을 때 알약 줄이 도로 내려온다.
+        if (_inTab)
+          SliverLayoutBuilder(
+            builder: (context, constraints) => SliverToBoxAdapter(
+              child: SizedBox(
+                height: math.max(
+                  0,
+                  constraints.viewportMainAxisExtent +
+                      _titleExtent -
+                      constraints.precedingScrollExtent,
+                ),
+              ),
             ),
           ),
       ],

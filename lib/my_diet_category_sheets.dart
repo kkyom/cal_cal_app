@@ -46,8 +46,13 @@ class _ItemCategorySheet extends StatefulWidget {
 class _ItemCategorySheetState extends State<_ItemCategorySheet> {
   late List<MyDietCategory> _categories =
       FirestoreService.loadMyDietCategories();
-  late final Set<String> _chosen = {
-    for (final e in _categories)
+
+  /// 저장된 상태. '저장'은 여기서 달라진 카테고리만 고친다.
+  late final Set<String> _saved = _containing(_categories);
+  late final Set<String> _chosen = {..._saved};
+
+  Set<String> _containing(Iterable<MyDietCategory> categories) => {
+    for (final e in categories)
       if (e.itemIds.contains(widget.item.id)) e.id,
   };
 
@@ -67,14 +72,24 @@ class _ItemCategorySheetState extends State<_ItemCategorySheet> {
       itemIds: [widget.item.id],
     );
     if (!mounted || created == null) return;
+    final known = {for (final e in _categories) e.id};
     setState(() {
       _categories = FirestoreService.loadMyDietCategories();
-      _chosen.add(created.id);
+      // 방금 만든 것과, 그사이 다른 기기에서 이 음식을 담아 만든 것.
+      final appeared = _containing(
+        _categories.where((e) => !known.contains(e.id)),
+      );
+      _saved.addAll(appeared);
+      _chosen.addAll(appeared);
     });
   }
 
   void _save() {
-    FirestoreService.setCategoriesOfMyDietItem(widget.item.id, _chosen);
+    FirestoreService.changeCategoriesOfMyDietItem(
+      widget.item.id,
+      added: _chosen.difference(_saved),
+      removed: _saved.difference(_chosen),
+    );
     Navigator.pop(context, true);
   }
 

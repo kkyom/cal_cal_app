@@ -1017,31 +1017,44 @@ class FirestoreService {
     ]);
   }
 
-  /// 담은 음식을 [chosen]으로 바꾼다. 지금 마이 식단에 없는 id 는 고르는 화면에
-  /// 보이지 않아 뺀 것이 아니므로 그대로 둔다. 카테고리가 없으면 false.
-  static bool setMyDietCategoryItems(String id, Set<String> chosen) {
-    final known = {for (final e in loadMyDiet()) e.id};
+  /// 고르는 화면에 보인 음식([shown]) 가운데 [chosen]만 담은 것으로 바꾼다.
+  /// 보이지 않은 id(마이 식단에 아직 없는 것, 화면을 연 사이 다른 기기에서 담은
+  /// 것)는 사용자가 뺀 것이 아니므로 그대로 둔다. 카테고리가 없으면 false.
+  static bool setMyDietCategoryItems(
+    String id, {
+    required Set<String> shown,
+    required Set<String> chosen,
+  }) {
     final updated = _updateMyDietCategory(
       id,
       (old) => old.withItemIds([
-        ...old.itemIds.where((e) => !known.contains(e)),
+        ...old.itemIds.where((e) => !shown.contains(e)),
         ...chosen,
       ]),
     );
     return updated != null;
   }
 
-  /// 음식 하나([itemId])가 들어갈 카테고리를 [categoryIds]로 바꾼다.
-  static void setCategoriesOfMyDietItem(
-    String itemId,
-    Set<String> categoryIds,
-  ) => _writeMyDietCategories([
-    for (final e in loadMyDietCategories())
-      e.withItemIds([
-        ...e.itemIds.where((id) => id != itemId),
-        if (categoryIds.contains(e.id)) itemId,
-      ]),
-  ]);
+  /// 음식 하나([itemId])를 [added] 카테고리에 담고 [removed]에서 뺀다. 나머지
+  /// 카테고리는 건드리지 않는다: 고르는 시트를 연 사이 다른 기기에서 만들어 담은
+  /// 카테고리가 있을 수 있다.
+  static void changeCategoriesOfMyDietItem(
+    String itemId, {
+    required Set<String> added,
+    required Set<String> removed,
+  }) {
+    if (added.isEmpty && removed.isEmpty) return;
+    _writeMyDietCategories([
+      for (final e in loadMyDietCategories())
+        if (added.contains(e.id) || removed.contains(e.id))
+          e.withItemIds([
+            ...e.itemIds.where((id) => id != itemId),
+            if (added.contains(e.id)) itemId,
+          ])
+        else
+          e,
+    ]);
+  }
 
   /// 마이 식단에 저장한, [food]와 같은 음식을 [id] 카테고리에 담는다. 저장한 적
   /// 없는 음식이거나 카테고리가 없으면 false.

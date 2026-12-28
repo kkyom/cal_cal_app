@@ -35,7 +35,11 @@ class _MyDietCategoryFoodScreenState extends State<MyDietCategoryFoodScreen> {
   });
 
   void _save() {
-    FirestoreService.setMyDietCategoryItems(widget.category.id, _chosen);
+    FirestoreService.setMyDietCategoryItems(
+      widget.category.id,
+      shown: {for (final e in _items) e.id},
+      chosen: _chosen,
+    );
     Navigator.pop(context);
   }
 

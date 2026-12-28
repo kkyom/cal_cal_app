@@ -165,7 +165,12 @@ void main() {
           _category('snack', '간식', itemIds: ['late', 'b']),
         ],
       );
-      expect(FirestoreService.setMyDietCategoryItems('snack', {'e'}), isTrue);
+      final done = FirestoreService.setMyDietCategoryItems(
+        'snack',
+        shown: {'b', 'e', 'a'},
+        chosen: {'e'},
+      );
+      expect(done, isTrue);
       expect(_itemsOf('snack'), {'late', 'e'});
     });
 
@@ -260,6 +265,43 @@ void main() {
         tester.getTopLeft(find.widgetWithText(MyDietCard, '음식0')).dy,
         AppSizes.minTouch + AppSpacing.xs,
       );
+    });
+
+    testWidgets('내린 채로 음식이 적거나 없는 카테고리를 골라도 줄은 그 자리다', (tester) async {
+      _seed(
+        foods: [
+          for (var i = 0; i < 20; i++)
+            MyDietItem(
+              id: '$i',
+              food: _food('음식$i', kcal: '${100 + i}'),
+            ),
+        ],
+        categories: [
+          _category('one', '하나', itemIds: ['3']),
+          _category('none', '없음'),
+        ],
+      );
+      await _pump(tester);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      for (final name in ['하나', '없음']) {
+        await _tap(tester, _pill(name));
+        expect(tester.getTopLeft(_pill('전체')).dy, 0, reason: name);
+      }
+    });
+
+    testWidgets('카테고리를 보다가 마지막 음식을 지우면 "전체"로 돌아가, 다시 넣는 '
+        '음식이 보이지 않는 카테고리에 담기지 않는다', (tester) async {
+      _seed(foods: [_foods.first], categories: _two);
+      await _pump(tester);
+      await _tap(tester, _pill('간식'));
+      await _openCardMenu(tester, '바나나');
+      await _tap(tester, _menu('삭제'));
+      await _tap(tester, find.text(keepAll('삭제')));
+      await _waitToast(tester);
+      await _tap(tester, find.widgetWithText(FilledButton, '음식 추가'));
+      expect(_menu('음식 검색'), findsOneWidget);
+      expect(_menu('저장한 음식 고르기'), findsNothing);
     });
 
     testWidgets('가려진 알약을 고르면 이 줄만 밀려 다 보인다', (tester) async {
@@ -464,6 +506,22 @@ void main() {
       }
     });
 
+    testWidgets('음식 고르기를 연 사이 다른 기기에서 담은 음식은 저장해도 남는다', (tester) async {
+      _seed(
+        foods: _foods.sublist(0, 2),
+        categories: [
+          _category('snack', '간식', itemIds: ['b']),
+        ],
+      );
+      await _pump(tester);
+      await _tap(tester, _pill('간식'));
+      await _tap(tester, _pill('간식'));
+      await _tap(tester, _menu('음식 고르기'));
+      _seed(categories: _two); // 아몬드(a)를 저장하고 간식에 담았다.
+      await _tap(tester, find.widgetWithText(FilledButton, '저장'));
+      expect(_itemsOf('snack'), {'b', 'a'});
+    });
+
     testWidgets('순서 바꾸기: 손잡이를 끌어 놓으면 바로 저장하고, 줄을 끌면 '
         '바뀌지 않는다', (tester) async {
       _seed(categories: [..._two, _category('lunch', '점심')]);
@@ -529,6 +587,26 @@ void main() {
       expect(_itemsOf('snack'), {'a'});
       expect(_itemsOf('morning'), {'e', 'b'});
       expect(FirestoreService.loadMyDietCategories().last.itemIds, ['b']);
+      await _waitToast(tester);
+    });
+
+    testWidgets('시트를 연 사이 다른 기기에서 만들어 담은 카테고리는 저장해도 '
+        '그대로다', (tester) async {
+      _seed(categories: _two);
+      await _pump(tester);
+      await _openCardMenu(tester, '바나나');
+      await _tap(tester, _menu('카테고리'));
+      _seed(
+        categories: [
+          ..._two,
+          _category('new', '점심', itemIds: ['b']),
+        ],
+      );
+      await _tap(tester, _inSheet(find.text('아침')));
+      await _tap(tester, _inSheet(find.widgetWithText(FilledButton, '저장')));
+      expect(_itemsOf('new'), {'b'});
+      expect(_itemsOf('morning'), {'e', 'b'});
+      expect(_itemsOf('snack'), {'b', 'a'});
       await _waitToast(tester);
     });
 
