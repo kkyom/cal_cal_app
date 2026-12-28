@@ -1,3 +1,4 @@
+import 'package:cal_cal_app/calendar_tab_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
@@ -11,50 +12,62 @@ import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawn_text.dart';
+
 /// 앱에서 400 굵기를 쓰지 않는다(2026-12-28 사용자 결정). 굵기를 지정하지 않은
 /// 글자의 기본값과, 기기의 '굵은 텍스트'가 닿지 않는 글자 조각을 지킨다.
-
-/// 지금 그린 글자와 굵기. 아이콘은 뺀다.
-Map<String, FontWeight> _drawn(WidgetTester tester) {
-  final found = <String, FontWeight>{};
-  void walk(InlineSpan span, TextStyle inherited) {
-    if (span is! TextSpan) return;
-    final style = inherited.merge(span.style);
-    final text = keepAllPlain(span.text ?? '').trim();
-    final icon = style.fontFamily?.contains('Lucide') ?? false;
-    if (text.isNotEmpty && !icon) {
-      found[text] = style.fontWeight ?? FontWeight.normal;
-    }
-    for (final child in span.children ?? const <InlineSpan>[]) {
-      walk(child, style);
-    }
-  }
-
-  for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
-    walk(text.text, const TextStyle());
-  }
-  return found;
-}
-
-Map<String, FontWeight> _thinner(WidgetTester tester, FontWeight below) => {
-  for (final MapEntry(:key, :value) in _drawn(tester).entries)
-    if (value.value < below.value) key: value,
-};
 
 void main() {
   test('기본 글자 스타일은 가장 얇아도 medium 이다', () {
     final theme = AppTheme.light();
+    final slots = theme.textTheme;
     for (final (name, style) in [
       ('caption', AppTextStyles.caption),
       ('small', AppTextStyles.small),
       ('body', AppTextStyles.body),
-      ('테마 bodyLarge', theme.textTheme.bodyLarge!),
-      ('테마 bodyMedium', theme.textTheme.bodyMedium!),
-      ('테마 bodySmall', theme.textTheme.bodySmall!),
+      ('테마 bodyLarge', slots.bodyLarge!),
+      ('테마 bodyMedium', slots.bodyMedium!),
+      ('테마 bodySmall', slots.bodySmall!),
       ('대화창 본문', theme.dialogTheme.contentTextStyle!),
       ('스낵바', theme.snackBarTheme.contentTextStyle!),
     ]) {
       expect(style.fontWeight, AppFontWeight.medium, reason: name);
+    }
+  });
+
+  testWidgets('Flutter 기본 화면(오픈소스 라이선스)이 쓰는 테마 칸도 400 이 없다', (tester) async {
+    // 지정하지 않은 굵기는 Theme.of 가 언어에 맞는 기본값을 합칠 때 채워진다.
+    late TextTheme slots;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) {
+            slots = Theme.of(context).textTheme;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    for (final (name, style) in [
+      ('displayLarge', slots.displayLarge),
+      ('displayMedium', slots.displayMedium),
+      ('displaySmall', slots.displaySmall),
+      ('headlineLarge', slots.headlineLarge),
+      ('headlineMedium', slots.headlineMedium),
+      ('headlineSmall', slots.headlineSmall),
+      ('titleLarge', slots.titleLarge),
+      ('titleMedium', slots.titleMedium),
+      ('titleSmall', slots.titleSmall),
+      ('labelLarge', slots.labelLarge),
+      ('labelMedium', slots.labelMedium),
+      ('labelSmall', slots.labelSmall),
+    ]) {
+      expect(
+        style!.fontWeight!.value,
+        greaterThanOrEqualTo(AppFontWeight.medium.value),
+        reason: name,
+      );
     }
   });
 
@@ -75,7 +88,7 @@ void main() {
     );
     await tester.longPress(find.text('버튼'));
     await tester.pump(const Duration(seconds: 1));
-    expect(_drawn(tester), {
+    expect(drawnText(tester), {
       '스타일 없음': AppFontWeight.medium,
       '크기만': AppFontWeight.medium,
       '버튼': AppFontWeight.medium,
@@ -129,6 +142,15 @@ void main() {
         ),
         'kcal',
       ),
+      '기록 탭': (
+        CalendarTabScreen(
+          selectedDate: ValueNotifier(DateTime(2026, 12, 14)),
+          onDaySelected: (_) {},
+          markKindFor: (_) => FlameMarkKind.empty,
+          intakeKcalFor: (_) => 1820,
+        ),
+        'kcal',
+      ),
       '음식 상세': (
         FoodDetailScreen(
           food: FoodItem.fromJson({
@@ -164,17 +186,13 @@ void main() {
         }
 
         await pump();
-        expect(_drawn(tester), contains(sample));
-        expect(_thinner(tester, AppFontWeight.medium), isEmpty);
+        expect(drawnText(tester), contains(sample));
+        expect(drawnThinnerThan(tester, AppFontWeight.medium), isEmpty);
 
-        tester.platformDispatcher.accessibilityFeaturesTestValue =
-            const FakeAccessibilityFeatures(boldText: true);
-        addTearDown(
-          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-        );
+        useBoldText(tester);
         await pump();
-        expect(_drawn(tester), contains(sample));
-        expect(_thinner(tester, AppFontWeight.bold), isEmpty);
+        expect(drawnText(tester), contains(sample));
+        expect(drawnThinnerThan(tester, AppFontWeight.bold), isEmpty);
       });
     }
   });
