@@ -106,6 +106,9 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   final ImagePicker _picker = ImagePicker();
 
   String? _imagePath;
+
+  /// [_imagePath] 사진을 찍었는지 앨범에서 골랐는지(Analytics 용).
+  late ImageSource _imageSource = widget.initialSource;
   bool _busy = false;
   String? _error;
   bool _retriable = false;
@@ -212,6 +215,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
     _capturedImagePaths.add(picked.path);
     setState(() {
       _imagePath = picked!.path;
+      _imageSource = source;
       _entries = null;
     });
     await _analyze();
@@ -228,6 +232,12 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
 
     try {
       final analysis = await (widget.analyze ?? analyzeFoodPhoto)(File(path));
+      if (analysis.foods.isEmpty) {
+        AnalyticsService.logAiScanEmpty(
+          feature: AnalyticsService.logMethodPhotoAi,
+          source: _imageSource.name,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _busy = false;

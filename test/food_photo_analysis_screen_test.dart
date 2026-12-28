@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'drawn_text.dart';
+import 'fake_analytics.dart';
 
 /// 1x1 투명 PNG.
 const List<int> _kTinyPng = [
@@ -441,6 +442,46 @@ void main() {
 
       expect(sources, [ImageSource.camera, ImageSource.gallery]);
       expect(find.text('인식된 음식 2개'), findsOneWidget);
+    });
+
+    testWidgets('음식을 못 찾을 때마다 사진을 가져온 곳과 함께 Analytics 에 남긴다', (
+      tester,
+    ) async {
+      final analytics = FakeAnalytics.install();
+      final h = _Harness(
+        analyze: (_) async => const FoodPhotoAnalysis(isFood: false, foods: []),
+      );
+      await _open(tester, h);
+
+      expect(analytics.named('ai_scan_empty'), [
+        {'feature': 'photo_ai', 'source': 'camera'},
+      ]);
+
+      await tester.tap(find.text('앨범에서 선택'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(analytics.named('ai_scan_empty'), [
+        {'feature': 'photo_ai', 'source': 'camera'},
+        {'feature': 'photo_ai', 'source': 'gallery'},
+      ]);
+      // 오류가 아니므로 실패로는 세지 않는다.
+      expect(analytics.named('ai_scan_failed'), isEmpty);
+    });
+
+    testWidgets('찾은 음식을 사용자가 모두 지운 것은 못 찾음으로 남기지 않는다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      final h = _Harness(
+        analyze: (_) async =>
+            const FoodPhotoAnalysis(isFood: true, foods: [_kimchiStew]),
+      );
+      await _open(tester, h);
+
+      await tester.drag(find.text('김치찌개'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+
+      expect(_notice('모두 지웠어요'), findsOneWidget);
+      expect(analytics.named('ai_scan_empty'), isEmpty);
     });
 
     testWidgets('로그인 전이라 횟수를 모르면 그 줄을 비운다', (tester) async {
