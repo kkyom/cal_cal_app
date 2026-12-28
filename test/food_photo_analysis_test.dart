@@ -1,5 +1,6 @@
 import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/food_photo_analysis.dart';
+import 'package:cal_cal_app/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -147,6 +148,28 @@ void main() {
       expect(food.servingAmount, 400);
       expect(food.kcalFor(200), closeTo(158, 0.001));
       expect(food.proteinFor(200), closeTo(11, 0.001));
+    });
+
+    test('사진 분석 표시는 마이 식단에 저장하고 양·이름·영양을 고쳐도 남는다', () {
+      final saved = FoodItem.forMyDiet(item.toFoodItem().toRecord(300));
+      expect(saved.isFromPhoto, isTrue);
+      expect(saved.withServing(200).isFromPhoto, isTrue);
+      final edited = saved.withEdits(
+        const FoodRecord(
+          name: '엄마 김치찌개',
+          carb: 10,
+          protein: 20,
+          fat: 10,
+          sourceLoggedAmount: 300,
+        ),
+      );
+      expect(FoodItem.fromJson(edited.toJson()).isFromPhoto, isTrue);
+    });
+
+    test('표시가 없는 예전 기록은 false로 읽고, 다시 저장해도 더하지 않는다', () {
+      final old = item.toFoodItem().toJson()..remove('isFromPhoto');
+      expect(FoodItem.fromJson(old).isFromPhoto, isFalse);
+      expect(FoodItem.fromJson(old).toJson(), old);
     });
   });
 

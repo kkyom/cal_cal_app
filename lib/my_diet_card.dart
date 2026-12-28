@@ -15,7 +15,7 @@ String _fmt(double v) {
 }
 
 /// 마이 식단 카드 한 장(Figma 20절 A, 45절 가-2): (브랜드 작게) /
-/// 이름(직접 입력이면 꼬리표) / 기준량 + kcal / 탄단지(점 없이 간격으로
+/// 이름(직접 입력·사진 분석이면 꼬리표) / 기준량 + kcal / 탄단지(점 없이 간격으로
 /// 가른다), 오른쪽 '⋯'. 브랜드가 없는 음식은 그 줄을 만들지 않는다. 카드를 누르면
 /// [onTap](상세에서 양을 정해 기록), 길게 누르거나(햅틱) '⋯'를 누르면 [onMenu]에
 /// 카드 자리(전역 좌표)를 넘긴다. [onMenu]가 null 이면(게스트 예시 카드) '⋯'를 두지 않는다.
@@ -129,7 +129,10 @@ class MyDietCard extends StatelessWidget {
                                   fontWeight: AppFontWeight.bold,
                                 ),
                               ),
-                              if (item.isManual) const GreyTag('직접 입력'),
+                              if (item.isManual)
+                                const GreyTag('직접 입력')
+                              else if (food.isFromPhoto)
+                                const GreyTag('사진 분석'),
                             ],
                           ),
                           const SizedBox(height: AppSpacing.xxs),
@@ -180,7 +183,8 @@ class MyDietCard extends StatelessWidget {
   }
 }
 
-/// 회색 꼬리표. 직접 입력한 음식의 이름 옆 '직접 입력'(Figma 20절 A)과 게스트
+/// 회색 꼬리표. 직접 입력한 음식의 이름 옆 '직접 입력'(Figma 20절 A), 사진으로
+/// 분석한 음식의 '사진 분석'(2026-12-29 사용자 결정), 게스트
 /// 예시 카드 위 '예시'(28절 J-1)가 같은 모양을 쓴다.
 class GreyTag extends StatelessWidget {
   const GreyTag(this.label, {super.key});
