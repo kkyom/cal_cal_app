@@ -211,7 +211,7 @@ FilledButton(onPressed: (ok && !busy) ? submit : null, style: busy ? AppButtonSt
 - 새 코드는 `app_colors.dart`에서 "Figma 변수 없음"이 붙은 토큰보다 Figma 변수 토큰을 먼저 고른다. "Figma 변수 없음" 토큰은 기존 화면 값을 옮기려고 둔 것이다.
 - 오류 빨강은 둘이다: 글자·테두리·레이블은 `textDanger`, 버튼 면은 `dangerFill`. 시안의 `v2/danger` 하나를 글자에 그대로 쓰지 않는다.
 - Figma 변수와 코드 토큰은 이름이 같아도 값이 다를 수 있다. 코드 값이 기준이다. 알려진 것: Figma `border/subtle`(#DDE3EB) ≠ 코드 `borderSubtle`(#EEEEEE, Figma 값은 `borderChip`과 같다), Figma `text/faint`(#00000042) ≠ 코드 `textFaint`(#B0B0B0, Figma 값은 `textDisabled`와 같다). 시안 값을 옮길 때는 이름이 아니라 값으로 토큰을 고른다.
-- 반투명: 화면 코드에서 `.withValues(alpha: ...)`를 쓰지 않고, 새 반투명 변형 토큰도 만들지 않는다. 2절 표의 단계(`brandPrimaryTint` / `brandPrimary45`, 꺼진 주 버튼 `flameNight40`, `scrimLight`, `scrimMenu`(기록 메뉴·식사 메뉴 전용), `scrimGuide`(불꽃이 안내 전용), 어두운 면 위 `textOnDarkMuted`) 중 가장 가까운 것을 쓴다. 나머지 알파 토큰(`brandPrimary85` / `80` / `25` / `12` / `8` 등)은 기존 화면 값을 옮긴 것이고 리디자인 때 줄일 대상이다. 그림자 색(`AppShadows`)은 이 규칙 밖이다(0절 5의 예외).
+- 반투명: 화면 코드에서 `.withValues(alpha: ...)`를 쓰지 않고, 새 반투명 변형 토큰도 만들지 않는다. 2절 표의 단계(`brandPrimaryTint` / `brandPrimary45`, 꺼진 주 버튼 `flameNight40`, `scrimLight`, `scrimMenu`(기록 메뉴·식사 메뉴 전용), `scrimGuide`(불꽃이 안내 전용), 어두운 면 위 `textOnDarkMuted`) 중 가장 가까운 것을 쓴다. 나머지 알파 토큰(`brandPrimary85` / `80` / `25` / `12` / `8` 등)은 기존 화면 값을 옮긴 것이고 리디자인 때 줄일 대상이다(예외: `brandPrimary25`는 켜진 `secondaryCtaContrast` 면에도 쓴다. `brandPrimaryTint`로는 켜진 티가 안 났다). 그림자 색(`AppShadows`)은 이 규칙 밖이다(0절 5의 예외).
 
 ## 6. 테마가 처리하는 것
 
