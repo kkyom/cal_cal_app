@@ -30,7 +30,7 @@ abstract final class AppFontSize {
   static const double paywallFeatureTitle = 26;
 }
 
-/// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다.
+/// 글자 굵기 5종. 그 밖의 굵기는 쓰지 않는다.
 abstract final class AppFontWeight {
   /// 본문.
   static const FontWeight regular = FontWeight.w400;
@@ -41,8 +41,11 @@ abstract final class AppFontWeight {
   /// 제목, 강한 강조.
   static const FontWeight bold = FontWeight.w700;
 
-  /// 대표 제목·수치.
+  /// 대표 제목·수치. iOS 한글은 [bold] 와 똑같이 그려지고 숫자·영문만 더 굵다.
   static const FontWeight heavy = FontWeight.w800;
+
+  /// 한글 제목이 옆의 [bold] 글자보다 굵어 보여야 할 때만 쓴다.
+  static const FontWeight black = FontWeight.w900;
 }
 
 /// 줄 높이(글자 크기 대비 배수). 여러 줄 문단에만 지정하고, 한 줄 라벨은

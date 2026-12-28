@@ -349,9 +349,10 @@ class _ReportCard extends StatelessWidget {
       child: Text(
         title,
         // 카드 안에서 가장 굵다. 결론은 크기와 형광펜으로 도드라진다.
+        // heavy(800)는 iOS 한글에서 결론의 bold 와 똑같이 그려진다.
         style: AppTextStyles.title.copyWith(
           color: dark ? AppColors.textOnDark : AppColors.textStrong,
-          fontWeight: AppFontWeight.heavy,
+          fontWeight: AppFontWeight.black,
         ),
       ),
     );

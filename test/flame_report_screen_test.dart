@@ -741,7 +741,7 @@ void main() {
         '자주 먹는 음식',
       ]) {
         final style = tester.widget<Text>(find.text(title)).style!;
-        expect(style.fontWeight, AppFontWeight.heavy, reason: title);
+        expect(style.fontWeight, AppFontWeight.black, reason: title);
         expect(style.fontSize, AppFontSize.title, reason: title);
       }
       for (final line in [
