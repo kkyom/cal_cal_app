@@ -91,7 +91,7 @@ void main() {
       final egg = FoodItem.fromApiRow(
         eggRow(unitWeight: '55g', unitName: '개'),
         '계란',
-      ).withServing(name: '계란', amount: 110);
+      ).withServing(110);
 
       expect(FoodItem.forMyDiet(egg.toRecord(220)).servingAmount, 110);
     });
@@ -147,28 +147,72 @@ void main() {
       '계란',
     );
 
-    final renamed = egg.withServing(name: '삶은 계란', amount: 55);
-    expect(renamed.name, '삶은 계란');
-    expect(renamed.servingLabel, '1개(55g)');
-    expect(renamed.kcal, egg.kcal);
+    final same = egg.withServing(55);
+    expect(same.servingLabel, '1개(55g)');
+    expect(same.kcal, egg.kcal);
 
-    final bigger = egg.withServing(name: '계란', amount: 110);
+    final bigger = egg.withServing(110);
     expect(bigger.servingLabel, '110g');
     expect(bigger.unitName, isEmpty);
     // 110g은 1개가 아니라 고친 기준량이다.
     expect(bigger.isCustomServing, isTrue);
     expect(FoodItem.fromJson(bigger.toJson()).isCustomServing, isTrue);
-    expect(renamed.isCustomServing, isFalse);
+    expect(same.isCustomServing, isFalse);
     // 원재료의 "100g 기준"과는 다른 값이다(리포트가 다르게 센다).
     expect(bigger.isBasisAmount, isFalse);
     // 직접 입력한 음식은 적은 양이 곧 1개다.
     expect(
-      egg.withServing(name: '계란', amount: 110, isManual: true).isCustomServing,
+      egg.withServing(110, isManual: true).isCustomServing,
       isFalse,
     );
     expect(bigger.kcal, closeTo(154, 0.001));
     expect(bigger.kcalPerUnit, egg.kcalPerUnit);
     expect(bigger.proteinFor(100), closeTo(12.44, 0.001));
+  });
+
+  test('마이 식단의 음식 수정(withEdits): 고친 영양을 새 기준량의 값으로 두고, '
+      '브랜드와 단위는 남긴다', () {
+    final cola = FoodItem.fromApiRow(const {
+      'FOOD_NM_KR': '콜라',
+      'BRAND_DISPLAY': '코카콜라',
+      'SERVING_SIZE': '100ml',
+      'Z10500': '355ml',
+      'AMT_NUM1': '43',
+      'AMT_NUM6': '10.777',
+    }, '콜라');
+
+    // 영양과 양이 그대로면 1ml당 값도 그대로다.
+    final renamed = cola.withEdits(
+      FoodRecord(
+        name: '점심 콜라',
+        carb: cola.carb,
+        protein: 0,
+        fat: 0,
+        kcalOverride: cola.kcal,
+        sourceLoggedAmount: 355,
+      ),
+    );
+    expect(renamed.name, '점심 콜라');
+    expect(renamed.brand, '코카콜라');
+    expect(renamed.servingLabel, '355ml');
+    expect(renamed.kcalPerUnit, cola.kcalPerUnit);
+    expect(renamed.carbPerUnit, cola.carbPerUnit);
+    expect(renamed.isCustomServing, isFalse);
+
+    final edited = cola.withEdits(
+      const FoodRecord(
+        name: '콜라',
+        carb: 50,
+        protein: 0,
+        fat: 0,
+        sourceLoggedAmount: 500,
+      ),
+    );
+    expect(edited.servingLabel, '500ml');
+    expect(edited.carb, 50);
+    expect(edited.kcal, 200);
+    expect(edited.kcalPerUnit, closeTo(0.4, 1e-9));
+    expect(edited.isCustomServing, isTrue);
   });
 
   Map<String, dynamic> row(
@@ -259,7 +303,7 @@ void main() {
         isTrue,
       );
       expect(
-        beef().withServing(name: '소고기', amount: 150).isBasisAmount,
+        beef().withServing(150).isBasisAmount,
         isTrue,
       );
     });

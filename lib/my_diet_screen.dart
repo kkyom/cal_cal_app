@@ -434,8 +434,7 @@ class _MyDietScreenState extends State<MyDietScreen> {
         now.foodCode == item.food.foodCode &&
         now.hasSameNutrition(item.food);
     final food = (unchanged ? item.food : now).withServing(
-      name: now.name,
-      amount: amount,
+      amount,
       isManual: item.isManual,
     );
     final updated = FirestoreService.updateMyDietItem(item.id, food);
@@ -445,7 +444,8 @@ class _MyDietScreenState extends State<MyDietScreen> {
 
   /// 카드의 '⋯'를 누르거나 카드를 길게 누르면, 카드를 덮개 위 그 자리에 두고
   /// 바로 아래(자리가 모자라면 위)에 '수정'·'카테고리'·'삭제'를 카드 오른쪽 끝에
-  /// 맞춰 띄운다(Figma 20절 G, 60절 60-8). push 한 화면에는 '카테고리'가 없다.
+  /// 맞춰 띄운다(Figma 20절 G, 60절 60-8). push 한 화면에는 '카테고리'가 없고,
+  /// 검색한 음식에는 '수정'이 없다([MyDietItem.isEditable]).
   Future<void> _openItemMenu(MyDietItem item, Rect card) async {
     final action = await showAnchoredMenu<_ItemAction>(
       context,
@@ -454,11 +454,12 @@ class _MyDietScreenState extends State<MyDietScreen> {
       anchorChild: MyDietCard(item: item, onTap: () {}, onMenu: (_) {}),
       align: AnchoredMenuAlign.end,
       items: [
-        const AnchoredMenuItem(
-          icon: LucideIcons.pencil,
-          label: '수정',
-          value: _ItemAction.edit,
-        ),
+        if (item.isEditable)
+          const AnchoredMenuItem(
+            icon: LucideIcons.pencil,
+            label: '수정',
+            value: _ItemAction.edit,
+          ),
         if (_inTab)
           const AnchoredMenuItem(
             icon: LucideIcons.folder,
@@ -484,18 +485,14 @@ class _MyDietScreenState extends State<MyDietScreen> {
     }
   }
 
-  /// 음식 수정(Figma 20절 I). 직접 입력한 음식은 모든 칸을 채워 열고, 검색한
-  /// 음식은 이름과 기준량만 고친다(영양은 1g(ml)당 값으로 다시 셈한다).
+  /// 음식 수정(Figma 20절 I). 이름·기준량·탄단지를 모두 채워 연다. 검색한 음식은
+  /// 메뉴에 '수정'이 없어 여기로 오지 않는다. 기준량을 바꿔도 탄단지는 적힌 값
+  /// 그대로다(비율대로 바꾸는 것은 상세의 '이 양을 마이 식단에 저장').
   /// 고친 결과가 다른 항목과 같은 음식이 되면 시트에서 막는다.
   Future<void> _edit(MyDietItem item) async {
     final toaster = AppToaster.of(context);
-    final locked = !item.isManual;
-    FoodItem edited(FoodRecord record) => locked
-        ? item.food.withServing(
-            name: record.name,
-            amount: record.sourceLoggedAmount!,
-          )
-        : FoodItem.fromFoodRecordAtLoggedAmount(record);
+    FoodItem edited(FoodRecord record) =>
+        item.food.withEdits(record, isManual: item.isManual);
     final result = await showFoodEntrySheet(
       context,
       DirectRecordSheet(
@@ -503,7 +500,6 @@ class _MyDietScreenState extends State<MyDietScreen> {
         amountLabel: '기준량',
         submitLabel: '저장',
         initialFood: item.food,
-        nutritionLocked: locked,
         validate: (record) =>
             FirestoreService.isInMyDiet(edited(record), exceptId: item.id)
             ? _duplicateMessage
@@ -685,7 +681,11 @@ class _MyDietScreenState extends State<MyDietScreen> {
                   item: item,
                   onTap: () => _openDetail(item),
                   onMenu: (card) => _openItemMenu(item, card),
-                  menuLabel: _inTab ? '수정·카테고리·삭제' : '수정·삭제',
+                  menuLabel: [
+                    if (item.isEditable) '수정',
+                    if (_inTab) '카테고리',
+                    '삭제',
+                  ].join('·'),
                 );
               },
             ),

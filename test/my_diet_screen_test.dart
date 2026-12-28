@@ -2,6 +2,7 @@ import 'package:cal_cal_app/auth_service.dart';
 import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/food_photo_analysis.dart';
 import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/my_diet_screen.dart';
@@ -499,7 +500,16 @@ void main() {
       await _tapAndSettle(tester, find.byTooltip('늘리기'));
       FirestoreService.updateMyDietItem(
         'e',
-        egg.withServing(name: '아침 계란', amount: 60),
+        egg.withEdits(
+          FoodRecord(
+            name: '아침 계란',
+            carb: 0,
+            protein: 0,
+            fat: 0,
+            kcalOverride: egg.kcalFor(60),
+            sourceLoggedAmount: 60,
+          ),
+        ),
       );
       await _tapAndSettle(tester, find.text('이 양을 마이 식단에 저장'));
 
@@ -729,52 +739,133 @@ void main() {
       await _waitToast(tester);
     });
 
-    testWidgets('검색한 음식 수정: 이름과 기준량만 받고, 영양은 1g당 값으로 '
-        '다시 셈해 읽기 전용으로 보인다', (tester) async {
+    for (final inTab in [true, false]) {
+      testWidgets('검색한 음식(식품코드 있음)의 메뉴에는 "수정"이 없다'
+          '(${inTab ? '탭' : '식사 기록 중'})', (tester) async {
+        FirestoreService.debugReset(
+          myDietDoc: _doc([
+            MyDietItem(
+              id: 's',
+              food: _item('닭가슴살', code: 'P1'),
+            ),
+            manualPoke(),
+          ]),
+        );
+        if (inTab) {
+          await _pumpTab(tester);
+        } else {
+          _useNarrowView(tester);
+          await tester.pumpWidget(
+            MaterialApp(theme: AppTheme.light(), home: const MyDietScreen()),
+          );
+        }
+        final category = inTab ? '카테고리·' : '';
+        expect(find.byTooltip('$category삭제'), findsOneWidget);
+        expect(find.byTooltip('수정·$category삭제'), findsOneWidget);
+
+        await _tapAndSettle(tester, find.byTooltip('$category삭제'));
+        expect(_pill('수정'), findsNothing);
+        expect(_pill('카테고리'), inTab ? findsOneWidget : findsNothing);
+        expect(_pill('삭제'), findsOneWidget);
+      });
+    }
+
+    /// 별로 저장한 사진 분석 음식. 칼로리(600)가 탄단지로 셈한 값(584)과 다르다.
+    MyDietItem photo() => MyDietItem(
+      id: 'p',
+      food: const FoodPhotoItem(
+        name: '비빔밥',
+        portion: '1그릇',
+        grams: 300,
+        kcal: 600,
+        carb: 90,
+        protein: 20,
+        fat: 16,
+      ).toFoodItem(),
+    );
+
+    Future<FoodItem> editPhoto(
+      WidgetTester tester,
+      Future<void> Function() edit,
+    ) async {
+      FirestoreService.debugReset(myDietDoc: _doc([photo()]));
+      await _pumpTab(tester);
+      await _tapAndSettle(tester, more('비빔밥'));
+      await _tapAndSettle(tester, _pill('수정'));
+      expect(_inSheet(find.byType(TextField)), findsNWidgets(5));
+      expect(_inSheet(find.text('600 kcal')), findsOneWidget);
+      await edit();
+      await tester.pump();
+      final submit = _inSheet(find.text('저장'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BottomSheet), findsNothing);
+      await _waitToast(tester);
+      final saved = FirestoreService.loadMyDiet().single;
+      expect(saved.id, 'p');
+      expect(saved.isManual, isFalse);
+      return saved.food;
+    }
+
+    testWidgets('사진으로 분석한 음식은 이름만 고치면 칼로리와 영양이 그대로다', (tester) async {
+      final food = await editPhoto(tester, () async {
+        await tester.enterText(_field(0), '회사 비빔밥');
+      });
+      expect(food.name, '회사 비빔밥');
+      expect(food.kcal, 600);
+      expect(food.hasSameNutrition(photo().food), isTrue);
+    });
+
+    testWidgets('사진으로 분석한 음식의 탄단지를 고치면 칼로리를 다시 셈한다', (tester) async {
+      final food = await editPhoto(tester, () async {
+        await tester.enterText(_field(3), '30');
+        await tester.pump();
+        expect(_inSheet(find.text('624 kcal')), findsOneWidget);
+      });
+      expect(food.protein, 30);
+      expect(food.carb, 90);
+      expect(food.kcal, 624);
+      expect(food.servingAmount, 300);
+    });
+
+    testWidgets('기준량만 고치면 탄단지와 칼로리는 적힌 값 그대로다', (tester) async {
+      final food = await editPhoto(tester, () async {
+        await tester.enterText(_field(1), '400');
+      });
+      expect(food.servingAmount, 400);
+      expect(food.carb, 90);
+      expect(food.kcal, 600);
+      expect(food.kcalPerUnit, closeTo(1.5, 1e-9));
+    });
+
+    testWidgets('탄단지가 모두 0인 음식도 이름만 고칠 수 있다', (tester) async {
       FirestoreService.debugReset(
         myDietDoc: _doc([
           MyDietItem(
-            id: 's',
-            food: _item('닭가슴살 샐러드', kcal: '245'),
+            id: 'z',
+            food: FoodItem.fromApiRow(const {
+              'FOOD_NM_KR': '제로콜라',
+              'SERVING_SIZE': '100ml',
+              'Z10500': '355ml',
+              'AMT_NUM1': '0',
+            }, '제로콜라'),
           ),
         ]),
       );
       await _pumpTab(tester);
-      await _tapAndSettle(tester, more('닭가슴살 샐러드'));
+      await _tapAndSettle(tester, more('제로콜라'));
       await _tapAndSettle(tester, _pill('수정'));
-
-      expect(_inSheet(find.text('음식 수정')), findsOneWidget);
-      expect(
-        _inSheet(find.text(keepAll('검색한 음식은 영양 값을 고칠 수 없어요'))),
-        findsOneWidget,
-      );
-      expect(_inSheet(find.byType(TextField)), findsNWidgets(2));
-      expect(_inSheet(find.text('탄수화물')), findsNothing);
-      expect(_inSheet(find.text('영양성분 (100g 기준)')), findsOneWidget);
-      expect(_inSheet(find.text('245 kcal')), findsOneWidget);
-
-      await tester.enterText(_field(0), '회사 샐러드');
-      await tester.enterText(_field(1), '210');
-      await tester.pump();
-      expect(_inSheet(find.text('영양성분 (210g 기준)')), findsOneWidget);
-      expect(_inSheet(find.text('514.5 kcal')), findsOneWidget);
-      // 탄단지는 가운데점 없이 묶음마다 따로 둔다(음식 카드 영양 줄).
-      expect(_inSheet(find.byType(FoodMacroLine)), findsOneWidget);
-      for (final group in ['탄 42g', '단 0g', '지 0g']) {
-        expect(_inSheet(find.text(group)), findsOneWidget, reason: group);
-      }
-
+      // 양 칸은 그 음식의 단위로 보인다.
+      expect(_inSheet(find.text('ml')), findsOneWidget);
+      await tester.enterText(_field(0), '점심 콜라');
       await tester.tap(_inSheet(find.text('저장')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final saved = FirestoreService.loadMyDiet().single;
-      expect(saved.id, 's');
-      expect(saved.isManual, isFalse);
-      expect(saved.food.name, '회사 샐러드');
-      expect(saved.food.servingAmount, 210);
-      expect(saved.food.kcalPerUnit, closeTo(2.45, 1e-9));
-      expect(find.text('210g'), findsOneWidget);
-      expect(find.text('514.5 kcal'), findsOneWidget);
+      final saved = FirestoreService.loadMyDiet().single.food;
+      expect(saved.name, '점심 콜라');
+      expect(saved.servingLabel, '355ml');
       await _waitToast(tester);
     });
 

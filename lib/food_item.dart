@@ -43,7 +43,7 @@ class FoodItem {
   /// 따로 둔다. 이 값을 저장하지 않던 예전 항목은 false라 전과 같이 보인다.
   final bool isBasisAmount;
 
-  /// [servingAmount]가 마이 식단에서 사용자가 고친 기준량인지([withServing]).
+  /// [servingAmount]가 마이 식단에서 사용자가 고친 기준량인지([withServing], [withEdits]).
   /// 상세 화면이 "1개(110g)" 대신 "110g 기준"으로 보여 준다. [isBasisAmount]와
   /// 나눈 까닭: 불꽃이 리포트는 그 값이 켜진 음식의 기록한 양 전체를 한 번 먹은
   /// 양으로 세는데, 고친 기준량은 전처럼 한 번 먹는 양으로 세야 한다.
@@ -288,25 +288,80 @@ class FoodItem {
         : FoodItem.fromFoodRecordAtLoggedAmount(r);
   }
 
-  /// 마이 식단에서 검색한 음식을 고칠 때: 이름과 기준량만 바꾸고 1g(ml)당
-  /// 영양은 그대로 둔다. 기준량이 같으면 개수 이름·용량 표시([unitName]·
-  /// [rawServingSize])와 영양 값도 그대로, 바뀌면 "350g"처럼 용량만 보인다. 바꾼
-  /// 양은 1개 용량이 아니므로 [isCustomServing]을 켠다(계란 110g이 "1개(110g)"로
-  /// 보이지 않는다). 직접 입력한 음식([isManual])은 사용자가 적은 양이 곧 1개라
-  /// 켜지 않는다.
+  /// 마이 식단에서 기준량만 [amount]로 바꾼다. 1g(ml)당 영양은 그대로다. 기준량이
+  /// 같으면 개수 이름·용량 표시([unitName]·[rawServingSize])와 영양 값도 그대로,
+  /// 바뀌면 "350g"처럼 용량만 보인다. 바꾼 양은 1개 용량이 아니므로
+  /// [isCustomServing]을 켠다(계란 110g이 "1개(110g)"로 보이지 않는다). 직접
+  /// 입력한 음식([isManual])은 사용자가 적은 양이 곧 1개라 켜지 않는다.
+  FoodItem withServing(double amount, {bool isManual = false}) {
+    final same = amount == servingAmount;
+    return _copyForMyDiet(
+      name: name,
+      foodCode: foodCode,
+      amount: amount,
+      isManual: isManual,
+      kcal: same ? kcal : kcalFor(amount),
+      carb: same ? carb : carbFor(amount),
+      protein: same ? protein : proteinFor(amount),
+      fat: same ? fat : fatFor(amount),
+      fiber: same ? fiber : fiberFor(amount),
+      kcalPerUnit: kcalPerUnit,
+      carbPerUnit: carbPerUnit,
+      proteinPerUnit: proteinPerUnit,
+      fatPerUnit: fatPerUnit,
+      fiberPerUnit: fiberPerUnit,
+    );
+  }
+
+  /// 마이 식단의 '음식 수정' 결과 [r]를 담은 음식. 이름·기준량·영양을 [r]의 값으로
+  /// 바꾸고 브랜드, 단위(g·ml), 한 봉지 용량은 남긴다. [r]의 영양은 새 기준량의
+  /// 값이다. 영양과 기준량이 그대로면 1g(ml)당 값도 다시 나누지 않는다.
   ///
-  /// 이름을 바꾸면 [foodCode]는 버린다. 남기면 검색 화면에서 원래 음식의 별을
-  /// 끌 때 사용자가 이름을 붙인 이 항목이 지워지고, 원래 음식을 따로 저장할
-  /// 수도 없다.
-  FoodItem withServing({
+  /// [foodCode]는 버린다. 사용자가 고친 음식이 코드로 원래 음식과 같다고 여겨지면,
+  /// 검색 화면에서 원래 음식의 별을 끌 때 이 항목이 지워진다.
+  FoodItem withEdits(FoodRecord r, {bool isManual = false}) {
+    final amount = r.sourceLoggedAmount!;
+    double perUnit(double value, double old, double oldPerUnit) =>
+        amount == servingAmount && value == old ? oldPerUnit : value / amount;
+    return _copyForMyDiet(
+      name: r.name,
+      foodCode: '',
+      amount: amount,
+      isManual: isManual,
+      kcal: r.kcal,
+      carb: r.carb,
+      protein: r.protein,
+      fat: r.fat,
+      fiber: r.fiber,
+      kcalPerUnit: perUnit(r.kcal, kcal, kcalPerUnit),
+      carbPerUnit: perUnit(r.carb, carb, carbPerUnit),
+      proteinPerUnit: perUnit(r.protein, protein, proteinPerUnit),
+      fatPerUnit: perUnit(r.fat, fat, fatPerUnit),
+      fiberPerUnit: perUnit(r.fiber, fiber, fiberPerUnit),
+    );
+  }
+
+  /// [withServing]과 [withEdits]가 같이 쓰는 복사. 기준량에 딸린 표시 값을 맞춘다.
+  FoodItem _copyForMyDiet({
     required String name,
+    required String foodCode,
     required double amount,
-    bool isManual = false,
+    required bool isManual,
+    required double kcal,
+    required double carb,
+    required double protein,
+    required double fat,
+    required double fiber,
+    required double kcalPerUnit,
+    required double carbPerUnit,
+    required double proteinPerUnit,
+    required double fatPerUnit,
+    required double fiberPerUnit,
   }) {
     final same = amount == servingAmount;
     return FoodItem._(
       name: name,
-      foodCode: name == this.name ? foodCode : '',
+      foodCode: foodCode,
       brand: brand,
       rawServingSize:
           same ? rawServingSize : formatServingLabel(amount, servingUnit),
@@ -316,11 +371,11 @@ class FoodItem {
       isBasisAmount: isBasisAmount,
       isCustomServing: same ? isCustomServing : !isManual,
       packAmount: packAmount,
-      kcal: same ? kcal : kcalFor(amount),
-      carb: same ? carb : carbFor(amount),
-      protein: same ? protein : proteinFor(amount),
-      fat: same ? fat : fatFor(amount),
-      fiber: same ? fiber : fiberFor(amount),
+      kcal: kcal,
+      carb: carb,
+      protein: protein,
+      fat: fat,
+      fiber: fiber,
       kcalPerUnit: kcalPerUnit,
       carbPerUnit: carbPerUnit,
       proteinPerUnit: proteinPerUnit,
@@ -468,10 +523,11 @@ class FoodItem {
   }
 }
 
-/// 마이 식단에 음식이 들어온 길. 목록의 꼬리표와 고칠 수 있는 칸을 가른다.
+/// 마이 식단에 음식이 들어온 길. 목록의 꼬리표를 가른다.
 enum MyDietSource {
-  /// 음식 검색 결과(공공 데이터)나 검색 화면의 별로 저장했다. 영양 값은 고치지
-  /// 않는다. 이 값을 저장하지 않던 예전 문서도 이것으로 읽는다.
+  /// 음식 검색 결과(공공 데이터)나 별로 저장했다. 담은 음식의 별은 사진 분석과 직접
+  /// 기록도 이것으로 저장하므로, 검색한 음식인지는 [MyDietItem.isEditable]처럼
+  /// 식품코드로 본다. 이 값을 저장하지 않던 예전 문서도 이것으로 읽는다.
   search,
 
   /// 영양 값을 사용자가 적었다(마이 식단 '직접 입력', 직접 기록 시트의 '마이
@@ -494,6 +550,11 @@ class MyDietItem {
 
   /// 영양 값을 사용자가 적은 음식인지('직접 입력' 꼬리표).
   bool get isManual => source == MyDietSource.manual;
+
+  /// 카드 메뉴의 '수정'으로 이름과 영양을 고칠 수 있는지. 식품코드가 있는 검색한
+  /// 음식은 공공 데이터 값이라 고치지 않고, 기준량만 상세 화면에서 바꾼다
+  /// (2026-12-29 사용자 결정).
+  bool get isEditable => food.foodCode.isEmpty;
 
   /// `source`는 기본값(search)이 아닐 때만 쓴다. 검색으로 저장한 항목은 예전과
   /// 같은 모양으로 남는다.

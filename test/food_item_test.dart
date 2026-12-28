@@ -1,4 +1,5 @@
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// searchFood 응답의 한 행(운영 응답의 "더단백드링크 커피" 행 모양).
@@ -111,12 +112,20 @@ void main() {
       expect(item().recordBadge, isEmpty);
     });
 
-    test('마이 식단에서 양만 고치면 코드가 남고, 이름을 바꾸면 뗀다', () {
+    test('마이 식단에서 양만 고치면 코드가 남고, 음식 수정을 거치면 뗀다', () {
       expect(
-        item().withServing(name: '가래떡', amount: 100).foodCode,
+        item().withServing(100).foodCode,
         isNotEmpty,
       );
-      final renamed = item().withServing(name: '내 가래떡', amount: 200);
+      final renamed = item().withEdits(
+        const FoodRecord(
+          name: '내 가래떡',
+          carb: 50,
+          protein: 4,
+          fat: 1,
+          sourceLoggedAmount: 200,
+        ),
+      );
       expect(renamed.foodCode, isEmpty);
       expect(renamed.isSameFood(item()), isFalse);
     });
