@@ -8,6 +8,11 @@ const {
   verifyNotification,
 } = require("./app-store");
 const {
+  appleRefreshTokenRef,
+  readAppleRefreshToken,
+  saveAppleRefreshToken,
+} = require("./apple-refresh-token");
+const {
   createKakaoUser,
   deleteAuthEmail,
   fetchKakaoUser,
@@ -350,7 +355,8 @@ exports.updateNickname = functions
 // Apple Sign in with Apple 가이드라인상, 앱이 계정 삭제를 지원하면
 // 삭제 시점에 Apple 쪽 토큰도 revoke해야 한다. authorizationCode는
 // 1회용·5분 제한이라 탈퇴 시점엔 이미 쓸 수 없으므로, 로그인 직후
-// refresh_token으로 교환해 users/{uid}에 저장해뒀다가 탈퇴 시 사용한다.
+// refresh_token으로 교환해 서버만 보는 appleRefreshTokens/{uid}에 저장해뒀다가
+// 탈퇴 시 사용한다(apple-refresh-token.js).
 
 const APPLE_BUNDLE_ID = "com.kyom.calCalApp";
 const APPLE_TEAM_ID = "3LDWS3M88X";
@@ -392,7 +398,7 @@ function createAppleClientSecret() {
 
 /**
  * 애플 로그인 직후 클라이언트가 호출. authorizationCode를 Apple 토큰
- * 엔드포인트와 교환해 refresh_token을 받아 users/{uid}에 저장한다.
+ * 엔드포인트와 교환해 refresh_token을 받아 appleRefreshTokens/{uid}에 저장한다.
  * 실패해도 로그인 자체를 막을 필요는 없으므로 클라이언트에서 best-effort로
  * 처리한다.
  */
@@ -429,11 +435,10 @@ exports.registerAppleRefreshToken = functions
       if (!refreshToken) {
         throw new Error("Apple 응답에 refresh_token이 없습니다.");
       }
-      await admin
-        .firestore()
-        .collection("users")
-        .doc(context.auth.uid)
-        .set({ appleRefreshToken: refreshToken }, { merge: true });
+      await saveAppleRefreshToken(admin.firestore(), {
+        uid: context.auth.uid,
+        refreshToken,
+      });
       console.log("Apple refresh token 저장 완료", { uid: context.auth.uid });
       return { ok: true };
     } catch (error) {
@@ -451,8 +456,8 @@ exports.registerAppleRefreshToken = functions
 /**
  * 회원 탈퇴.
  * 1) 호출자의 Firestore `users/{uid}` 및 `meals` 하위 문서,
- *    그리고 uid를 참조하는 색인 문서(nicknames, appAccountTokens,
- *    nutritionScanQuota)를 삭제하고
+ *    그리고 uid를 참조하는 문서(nicknames, appAccountTokens,
+ *    nutritionScanQuota, appleRefreshTokens)를 삭제하고
  * 2) Firebase Auth 사용자를 Admin SDK로 삭제한다.
  * subscriptions/{uid}는 전자상거래법상 결제 기록 보존 의무 때문에 남겨둔다.
  * Apple 로그인 사용자는 저장해둔 refresh_token으로 Apple 쪽 토큰도 revoke한다
@@ -482,6 +487,11 @@ exports.deleteAccount = functions
         userRef.get(),
       ]);
       const userData = userSnap.data();
+      // 아래에서 문서를 지우기 전에, 그리고 사용자 문서를 읽은 뒤에 읽어야 한다.
+      const appleRefreshToken = await readAppleRefreshToken(db, {
+        uid,
+        userSnap,
+      });
 
       let batch = db.batch();
       let ops = 0;
@@ -515,11 +525,13 @@ exports.deleteAccount = functions
       ops += 1;
       await commitIfNeeded();
 
+      // 토큰과 사용자 문서는 한 배치로 함께 지운다. 하나만 지워진 채 멈추면 다시
+      // 탈퇴할 때 Apple 연결을 끊지 못한다.
+      batch.delete(appleRefreshTokenRef(db, uid));
       batch.delete(userRef);
-      ops += 1;
+      ops += 2;
       await commitIfNeeded(true);
 
-      const appleRefreshToken = userData?.appleRefreshToken;
       if (appleRefreshToken) {
         try {
           await axios.post(
