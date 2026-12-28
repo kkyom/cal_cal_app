@@ -83,14 +83,42 @@ function subscriptionFromTransaction(payload, nowMillis) {
  *
  * - 저장된 구매 시각이 없으면 쓴다(첫 구매, 손으로 만든 문서).
  * - 같은 거래의 환불·만료 알림은 구매 시각이 같으니 쓴다(구독이 꺼진다).
- * - 지난 기간의 환불, 업그레이드로 끝난 옛 거래는 구매 시각이 앞이라 쓰지 않는다.
+ * - 지난 기간의 환불은 구매 시각이 앞이라 쓰지 않는다.
+ * - 더 높은 등급 상품으로 바뀌며 끝난 옛 거래(isUpgraded)는 언제 와도 쓰지 않는다.
  * - 구매 시각이 없는 거래는 견줄 수 없어 저장된 값이 있으면 쓰지 않는다.
+ *
+ * Apple은 갱신을 기간이 끝나기 몇 시간 전에 미리 처리하고, 그 거래의 구매 시각을
+ * 다음 기간의 시작(미래)으로 찍는다. 그 사이 다른 상품으로 바로 바꾸면 새 거래의
+ * 구매 시각이 저장된 갱신보다 앞이라, 구매 시각만 보면 결제한 새 상품을 버리게
+ * 된다. 그래서 둘 중 하나가 미리 처리된 갱신이고 상품이 다르면 더 오래 쓰는
+ * 쪽(만료일이 뒤)을 맞는 상태로 본다.
+ *
+ * @param {object|null|undefined} storedData 저장된 구독 문서
+ * @param {object} payload 검증된 거래(JWSTransactionDecodedPayload)
+ * @param {number} nowMillis 서명 시각이 없을 때 쓰는 지금 시각
  */
-function shouldApplyTransaction(storedData, incomingPurchaseMillis) {
+function shouldApplyTransaction(storedData, payload, nowMillis) {
+  if (payload.isUpgraded === true) return false;
   const storedMillis = toMillis(storedData?.purchasedAt);
   if (storedMillis == null) return true;
-  if (incomingPurchaseMillis == null) return false;
-  return incomingPurchaseMillis >= storedMillis;
+  const purchaseMillis = toMillis(payload.purchaseDate);
+  if (purchaseMillis == null) return false;
+
+  // 늦게 다시 온 알림도 그 거래가 서명된 때를 기준으로 미래인지 가린다.
+  const signedMillis = toMillis(payload.signedDate) ?? nowMillis;
+  const hasEarlyRenewal =
+    storedMillis > signedMillis || purchaseMillis > signedMillis;
+  const storedExpires = toMillis(storedData.expiresAt);
+  const expiresMillis = toMillis(payload.expiresDate);
+  if (
+    hasEarlyRenewal &&
+    storedData.productId !== payload.productId &&
+    storedExpires != null &&
+    expiresMillis != null
+  ) {
+    return expiresMillis >= storedExpires;
+  }
+  return purchaseMillis >= storedMillis;
 }
 
 module.exports = {

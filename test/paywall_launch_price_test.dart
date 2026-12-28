@@ -105,7 +105,7 @@ void main() {
       expect(
         launch.renewalNoticeSentence,
         '1월 31일까지 구독하면 구독을 유지하는 동안 지금 가격으로 갱신돼요. '
-        '해지한 뒤 다시 구독하면 그때의 가격이 적용돼요.',
+        '구독이 끝나고 60일이 지나 다시 구독하면 그때의 가격이 적용돼요.',
       );
     });
 
@@ -141,7 +141,9 @@ void main() {
     test('고지 줄은 안내가 있을 때만 갱신 문장 바로 뒤에 한 줄 더한다', () {
       expect(paywallRenewalNoticeLines(), paywallRenewalNoticeItems);
       final launch = PaywallLaunchPrice.tryParse(valid)!;
-      final lines = paywallRenewalNoticeLines(launch: launch);
+      final lines = paywallRenewalNoticeLines(
+        launchSentence: launch.renewalNoticeSentence,
+      );
       expect(lines, hasLength(paywallRenewalNoticeItems.length + 1));
       expect(lines[0], paywallRenewalNoticeItems[0]);
       expect(lines[1], launch.renewalNoticeSentence);

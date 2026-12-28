@@ -21,7 +21,7 @@ import UserNotifications
     registerSubscriptionChannel(messenger: engineBridge.applicationRegistrar.messenger())
   }
 
-  /// 구독 화면이 다음 결제일과 그날부터 바뀌는 상품을 보이려고 쓰는 채널
+  /// 구독 화면이 다음 결제일, 실제로 내는 가격, 바꾸기를 예약한 상품을 보이려고 쓰는 채널
   /// (`lib/subscription_store.dart`의 `renewalInfo`). 결제 플러그인은 StoreKit 2의
   /// 갱신 정보를 내주지 않는다.
   private func registerSubscriptionChannel(messenger: FlutterBinaryMessenger) {
@@ -48,6 +48,11 @@ enum SubscriptionRenewal {
   ///   다음 결제일이다. 모르면 없다.
   /// - `nextProductId`: 다른 기간으로 바꾸기를 예약해 뒀으면 다음 결제일부터
   ///   이어질 그 상품 ID. 예약이 없거나(다음에도 지금 상품) 자동 갱신을 껐으면 없다.
+  /// - `productId`: 지금 쓰는 상품 ID.
+  /// - `price`: 지금 상품에 실제로 내는 가격(Double). 스토어 가격을 올릴 때 기존
+  ///   구독자 가격을 유지하면 `Product.price`(새로 살 때의 가격)와 다르다.
+  /// - `nextPrice`: `nextProductId` 상품의 갱신 가격(Double). 예약이 있을 때만 있다.
+  /// - `currency`: 두 가격의 통화 코드. 모르면 가격도 없다.
   ///
   /// 지금 상품은 서버 문서가 아니라 StoreKit 값과 견준다. 갱신으로 상품이 막 바뀐
   /// 뒤 서버 문서가 늦어도, 이미 쓰는 상품을 예약으로 잘못 알리지 않는다.
@@ -78,7 +83,10 @@ enum SubscriptionRenewal {
         case .verified(let value): info = value
         case .unverified(let value, _): info = value
         }
-        var result: [String: Any] = ["willAutoRenew": info.willAutoRenew]
+        var result: [String: Any] = [
+          "willAutoRenew": info.willAutoRenew,
+          "productId": info.currentProductID,
+        ]
         if let expires = transaction.expirationDate {
           result["expiresAtMillis"] = Int64(expires.timeIntervalSince1970 * 1000)
         }
@@ -87,9 +95,34 @@ enum SubscriptionRenewal {
         {
           result["nextProductId"] = next
         }
+        addPrices(to: &result, transaction: transaction, info: info)
         return result
       }
     }
     return nil
+  }
+
+  /// `renewalPrice`는 다음 결제 때 갱신되는 상품의 가격이다. 바꾸기를 예약했으면
+  /// 예약한 상품의 가격이라, 지금 상품의 가격은 이번 기간에 낸 값에서 읽는다.
+  private static func addPrices(
+    to result: inout [String: Any], transaction: StoreKit.Transaction,
+    info: Product.SubscriptionInfo.RenewalInfo
+  ) {
+    guard let currency = transaction.currencyCode else { return }
+    result["currency"] = currency
+    let paid = transaction.price
+    let renewal = info.currencyCode == currency ? info.renewalPrice : nil
+    let current: Decimal?
+    if result["nextProductId"] != nil {
+      current = paid
+      if let renewal {
+        result["nextPrice"] = NSDecimalNumber(decimal: renewal).doubleValue
+      }
+    } else {
+      current = info.willAutoRenew ? renewal ?? paid : paid
+    }
+    if let current {
+      result["price"] = NSDecimalNumber(decimal: current).doubleValue
+    }
   }
 }

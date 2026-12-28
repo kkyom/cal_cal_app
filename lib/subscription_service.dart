@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -49,8 +50,8 @@ enum SubscriptionPlan {
   }
 }
 
-/// 이 기기 Apple 계정 구독의 갱신 정보(StoreKit). 구독 화면이 다음 결제일과
-/// 예약해 둔 상품을 보이는 데 쓴다. 화면에 보이기만 하는 값이고, 구독 여부는
+/// 이 기기 Apple 계정 구독의 갱신 정보(StoreKit). 구독 화면이 다음 결제일, 실제로
+/// 내는 가격, 예약해 둔 상품을 보이는 데 쓴다. 화면에 보이기만 하는 값이고, 구독 여부는
 /// 서버 문서(`subscriptions/{uid}`)로 따진다.
 @immutable
 class SubscriptionRenewal {
@@ -58,6 +59,10 @@ class SubscriptionRenewal {
     required this.willAutoRenew,
     this.periodEnd,
     this.nextPlan,
+    this.plan,
+    this.price,
+    this.nextPrice,
+    this.currencyCode,
   });
 
   /// 스토어 창구가 준 맵([PurchaseStore.renewalInfo])을 읽는다. 모르는 값은
@@ -66,16 +71,26 @@ class SubscriptionRenewal {
     final willAutoRenew = info['willAutoRenew'] == true;
     final millis = info['expiresAtMillis'];
     final next = info['nextProductId'];
+    final product = info['productId'];
+    final currency = info['currency'];
+    final nextPlan = willAutoRenew && next is String
+        ? SubscriptionPlan.fromProductId(next)
+        : null;
     return SubscriptionRenewal(
       willAutoRenew: willAutoRenew,
       periodEnd: millis is int
           ? DateTime.fromMillisecondsSinceEpoch(millis)
           : null,
-      nextPlan: willAutoRenew && next is String
-          ? SubscriptionPlan.fromProductId(next)
-          : null,
+      nextPlan: nextPlan,
+      plan: product is String ? SubscriptionPlan.fromProductId(product) : null,
+      price: _positive(info['price']),
+      nextPrice: nextPlan == null ? null : _positive(info['nextPrice']),
+      currencyCode: currency is String ? currency : null,
     );
   }
+
+  static double? _positive(Object? value) =>
+      value is num && value > 0 ? value.toDouble() : null;
 
   /// 자동 갱신이 켜져 있는지. 꺼져 있으면 [periodEnd]에 구독이 끝난다.
   final bool willAutoRenew;
@@ -86,6 +101,28 @@ class SubscriptionRenewal {
   /// 다른 기간으로 바꾸기를 예약해 뒀으면, 다음 결제일부터 이어질 그 상품.
   /// 예약이 없거나(다음에도 지금 상품) 자동 갱신을 껐으면 null.
   final SubscriptionPlan? nextPlan;
+
+  /// 지금 쓰는 상품. [price]가 어느 상품의 값인지 알린다. 모르면 null.
+  final SubscriptionPlan? plan;
+
+  /// [plan]에 실제로 내는 가격. 스토어 가격을 올려도 기존 구독자 가격을 유지하면
+  /// [SubscriptionProduct.rawPrice](새로 살 때의 가격)와 다르다. 모르면 null.
+  final double? price;
+
+  /// [nextPlan]의 갱신 가격. 예약이 없거나 모르면 null.
+  final double? nextPrice;
+
+  /// [price]·[nextPrice]의 ISO 4217 통화 코드.
+  final String? currencyCode;
+
+  /// 이 구독자가 [product]에 내는(예약했으면 낼) 가격. 이 구독과 상관없는
+  /// 상품이거나, 통화가 다르거나, 모르면 null.
+  double? priceOf(SubscriptionProduct product) {
+    if (currencyCode != product.currencyCode) return null;
+    if (product.plan == plan) return price;
+    if (product.plan == nextPlan) return nextPrice;
+    return null;
+  }
 }
 
 /// 스토어에서 불러온 상품 하나. 가격은 스토어가 현지화한 값이다.
@@ -161,9 +198,14 @@ enum PurchaseFlowStatus {
   /// 복원할 구독 없음: 이 Apple ID에 살아 있는 구독이 없다.
   nothingToRestore,
 
-  /// 변경 예약: 구독 중에 다른 기간 상품을 결제했다. 두 상품이 같은 구독 묶음의
-  /// 같은 등급이라 StoreKit이 새 거래를 만들지 않고, 다음 결제일부터 그 상품으로
-  /// 바뀌도록 예약만 한다. 지금 구독은 그대로 이어진다.
+  /// 바로 변경: 구독 중에 등급이 더 높은 상품(1개월 → 6개월)을 결제했다. 새
+  /// 거래로 바로 결제되고, 쓰던 상품의 남은 기간은 Apple이 환불한다. 등급은 App
+  /// Store Connect 구독 묶음에서 정한다(6개월이 1단계, 1개월이 2단계).
+  changed,
+
+  /// 변경 예약: 구독 중에 등급이 더 낮은 상품(6개월 → 1개월)을 골랐다. StoreKit이
+  /// 새 거래를 만들지 않고, 다음 결제일부터 그 상품으로 바뀌도록 예약만 한다. 지금
+  /// 구독은 그대로 이어진다.
   changeScheduled,
 
   /// 다른 계정의 구독: 이 Apple ID의 구독이 다른 앱 계정에 묶여 있다. 구매·복원
@@ -494,6 +536,9 @@ class SubscriptionService implements SubscriptionPurchases {
     );
     _ensureListening();
 
+    // 앞선 결제를 다시 확인하면 구독 문서가 바뀔 수 있어 그 전에 읽어 둔다.
+    final replacing = _isProActive();
+
     // 이 상품의 앞선 결제를 서버 확인 없이 남겨 두었으면 새 결제 창 대신 그것을
     // 다시 확인한다. 만료·거절로 끝난 결제였으면 새로 산다.
     final earlier = (await _retryUnconfirmed())[plan.productId];
@@ -501,7 +546,10 @@ class SubscriptionService implements SubscriptionPurchases {
         earlier != PurchaseVerification.inactive &&
         earlier != PurchaseVerification.rejected) {
       if (earlier == PurchaseVerification.active) await _awaitProActive();
-      final (status, failure) = _purchaseResultOf(earlier);
+      final (status, failure) = _purchaseResultOf(
+        earlier,
+        replacing: replacing,
+      );
       return _settle(
         PurchaseFlowState(
           status,
@@ -536,7 +584,7 @@ class SubscriptionService implements SubscriptionPurchases {
       return _settle(failedWith(SubscriptionFailure.preparationFailed));
     }
 
-    final pending = _PendingPurchase(plan);
+    final pending = _PendingPurchase(plan, replacing: replacing);
     _pendingPurchase = pending;
     try {
       final started = await _store.buySubscription(
@@ -842,16 +890,21 @@ class SubscriptionService implements SubscriptionPurchases {
           if (verification == PurchaseVerification.active) {
             await _awaitProActive();
           }
-          final (status, failure) = _purchaseResultOf(verification);
+          final (status, failure) = _purchaseResultOf(
+            verification,
+            replacing: pending.replacing,
+          );
           // 처음 잡은 그 구매만 끝낸다. 확인이 길어져 시간을 넘긴 사이 시작된 다음
           // 구매를 이 결과로 끝내지 않는다.
           _resolvePurchase(pending, status, failure);
         } else if (changeFor != null &&
             purchase.status == PurchaseStatus.purchased &&
             purchase.productID != changeFor.plan.productId &&
-            SubscriptionPlan.fromProductId(purchase.productID) != null) {
-          // 구독 중에 다른 기간 상품을 결제하면 StoreKit은 새 거래 대신 지금 구독의
-          // 거래를 돌려준다. 그 구독이 살아 있으면 변경이 예약된 것이다.
+            SubscriptionPlan.fromProductId(purchase.productID) != null &&
+            !_isUpgradedAway(purchase)) {
+          // 구독 중에 등급이 낮거나 같은 다른 기간 상품을 고르면 StoreKit은 새 거래
+          // 대신 지금 구독의 거래를 돌려준다. 그 구독이 살아 있으면 변경이 예약된
+          // 것이다. 바로 바뀌며 끝난 옛 거래는 따로 올 수 있어 결과로 보지 않는다.
           debugPrint(
             '구독: 상품 변경 결과(${purchase.productID} → '
             '${changeFor.plan.productId}): $verification',
@@ -860,17 +913,26 @@ class SubscriptionService implements SubscriptionPurchases {
             await _awaitProActive();
             _resolvePurchase(changeFor, PurchaseFlowStatus.changeScheduled);
           } else {
-            final (status, failure) = _purchaseResultOf(verification);
+            final (status, failure) = _purchaseResultOf(
+              verification,
+              replacing: true,
+            );
             _resolvePurchase(changeFor, status, failure);
           }
         }
     }
   }
 
+  /// 고른 상품의 거래를 서버가 본 결과. 구독 중에 산 것이면([replacing]) 새
+  /// 구독이 아니라 상품이 바로 바뀐 것이다.
   static (PurchaseFlowStatus, SubscriptionFailure?) _purchaseResultOf(
-    PurchaseVerification verification,
-  ) => switch (verification) {
-    PurchaseVerification.active => (PurchaseFlowStatus.success, null),
+    PurchaseVerification verification, {
+    required bool replacing,
+  }) => switch (verification) {
+    PurchaseVerification.active => (
+      replacing ? PurchaseFlowStatus.changed : PurchaseFlowStatus.success,
+      null,
+    ),
     PurchaseVerification.otherAccount => (
       PurchaseFlowStatus.otherAccount,
       null,
@@ -972,6 +1034,17 @@ class SubscriptionService implements SubscriptionPurchases {
     }
   }
 
+  /// 더 높은 등급 상품으로 바뀌며 끝난 옛 거래인지(StoreKit `isUpgraded`). 결제
+  /// 플러그인은 거래 원문(JSON)을 `localVerificationData`에 담아 준다.
+  static bool _isUpgradedAway(PurchaseDetails purchase) {
+    try {
+      final json = jsonDecode(purchase.verificationData.localVerificationData);
+      return json is Map && json['isUpgraded'] == true;
+    } on FormatException {
+      return false;
+    }
+  }
+
   static int _transactionMillis(PurchaseDetails purchase) =>
       int.tryParse(purchase.transactionDate ?? '') ?? 0;
 
@@ -995,9 +1068,12 @@ class SubscriptionService implements SubscriptionPurchases {
 
 /// 결제 창을 띄우고 결과를 기다리는 구매 하나.
 class _PendingPurchase {
-  _PendingPurchase(this.plan);
+  _PendingPurchase(this.plan, {required this.replacing});
 
   final SubscriptionPlan plan;
+
+  /// 구독 중에 시작한 결제인지. 새 거래로 끝나면 새 구독이 아니라 상품 변경이다.
+  final bool replacing;
   final Completer<PurchaseFlowState> completer = Completer<PurchaseFlowState>();
 
   /// 결제 창이 닫혔는지(스토어의 결제 호출이 돌아왔는지).
