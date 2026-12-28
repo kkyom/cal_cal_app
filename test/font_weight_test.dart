@@ -465,7 +465,7 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    testWidgets('설정: 줄 제목은 700, 값과 상태는 600, 안내와 계정 글자 버튼은 500', (tester) async {
+    testWidgets('설정: 줄 제목과 값은 700, 상태는 600, 안내와 계정 글자 버튼은 500', (tester) async {
       tallView(tester);
       AuthService.debugIsGuest = true;
       debugPaywallAvailableOverride = true;
@@ -481,8 +481,6 @@ void main() {
       expect(
         drawnText(tester).keys,
         containsAll([
-          '구독 중',
-          '켬',
           '사진 무제한 · 리포트 · 꾸미기',
           notificationSummary(
             dailyReminderEnabled: FirestoreService.loadDailyReminderEnabled(),
@@ -490,8 +488,8 @@ void main() {
           ),
         ]),
       );
-      for (final title in ['알림', '내 구독', '이용약관', '앱 정보']) {
-        expect(drawnText(tester)[title], AppFontWeight.bold, reason: title);
+      for (final text in ['알림', '내 구독', '앱 정보', '구독 중', '켬']) {
+        expect(drawnText(tester)[text], AppFontWeight.bold, reason: text);
       }
       expect(thin(tester), {'로그인하면 지금 기록이 그대로 유지돼요', '기록 삭제'});
     });
