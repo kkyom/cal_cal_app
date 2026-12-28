@@ -11,6 +11,7 @@ import 'package:cal_cal_app/goal_edit_screen.dart';
 import 'package:cal_cal_app/home_meal_list.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
+import 'package:cal_cal_app/login_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
@@ -611,6 +612,31 @@ void main() {
         contains('시작하지 못했어요. 네트워크 상태를 확인하고 다시 시도해주세요.'),
       );
       expect(thin(tester), {'불꽃이가 지켜보는 식단 기록'});
+    });
+
+    testWidgets('로그인 시트: 로그인하지 못했다는 오류는 600', (tester) async {
+      tallView(tester);
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showLoginSheet(context),
+            child: const Text('열기'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      // 테스트에는 로그인 플러그인이 없어 바로 실패한다.
+      await tester.tap(find.byType(SocialLoginButton).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(keepAll('동의하고 계속하기')));
+      await tester.pumpAndSettle();
+      expect(
+        drawnText(tester).keys,
+        contains('로그인하지 못했어요. 다시 시도해주세요.'),
+      );
+      expect(thin(tester), {'쓰던 계정이면 기록을 그대로 불러와요'});
     });
 
     testWidgets('목표 수정', (tester) async {

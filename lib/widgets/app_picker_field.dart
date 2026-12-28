@@ -4,8 +4,9 @@ import '../theme/theme.dart';
 import 'keep_all.dart';
 
 /// 누르면 고르기 창(날짜 등)을 여는 칸. [AppTextField]와 같은 레이블·56 칸·
-/// 보조 안내 모양이라 입력칸 사이에 두어도 어긋나지 않는다. 글자를 직접
-/// 입력하지 않으므로 키보드가 뜨지 않는다.
+/// 보조 줄 자리라 입력칸 사이에 두어도 어긋나지 않는다. 다만 [helperText]는
+/// 결과가 아니라 안내라 medium 이다. 글자를 직접 입력하지 않으므로 키보드가
+/// 뜨지 않는다.
 ///
 /// ```dart
 /// AppPickerField(label: '목표일', value: '2028.08.05', icon: Icons.event,
