@@ -469,6 +469,32 @@ void main() {
       expect(analytics.named('ai_scan_failed'), isEmpty);
     });
 
+    testWidgets('앨범을 열었다 취소하고 다시 시도하면 원래 찍은 사진으로 남긴다', (tester) async {
+      final analytics = FakeAnalytics.install();
+      var calls = 0;
+      final h = _Harness(
+        pickImage: (source) async =>
+            source == ImageSource.camera ? _newPhoto() : null,
+        analyze: (_) async {
+          if (calls++ == 0) throw const SocketException('offline');
+          return const FoodPhotoAnalysis(isFood: false, foods: []);
+        },
+      );
+      await _open(tester, h);
+      // 오류는 못 찾음으로 세지 않는다.
+      expect(analytics.named('ai_scan_empty'), isEmpty);
+
+      await tester.tap(find.text('앨범에서 선택'));
+      await tester.pump();
+      await tester.tap(find.text('다시 시도'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(analytics.named('ai_scan_empty'), [
+        {'feature': 'photo_ai', 'source': 'camera'},
+      ]);
+    });
+
     testWidgets('찾은 음식을 사용자가 모두 지운 것은 못 찾음으로 남기지 않는다', (tester) async {
       final analytics = FakeAnalytics.install();
       final h = _Harness(

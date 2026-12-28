@@ -224,6 +224,8 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   Future<void> _analyze() async {
     final path = _imagePath;
     if (path == null) return;
+    // 분석하는 동안 다른 사진을 골라도 이 사진의 출처로 남긴다.
+    final source = _imageSource;
     setState(() {
       _busy = true;
       _error = null;
@@ -235,7 +237,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
       if (analysis.foods.isEmpty) {
         AnalyticsService.logAiScanEmpty(
           feature: AnalyticsService.logMethodPhotoAi,
-          source: _imageSource.name,
+          source: source.name,
         );
       }
       if (!mounted) return;
