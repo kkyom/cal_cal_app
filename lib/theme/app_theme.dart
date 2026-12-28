@@ -235,17 +235,24 @@ abstract final class AppButtonStyles {
     foregroundColor: const WidgetStatePropertyAll(AppColors.brandPrimary),
   );
 
-  /// [secondaryCta]와 같고, 꺼졌을 때(`onPressed: null`)도 옅은 면을 남기고 글자만
-  /// [AppColors.textMuted]로 낮춘다. 면이 사라지면 글자만 남아 버튼인 줄 모른다.
-  /// 아직 누를 수 없어도 무엇을 할 수 있는지 보여야 하는 자리에 쓴다(마이 식단에서
-  /// 연 음식 상세의 "이 양을 마이 식단에 저장").
-  static final ButtonStyle secondaryCtaFaceDisabled = secondaryCta.copyWith(
-    backgroundColor: const WidgetStatePropertyAll(AppColors.brandPrimaryTint),
+  /// 켜지고 꺼지는 것이 바로 보여야 하는 [secondaryCta]. 꺼지면(`onPressed: null`)
+  /// 회색 면에 흐린 글자, 켜지면 [secondaryCta]보다 짙은 남색 면에 진한 글자다.
+  /// 꺼져도 면을 남기는 까닭: 글자만 남으면 버튼인 줄 모른다. 색은 서서히
+  /// 바뀌지 않는다. 기본값(0.2초)이면 값을 고친 뒤 버튼이 한 박자 늦게 켜져
+  /// 보인다(2026-12-29 사용자 의견). 마이 식단에서 연 음식 상세의 "이 양을 마이
+  /// 식단에 저장"이 쓴다.
+  static final ButtonStyle secondaryCtaContrast = secondaryCta.copyWith(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.bgNeutralButton
+          : AppColors.brandPrimary25,
+    ),
     foregroundColor: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.disabled)
           ? AppColors.textMuted
-          : AppColors.brandPrimary,
+          : AppColors.flameNight,
     ),
+    animationDuration: Duration.zero,
   );
 
   /// 연한 네이비 알약 버튼(대시보드 캘린더·목표일). 보이는 높이 40, 탭 영역 48.

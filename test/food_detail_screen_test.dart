@@ -3,6 +3,7 @@ import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 음식 상세(먹은 양 정하기) 화면의 하단 버튼.
@@ -281,20 +282,36 @@ void main() {
       expect(save.width, add.width);
     });
 
-    testWidgets('저장된 양과 다를 때만 눌리고, 꺼져도 면은 남는다', (tester) async {
+    testWidgets('저장된 양과 다를 때만 눌리고, 꺼져도 면은 남으며, 켜지면 첫 프레임부터 '
+        '진한 색이다', (tester) async {
       await _open(
         tester,
         FoodDetailScreen(food: _food(), onSaveServing: (_) => _food()),
       );
       expect(button(tester).onPressed, isNull);
-      expect(
-        button(tester).style?.backgroundColor?.resolve({WidgetState.disabled}),
-        AppColors.brandPrimaryTint,
-      );
+      // 화면에 실제로 그려진 면·글자 색. 서서히 바뀌면 첫 프레임에 앞 색이 남는다.
+      (Color?, Color?) drawn() {
+        final body = find.widgetWithText(TextButton, label);
+        return (
+          tester
+              .renderObject<RenderPhysicalShape>(
+                find.descendant(
+                  of: body,
+                  matching: find.byType(PhysicalShape),
+                ),
+              )
+              .color,
+          tester.renderObject<RenderParagraph>(find.text(label)).text.style
+              ?.color,
+        );
+      }
+
+      expect(drawn(), (AppColors.bgNeutralButton, AppColors.textMuted));
 
       await tester.enterText(find.byType(TextField), '150');
       await tester.pump();
       expect(button(tester).onPressed, isNotNull);
+      expect(drawn(), (AppColors.brandPrimary25, AppColors.flameNight));
       for (final same in ['210', '0', '0.04', '']) {
         await tester.enterText(find.byType(TextField), same);
         await tester.pump();

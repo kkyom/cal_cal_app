@@ -460,7 +460,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                         height: AppSizes.primaryButtonHeight,
                         child: TextButton(
                           onPressed: _canSaveServing ? _saveServing : null,
-                          style: AppButtonStyles.secondaryCtaFaceDisabled,
+                          style: AppButtonStyles.secondaryCtaContrast,
                           child: const Text('이 양을 마이 식단에 저장'),
                         ),
                       ),
