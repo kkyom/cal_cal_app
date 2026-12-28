@@ -209,7 +209,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             keepAll(error),
             semanticsLabel: error,
             textAlign: TextAlign.center,
-            style: AppTextStyles.small.copyWith(color: AppColors.textDanger),
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textDanger,
+              fontWeight: AppFontWeight.semibold,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
         ],

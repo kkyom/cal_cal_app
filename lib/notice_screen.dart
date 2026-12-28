@@ -245,8 +245,9 @@ class NoticePost extends StatelessWidget {
                     Text(
                       keepAll(notice.title),
                       semanticsLabel: notice.title,
-                      style: AppTextStyles.bodyStrong.copyWith(
+                      style: AppTextStyles.body.copyWith(
                         color: AppColors.textPrimary,
+                        fontWeight: AppFontWeight.bold,
                         height: AppLineHeight.normal,
                       ),
                     ),
@@ -301,7 +302,10 @@ class NoticePost extends StatelessWidget {
         const SizedBox(width: AppSpacing.xs),
         Text(
           formatDate(notice.publishedAt),
-          style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.caption.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: AppFontWeight.semibold,
+          ),
         ),
         if (isNew) ...[
           const SizedBox(width: AppSpacing.xs),
@@ -418,6 +422,7 @@ class _NoticeMessage extends StatelessWidget {
               semanticsLabel: message,
               textAlign: TextAlign.center,
               style: AppTextStyles.body.copyWith(
+                fontWeight: AppFontWeight.semibold,
                 color: AppColors.textSecondary,
               ),
             ),

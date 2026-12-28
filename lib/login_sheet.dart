@@ -160,6 +160,7 @@ class _LoginSheetState extends State<_LoginSheet> {
                   semanticsLabel: error,
                   style: AppTextStyles.small.copyWith(
                     color: AppColors.textDanger,
+                    fontWeight: AppFontWeight.semibold,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),

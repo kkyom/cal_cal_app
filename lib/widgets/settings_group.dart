@@ -85,6 +85,7 @@ class SettingsRow extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.infoSubtitle = false,
     this.value,
     this.onTap,
     this.showChevron = true,
@@ -93,6 +94,10 @@ class SettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// [subtitle]이 설명이 아니라 지금 상태나 담긴 내용("내 알림 2개")이면 true.
+  /// 정보 글자라 semibold 로 쓴다. 설명이면 medium 이다.
+  final bool infoSubtitle;
   final String? value;
   final VoidCallback? onTap;
   final bool showChevron;
@@ -137,8 +142,9 @@ class SettingsRow extends StatelessWidget {
                       Text(
                         keepAll(title),
                         semanticsLabel: title,
-                        style: AppTextStyles.bodyStrong.copyWith(
+                        style: AppTextStyles.body.copyWith(
                           color: AppColors.textStrong,
+                          fontWeight: AppFontWeight.bold,
                         ),
                       ),
                       if (subtitle != null)
@@ -147,6 +153,9 @@ class SettingsRow extends StatelessWidget {
                           semanticsLabel: subtitle,
                           style: AppTextStyles.small.copyWith(
                             color: AppColors.textSecondary,
+                            fontWeight: infoSubtitle
+                                ? AppFontWeight.semibold
+                                : AppFontWeight.medium,
                             height: AppLineHeight.normal,
                           ),
                         ),
@@ -166,6 +175,7 @@ class SettingsRow extends StatelessWidget {
                       value,
                       textAlign: TextAlign.end,
                       style: AppTextStyles.body.copyWith(
+                        fontWeight: AppFontWeight.bold,
                         color: AppColors.textSecondary,
                       ),
                     ),
