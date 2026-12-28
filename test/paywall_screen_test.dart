@@ -1279,7 +1279,7 @@ void main() {
     const sentence = '1월 31일까지 구독하면 이 가격 그대로';
     const renewalLine =
         '1월 31일까지 구독하면 구독을 유지하는 동안 지금 가격으로 갱신돼요. '
-        '해지한 뒤 다시 구독하면 그때의 가격이 적용돼요.';
+        '구독이 끝나고 60일이 지나 다시 구독하면 그때의 가격이 적용돼요.';
 
     void expectNoNotice() {
       expect(find.text(kPaywallLaunchPriceTag), findsNothing);
@@ -1513,7 +1513,7 @@ void main() {
     group('구독 중인 사용자', () {
       const keepLine =
           '구독을 유지하는 동안 지금 가격으로 갱신돼요. '
-          '해지한 뒤 다시 구독하면 그때의 가격이 적용돼요.';
+          '구독이 끝나고 60일이 지나 다시 구독하면 그때의 가격이 적용돼요.';
       final past = launchOf(lastDay: DateTime.utc(2020, 1, 31));
 
       SubscriptionProduct won(SubscriptionPlan plan, double price) =>
