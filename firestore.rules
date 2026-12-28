@@ -35,6 +35,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Apple 갱신 토큰: 탈퇴할 때 Apple 연결을 끊는 데만 쓰는 값이라 앱이 볼 일이
+    // 없다. 본인도 읽고 쓸 수 없고, Cloud Functions(Admin SDK)만 접근한다
+    // (functions/apple-refresh-token.js).
+    match /appleRefreshTokens/{uid} {
+      allow read, write: if false;
+    }
+
     // 음식 검색 캐시: Cloud Functions(Admin SDK)만 접근. 클라이언트 읽기/쓰기 금지.
     match /foodSearchCache/{cacheId} {
       allow read, write: if false;
