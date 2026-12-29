@@ -297,6 +297,10 @@ void main() {
       for (final day in _run(_d(2026, 12, 11), 4)) {
         _record(day);
       }
+      // 미리 적어 둔 앞날은 세지 않는다.
+      for (final day in _run(_d(2026, 12, 15), 3)) {
+        _record(day);
+      }
       final dex = syncFlameDex(now: _d(2026, 12, 14));
       expect(
         {
@@ -545,7 +549,7 @@ void main() {
       });
     }
 
-    for (final left in [3, null]) {
+    for (final left in [3, 0, null]) {
       testWidgets('못 모은 눈 맞은 불꽃이: 남은 날 $left', (tester) async {
         tester.view.physicalSize = const Size(1080, 6000);
         tester.view.devicePixelRatio = 3;
@@ -561,9 +565,9 @@ void main() {
         );
         expect(
           find.bySemanticsLabel(
-            left == null ? RegExp('남았어요') : '$left일 남았어요',
+            left == 3 ? '3일 남았어요' : RegExp('남았어요'),
           ),
-          left == null ? findsNothing : findsOneWidget,
+          left == 3 ? findsOneWidget : findsNothing,
         );
       });
     }

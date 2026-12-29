@@ -318,6 +318,11 @@ class _BadgeSheet extends StatelessWidget {
   final FlameDexEntry entry;
   final int recordedDays;
 
+  /// 남은 날 줄. 조건은 찼는데 장부에 아직 안 적힌 사이(미리 적어 둔 날이 앱을 켜 둔
+  /// 채 온 때)에는 "0일" 대신 비운다.
+  static String? _daysLeft(int? left) =>
+      left == null || left <= 0 ? null : '$left일 남았어요';
+
   /// 이름 아래 한두 줄. 첫 줄이 본문, 둘째 줄이 보조다.
   (String, String?) _lines() {
     final badge = entry.badge;
@@ -332,11 +337,9 @@ class _BadgeSheet extends StatelessWidget {
       case FlameBadgeGroup.today:
         return (badge.condition, null);
       case FlameBadgeGroup.secret:
-        final left = entry.streakDaysLeft;
-        return (badge.condition, left == null ? null : '$left일 남았어요');
+        return (badge.condition, _daysLeft(entry.streakDaysLeft));
       case FlameBadgeGroup.recordDays:
-        final left = badge.days! - recordedDays;
-        return (badge.condition, '$left일 남았어요');
+        return (badge.condition, _daysLeft(badge.days! - recordedDays));
     }
   }
 
