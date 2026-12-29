@@ -137,6 +137,30 @@ int _longestRun(Iterable<DateTime> days) {
   return best;
 }
 
+/// [today]가 든 겨울(12월 1일부터)의 기록한 날. 겨울이 아니면 null.
+Set<DateTime>? _thisWinterDays(DateTime today, Set<DateTime> recordedDays) {
+  final now = _dateOnly(today);
+  if (!_isWinter(now)) return null;
+  final start = DateTime(now.month == 12 ? now.year : now.year - 1, 12);
+  return {
+    for (final d in recordedDays)
+      if (!d.isBefore(start) && !d.isAfter(now)) d,
+  };
+}
+
+/// 이번 겨울에 지금 이어지고 있는 연속 기록이 [snowRunDays]일이 되기까지 남은 날.
+/// 하루 빠지면 처음부터 다시 센다(오늘 아직 기록 전인 것은 빠진 것이 아니다).
+/// 이번 겨울에 이미 채웠으면 0, 겨울이 아니면 null.
+int? snowDaysLeft({
+  required DateTime today,
+  required Set<DateTime> recordedDays,
+}) {
+  final days = _thisWinterDays(today, recordedDays);
+  if (days == null) return null;
+  if (_longestRun(days) >= snowRunDays) return 0;
+  return snowRunDays - recordStreak(today: today, hasRecord: days.contains);
+}
+
 /// 기록에서 "만난 적이 있다"고 볼 홈 카드 상태.
 ///
 /// - 기록한 날이 마친 상태([recordedDayState], 목표 스냅샷이 없으면 null)와
@@ -178,10 +202,11 @@ Set<FlameState> flameStatesMet({
 /// 뱃지마다 조건에 얼마나 가까운지(0~1). 1이면 조건을 채웠다.
 ///
 /// 비밀의 불꽃이는 그 철 안에서만 센다. 산타는 [today]가 12월이면 기록이 없어도
-/// 채운 것이고(앱을 연 날이 [today]다), 눈은 [today]가 든 겨울(12월 1일부터)의
-/// 기록을 센다. 철이 아니면 0이다. [anySeason]이면 지난 철까지 모두 본다(도감을
-/// 처음 여는 계정의 지난 기록 소급용). 앱을 연 날은 남기지 않으므로, 지난
-/// 12월은 기록한 날이 있으면 연 것으로 본다.
+/// 채운 것이고(앱을 연 날이 [today]다), 눈은 [today]가 든 겨울에 지금 이어지고
+/// 있는 연속 기록을 센다([snowDaysLeft]와 같은 기준). 철이 아니면 0이다.
+/// [anySeason]이면 지난 철까지 모두 본다(도감을 처음 여는 계정의 지난 기록
+/// 소급용). 앱을 연 날은 남기지 않으므로, 지난 12월은 기록한 날이 있으면 연
+/// 것으로 본다.
 Map<String, double> flameDexProgress({
   required DateTime today,
   required Set<DateTime> recordedDays,
@@ -197,16 +222,11 @@ Map<String, double> flameDexProgress({
             now.month == 12 || (anySeason && days.any((d) => d.month == 12));
         return met ? 1 : 0;
       case FlameSecret.snow:
-        var pool = days.where(_isWinter);
-        if (!anySeason) {
-          if (!_isWinter(now)) return 0;
-          final start = DateTime(
-            now.month == 12 ? now.year : now.year - 1,
-            12,
-          );
-          pool = pool.where((d) => !d.isBefore(start));
+        if (anySeason && _longestRun(days.where(_isWinter)) >= snowRunDays) {
+          return 1;
         }
-        return (_longestRun(pool) / snowRunDays).clamp(0.0, 1.0);
+        final left = snowDaysLeft(today: now, recordedDays: days);
+        return left == null ? 0 : (snowRunDays - left) / snowRunDays;
     }
   }
 
@@ -226,6 +246,7 @@ class FlameDexEntry {
   const FlameDexEntry({
     required this.badge,
     required this.progress,
+    this.streakDaysLeft,
     this.earnedOn,
     this.isNew = false,
     this.untold = false,
@@ -235,6 +256,10 @@ class FlameDexEntry {
 
   /// 조건에 가까운 정도(0~1). 모은 뒤에는 쓰지 않는다.
   final double progress;
+
+  /// 연속 기록이 조건인 뱃지(눈 맞은 불꽃이)의 남은 날([snowDaysLeft]). 다른
+  /// 뱃지이거나 겨울이 아니면 null.
+  final int? streakDaysLeft;
 
   /// 모은 날. 못 모았으면 null. 한 번 모으면 기록을 지워도 남는다.
   final DateTime? earnedOn;
@@ -297,6 +322,7 @@ FlameDexSnapshot flameDexSnapshotOf({
   required Map<String, double> progress,
   required Map<String, FlameDexRecord> ledger,
   required int recordedDays,
+  int? snowDaysLeft,
 }) => FlameDexSnapshot(
   recordedDays: recordedDays,
   entries: [
@@ -304,6 +330,7 @@ FlameDexSnapshot flameDexSnapshotOf({
       FlameDexEntry(
         badge: b,
         progress: progress[b.id] ?? 0,
+        streakDaysLeft: b.secret == FlameSecret.snow ? snowDaysLeft : null,
         earnedOn: ledger[b.id]?.earnedOn,
         isNew: ledger[b.id] != null && !ledger[b.id]!.seen,
         untold: ledger[b.id] != null && !ledger[b.id]!.told,
@@ -355,6 +382,10 @@ FlameDexSnapshot readFlameDex({DateTime? now}) {
     progress: _progressNow(today, anySeason: false),
     ledger: FirestoreService.loadFlameDex(),
     recordedDays: _recordedDayCount(today),
+    snowDaysLeft: snowDaysLeft(
+      today: today,
+      recordedDays: FirestoreService.recordedDays(),
+    ),
   );
 }
 
