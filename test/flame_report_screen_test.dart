@@ -845,7 +845,7 @@ void main() {
       expect(await thinner(tester, AppFontWeight.bold), isEmpty);
     });
 
-    testWidgets('카드 제목과 결론 모두 bold 고, 결론이 더 크다', (tester) async {
+    testWidgets('카드 제목은 16 회색, 결론은 24 진한 색이다(모두 bold)', (tester) async {
       _useTallNarrowView(tester);
       await tester.pumpWidget(
         _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
@@ -860,7 +860,14 @@ void main() {
       ]) {
         final style = tester.widget<Text>(find.text(title)).style!;
         expect(style.fontWeight, AppFontWeight.bold, reason: title);
-        expect(style.fontSize, AppFontSize.title, reason: title);
+        expect(style.fontSize, AppFontSize.body, reason: title);
+        expect(
+          style.color,
+          title == '불꽃이 한마디'
+              ? AppColors.textOnDarkMuted
+              : AppColors.textSecondary,
+          reason: title,
+        );
       }
       for (final line in [
         '단백질이 목표보다 하루 30g 모자라요',

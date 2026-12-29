@@ -352,8 +352,9 @@ class _ReportCard extends StatelessWidget {
       header: true,
       child: Text(
         title,
-        style: AppTextStyles.title.copyWith(
-          color: dark ? AppColors.textOnDark : AppColors.textStrong,
+        // 이름표처럼 한 단계 낮춰, 아래 결론이나 큰 숫자가 먼저 읽히게 한다.
+        style: AppTextStyles.bodyStrong.copyWith(
+          color: dark ? AppColors.textOnDarkMuted : AppColors.textSecondary,
         ),
       ),
     );
@@ -659,7 +660,7 @@ TextSpan _accentSpan(
   ],
 );
 
-/// 카드 결론의 글자. 굵기는 카드 제목과 같고, 크기와 형광펜으로 도드라진다.
+/// 카드 결론의 글자. 굵기는 카드 제목과 같고, 크기와 색, 형광펜으로 도드라진다.
 TextStyle get _headlineStyle =>
     AppTextStyles.display.copyWith(fontWeight: AppFontWeight.bold);
 
