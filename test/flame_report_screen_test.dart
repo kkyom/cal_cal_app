@@ -808,6 +808,32 @@ void main() {
         }
       });
     }
+
+    testWidgets('묶음 안은 8 이하, 묶음 사이는 20', (tester) async {
+      _useTallNarrowView(tester);
+      final report = _report(previousDays: 10);
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+      double gap(Finder above, Finder below) =>
+          tester.getRect(below).top - tester.getRect(above).bottom;
+
+      // 비교 카드: 제목 → 결론 → 칸.
+      final compare = find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_CompareCard',
+        ),
+        matching: find.byType(Text),
+      );
+      expect(gap(compare.at(0), compare.at(1)), closeTo(8, 0.01));
+      expect(gap(compare.at(1), compare.at(2)), closeTo(20, 0.01));
+
+      // 한마디 카드: 본문 → 보조 줄, 찾은 것끼리.
+      final lines = flameReportLines(report);
+      expect(lines.length, greaterThan(2));
+      expect(gap(_text(lines[0].text), _text(lines[0].sub!)), closeTo(8, 0.01));
+      expect(gap(_text(lines[0].sub!), _text(lines[1].text)), closeTo(20, 0.01));
+      expect(gap(_text(lines[1].text), _text(lines[1].sub!)), closeTo(4, 0.01));
+      expect(gap(_text(lines[1].sub!), _text(lines[2].text)), closeTo(20, 0.01));
+    });
   });
 
   group('제목 굵기와 시상대', () {

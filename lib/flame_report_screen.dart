@@ -231,7 +231,7 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
                 ? _previewCards(report, _unlock)
                 : [
                     ..._reportCards(report),
-                    // 마지막 카드 아래 한 칸 더 띄운다(카드 사이 sm보다 넓게, Figma
+                    // 마지막 카드 아래 한 칸 더 띄운다(카드 사이 md보다 넓게, Figma
                     // 477:6147).
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton.icon(
@@ -1185,7 +1185,7 @@ class _CompareCard extends StatelessWidget {
                           height: AppLineHeight.relaxed,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xxs / 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(keepAll(flameReportFirstMonthBody), style: _noteStyle),
                     ],
                   ),
@@ -1734,7 +1734,7 @@ class _DayTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(keepAll(label), style: _bodyStyle),
-                  const SizedBox(height: AppSpacing.xxs / 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(keepAll(date), style: _subStyle),
                 ],
               ),
@@ -3167,7 +3167,7 @@ class _LockedAverage extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         const SizedBox(
           height: AppSizes.reportLockedChartHeight,
           child: CustomPaint(painter: _LockedChartPainter()),
