@@ -663,16 +663,21 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
               inputFormatters: _numberFormatters,
               textInputAction: TextInputAction.next,
             ),
-            AppTextField(
-              label: '열량',
-              suffix: 'kcal',
-              // 비우면 탄단지로 계산한다(_submit). 도움말 줄 대신 빈 칸에 적는다.
-              hint: '자동 계산',
-              controller: _kcalCtrl,
-              focusNode: _kcalFocus,
-              keyboardType: _decimalKeyboard,
-              inputFormatters: _numberFormatters,
-              textInputAction: TextInputAction.next,
+            // 좁은 폭·큰 글자에서는 '자동 계산'과 단위가 한 칸에 다 들어가지 않아
+            // 자리표시가 잘린다. 빈 칸에는 단위를 빼고 값이 들어오면 붙인다.
+            ListenableBuilder(
+              listenable: _kcalCtrl,
+              builder: (context, _) => AppTextField(
+                label: '열량',
+                suffix: _kcalCtrl.text.isEmpty ? null : 'kcal',
+                // 비우면 탄단지로 계산한다(_submit). 도움말 줄 대신 빈 칸에 적는다.
+                hint: '자동 계산',
+                controller: _kcalCtrl,
+                focusNode: _kcalFocus,
+                keyboardType: _decimalKeyboard,
+                inputFormatters: _numberFormatters,
+                textInputAction: TextInputAction.next,
+              ),
             ),
           ],
         ),
