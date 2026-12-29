@@ -18,7 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 홈 화면 위젯 안내(`docs/DESIGN_RULES.md` 11절 "권한·메뉴").
+/// 위젯 안내(`docs/DESIGN_RULES.md` 11절 "권한·메뉴").
 
 bool _show({
   bool seen = false,
@@ -118,10 +118,10 @@ void main() {
     WidgetGuideScene scene(WidgetTester tester) =>
         tester.widget<WidgetGuideArt>(find.byType(WidgetGuideArt)).scene;
 
-    testWidgets('버튼으로 세 장을 넘기고, 넘겨도 버튼 자리가 그대로다', (tester) async {
+    testWidgets('버튼으로 네 장을 넘기고, 넘겨도 버튼 자리가 그대로다', (tester) async {
       final closed = await pump(tester);
       expect(scene(tester), WidgetGuideScene.widgets);
-      expect(label('3장 중 1장'), findsOneWidget);
+      expect(label('4장 중 1장'), findsOneWidget);
       expect(label('나중에'), findsOneWidget);
       final button = tester.getRect(find.byType(FilledButton).last);
 
@@ -142,7 +142,18 @@ void main() {
       await tester.tap(label('다음'));
       await tester.pumpAndSettle();
       expect(scene(tester), WidgetGuideScene.gallery);
-      expect(label('3장 중 3장'), findsOneWidget);
+      expect(label('4장 중 3장'), findsOneWidget);
+      expect(tester.getRect(find.byType(FilledButton).last), button);
+
+      await tester.tap(label('다음'));
+      await tester.pumpAndSettle();
+      expect(scene(tester), WidgetGuideScene.lockScreen);
+      expect(label('4장 중 4장'), findsOneWidget);
+      expect(label('잠금 화면에도 둘 수 있어요'), findsOneWidget);
+      expect(
+        label("길게 눌러 '사용자화'로 들어가요.\n'위젯 추가'에서 '먹든말든'을 찾아요."),
+        findsOneWidget,
+      );
       expect(tester.getRect(find.byType(FilledButton).last), button);
       expect(closed, isEmpty);
 
@@ -173,6 +184,8 @@ void main() {
       final closed = await pump(tester);
       await tester.tap(label('방법 보기'));
       await tester.pumpAndSettle();
+      await tester.tap(label('다음'));
+      await tester.pumpAndSettle();
       final button = tester.getCenter(find.byType(FilledButton).last);
       await tester.tapAt(button);
       await tester.pump();
@@ -182,7 +195,7 @@ void main() {
       await tester.tapAt(button);
       await tester.pumpAndSettle();
       expect(closed, isEmpty);
-      expect(scene(tester), WidgetGuideScene.gallery);
+      expect(scene(tester), WidgetGuideScene.lockScreen);
     });
 
     testWidgets('iOS 17은 "편집" 대신 "+" 버튼을 알린다', (tester) async {
@@ -213,6 +226,8 @@ void main() {
       final closed = await pump(tester, reduceMotion: true);
       await tester.tap(label('방법 보기'));
       await tester.pump(AppMotion.dialogPage);
+      await tester.tap(label('다음'));
+      await tester.pump(AppMotion.dialogPage);
       final button = tester.getCenter(find.byType(FilledButton).last);
       await tester.tapAt(button);
       await tester.pump(const Duration(milliseconds: 100));
@@ -234,7 +249,7 @@ void main() {
       ];
       final first = rects();
       expect(first[0].left, first[1].left);
-      for (final next in ['방법 보기', '다음']) {
+      for (final next in ['방법 보기', '다음', '다음']) {
         await tester.tap(label(next));
         await tester.pumpAndSettle();
         expect(rects(), first);
@@ -243,14 +258,14 @@ void main() {
 
     testWidgets('360폭·글자 2배에서도 넘치지 않는다', (tester) async {
       await pump(tester, textScale: 2);
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         expect(tester.takeException(), isNull);
-        if (i < 2) {
+        if (i < 3) {
           await tester.tap(label(i == 0 ? '방법 보기' : '다음'));
           await tester.pumpAndSettle();
         }
       }
-      expect(scene(tester), WidgetGuideScene.gallery);
+      expect(scene(tester), WidgetGuideScene.lockScreen);
     });
   });
 
@@ -443,11 +458,11 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('설정의 "홈 화면 위젯"에서 다시 보고, 첫 장 버튼은 "닫기"다', (tester) async {
+    testWidgets('설정의 "위젯 추가 방법"에서 다시 보고, 첫 장 버튼은 "닫기"다', (tester) async {
       await pumpHome(tester);
       await tester.tap(barItem('설정'));
       await tester.pumpAndSettle();
-      final row = find.bySemanticsLabel(RegExp('홈 화면 위젯'));
+      final row = find.bySemanticsLabel(RegExp('위젯 추가 방법'));
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
       await tester.tap(row);
@@ -466,7 +481,7 @@ void main() {
       await tester.tap(barItem('설정'));
       await tester.pumpAndSettle();
       expect(find.text(keepAll('불꽃이 안내 다시 보기')), findsOneWidget);
-      expect(find.text(keepAll('홈 화면 위젯')), findsNothing);
+      expect(find.text(keepAll('위젯 추가 방법')), findsNothing);
     });
   });
 }

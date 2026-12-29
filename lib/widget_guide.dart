@@ -8,7 +8,7 @@ import 'reminder_permission_screen.dart';
 import 'widget_guide_art.dart';
 import 'widgets/widgets.dart';
 
-/// 홈 화면 위젯을 쓸 수 있는 가장 낮은 iOS. 위젯 확장(`CalCalWidget`)의
+/// 위젯을 쓸 수 있는 가장 낮은 iOS. 위젯 확장(`CalCalWidget`)의
 /// 최소 버전과 같아야 한다.
 const int widgetGuideMinIosVersion = 17;
 
@@ -97,8 +97,8 @@ Future<void> maybeShowWidgetGuide(
   }
 }
 
-/// 위젯 안내 창을 연다. 기록 직후([maybeShowWidgetGuide])와 설정의 "홈 화면
-/// 위젯"이 같은 창을 쓴다. [closeLabel]은 첫 장에서 창을 닫는 버튼이다.
+/// 위젯 안내 창을 연다. 기록 직후([maybeShowWidgetGuide])와 설정의 "위젯
+/// 추가 방법"이 같은 창을 쓴다. [closeLabel]은 첫 장에서 창을 닫는 버튼이다.
 ///
 /// 어디서 열었든 본 것으로 남긴다. 다시 안 뜨는 게 중요하므로 띄우기 전에
 /// 남기고, 저장 실패는 무시한다.
@@ -129,7 +129,8 @@ Future<void> _markSeen() async {
   }
 }
 
-/// 홈 화면 위젯을 소개하고 추가하는 법을 세 장으로 알리는 창(Figma 62절 762:133).
+/// 위젯을 소개하고 추가하는 법을 네 장으로 알리는 창(Figma 62절 762:133). 앞의 셋은
+/// 홈 화면이고 마지막은 잠금 화면이다(64절 788:852).
 /// 위젯은 앱이 대신 추가할 수 없어 사용자가 할 순서를 보여준다.
 class WidgetGuideDialog extends StatelessWidget {
   const WidgetGuideDialog({
@@ -142,6 +143,8 @@ class WidgetGuideDialog extends StatelessWidget {
   final int iosVersion;
   final String closeLabel;
   final VoidCallback onClose;
+
+  static const int _lastPage = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -161,8 +164,7 @@ class WidgetGuideDialog extends StatelessWidget {
           message: switch (addScene) {
             WidgetGuideScene.brushMenu =>
               "왼쪽 위에 붓 버튼이 나타나요.\n눌러서 '위젯 추가'를 골라주세요.",
-            WidgetGuideScene.editMenu =>
-              "왼쪽 위에 '편집'이 나타나요.\n'위젯 추가'를 골라주세요.",
+            WidgetGuideScene.editMenu => "왼쪽 위에 '편집'이 나타나요.\n'위젯 추가'를 골라주세요.",
             _ => "왼쪽 위에 '+' 버튼이 나타나요.\n그 버튼을 눌러주세요.",
           },
         ),
@@ -170,6 +172,11 @@ class WidgetGuideDialog extends StatelessWidget {
           picture: WidgetGuideArt(WidgetGuideScene.gallery),
           title: "'$appName'을 찾아요",
           message: '검색하면 위젯이 나와요.\n마음에 드는 걸 추가해주세요.',
+        ),
+        const AppDialogPage(
+          picture: WidgetGuideArt(WidgetGuideScene.lockScreen),
+          title: '잠금 화면에도 둘 수 있어요',
+          message: "길게 눌러 '사용자화'로 들어가요.\n'위젯 추가'에서 '$appName'을 찾아요.",
         ),
       ],
       actions: (index, goTo) => [
@@ -181,10 +188,10 @@ class WidgetGuideDialog extends StatelessWidget {
         AppDialogAction(
           label: switch (index) {
             0 => '방법 보기',
-            1 => '다음',
-            _ => '확인했어요',
+            _lastPage => '확인했어요',
+            _ => '다음',
           },
-          onPressed: index == 2 ? onClose : () => goTo(index + 1),
+          onPressed: index == _lastPage ? onClose : () => goTo(index + 1),
         ),
       ],
     );
