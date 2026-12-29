@@ -2965,13 +2965,16 @@ void main() {
         expect(inExample(text), findsOneWidget, reason: text);
       }
       expect(inExample('5번'), findsNWidgets(2));
-      // 카드 네 장의 제목은 크기가 같다.
-      for (final title in ['불꽃이 한마디', '하루 평균', '탄단지 비율', '자주 먹는 음식']) {
-        expect(
-          tester.widget<Text>(inExample(title)).style!.fontSize,
-          AppFontSize.title,
-          reason: title,
-        );
+      // 카드 네 장의 제목은 크기가 같고, 밤색 카드만 흰 글자다.
+      for (final (title, color) in [
+        ('불꽃이 한마디', AppColors.textOnDark),
+        ('하루 평균', AppColors.textStrong),
+        ('탄단지 비율', AppColors.textStrong),
+        ('자주 먹는 음식', AppColors.textStrong),
+      ]) {
+        final style = tester.widget<Text>(inExample(title)).style!;
+        expect(style.fontSize, AppFontSize.title, reason: title);
+        expect(style.color, color, reason: title);
       }
       // 시상대 불꽃이 셋 + 한마디 불꽃이. 새 그림 없이 있는 불꽃이만 쓴다.
       final flames = tester.widgetList<FlameMascot>(
