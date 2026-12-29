@@ -213,7 +213,7 @@ class _HabitReminderSheetState extends State<_HabitReminderSheet> {
                         AppSizes.minTouch,
                       ),
                       textStyle: AppTextStyles.small.copyWith(
-                        fontWeight: AppFontWeight.semibold,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                     icon: Icon(
@@ -415,7 +415,9 @@ class _PeriodToggle extends StatelessWidget {
                   pm ? '오후' : '오전',
                   style: TextStyle(
                     fontSize: AppFontSize.small,
-                    fontWeight: AppFontWeight.bold,
+                    fontWeight: isPm == pm
+                        ? AppFontWeight.bold
+                        : AppFontWeight.semibold,
                     color: isPm == pm
                         ? AppColors.textOnDark
                         : AppColors.textTertiary,
@@ -480,7 +482,7 @@ class _TimeField extends StatelessWidget {
           label,
           style: const TextStyle(
             fontSize: AppFontSize.caption,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
             color: AppColors.textTertiary,
           ),
         ),

@@ -237,7 +237,7 @@ class _CalendarTabScreenState extends State<CalendarTabScreen> {
                     ),
                   ],
                 ),
-                style: const TextStyle(fontWeight: AppFontWeight.semibold),
+                style: const TextStyle(fontWeight: AppFontWeight.bold),
                 maxLines: 1,
               ),
             ),

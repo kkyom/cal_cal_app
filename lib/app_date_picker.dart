@@ -141,7 +141,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                         widget.helpSubtitle!,
                         style: TextStyle(
                           fontSize: AppFontSize.small,
-                          fontWeight: AppFontWeight.semibold,
+                          fontWeight: AppFontWeight.bold,
                           color: Colors.white.withValues(alpha: 0.8),
                         ),
                       ),
@@ -364,7 +364,7 @@ class _AppMonthCalendarState extends State<AppMonthCalendar> {
                       item.label,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
-                        fontWeight: AppFontWeight.semibold,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ],
@@ -642,7 +642,7 @@ class _DayCell extends StatelessWidget {
                   color: textColor,
                   fontWeight: (selected || isToday)
                       ? AppFontWeight.bold
-                      : AppFontWeight.medium,
+                      : AppFontWeight.semibold,
                 ),
               ),
             ),

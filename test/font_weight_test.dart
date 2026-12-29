@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/auth_service.dart';
 import 'package:cal_cal_app/calendar_tab_screen.dart';
 import 'package:cal_cal_app/firestore_service.dart';
@@ -8,10 +11,12 @@ import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/goal_edit_screen.dart';
+import 'package:cal_cal_app/habit_reminder_sheet.dart';
 import 'package:cal_cal_app/home_meal_list.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/login_sheet.dart';
+import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
@@ -34,11 +39,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'drawn_text.dart';
 
-/// 앱에서 400 굵기를 쓰지 않는다(2026-12-28 사용자 결정). 굵기를 지정하지 않은
-/// 글자의 기본값과, 기기의 '굵은 텍스트'가 닿지 않는 글자 조각을 지킨다.
+/// 글자 굵기 기준(2026-12-29 사용자 결정): 안내·설명·안 고른 항목 600, 정보·제목·
+/// 고른 항목 700, 약관·공지 본문만 500. 굵기를 지정하지 않은 글자의 기본값과,
+/// 기기의 '굵은 텍스트'가 닿지 않는 글자 조각도 지킨다.
 
 void main() {
-  test('기본 글자 스타일은 가장 얇아도 medium 이다', () {
+  test('기본 글자 스타일은 semibold, 목록 제목과 버튼은 bold 다', () {
     final theme = AppTheme.light();
     final slots = theme.textTheme;
     for (final (name, style) in [
@@ -51,11 +57,33 @@ void main() {
       ('대화창 본문', theme.dialogTheme.contentTextStyle!),
       ('스낵바', theme.snackBarTheme.contentTextStyle!),
     ]) {
-      expect(style.fontWeight, AppFontWeight.medium, reason: name);
+      expect(style.fontWeight, AppFontWeight.semibold, reason: name);
+    }
+    for (final (name, style) in [
+      ('bodyStrong', AppTextStyles.bodyStrong),
+      ('button', AppTextStyles.button),
+    ]) {
+      expect(style.fontWeight, AppFontWeight.bold, reason: name);
     }
   });
 
-  testWidgets('Flutter 기본 화면(오픈소스 라이선스)이 쓰는 테마 칸도 400 이 없다', (tester) async {
+  test('medium 을 직접 적는 곳은 약관·공지 본문과 위젯 안내 그림뿐이다', () {
+    final users = {
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File &&
+            file.path.endsWith('.dart') &&
+            file.readAsStringSync().contains('AppFontWeight.medium'))
+          file.uri.pathSegments.last,
+    };
+    expect(users, {
+      'legal_document_screen.dart',
+      'notice_screen.dart',
+      // 실제 iOS 위젯을 본뜬 그림이라 위젯의 굵기를 따른다.
+      'widget_guide_art.dart',
+    });
+  });
+
+  testWidgets('Flutter 기본 화면(오픈소스 라이선스)이 쓰는 테마 칸도 600 부터다', (tester) async {
     // 지정하지 않은 굵기는 Theme.of 가 언어에 맞는 기본값을 합칠 때 채워진다.
     late TextTheme slots;
     await tester.pumpWidget(
@@ -85,13 +113,13 @@ void main() {
     ]) {
       expect(
         style!.fontWeight!.value,
-        greaterThanOrEqualTo(AppFontWeight.medium.value),
+        greaterThanOrEqualTo(AppFontWeight.semibold.value),
         reason: name,
       );
     }
   });
 
-  testWidgets('굵기를 지정하지 않은 글자와 길게 누르면 뜨는 이름표도 medium 이다', (tester) async {
+  testWidgets('굵기를 지정하지 않은 글자와 길게 누르면 뜨는 이름표도 semibold 다', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -109,10 +137,10 @@ void main() {
     await tester.longPress(find.text('버튼'));
     await tester.pump(const Duration(seconds: 1));
     expect(drawnText(tester), {
-      '스타일 없음': AppFontWeight.medium,
-      '크기만': AppFontWeight.medium,
-      '버튼': AppFontWeight.medium,
-      '이름표': AppFontWeight.medium,
+      '스타일 없음': AppFontWeight.semibold,
+      '크기만': AppFontWeight.semibold,
+      '버튼': AppFontWeight.semibold,
+      '이름표': AppFontWeight.semibold,
     });
   });
 
@@ -196,7 +224,7 @@ void main() {
 
     for (final MapEntry(key: name, value: (screen, sample))
         in screens.entries) {
-      testWidgets("$name: 400 이 없고, '굵은 텍스트'를 켜면 모두 굵어진다", (tester) async {
+      testWidgets("$name: 600 부터 쓰고, '굵은 텍스트'를 켜면 모두 굵어진다", (tester) async {
         Future<void> pump() async {
           await tester.pumpWidget(const SizedBox());
           await tester.pumpWidget(
@@ -207,7 +235,7 @@ void main() {
 
         await pump();
         expect(drawnText(tester), contains(sample));
-        expect(drawnThinnerThan(tester, AppFontWeight.medium), isEmpty);
+        expect(drawnThinnerThan(tester, AppFontWeight.semibold), isEmpty);
 
         useBoldText(tester);
         await pump();
@@ -217,8 +245,9 @@ void main() {
     }
   });
 
-  // 500 은 안 고른 항목과 안내에만 남는다. 새 글자가 걸리면 정보인지 보고 600 으로 쓴다.
-  group('정보가 든 글자는 semibold 부터 쓴다', () {
+  // 700 보다 얇은 글자는 안 고른 항목과 안내뿐이다. 새 글자가 걸리면 정보인지 보고
+  // 700 으로 쓴다.
+  group('정보가 든 글자는 bold 부터 쓴다', () {
     Future<void> pump(WidgetTester tester, Widget screen) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -229,12 +258,42 @@ void main() {
       await tester.pump();
     }
 
-    Set<String> thin(WidgetTester tester) =>
-        drawnThinnerThan(tester, AppFontWeight.semibold).keys.toSet();
+    /// 700 보다 얇은 글자. 600 보다 얇은 글자는 약관·공지 본문([body])뿐이다.
+    Set<String> thin(WidgetTester tester, {Set<String> body = const {}}) {
+      expect(
+        drawnThinnerThan(tester, AppFontWeight.semibold).keys.toSet(),
+        body,
+        reason: '600 보다 얇은 글자',
+      );
+      return drawnThinnerThan(tester, AppFontWeight.bold).keys.toSet();
+    }
+
+    void tallView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Future<void> openSheet(
+      WidgetTester tester,
+      void Function(BuildContext context) open,
+    ) async {
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => open(context),
+            child: const Text('열기'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+    }
 
     final today = DateTime(2026, 12, 11);
 
-    testWidgets('홈 대시보드 카드와 주간 띠: 고른 날과 오늘 요일만 700', (tester) async {
+    testWidgets('홈 대시보드 카드와 주간 띠: 안 고른 요일만 600', (tester) async {
       await pump(
         tester,
         Column(
@@ -268,18 +327,17 @@ void main() {
       );
       expect(
         drawnText(tester).keys,
-        containsAll(['이번 주', '오늘 먹은 칼로리', '탄수화물', '150 / 250g']),
+        containsAll([
+          '이번 주',
+          '오늘 먹은 칼로리',
+          '탄수화물',
+          '150 / 250g',
+          '수',
+          '금',
+        ]),
       );
-      expect(thin(tester), isEmpty);
-      expect(drawnText(tester)['이번 주'], AppFontWeight.bold);
       // 11일(금)은 오늘, 9일(수)은 고른 날이다.
-      for (final day in '일월화수목금토'.split('')) {
-        expect(
-          drawnText(tester)[day],
-          '수금'.contains(day) ? AppFontWeight.bold : AppFontWeight.semibold,
-          reason: day,
-        );
-      }
+      expect(thin(tester), {'일', '월', '화', '목', '토'});
     });
 
     testWidgets('홈 식사 카드', (tester) async {
@@ -315,7 +373,7 @@ void main() {
       },
     );
 
-    testWidgets('기록 탭: 안 고른 날짜만 500', (tester) async {
+    testWidgets('기록 탭: 안 고른 날짜만 600', (tester) async {
       tester.view.physicalSize = const Size(400, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -336,11 +394,16 @@ void main() {
       );
       expect(
         drawnText(tester).keys,
-        containsAll(['kcal', '달성', '기록한 날', '기록한 날 평균', '14개 중 1개']),
+        containsAll([
+          'kcal',
+          '달성',
+          '기록한 날',
+          '기록한 날 평균',
+          '14개 중 1개',
+          '11월 리포트',
+          '내가 모은 불꽃이',
+        ]),
       );
-      for (final title in ['11월 리포트', '내가 모은 불꽃이']) {
-        expect(drawnText(tester)[title], AppFontWeight.bold, reason: title);
-      }
       expect(thin(tester), {
         for (var d = 1; d <= 30; d++)
           if (d != 20) '$d',
@@ -377,26 +440,26 @@ void main() {
       });
     }
 
-    testWidgets('도감: 판 제목과 모은 이름은 700, 못 모은 이름은 600', (tester) async {
+    testWidgets('도감: 못 모은 이름만 600', (tester) async {
       tester.view.physicalSize = const Size(400, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, FlameDexScreen(dex: dex));
       expect(
         drawnText(tester).keys,
-        containsAll(['14개 중 1개를 모았어요', '1/6', '0/2']),
+        containsAll([
+          '14개 중 1개를 모았어요',
+          '1/6',
+          '0/2',
+          '오늘의 불꽃이',
+          FlameBadge.ofDays(7).name,
+        ]),
       );
-      expect(thin(tester), isEmpty);
-      expect(drawnText(tester)['오늘의 불꽃이'], AppFontWeight.bold);
-      expect(
-        drawnText(tester)[FlameBadge.ofDays(7).name],
-        AppFontWeight.bold,
-      );
-      expect(
-        drawnText(tester)[FlameBadge.ofDays(30).name],
-        AppFontWeight.semibold,
-      );
-
+      expect(thin(tester), {
+        for (final e in dex.entries)
+          if (!e.earned)
+            e.badge.group == FlameBadgeGroup.secret ? '???' : e.badge.name,
+      });
     });
 
     // 뱃지를 누르면 뜨는 시트의 조건과 보조 줄.
@@ -410,62 +473,90 @@ void main() {
       ),
     ]) {
       testWidgets('도감 뱃지 시트: $sample', (tester) async {
-        await pump(
+        await openSheet(
           tester,
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showFlameBadgeSheet(
-                context,
-                entry: dex.entries.firstWhere((e) => e.badge.id == badge.id),
-                recordedDays: 9,
-              ),
-              child: const Text('열기'),
-            ),
+          (context) => showFlameBadgeSheet(
+            context,
+            entry: dex.entries.firstWhere((e) => e.badge.id == badge.id),
+            recordedDays: 9,
           ),
         );
-        await tester.tap(find.text('열기'));
-        await tester.pumpAndSettle();
         expect(drawnText(tester).keys, contains(sample));
         expect(thin(tester), guide);
       });
     }
+
+    testWidgets('식사 고르기 시트: 날짜와 kcal 까지 모두 700', (tester) async {
+      await openSheet(
+        tester,
+        (context) => showMealPickerSheet(
+          context,
+          date: DateTime(2026, 12, 1),
+          meals: [
+            MealEntry(
+              name: '아침',
+              foods: const [
+                FoodRecord(name: '김밥', carb: 60, protein: 10, fat: 8),
+              ],
+            ),
+            MealEntry(name: '점심'),
+          ],
+        ),
+      );
+      expect(
+        drawnText(tester).keys,
+        containsAll(['12월 1일(화)에 기록돼요', '352 kcal', '- kcal']),
+      );
+      expect(thin(tester), isEmpty);
+    });
+
+    testWidgets('알림 시트와 시간 고르기 창: 안 고른 요일과 오전·오후만 600', (tester) async {
+      tallView(tester);
+      await openSheet(
+        tester,
+        (context) => showHabitReminderSheet(
+          context,
+          initial: const HabitReminder(
+            id: 1,
+            name: '영양제 먹기',
+            hour: 9,
+            minute: 0,
+            weekdays: [1, 2, 3],
+            enabled: true,
+          ),
+        ),
+      );
+      expect(drawnText(tester).keys, containsAll(['매일 받을래요', '월', '오전 9:00']));
+      expect(thin(tester), {'목', '금', '토', '일'});
+
+      await tester.tap(find.text('오전 9:00'));
+      await tester.pumpAndSettle();
+      expect(drawnText(tester).keys, containsAll(['오전', '시', '분']));
+      expect(thin(tester), {'목', '금', '토', '일', '오후'});
+    });
 
     for (final (count, sample) in [
       (1, FlameBadge.all.first.condition),
       (5, '외 2개'),
     ]) {
       testWidgets('새로 만난 불꽃이 $count개 시트', (tester) async {
-        await pump(
+        await openSheet(
           tester,
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showNewFlamesSheet(
-                context,
-                entries: dex.entries.take(count).toList(),
-              ),
-              child: const Text('열기'),
-            ),
+          (context) => showNewFlamesSheet(
+            context,
+            entries: dex.entries.take(count).toList(),
           ),
         );
-        await tester.tap(find.text('열기'));
-        await tester.pumpAndSettle();
-        expect(drawnText(tester).keys, contains(sample));
         expect(
-          drawnText(tester)[dex.entries.first.badge.name],
-          AppFontWeight.bold,
+          drawnText(tester).keys,
+          containsAll([sample, dex.entries.first.badge.name]),
         );
         expect(thin(tester), isEmpty);
       });
     }
 
-    // 설정·알림·공지·온보딩·목표 수정. 화면마다 500 으로 남는 안내를 적는다.
-    void tallView(WidgetTester tester) {
-      tester.view.physicalSize = const Size(400, 2000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-    }
-
-    testWidgets('설정: 줄 제목과 값은 700, 상태는 600, 안내와 계정 글자 버튼은 500', (tester) async {
+    // 설정·알림·공지·온보딩·목표 수정. 화면마다 600 으로 남는 안내를 적는다.
+    testWidgets('설정: 줄 제목·값·상태는 700, 안내와 계정 글자 버튼은 600', (tester) async {
       tallView(tester);
       AuthService.debugIsGuest = true;
       debugPaywallAvailableOverride = true;
@@ -486,17 +577,19 @@ void main() {
             dailyReminderEnabled: FirestoreService.loadDailyReminderEnabled(),
             habitReminders: const [],
           ),
+          '알림',
+          '내 구독',
+          '앱 정보',
+          '구독 중',
+          '켬',
         ]),
       );
-      for (final text in ['알림', '내 구독', '앱 정보', '구독 중', '켬']) {
-        expect(drawnText(tester)[text], AppFontWeight.bold, reason: text);
-      }
       expect(thin(tester), {'로그인하면 지금 기록이 그대로 유지돼요', '기록 삭제'});
     });
 
-    testWidgets('문의: 줄 제목은 700, 설명은 500', (tester) async {
+    testWidgets('문의: 줄 제목은 700, 설명은 600', (tester) async {
       await pump(tester, const SupportScreen());
-      expect(drawnText(tester)['문의하기'], AppFontWeight.bold);
+      expect(drawnText(tester).keys, contains('문의하기'));
       expect(thin(tester), {
         '기능 제안, 사용 중 궁금한 점',
         '검색이 안 되거나 값이 이상할 때',
@@ -521,7 +614,7 @@ void main() {
         '월, 화, 수 오전 9:00',
       ),
     ]) {
-      testWidgets('알림 설정: $name 설명만 500', (tester) async {
+      testWidgets('알림 설정: $name 설명만 600', (tester) async {
         tallView(tester);
         NotificationPermission.debugState = NotificationPermissionState.denied;
         FirestoreService.debugReset(
@@ -558,9 +651,12 @@ void main() {
           onOpenLink: (_) {},
         ),
       );
-      expect(drawnText(tester).keys, contains('2026.12.19'));
-      expect(drawnText(tester)['이용약관이 바뀌어요'], AppFontWeight.bold);
-      expect(thin(tester), {'새 약관이 적용돼요.'});
+      expect(
+        drawnText(tester).keys,
+        containsAll(['2026.12.19', '이용약관이 바뀌어요']),
+      );
+      const body = {'새 약관이 적용돼요.'};
+      expect(thin(tester, body: body), body);
     });
 
     for (final (name, load, sample) in [
@@ -586,7 +682,7 @@ void main() {
       });
     }
 
-    testWidgets('약관: 읽지 못했다는 글은 600', (tester) async {
+    testWidgets('약관: 읽지 못했다는 글은 700', (tester) async {
       await pump(
         tester,
         LegalDocumentScreen(
@@ -599,7 +695,40 @@ void main() {
       expect(thin(tester), isEmpty);
     });
 
-    testWidgets('닉네임 수정: 쓸 수 있다는 결과는 600', (tester) async {
+    testWidgets('약관: 본문과 표의 이름은 500, 표의 첫 칸 값은 600', (tester) async {
+      tallView(tester);
+      await pump(
+        tester,
+        LegalDocumentScreen(
+          document: LegalDocument.terms,
+          load: (_) async =>
+              '## 제1조 (목적)\n\n'
+              '이 약관은 **회사**와 이용자의 권리를 정해요.\n\n'
+              '1. 첫째 항목\n\n'
+              '| 제공받는 자 | 목적 | 기간 |\n|---|---|---|\n'
+              '| 구글 | 음식 분석 | 1년 |\n',
+        ),
+      );
+      await tester.pump();
+      expect(
+        drawnText(tester).keys,
+        containsAll(['제1조 (목적)', '회사', '구글']),
+      );
+      const body = {
+        '이 약관은',
+        '와 이용자의 권리를 정해요.',
+        '1.',
+        '첫째 항목',
+        '제공받는 자',
+        '목적',
+        '기간',
+        '음식 분석',
+        '1년',
+      };
+      expect(thin(tester, body: body), {...body, '구글'});
+    });
+
+    testWidgets('닉네임 수정: 쓸 수 있다는 결과는 700', (tester) async {
       await pump(
         tester,
         NicknameEditDialog(
@@ -614,7 +743,7 @@ void main() {
       expect(thin(tester), isEmpty);
     });
 
-    testWidgets('웰컴: 시작하지 못했다는 오류는 600', (tester) async {
+    testWidgets('웰컴: 시작하지 못했다는 오류는 700', (tester) async {
       tallView(tester);
       // 테스트에는 Firebase 가 없어 게스트 시작이 바로 실패한다.
       await pump(tester, const WelcomeScreen());
@@ -630,19 +759,9 @@ void main() {
       expect(thin(tester), {'불꽃이가 지켜보는 식단 기록'});
     });
 
-    testWidgets('로그인 시트: 로그인하지 못했다는 오류는 600', (tester) async {
+    testWidgets('로그인 시트: 로그인하지 못했다는 오류는 700', (tester) async {
       tallView(tester);
-      await pump(
-        tester,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showLoginSheet(context),
-            child: const Text('열기'),
-          ),
-        ),
-      );
-      await tester.tap(find.text('열기'));
-      await tester.pumpAndSettle();
+      await openSheet(tester, showLoginSheet);
       // 테스트에는 로그인 플러그인이 없어 바로 실패한다.
       await tester.tap(find.byType(SocialLoginButton).first);
       await tester.pumpAndSettle();
@@ -671,16 +790,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           drawnText(tester).keys,
-          containsAll([tag, 'g']),
+          containsAll([tag, 'g', '하루 목표', '70일 뒤', '544 kcal']),
         );
-        for (final text in ['하루 목표', '70일 뒤', '544 kcal']) {
-          expect(drawnText(tester)[text], AppFontWeight.bold, reason: text);
-        }
         expect(thin(tester), isEmpty);
       }
     });
 
-    testWidgets('온보딩: 단위와 이름은 600, 안내는 500', (tester) async {
+    testWidgets('온보딩: 단위와 이름은 700, 안내는 600', (tester) async {
       tallView(tester);
       await pump(tester, const OnboardingScreen());
       Future<void> tap(String label) async {
@@ -718,6 +834,102 @@ void main() {
         '본 앱의 목표 칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.',
       });
     });
+  });
+
+  testWidgets('설정 줄 부제: 설명은 600, 지금 상태면 700', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(
+          body: Column(
+            children: [
+              SettingsRow(icon: Icons.info, title: '줄', subtitle: '설명'),
+              SettingsRow(
+                icon: Icons.info,
+                title: '다른 줄',
+                subtitle: '상태',
+                infoSubtitle: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(drawnText(tester), {
+      '줄': AppFontWeight.bold,
+      '설명': AppFontWeight.semibold,
+      '다른 줄': AppFontWeight.bold,
+      '상태': AppFontWeight.bold,
+    });
+  });
+
+  testWidgets('버튼·추가 칸·토스트는 700, 안 고른 요일 칸은 600', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                FilledButton(onPressed: () {}, child: const Text('저장')),
+                OutlinedButton(onPressed: () {}, child: const Text('다시')),
+                TextButton(
+                  onPressed: () => showAppToast(context, '저장했어요'),
+                  child: const Text('토스트'),
+                ),
+                DashedAddSlot(label: '간식 추가', onPressed: () {}),
+                WeekdayPicker(selected: const {1}, onChanged: (_) {}),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('토스트'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      drawnText(tester).keys,
+      containsAll(['저장', '다시', '토스트', '간식 추가', '저장했어요', '월']),
+    );
+    expect(drawnThinnerThan(tester, AppFontWeight.semibold), isEmpty);
+    expect(drawnThinnerThan(tester, AppFontWeight.bold).keys.toSet(), {
+      '화',
+      '수',
+      '목',
+      '금',
+      '토',
+      '일',
+    });
+  });
+
+  testWidgets('공유 이미지: 앱 이름 뒤 소개말만 600, 나머지는 700 부터', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: FittedBox(
+            child: RecordShareImage(
+              summary: MonthRecordSummary.of(
+                DateTime(2026, 11),
+                markKindFor: (d) =>
+                    d.day <= 9 ? FlameMarkKind.big : FlameMarkKind.empty,
+                today: DateTime(2026, 12, 14),
+              ),
+              shape: RecordShareShape.story,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      drawnText(tester).keys,
+      containsAll(['기록한 날', '일', '30', '달성', appName]),
+    );
+    expect(drawnThinnerThan(tester, AppFontWeight.semibold), isEmpty);
+    expect(
+      drawnThinnerThan(tester, AppFontWeight.bold).keys.toSet(),
+      {appTagline},
+    );
   });
 
   testWidgets('불꽃이 말풍선은 어느 화면이든 bold 다', (tester) async {

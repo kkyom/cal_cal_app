@@ -136,7 +136,7 @@ void main() {
       expect(bold.map((t) => t.text), [keepAll('100g 기준')]);
     });
 
-    testWidgets("400 이 없고, '굵은 텍스트'를 켜면 기준 안내까지 모두 굵어진다", (tester) async {
+    testWidgets("600 부터 쓰고, '굵은 텍스트'를 켜면 기준 안내까지 모두 굵어진다", (tester) async {
       for (final bold in [false, true]) {
         if (bold) useBoldText(tester);
         await tester.pumpWidget(const SizedBox());
@@ -145,7 +145,7 @@ void main() {
         expect(
           drawnThinnerThan(
             tester,
-            bold ? AppFontWeight.bold : AppFontWeight.medium,
+            bold ? AppFontWeight.bold : AppFontWeight.semibold,
           ),
           isEmpty,
         );

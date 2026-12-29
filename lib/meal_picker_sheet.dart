@@ -76,7 +76,7 @@ class _MealPickerSheet extends StatelessWidget {
                     notice,
                     style: AppTextStyles.small.copyWith(
                       color: AppColors.brandPrimary,
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                     ),
                   ),
                 ),
@@ -110,6 +110,7 @@ class _MealPickerSheet extends StatelessWidget {
           subtitle: meals[i].kcal > 0
               ? '${kcalNumber(meals[i].kcal)} kcal'
               : '- kcal',
+          infoSubtitle: true,
           onTap: () => Navigator.pop(context, meals[i].id),
         ),
       ],

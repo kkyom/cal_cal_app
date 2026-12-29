@@ -37,7 +37,7 @@ Future<bool> showServiceConsentDialog(BuildContext context) {
 const TextStyle _linkStyle = TextStyle(
   fontSize: AppFontSize.body,
   color: AppColors.brandPrimary,
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
 );
 
 /// 글자 링크의 탭 영역을 최소 높이까지 넓힌다. 글자만 감싸면 손가락으로

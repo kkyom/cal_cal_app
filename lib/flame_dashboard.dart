@@ -327,7 +327,7 @@ class _MacroBarLabel extends StatelessWidget {
   );
   static final TextStyle _gramsStyle = AppTextStyles.small.copyWith(
     color: AppColors.textMacroLabel,
-    fontWeight: AppFontWeight.semibold,
+    fontWeight: AppFontWeight.bold,
   );
   static final TextStyle _percentStyle = AppTextStyles.small.copyWith(
     color: AppColors.textOnDark,

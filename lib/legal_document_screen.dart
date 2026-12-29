@@ -78,7 +78,7 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                   keepAll(_failedMessage),
                   semanticsLabel: _failedMessage,
                   style: AppTextStyles.body.copyWith(
-                    fontWeight: AppFontWeight.semibold,
+                    fontWeight: AppFontWeight.bold,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -127,9 +127,10 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
   }
 }
 
-/// 본문 글자 기본 모양.
+/// 본문 글자 기본 모양. 길게 읽는 글이라 앱 기본값(600)을 따르지 않는다.
 final TextStyle _bodyStyle = AppTextStyles.body.copyWith(
   color: AppColors.textPrimary,
+  fontWeight: AppFontWeight.medium,
   height: AppLineHeight.relaxed,
 );
 
@@ -249,6 +250,7 @@ class _LegalTableView extends StatelessWidget {
               label,
               style: AppTextStyles.small.copyWith(
                 color: AppColors.textSecondary,
+                fontWeight: AppFontWeight.medium,
                 height: AppLineHeight.normal,
               ),
             ),

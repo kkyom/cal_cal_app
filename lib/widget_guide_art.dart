@@ -194,8 +194,11 @@ const double _widgetRadius = 22;
 const double _widgetGap = 6;
 const double _widgetBarHeight = 6;
 
+/// 실제 위젯(ios/CalorieWidget)의 굵기를 따른다. 앱 기본값과 함께 올리면 흐린
+/// 글자와 [_widgetMutedStrong]의 굵기가 같아진다.
 final TextStyle _widgetMuted = AppTextStyles.caption.copyWith(
   color: AppColors.textMacroLabel,
+  fontWeight: AppFontWeight.medium,
   height: AppLineHeight.tight,
 );
 final TextStyle _widgetMutedStrong = _widgetMuted.copyWith(

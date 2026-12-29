@@ -433,8 +433,8 @@ class _SideBubblePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 글자를 앱 안 달력보다
-/// 한 단계씩 굵게 쓴다(보통 → semibold, bold → heavy).
+/// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 날짜와 숫자를 앱 안
+/// 달력보다 한 단계 굵게 쓴다(semibold → bold, bold → heavy).
 class _CalendarCard extends StatelessWidget {
   const _CalendarCard({
     required this.summary,
@@ -467,7 +467,7 @@ class _CalendarCard extends StatelessWidget {
       TextSpan(
         style: AppTextStyles.small.copyWith(
           color: AppColors.textSecondary,
-          fontWeight: AppFontWeight.semibold,
+          fontWeight: AppFontWeight.bold,
         ),
         children: [
           const TextSpan(text: '기록한 날 '),
@@ -569,7 +569,7 @@ class _CalendarCard extends StatelessWidget {
                       d,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
-                        fontWeight: AppFontWeight.semibold,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),
@@ -608,7 +608,7 @@ class _CalendarCard extends StatelessWidget {
                     TextSpan(
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
-                        fontWeight: AppFontWeight.semibold,
+                        fontWeight: AppFontWeight.bold,
                       ),
                       children: [
                         TextSpan(text: '$label '),
@@ -667,7 +667,7 @@ class _DayCell extends StatelessWidget {
             color: kind == null
                 ? AppColors.textTertiary
                 : AppColors.textPrimary,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
           ),
         ),
         const SizedBox(height: 2),

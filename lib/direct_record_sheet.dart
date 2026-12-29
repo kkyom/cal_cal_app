@@ -614,6 +614,7 @@ class _MyDietSaveSwitch extends StatelessWidget {
                 semanticsLabel: _label,
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textStrong,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
             ),

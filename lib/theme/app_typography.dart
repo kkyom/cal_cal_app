@@ -30,15 +30,16 @@ abstract final class AppFontSize {
   static const double paywallFeatureTitle = 26;
 }
 
-/// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다. 400 은 앱에서 쓰지 않는다.
+/// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다. 안내는 [semibold], 정보와 제목은
+/// [bold] 다(DESIGN_RULES 0절).
 abstract final class AppFontWeight {
-  /// 가장 얇은 글자이자 기본값: 안내 줄, 긴 글, 안 고른 항목.
+  /// 약관·공지 본문 전용. 길게 읽는 글이라 가장 얇다.
   static const FontWeight medium = FontWeight.w500;
 
-  /// 목록 제목, 버튼, 약한 강조.
+  /// 기본값: 안내, 설명, 힌트, 안 고른 항목.
   static const FontWeight semibold = FontWeight.w600;
 
-  /// 제목, 강한 강조.
+  /// 정보(이름, 값, 단위, 날짜, 상태, 오류), 제목, 버튼, 고른 항목.
   static const FontWeight bold = FontWeight.w700;
 
   /// 대표 제목·수치. iOS 한글은 [bold] 와 똑같이 그려지고 숫자·영문만 더 굵다.
@@ -68,27 +69,27 @@ abstract final class AppLineHeight {
 abstract final class AppTextStyles {
   static const TextStyle caption = TextStyle(
     fontSize: AppFontSize.caption,
-    fontWeight: AppFontWeight.medium,
+    fontWeight: AppFontWeight.semibold,
   );
   static const TextStyle small = TextStyle(
     fontSize: AppFontSize.small,
-    fontWeight: AppFontWeight.medium,
+    fontWeight: AppFontWeight.semibold,
   );
   static const TextStyle body = TextStyle(
     fontSize: AppFontSize.body,
-    fontWeight: AppFontWeight.medium,
+    fontWeight: AppFontWeight.semibold,
   );
 
-  /// 목록 행 제목.
+  /// 목록 행 제목. [body] 와 크기가 같고 굵기만 다르다.
   static const TextStyle bodyStrong = TextStyle(
     fontSize: AppFontSize.body,
-    fontWeight: AppFontWeight.semibold,
+    fontWeight: AppFontWeight.bold,
   );
 
   /// 버튼 글자.
   static const TextStyle button = TextStyle(
     fontSize: AppFontSize.body,
-    fontWeight: AppFontWeight.semibold,
+    fontWeight: AppFontWeight.bold,
   );
 
   /// AppBar·섹션 제목.

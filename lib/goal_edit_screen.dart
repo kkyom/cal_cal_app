@@ -560,7 +560,7 @@ class _GoalSourceTag extends StatelessWidget {
         autoCalculated ? '자동 계산' : '직접 입력',
         maxLines: 1,
         style: AppTextStyles.caption.copyWith(
-          fontWeight: AppFontWeight.semibold,
+          fontWeight: AppFontWeight.bold,
           color: autoCalculated
               ? AppColors.brandPrimary
               : AppColors.textSecondary,

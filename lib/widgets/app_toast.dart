@@ -297,7 +297,7 @@ class AppToastBar extends StatelessWidget {
                 message,
                 style: AppTextStyles.body.copyWith(
                   color: AppColors.textOnDark,
-                  fontWeight: AppFontWeight.semibold,
+                  fontWeight: AppFontWeight.bold,
                   height: AppLineHeight.relaxed,
                 ),
               ),
