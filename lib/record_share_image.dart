@@ -433,8 +433,8 @@ class _SideBubblePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 글자를 앱 안 달력보다
-/// 한 단계씩 굵게 쓴다(semibold → bold, bold → heavy).
+/// 흰 달력 카드. 줄여 보이고 남의 피드에 섞여도 읽히도록 날짜와 숫자를 앱 안
+/// 달력보다 한 단계 굵게 쓴다(semibold → bold, bold → heavy).
 class _CalendarCard extends StatelessWidget {
   const _CalendarCard({
     required this.summary,

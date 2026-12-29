@@ -1750,13 +1750,8 @@ TextStyle get _chartValueStyle => AppTextStyles.caption.copyWith(
   fontWeight: AppFontWeight.bold,
 );
 
+/// 그래프 아래 날짜와 오른쪽 목표 두 줄("목표" / "2,000").
 TextStyle get _chartAxisStyle => AppTextStyles.caption.copyWith(
-  color: AppColors.textSecondary,
-  fontWeight: AppFontWeight.bold,
-);
-
-/// 그래프 오른쪽 목표 값("2,000"): 굵게, 회색.
-TextStyle get _chartGoalStyle => AppTextStyles.caption.copyWith(
   color: AppColors.textSecondary,
   fontWeight: AppFontWeight.bold,
 );
@@ -1822,7 +1817,7 @@ class _ChartGeometry {
     final goalValueText = goalKcal == null ? null : flameReportKcal(goalKcal);
     final goalValue = goalValueText == null
         ? null
-        : measure(goalValueText, _chartGoalStyle);
+        : measure(goalValueText, _chartAxisStyle);
     final goalColumn = goalName == null
         ? 0.0
         : math.max(goalName.width, goalValue!.width) + AppSpacing.xs;
@@ -2267,11 +2262,7 @@ class _DayBarChartState extends State<_DayBarChart> {
                         d.strong ? _chartValueStyle : _chartAxisStyle,
                       ),
                     for (final t in g.goalTexts)
-                      _text(
-                        t,
-                        g.topPad,
-                        t.strong ? _chartGoalStyle : _chartAxisStyle,
-                      ),
+                      _text(t, g.topPad, _chartAxisStyle),
                     if (tag != null)
                       Positioned.fromRect(
                         rect: tag.shift(Offset(0, g.topPad)),

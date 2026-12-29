@@ -135,6 +135,7 @@ class SheetOption extends StatelessWidget {
     this.leading,
     required this.title,
     required this.subtitle,
+    this.infoSubtitle = false,
     required this.onTap,
   }) : assert(
          (icon == null) != (leading == null),
@@ -151,6 +152,9 @@ class SheetOption extends StatelessWidget {
 
   final String title;
   final String subtitle;
+
+  /// [subtitle]이 설명이 아니라 값("320 kcal")이면 true. 정보 글자라 bold 로 쓴다.
+  final bool infoSubtitle;
   final VoidCallback onTap;
 
   @override
@@ -204,6 +208,9 @@ class SheetOption extends StatelessWidget {
                             subtitle,
                             style: AppTextStyles.small.copyWith(
                               color: AppColors.textSecondary,
+                              fontWeight: infoSubtitle
+                                  ? AppFontWeight.bold
+                                  : AppFontWeight.semibold,
                             ),
                           ),
                         ],

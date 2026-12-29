@@ -415,7 +415,9 @@ class _PeriodToggle extends StatelessWidget {
                   pm ? '오후' : '오전',
                   style: TextStyle(
                     fontSize: AppFontSize.small,
-                    fontWeight: AppFontWeight.bold,
+                    fontWeight: isPm == pm
+                        ? AppFontWeight.bold
+                        : AppFontWeight.semibold,
                     color: isPm == pm
                         ? AppColors.textOnDark
                         : AppColors.textTertiary,

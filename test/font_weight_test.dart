@@ -11,10 +11,12 @@ import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
 import 'package:cal_cal_app/goal_edit_screen.dart';
+import 'package:cal_cal_app/habit_reminder_sheet.dart';
 import 'package:cal_cal_app/home_meal_list.dart';
 import 'package:cal_cal_app/legal_document.dart';
 import 'package:cal_cal_app/legal_document_screen.dart';
 import 'package:cal_cal_app/login_sheet.dart';
+import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
@@ -266,6 +268,12 @@ void main() {
       return drawnThinnerThan(tester, AppFontWeight.bold).keys.toSet();
     }
 
+    void tallView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
     Future<void> openSheet(
       WidgetTester tester,
       void Function(BuildContext context) open,
@@ -478,6 +486,55 @@ void main() {
       });
     }
 
+    testWidgets('식사 고르기 시트: 날짜와 kcal 까지 모두 700', (tester) async {
+      await openSheet(
+        tester,
+        (context) => showMealPickerSheet(
+          context,
+          date: DateTime(2026, 12, 1),
+          meals: [
+            MealEntry(
+              name: '아침',
+              foods: const [
+                FoodRecord(name: '김밥', carb: 60, protein: 10, fat: 8),
+              ],
+            ),
+            MealEntry(name: '점심'),
+          ],
+        ),
+      );
+      expect(
+        drawnText(tester).keys,
+        containsAll(['12월 1일(화)에 기록돼요', '352 kcal', '- kcal']),
+      );
+      expect(thin(tester), isEmpty);
+    });
+
+    testWidgets('알림 시트와 시간 고르기 창: 안 고른 요일과 오전·오후만 600', (tester) async {
+      tallView(tester);
+      await openSheet(
+        tester,
+        (context) => showHabitReminderSheet(
+          context,
+          initial: const HabitReminder(
+            id: 1,
+            name: '영양제 먹기',
+            hour: 9,
+            minute: 0,
+            weekdays: [1, 2, 3],
+            enabled: true,
+          ),
+        ),
+      );
+      expect(drawnText(tester).keys, containsAll(['매일 받을래요', '월', '오전 9:00']));
+      expect(thin(tester), {'목', '금', '토', '일'});
+
+      await tester.tap(find.text('오전 9:00'));
+      await tester.pumpAndSettle();
+      expect(drawnText(tester).keys, containsAll(['오전', '시', '분']));
+      expect(thin(tester), {'목', '금', '토', '일', '오후'});
+    });
+
     for (final (count, sample) in [
       (1, FlameBadge.all.first.condition),
       (5, '외 2개'),
@@ -499,12 +556,6 @@ void main() {
     }
 
     // 설정·알림·공지·온보딩·목표 수정. 화면마다 600 으로 남는 안내를 적는다.
-    void tallView(WidgetTester tester) {
-      tester.view.physicalSize = const Size(400, 2000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-    }
-
     testWidgets('설정: 줄 제목·값·상태는 700, 안내와 계정 글자 버튼은 600', (tester) async {
       tallView(tester);
       AuthService.debugIsGuest = true;
