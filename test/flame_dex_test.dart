@@ -457,14 +457,14 @@ void main() {
       });
     }
 
-    testWidgets('뱃지는 14칸이고, 못 모은 비밀의 불꽃이는 이름을 가린다', (tester) async {
+    testWidgets('뱃지는 14칸이고, 못 모은 비밀의 불꽃이도 이름을 보인다', (tester) async {
       tester.view.physicalSize = const Size(1080, 6000);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_app(FlameDexScreen(dex: _dex())));
       expect(find.byType(FlameBadgeTile), findsNWidgets(14));
-      expect(find.text(keepAll('???')), findsNWidgets(2));
-      expect(find.text(keepAll('산타 불꽃이')), findsNothing);
+      expect(find.text(keepAll('산타 불꽃이')), findsOneWidget);
+      expect(find.text(keepAll('눈 맞은 불꽃이')), findsOneWidget);
       expect(find.text(keepAll('7일째 불꽃이')), findsOneWidget);
     });
 
@@ -479,18 +479,30 @@ void main() {
       expect(find.bySemanticsLabel('18일 남았어요'), findsOneWidget);
     });
 
-    testWidgets('못 모은 비밀의 불꽃이: 조건 대신 힌트만 보인다', (tester) async {
-      tester.view.physicalSize = const Size(1080, 6000);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(_app(FlameDexScreen(dex: _dex())));
-      await tester.tap(find.text(keepAll('???')).first);
-      await tester.pumpAndSettle();
-      final santa = FlameBadge.ofSecret(FlameSecret.santa);
-      expect(find.bySemanticsLabel('"${santa.hint}"'), findsOneWidget);
-      expect(find.bySemanticsLabel(santa.condition), findsNothing);
-      expect(find.bySemanticsLabel('만나면 조건을 알 수 있어요'), findsOneWidget);
-    });
+    for (final secret in FlameSecret.values) {
+      final badge = FlameBadge.ofSecret(secret);
+      testWidgets('못 모은 ${badge.name}: 이름과 조건을 보이고 그림만 가린다', (tester) async {
+        tester.view.physicalSize = const Size(1080, 6000);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_app(FlameDexScreen(dex: _dex())));
+        expect(
+          find.bySemanticsLabel('${badge.name}, 아직 못 모았어요'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(keepAll(badge.name)));
+        await tester.pumpAndSettle();
+        final sheet = find.byType(BottomSheet);
+        Finder inSheet(Finder f) => find.descendant(of: sheet, matching: f);
+        expect(inSheet(find.text(badge.name)), findsOneWidget);
+        expect(inSheet(find.text(keepAll(badge.condition))), findsOneWidget);
+        final tile = tester.widget<FlameBadgeTile>(
+          inSheet(find.byType(FlameBadgeTile)),
+        );
+        expect(tile.earned, isFalse);
+        expect(tile.hidden, isTrue);
+      });
+    }
 
     testWidgets('모은 비밀의 불꽃이: 이름·조건·모은 날을 보인다', (tester) async {
       tester.view.physicalSize = const Size(1080, 6000);

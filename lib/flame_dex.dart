@@ -12,7 +12,8 @@ enum FlameBadgeGroup {
   /// 기록한 날 수(누적). 연속이 아니라 빠진 날이 있어도 줄지 않는다.
   recordDays,
 
-  /// 철마다 조건이 다른 불꽃이. 조건 대신 힌트만 보이고, 모으면 조건이 보인다.
+  /// 철마다 조건이 다른 불꽃이. 이름과 조건은 처음부터 보이고, 모습만 모을 때까지
+  /// 물음표로 가린다.
   secret,
 }
 
@@ -74,7 +75,7 @@ class FlameBadge {
       FlameBadge._('secret_${s.name}', FlameBadgeGroup.secret, secret: s),
   ]);
 
-  /// 뱃지 이름. 못 모은 비밀의 불꽃이는 화면에서 이름도 가린다.
+  /// 뱃지 이름.
   String get name => switch (group) {
     FlameBadgeGroup.today => switch (state!) {
       FlameState.beforeRecord => '졸린 불꽃이',
@@ -91,7 +92,7 @@ class FlameBadge {
     },
   };
 
-  /// 만나는 조건. 비밀의 불꽃이는 모은 뒤에만 보인다.
+  /// 만나는 조건.
   String get condition => switch (group) {
     FlameBadgeGroup.today => switch (state!) {
       FlameState.beforeRecord => '어제 기록하고 오늘 기록하기 전에 만나요',
@@ -112,13 +113,6 @@ class FlameBadge {
   FlameCostume? get costume => switch (secret) {
     FlameSecret.santa => FlameCostume.santa,
     FlameSecret.snow => FlameCostume.snow,
-    null => null,
-  };
-
-  /// 비밀의 불꽃이를 못 모았을 때 조건 대신 보이는 불꽃이의 한마디.
-  String? get hint => switch (secret) {
-    FlameSecret.santa => '12월에도 나 보러 올 거지?',
-    FlameSecret.snow => '눈은 며칠 내려야 쌓이지',
     null => null,
   };
 }
