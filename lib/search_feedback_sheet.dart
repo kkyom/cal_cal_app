@@ -189,6 +189,7 @@ class _SearchFeedbackSheetState extends State<SearchFeedbackSheet> {
                           '${SearchFeedback.maxNoteLength}자 중 ${value.text.characters.length}자',
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),
@@ -323,7 +324,7 @@ class _NoteField extends StatelessWidget {
           inputFormatters: [
             LengthLimitingTextInputFormatter(SearchFeedback.maxNoteLength),
           ],
-          style: AppTextStyles.body.copyWith(color: AppColors.textStrong),
+          style: AppTextStyles.bodyStrong.copyWith(color: AppColors.textStrong),
           decoration: InputDecoration(
             isCollapsed: true,
             border: InputBorder.none,

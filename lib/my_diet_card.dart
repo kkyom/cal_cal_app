@@ -205,7 +205,10 @@ class GreyTag extends StatelessWidget {
       child: Text(
         label,
         maxLines: 1,
-        style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+        style: AppTextStyles.caption.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: AppFontWeight.bold,
+        ),
       ),
     );
   }

@@ -817,7 +817,9 @@ class _SearchField extends StatelessWidget {
               autofocus: autofocus,
               textInputAction: TextInputAction.search,
               cursorColor: AppColors.brandPrimary,
-              style: AppTextStyles.body.copyWith(color: AppColors.textStrong),
+              style: AppTextStyles.bodyStrong.copyWith(
+                color: AppColors.textStrong,
+              ),
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
@@ -1029,6 +1031,7 @@ class _MacroBar extends StatelessWidget {
     final double ratio = (percent / 100).clamp(0.0, 1.0);
     final labelStyle = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
+      fontWeight: AppFontWeight.bold,
     );
     final radius = BorderRadius.circular(AppRadius.pill);
 
@@ -1355,7 +1358,7 @@ class _RemoteSearchResultsState extends State<_RemoteSearchResults> {
                 keepAll(error),
                 semanticsLabel: error,
                 textAlign: TextAlign.center,
-                style: AppTextStyles.body.copyWith(
+                style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textSecondary,
                   height: AppLineHeight.relaxed,
                 ),

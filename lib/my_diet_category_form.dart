@@ -191,7 +191,7 @@ class _CategoryFormState extends State<_CategoryForm> {
                   semanticsLabel: error,
                   style: AppTextStyles.small.copyWith(
                     color: AppColors.textDanger,
-                    fontWeight: AppFontWeight.semibold,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
               ),

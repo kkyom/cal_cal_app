@@ -594,7 +594,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
           child: FilledButton(
             onPressed: _submit,
             style: AppButtonStyles.primaryCta,
-            // 동작 이름과 합계 kcal 은 가운데점 대신 간격과 굵기로 가른다.
+            // 동작 이름과 합계 kcal 은 가운데점 대신 간격과 색으로 가른다.
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -611,7 +611,7 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
                 Text(
                   '${kcalNumber(kcal)} kcal',
                   maxLines: 1,
-                  style: const TextStyle(fontWeight: AppFontWeight.semibold),
+                  style: const TextStyle(color: AppColors.textOnDarkMuted),
                 ),
               ],
             ),
@@ -622,7 +622,8 @@ class _FoodPhotoAnalysisScreenState extends State<FoodPhotoAnalysisScreen> {
   }
 }
 
-/// 숫자(굵게) + 단위(회색) 한 덩이. "616 kcal", "77g".
+/// 숫자(진한 색) + 단위(회색) 한 덩이. "616 kcal", "77g". 굵기는 부르는
+/// `Text.rich`의 `style`이 정한다.
 TextSpan _numberUnit(
   String number,
   String unit, {
@@ -635,7 +636,6 @@ TextSpan _numberUnit(
         text: number,
         style: TextStyle(
           fontSize: numberSize,
-          fontWeight: AppFontWeight.bold,
           color: AppColors.textStrong,
         ),
       ),
@@ -703,6 +703,7 @@ class _SummaryCard extends StatelessWidget {
               numberSize: AppFontSize.hero,
               unitSize: AppFontSize.headline,
             ),
+            style: const TextStyle(fontWeight: AppFontWeight.bold),
           ),
           if (hasBar) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -761,6 +762,7 @@ class _SummaryCard extends StatelessWidget {
                       ),
                       style: AppTextStyles.small.copyWith(
                         color: AppColors.textSecondary,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ],

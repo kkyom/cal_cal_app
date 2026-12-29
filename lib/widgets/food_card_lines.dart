@@ -18,7 +18,10 @@ class FoodBrandLine extends StatelessWidget {
       brand,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+      style: AppTextStyles.caption.copyWith(
+        color: AppColors.textSecondary,
+        fontWeight: AppFontWeight.bold,
+      ),
     );
   }
 }
@@ -48,14 +51,18 @@ class FoodRecordBadge extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.caption.copyWith(color: AppColors.brandPrimary),
+        style: AppTextStyles.caption.copyWith(
+          color: AppColors.brandPrimary,
+          fontWeight: AppFontWeight.bold,
+        ),
       ),
     );
   }
 }
 
 /// 음식 카드의 기준량·kcal 줄: 기준량(회색) 옆 `sm`(12) 간격에 'N kcal'(진한
-/// 색, `semibold`). 가운데점(·)으로 값을 가르지 않는다(2026-12-18 사용자 결정).
+/// 색). 둘 다 `bold`라 색으로 가른다. 가운데점(·)으로 값을 가르지 않는다
+/// (2026-12-18 사용자 결정).
 ///
 /// [serving]이 비면 kcal 만 둔다. 한 줄에 안 들어가면 kcal 이 통째로 다음 줄로
 /// 내려간다. 글자 크기는 [style]이 정하고 색·굵기는 여기서 덧입힌다.
@@ -78,6 +85,7 @@ class FoodServingKcalLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = this.style.copyWith(fontWeight: AppFontWeight.bold);
     return Wrap(
       spacing: AppSpacing.sm,
       children: [
@@ -91,10 +99,7 @@ class FoodServingKcalLine extends StatelessWidget {
         Text(
           '${groupThousands(kcal)} kcal',
           maxLines: 1,
-          style: style.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: AppFontWeight.semibold,
-          ),
+          style: style.copyWith(color: AppColors.textPrimary),
         ),
       ],
     );
@@ -105,7 +110,7 @@ class FoodServingKcalLine extends StatelessWidget {
 /// 색이고 묶음 사이는 `sm`(12) 간격이다. 가운데점(·)을 쓰지 않는다.
 ///
 /// 한 줄에 안 들어가면 '탄 70.6g' 같은 묶음이 통째로 다음 줄로 내려간다(묶음
-/// 안에서 끊기지 않는다).
+/// 안에서 끊기지 않는다). 글자 크기는 [style]이 정하고 색·굵기는 여기서 덧입힌다.
 class FoodMacroLine extends StatelessWidget {
   const FoodMacroLine({
     super.key,
@@ -134,7 +139,7 @@ class FoodMacroLine extends StatelessWidget {
           TextSpan(text: '${grams}g', style: value),
         ],
       ),
-      style: style,
+      style: style.copyWith(fontWeight: AppFontWeight.bold),
       maxLines: 1,
       softWrap: false,
     );

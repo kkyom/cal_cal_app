@@ -759,7 +759,8 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
   /// 인식 중에도 덮개 없이 그대로 둔다.
   Widget _buildPreview(String path) => ScanPhotoPreview(path: path);
 
-  /// 아래 수치가 어느 양 기준인지. 회색 문장에 기준(예: "100g 기준")만 굵게.
+  /// 아래 수치가 어느 양 기준인지. 회색 안내 문장에 기준(예: "100g 기준")만 굵게.
+  /// 총 내용량은 안내가 아니라 값이라 늘 굵다.
   /// 총 내용량과 기준을 함께 알릴 때는 가운데점으로 잇지 않고 두 줄로 둔다:
   /// "총 내용량 400g" / "아래 수치는 **100g 기준**이에요".
   Widget _buildScaleHint() {
@@ -771,6 +772,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
     // 윗줄(총 내용량, 없으면 한 줄만) + (앞, 굵게, 뒤)
     String? top;
     final (String, String, String) parts;
+    var isValue = false;
     if (_reading.isPerHundred) {
       top = totalText ?? '총 내용량은 인식되지 않았어요';
       parts = (
@@ -786,6 +788,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
         '',
       );
     } else if (total != null) {
+      isValue = true;
       parts = (
         '총 내용량 ',
         '${formatLabelNumber(total.amount)}${total.unit} 기준',
@@ -801,6 +804,7 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
       height: AppLineHeight.normal,
       color: AppColors.textSecondary,
     );
+    final info = plain.copyWith(fontWeight: AppFontWeight.bold);
     final basisLine = Text.rich(
       TextSpan(
         children: [
@@ -815,14 +819,14 @@ class _NutritionLabelScanScreenState extends State<NutritionLabelScanScreen> {
           TextSpan(text: keepAll(tail)),
         ],
       ),
-      style: plain,
+      style: isValue ? info : plain,
       semanticsLabel: '$lead$strong$tail',
     );
     if (top == null) return basisLine;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(keepAll(top), semanticsLabel: top, style: plain),
+        Text(keepAll(top), semanticsLabel: top, style: info),
         basisLine,
       ],
     );

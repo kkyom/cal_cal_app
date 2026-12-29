@@ -211,7 +211,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   }
 
   /// 숫자 아래 한 줄: "2개(1개 105g)", 1개면 음식 카드처럼 "1개(105g)". 숫자만
-  /// 굵고 '개'와 괄호 안은 이 화면의 다른 단위처럼 가장 얇은 회색이다. 두부처럼
+  /// 진한 색이고 '개'와 괄호 안은 이 화면의 다른 단위처럼 회색이다. 두부처럼
   /// 세는 말이 따로 있으면 "0.5모(1모 300g)"다. 1개 용량이 없으면 개수 없이
   /// 용량만. 1개 무게를 모르는 원재료(소고기)는 양을 바꿔도 늘 "100g 기준"이고,
   /// 마이 식단에서 기준량을 고친 검색 음식도 "110g 기준"이다.
@@ -220,6 +220,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final raw = _food.rawServingSize.trim();
     final secondary = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
+      fontWeight: AppFontWeight.bold,
     );
     if ((_food.isBasisAmount || _food.isCustomServing) && raw.isNotEmpty) {
       return Text('$raw 기준', style: secondary);
@@ -236,10 +237,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
         children: [
           TextSpan(
             text: countText,
-            style: const TextStyle(
-              fontWeight: AppFontWeight.bold,
-              color: AppColors.textStrong,
-            ),
+            style: const TextStyle(color: AppColors.textStrong),
           ),
           TextSpan(
             text: raw.isEmpty ? unit : '$unit(${one ? '' : '1$unit '}$raw)',
@@ -389,6 +387,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                                 '${_food.servingUnit} 기준',
                                 style: AppTextStyles.small.copyWith(
                                   color: AppColors.textSecondary,
+                                  fontWeight: AppFontWeight.bold,
                                 ),
                               ),
                             ],
@@ -487,8 +486,8 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
 
 // ── 재사용 위젯 ──────────────────────────────────────────────
 
-/// 영양성분 한 줄. 에너지([isHighlight])는 굵은 이름과 큰 숫자(카드의 대표
-/// 숫자), 탄단지는 색 점 + 보통 이름. 숫자는 굵게, 단위는 회색(Figma 21절 E′).
+/// 영양성분 한 줄. 에너지([isHighlight])는 큰 숫자(카드의 대표 숫자), 탄단지는
+/// 색 점 + 이름. 모두 굵고, 단위는 작은 회색으로 가른다(Figma 21절 E′).
 class _NutrientRow extends StatelessWidget {
   final String label;
   final String value;
@@ -522,10 +521,7 @@ class _NutrientRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: AppTextStyles.body.copyWith(
-              fontWeight: isHighlight
-                  ? AppFontWeight.bold
-                  : AppFontWeight.semibold,
+            style: AppTextStyles.bodyStrong.copyWith(
               color: AppColors.textStrong,
             ),
           ),
@@ -540,7 +536,6 @@ class _NutrientRow extends StatelessWidget {
                   fontSize: isHighlight
                       ? AppFontSize.display
                       : AppFontSize.body,
-                  fontWeight: AppFontWeight.bold,
                   color: AppColors.textStrong,
                 ),
               ),
@@ -553,6 +548,7 @@ class _NutrientRow extends StatelessWidget {
               ),
             ],
           ),
+          style: const TextStyle(fontWeight: AppFontWeight.bold),
         ),
       ],
     );
@@ -571,7 +567,10 @@ class _SubNutrientRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTextStyles.small.copyWith(color: AppColors.textSecondary);
+    final style = AppTextStyles.small.copyWith(
+      color: AppColors.textSecondary,
+      fontWeight: AppFontWeight.bold,
+    );
     return Padding(
       padding: const EdgeInsets.only(left: AppSizes.legendDot + dotGap),
       child: Row(

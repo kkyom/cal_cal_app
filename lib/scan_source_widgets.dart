@@ -36,6 +36,7 @@ class ScanQuotaRow extends StatelessWidget {
               subscribed ? '사진 인식' : '오늘 남은 횟수',
               style: AppTextStyles.small.copyWith(
                 color: AppColors.textSecondary,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
           ),
@@ -409,7 +410,7 @@ enum ScanNoticeTone { info, warning, error }
 /// 사용자 결정: 흰 카드에 넣으면 입력칸·음식 카드와 같은 무게로 보인다). 색은
 /// 아이콘·제목에만 쓴다.
 ///
-/// [text]의 첫 문장은 제목(굵게, 종류 색), 나머지는 그 아래 설명(가장 얇게,
+/// [text]의 첫 문장은 제목(굵게, 종류 색), 나머지는 그 아래 설명(안내라 `semibold`,
 /// `textSecondary`)으로 나눠 그린다. 한 문단으로 이어 쓰면 무엇이 일어났는지와
 /// 어떻게 하면 되는지가 줄 가운데에서 이어져 읽히지 않기 때문이다. 문구에
 /// `\n`을 넣지 않고 문장 끝("요. ")에서 나누므로 폭이 바뀌어도 같다.
@@ -703,7 +704,6 @@ class _ScanAnalyzingFlameState extends State<ScanAnalyzingFlame>
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textPrimary,
-                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
             ),
