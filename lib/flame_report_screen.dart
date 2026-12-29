@@ -77,15 +77,15 @@ enum FlameReportUnlockFrom { button, compare, average, macros, foods }
 /// 때마다 새 위젯이라, 그림에는 화면에서 눌러 둔 상태가 담기지 않는다.
 List<Widget> _reportCards(FlameReport report) => [
   _CoachCard(report: report),
-  const SizedBox(height: AppSpacing.sm),
+  const SizedBox(height: AppSpacing.md),
   _CompareCard(report: report),
-  const SizedBox(height: AppSpacing.sm),
+  const SizedBox(height: AppSpacing.md),
   _DaysCard(month: report.current),
-  const SizedBox(height: AppSpacing.sm),
+  const SizedBox(height: AppSpacing.md),
   _AverageCard(month: report.current),
-  const SizedBox(height: AppSpacing.sm),
+  const SizedBox(height: AppSpacing.md),
   _MacroCard(report: report),
-  const SizedBox(height: AppSpacing.sm),
+  const SizedBox(height: AppSpacing.md),
   _FoodsCard(foods: report.topFoods),
 ];
 
@@ -99,30 +99,30 @@ List<Widget> _previewCards(
   final ongoing = report.isOngoing;
   return [
     _CoachCard(report: report, preview: true),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: AppSpacing.md),
     _DaysCard(month: report.current),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: AppSpacing.md),
     _LockedCard(
       title: flameReportCompareTitle,
       note: flameReportCompareNote(month, ongoing: ongoing),
       onTap: () => onLockedTap(FlameReportUnlockFrom.compare),
       child: _LockedCompare(month: month),
     ),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: AppSpacing.md),
     _LockedCard(
       title: flameReportAverageTitle,
       note: flameReportAverageNote,
       onTap: () => onLockedTap(FlameReportUnlockFrom.average),
       child: const _LockedAverage(),
     ),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: AppSpacing.md),
     _LockedCard(
       title: flameReportMacroTitle,
       note: flameReportMacroNote,
       onTap: () => onLockedTap(FlameReportUnlockFrom.macros),
       child: const _LockedMacros(),
     ),
-    const SizedBox(height: AppSpacing.sm),
+    const SizedBox(height: AppSpacing.md),
     _LockedCard(
       title: flameReportFoodsTitle,
       note: flameReportFoodsNote(month, ongoing: ongoing),
@@ -321,7 +321,8 @@ TextStyle get _noteStyle => AppTextStyles.small.copyWith(
 );
 
 /// 제목 한 줄 + 내용. 흰 면(한마디 카드만 밤색 [dark]), 모서리 `xl`, 안쪽 여백
-/// `md`. [ornament]는 카드 오른쪽 위에 얹는 장식(불티)이다.
+/// 좌우 `md`·위아래 `lg`. 카드 안은 묶음 안을 좁게(`xxs`~`xs`), 묶음 사이를 넓게
+/// (`lg`) 띄운다. [ornament]는 카드 오른쪽 위에 얹는 장식(불티)이다.
 class _ReportCard extends StatelessWidget {
   const _ReportCard({
     required this.title,
@@ -359,7 +360,10 @@ class _ReportCard extends StatelessWidget {
       ),
     );
     final content = Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -374,10 +378,10 @@ class _ReportCard extends StatelessWidget {
               ],
             ),
           if (headline case final headline?) ...[
-            const SizedBox(height: AppSpacing.xxs),
+            const SizedBox(height: AppSpacing.xs),
             _MarkedLine(line: headline, style: _headlineStyle),
           ],
-          const SizedBox(height: AppSpacing.sm),
+          SizedBox(height: headline == null ? AppSpacing.sm : AppSpacing.lg),
           ...children,
         ],
       ),
@@ -823,7 +827,7 @@ class _CoachCard extends StatelessWidget {
           ),
         ),
         for (final (i, line) in lines.indexed) ...[
-          const SizedBox(height: AppSpacing.sm),
+          SizedBox(height: i == 0 ? AppSpacing.md : AppSpacing.lg),
           // 첫 줄은 이 달의 결론이라 크게. 짚을 말이 없는 안내 줄은 그대로 둔다.
           if (i == 0 && line.accent != null)
             _CoachHeadline(line: line)
@@ -833,11 +837,11 @@ class _CoachCard extends StatelessWidget {
               children: [
                 Text(
                   keepAll(line.text),
-                  semanticsLabel: line.text,
+                  semanticsLabel: line.textLabel,
                   style: _bodyStyle.copyWith(color: AppColors.textOnDark),
                 ),
                 if (line.sub case final sub?) ...[
-                  const SizedBox(height: AppSpacing.xxs / 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     keepAll(sub),
                     semanticsLabel: line.subLabel,
@@ -849,10 +853,10 @@ class _CoachCard extends StatelessWidget {
         ],
         if (hidden > 0) ...[
           for (final (i, topic) in flameReportHiddenTopics(report).indexed) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.lg),
             _HiddenLine(topic: topic, index: i),
           ],
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.lg),
           MergeSemantics(
             child: Row(
               children: [
@@ -920,7 +924,7 @@ class _CoachHeadline extends StatelessWidget {
             ),
           ),
           if (line.sub case final sub?) ...[
-            const SizedBox(height: AppSpacing.xxs),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               keepAll(sub),
               semanticsLabel: line.subLabel,
@@ -992,7 +996,7 @@ class _HiddenLine extends StatelessWidget {
             height: AppLineHeight.normal,
           ),
         ),
-        const SizedBox(height: AppSpacing.xxs),
+        const SizedBox(height: AppSpacing.xs),
         _BlurredText(_blurred[index % _blurred.length]),
       ],
     );
@@ -1290,14 +1294,14 @@ class _CompareCell extends StatelessWidget {
             textAlign: TextAlign.center,
             style: _compareLabelStyle,
           ),
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacing.xs),
           _ComparePair(
             previous: (value: d.shown(d.pair.previous), raw: d.pair.previous),
             current: (value: d.shown(d.pair.current), raw: d.pair.current),
             previousMonth: '$previousMonth월',
             currentMonth: '$currentMonth월',
           ),
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             keepAll(d.diff),
             textAlign: TextAlign.center,
@@ -1507,7 +1511,7 @@ class _DaysCard extends StatelessWidget {
           excludeSemantics: true,
           child: _BigValue(number: '${month.recordedDays}', unit: ' 일'),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
         // 날마다 불꽃이 하나. 그림은 읽기 도구에서 빠지고(FlameTally), 바로 아래
         // 칸이 묶음별 일수를 읽는다. 그림에도 라벨을 달면 같은 일수가 두 번
         // 읽힌다.
@@ -1522,7 +1526,8 @@ class _DaysCard extends StatelessWidget {
           ],
         ),
         for (var start = 0; start < groups.length; start += perRow) ...[
-          const SizedBox(height: AppSpacing.sm),
+          // 그림과는 넓게, 글자가 커서 칸이 갈린 줄끼리는 좁게.
+          SizedBox(height: start == 0 ? AppSpacing.lg : AppSpacing.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1542,7 +1547,7 @@ class _DaysCard extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         // 시안대로 쉼표 뒤에서 줄을 바꾼다. 폭이 넓어도 한 줄로 붙지 않게 줄을
         // 따로 둔다.
         if (judged) ...[
@@ -1589,6 +1594,7 @@ class _GroupCell extends StatelessWidget {
               Expanded(child: Text(keepAll(label), style: _subStyle)),
             ],
           ),
+          const SizedBox(height: AppSpacing.xxs),
           _BigValue(
             number: '$days',
             unit: ' 일',
@@ -1596,7 +1602,10 @@ class _GroupCell extends StatelessWidget {
             unitSize: AppFontSize.small,
           ),
           if (achieved != null)
-            Text(keepAll('달성 $achieved일'), style: _subStyle),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
+              child: Text(keepAll('달성 $achieved일'), style: _subStyle),
+            ),
         ],
       ),
     );
@@ -1626,7 +1635,8 @@ class _AverageCard extends StatelessWidget {
           excludeSemantics: true,
           child: _BigValue(number: withThousands(averageKcal), unit: ' kcal'),
         ),
-        if (goal != null)
+        if (goal != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
           _MarkedLine(
             line: flameReportAverageHeadline(
               averageKcal - goal.round(),
@@ -1634,18 +1644,19 @@ class _AverageCard extends StatelessWidget {
             ),
             style: _headlineStyle.copyWith(fontSize: AppFontSize.title),
           ),
+        ],
         if (month.dayKcals.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.lg),
           _DayBarChart(days: month.dayKcals, goalKcal: goal),
         ],
         // 하루뿐이거나 모두 같은 값이면 견줄 두 날이 없다.
         if (highest != null && lowest != null && highest.date != lowest.date) ...[
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.lg),
           _DayTile(label: '가장 많이 먹은 날', day: highest, high: true),
           const SizedBox(height: AppSpacing.xs),
           _DayTile(label: '가장 적게 먹은 날', day: lowest, high: false),
         ],
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: AppSpacing.sm),
         if (goal != null) ...[
           _ValueRow(
             // 그 달 안에 목표를 바꿨으면 기록한 날 목표의 평균이다.
@@ -1654,8 +1665,8 @@ class _AverageCard extends StatelessWidget {
             semanticsValue: '${goal.round()} 킬로칼로리',
           ),
         ],
-        // 값 줄의 아래 여백(xxs)이나 타일 아래 여백(xs)에 더해 살짝 더 띄운다.
-        SizedBox(height: goal != null ? AppSpacing.xs : AppSpacing.xxs),
+        // 값 줄의 아래 여백(xxs)이나 타일 아래 여백(sm)에 더해 살짝 더 띄운다.
+        SizedBox(height: goal != null ? AppSpacing.sm : AppSpacing.xs),
         Text(keepAll('기록한 날만 평균에 넣어요'), style: _noteStyle),
       ],
     );
@@ -2472,7 +2483,7 @@ class _MacroCard extends StatelessWidget {
       headline: flameReportMacroHeadline(report),
       children: [
         _Donut([for (final r in rows) (value: r.percent, color: r.color)]),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2490,7 +2501,7 @@ class _MacroCard extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         Text(keepAll('탄단지가 있는 기록 기준이에요'), style: _noteStyle),
         Text(keepAll('비율은 열량으로 따져요'), style: _noteStyle),
       ],
@@ -2604,7 +2615,7 @@ class _MacroColumn extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _MacroName(name: name, color: color),
-          const SizedBox(height: AppSpacing.xxs / 2),
+          const SizedBox(height: AppSpacing.xxs),
           _BigValue(
             number: '$percent',
             unit: '%',
@@ -2612,7 +2623,7 @@ class _MacroColumn extends StatelessWidget {
             unitSize: AppFontSize.display,
             unitStrong: true,
           ),
-          const SizedBox(height: AppSpacing.xxs / 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             keepAll('${grams.round()}g'),
             style: AppTextStyles.small.copyWith(
@@ -2621,7 +2632,7 @@ class _MacroColumn extends StatelessWidget {
             ),
           ),
           if (goal != null && goal > 0) ...[
-            const SizedBox(height: AppSpacing.xxs / 2),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               keepAll('목표 ${goal.round()}g'),
               style: AppTextStyles.caption.copyWith(
@@ -2629,7 +2640,7 @@ class _MacroColumn extends StatelessWidget {
                 fontWeight: AppFontWeight.bold,
               ),
             ),
-            const SizedBox(height: AppSizes.reportMacroBarGap),
+            const SizedBox(height: AppSpacing.xs),
             ClipRRect(
               borderRadius: BorderRadius.circular(
                 AppSizes.reportMacroBarHeight / 2,
@@ -3060,7 +3071,7 @@ class _LockedCard extends StatelessWidget {
             ),
             children: [
               Text(keepAll(note), style: _noteStyle),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               child,
             ],
           ),
@@ -3118,7 +3129,7 @@ class _LockedCompare extends StatelessWidget {
                     AppColors.reportLockedStrong,
                   ],
                 ),
-                const SizedBox(height: AppSpacing.xxs),
+                const SizedBox(height: AppSpacing.xs),
                 const _HiddenBar(
                   width: AppSizes.reportLockedCompareBarWidth,
                   height: AppSizes.skeletonLineHeight,
@@ -3156,7 +3167,7 @@ class _LockedAverage extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
         const SizedBox(
           height: AppSizes.reportLockedChartHeight,
           child: CustomPaint(painter: _LockedChartPainter()),
@@ -3237,7 +3248,7 @@ class _LockedMacros extends StatelessWidget {
     return Column(
       children: [
         _Donut([for (final p in _parts) (value: p.value, color: p.color)]),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
