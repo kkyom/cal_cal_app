@@ -219,6 +219,20 @@ void main() {
       expect(find.textContaining('까지 기록'), findsNothing);
     });
 
+    testWidgets('내용이 한 쪽보다 높으면 카드를 더 줄여 쪽 번호를 덮지 않는다', (tester) async {
+      _useTallView(tester);
+      // 테스트 기본 글꼴은 글자가 넓어 긴 이름이 여러 줄로 늘어난다.
+      final page = flameReportPdfPages(
+        _report(days: 31, foods: [for (final n in _longNames) '$n $n $n']),
+      )[0];
+      await tester.pumpWidget(_app(_page(page)));
+      expect(tester.takeException(), isNull);
+      final pair = tester.getRect(find.byType(EqualHeightPair));
+      expect(pair.width, lessThan(595 - 36 * 2 - 1));
+      expect(pair.center.dx, closeTo(595 / 2, 0.5));
+      expect(pair.bottom, lessThan(tester.getRect(find.text('1 / 2')).top));
+    });
+
     final cases = {
       '31일': _report(days: 31),
       '31일 진행 중': _report(days: 31, ongoing: true),

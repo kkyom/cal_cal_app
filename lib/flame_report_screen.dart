@@ -203,16 +203,15 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
   Future<void> _share() async {
     if (_sharing) return;
     final toaster = AppToaster.of(context);
-    final origin = _shareButtonRect();
     setState(() => _sharing = true);
     try {
       final kind = await showFlameReportShareSheet(context);
       if (kind == null || !mounted) return;
       switch (kind) {
         case FlameReportShareKind.image:
-          await _shareImage(toaster, origin);
+          await _shareImage(toaster);
         case FlameReportShareKind.pdf:
-          await _sharePdf(toaster, origin);
+          await _sharePdf(toaster);
       }
     } finally {
       if (mounted) setState(() => _sharing = false);
@@ -220,9 +219,8 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
   }
 
   /// 카드들을 긴 그림 한 장으로 찍어 넘긴다.
-  Future<void> _shareImage(AppToaster toaster, Rect? origin) => _send(
+  Future<void> _shareImage(AppToaster toaster) => _send(
     toaster: toaster,
-    origin: origin,
     make: (report) => widget.capture(
       context,
       FlameReportShareImage(month: report.month, cards: _reportCards(report)),
@@ -234,9 +232,8 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
   );
 
   /// 카드들을 A4 두 쪽에 담아 넘긴다.
-  Future<void> _sharePdf(AppToaster toaster, Rect? origin) => _send(
+  Future<void> _sharePdf(AppToaster toaster) => _send(
     toaster: toaster,
-    origin: origin,
     make: (report) => widget.makePdf(
       context,
       flameReportPdfPages(report),
@@ -250,7 +247,6 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
 
   Future<void> _send({
     required AppToaster toaster,
-    required Rect? origin,
     required Future<Uint8List> Function(FlameReport report) make,
     required RecordShareSender send,
     required String fileName,
@@ -261,7 +257,13 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
       final file = await make(widget.report);
       // 만드는 동안 화면을 닫았으면 공유 창을 띄우지 않는다.
       if (!mounted) return;
-      final sent = await send(file, fileName: fileName, origin: origin);
+      // 아이콘 자리는 넘기기 직전에 잰다. 시트를 띄운 채 iPad 를 돌리면 먼저 잰 자리가
+      // 화면 밖이 되어 공유 창이 뜨지 않는다.
+      final sent = await send(
+        file,
+        fileName: fileName,
+        origin: _shareButtonRect(),
+      );
       if (sent) unawaited(AnalyticsService.logImageShared(content: content));
     } catch (e, stack) {
       debugPrint('flame report share failed ($content): $e\n$stack');

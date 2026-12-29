@@ -178,6 +178,34 @@ void main() {
     expect(tester.widget<IconButton>(_shareButton).onPressed, isNotNull);
   });
 
+  testWidgets('시트를 띄운 채 화면을 돌려도 공유 창은 지금 아이콘 자리에 붙는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1180, 820);
+    addTearDown(tester.view.reset);
+    Rect? sentOrigin;
+    await tester.pumpWidget(
+      _app(
+        FlameReportScreen(
+          report: _report(),
+          capture: (context, image) async => _fakePng,
+          send: (png, {required fileName, origin}) async {
+            sentOrigin = origin;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.tap(_shareButton);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(820, 1180);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이미지로 공유'));
+    await tester.pumpAndSettle();
+
+    expect(sentOrigin, tester.getRect(_shareButton));
+    expect(sentOrigin!.right, lessThanOrEqualTo(820));
+  });
+
   testWidgets('시트를 그냥 닫으면 아무것도 만들지 않고 다시 눌린다', (tester) async {
     _useTallView(tester);
     final analytics = FakeAnalytics.install();
