@@ -1339,18 +1339,42 @@ void main() {
       );
     });
 
-    for (final guest in [false, true]) {
-      testWidgets('구독 화면: 구독 중이면 다음 결제일은 700(게스트 $guest)', (tester) async {
+    // 쓰는 상품, 자동 갱신 여부, 예약한 상품, 누를 상품, 버튼 위 줄의 앞부분.
+    for (final (productId, renews, next, pick, line) in [
+      (kProMonthlyProductId, true, null, null, '2월 15일에 갱신 예정'),
+      (kProMonthlyProductId, false, null, null, '2월 15일까지 이용할'),
+      (kProMonthlyProductId, true, null, '6개월', '오늘 11,900원이 결제되고'),
+      (kProSixMonthsProductId, true, null, '1개월', '2월 15일부터 1개월'),
+      (
+        kProSixMonthsProductId,
+        true,
+        SubscriptionPlan.monthly,
+        '1개월',
+        '2월 15일부터 1개월',
+      ),
+    ]) {
+      final state = next == null ? '' : ', 바꾸기 예약함';
+      testWidgets('구독 화면: 구독 중인 게스트에게도 "$line" 줄은 700$state', (tester) async {
+        FirestoreService.debugReset(subscriptionDoc: {'productId': productId});
+        addTearDown(FirestoreService.debugReset);
         await openPaywallScreen(
           tester,
-          guest: guest,
+          guest: true,
           subscribed: true,
           renewal: SubscriptionRenewal(
-            willAutoRenew: true,
+            willAutoRenew: renews,
+            nextPlan: next,
             periodEnd: DateTime(2099, 2, 15),
           ),
         );
-        expect(drawnText(tester)['2월 15일에 갱신 예정'], AppFontWeight.bold);
+        if (pick != null) {
+          await tester.tap(find.text(pick));
+          await tester.pumpAndSettle();
+        }
+        final summary = drawnText(
+          tester,
+        ).entries.singleWhere((e) => e.key.startsWith(line));
+        expect(summary.value, AppFontWeight.bold);
       });
     }
 
