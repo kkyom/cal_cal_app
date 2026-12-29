@@ -72,6 +72,9 @@ abstract final class AppTheme {
         titleTextStyle: AppTextStyles.title.copyWith(
           color: AppColors.textPrimary,
         ),
+        // 오른쪽 아이콘도 왼쪽 뒤로 아이콘처럼 화면 끝에서 16에 둔다. 뒤로 버튼은 56
+        // 칸, 오른쪽 버튼은 48 칸 가운데에 그려서 그대로 두면 12라 바깥으로 나간다.
+        actionsPadding: const EdgeInsets.only(right: AppSpacing.xxs),
       ),
       // 뒤로 아이콘은 앱 전체에서 Lucide 꺾쇠 하나다. `BackButtonIcon`이 이 빌더를
       // 읽으므로 `leading`을 지정하지 않은 AppBar의 기본 뒤로 버튼과 `AppBackButton`이
