@@ -236,19 +236,18 @@ class _ExampleCard extends StatelessWidget {
   }
 }
 
-/// 작은 카드의 제목('하루 평균', '탄단지 비율'). 실제 리포트의 카드 제목과 크기·색이
-/// 같다.
+/// 예시 카드의 제목. 네 장이 모두 같은 크기다. 실제 리포트의 제목(16, 흐린 색)보다
+/// 크고 진하게 두어, 무엇을 보여주는 카드인지 먼저 읽히게 한다(2026-12-29 사용자
+/// 결정).
 class _ExampleCardTitle extends StatelessWidget {
-  const _ExampleCardTitle(this.text);
+  const _ExampleCardTitle(this.text, {this.color = AppColors.textStrong});
 
   final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: AppTextStyles.bodyStrong.copyWith(color: AppColors.textSecondary),
-    );
+    return Text(text, style: AppTextStyles.title.copyWith(color: color));
   }
 }
 
@@ -297,11 +296,9 @@ class _CoachExample extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const _ExampleCardTitle(
                   '불꽃이 한마디',
-                  style: AppTextStyles.title.copyWith(
-                    color: AppColors.textOnDark,
-                  ),
+                  color: AppColors.textOnDark,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 const Row(
@@ -717,10 +714,7 @@ class _FoodsExample extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '자주 먹는 음식',
-            style: AppTextStyles.title.copyWith(color: AppColors.textStrong),
-          ),
+          const _ExampleCardTitle('자주 먹는 음식'),
           const SizedBox(height: AppSpacing.sm),
           Stack(
             children: [

@@ -2965,11 +2965,11 @@ void main() {
         expect(inExample(text), findsOneWidget, reason: text);
       }
       expect(inExample('5번'), findsNWidgets(2));
-      // 작은 카드의 제목은 실제 리포트 카드의 제목과 크기가 같다.
-      for (final title in ['하루 평균', '탄단지 비율']) {
+      // 카드 네 장의 제목은 크기가 같다.
+      for (final title in ['불꽃이 한마디', '하루 평균', '탄단지 비율', '자주 먹는 음식']) {
         expect(
           tester.widget<Text>(inExample(title)).style!.fontSize,
-          AppFontSize.body,
+          AppFontSize.title,
           reason: title,
         );
       }
