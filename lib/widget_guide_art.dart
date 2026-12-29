@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -6,7 +8,8 @@ import 'flame_status.dart';
 import 'theme/theme.dart';
 import 'widgets/widgets.dart';
 
-/// 위젯 안내 창([AppPagedDialog])의 장면(Figma 62절 762:133).
+/// 위젯 안내 창([AppPagedDialog])의 장면(Figma 62절 762:133, 잠금 화면은
+/// 64절 788:852).
 enum WidgetGuideScene {
   /// 1장: 홈 화면 위젯 네 가지와 이름.
   widgets,
@@ -21,7 +24,10 @@ enum WidgetGuideScene {
   plusButton,
 
   /// 3장: 위젯 고르는 화면에서 앱을 찾아 추가.
-  gallery;
+  gallery,
+
+  /// 4장: 잠금 화면에 둘 수 있는 위젯과, 길게 누르면 나오는 '사용자화' 버튼.
+  lockScreen;
 
   String get label => switch (this) {
     widgets => '홈 화면 위젯 네 가지. 남은 칼로리 두 크기, 탄단지, 사진으로 기록',
@@ -29,6 +35,8 @@ enum WidgetGuideScene {
     editMenu => "홈 화면의 빈 곳을 길게 누르고, 편집 메뉴에서 '위젯 추가'를 고르는 그림",
     plusButton => "홈 화면의 빈 곳을 길게 누르고, 왼쪽 위 '+' 버튼을 누르는 그림",
     gallery => "위젯 고르는 화면에서 '$appName'을 찾아 위젯을 추가하는 그림",
+    lockScreen =>
+      "잠금 화면에 남은 칼로리와 사진으로 기록 위젯을 둔 모습. 빈 곳을 길게 누르고 아래쪽 '사용자화'를 누르는 그림",
   };
 }
 
@@ -70,6 +78,7 @@ class WidgetGuideArt extends StatelessWidget {
                     WidgetGuideScene.editMenu ||
                     WidgetGuideScene.plusButton => _HomeScene(scene),
                     WidgetGuideScene.gallery => const _GalleryScene(),
+                    WidgetGuideScene.lockScreen => const _LockScene(),
                   },
                 ),
               ),
@@ -612,11 +621,6 @@ class _HomeScene extends StatelessWidget {
   static const double _badgeOffset = 6.5;
 
   static const Offset _touch = Offset(233.6, 185.8);
-  static const List<(double, Color)> _touchRings = [
-    (72.3, AppColors.widgetGuideTouchOuter),
-    (46.5, AppColors.widgetGuideTouchMid),
-    (23.2, AppColors.widgetGuideTouch),
-  ];
 
   static const double _menuTop = 54.2;
   static const double _menuWidth = 152;
@@ -648,16 +652,11 @@ class _HomeScene extends StatelessWidget {
             child: const _RemoveBadge(),
           ),
         ],
-        for (final (diameter, color) in _touchRings)
-          Positioned(
-            left: _touch.dx - diameter / 2,
-            top: _touch.dy - diameter / 2,
-            width: diameter,
-            height: diameter,
-            child: DecoratedBox(
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-            ),
-          ),
+        const _TouchPoint(
+          _touch,
+          outer: AppColors.widgetGuideTouchOuter,
+          mid: AppColors.widgetGuideTouchMid,
+        ),
         Positioned(
           right: _pillLeft,
           top: _pillTop,
@@ -727,6 +726,47 @@ class _HomeScene extends StatelessWidget {
   }
 }
 
+/// 길게 누르는 곳을 짚는 세 겹 원. [Stack] 안에서 가운데가 [center]에 온다.
+/// [outer]·[mid]는 불꽃이 색을 뒤 바탕에 미리 겹친 색이라 바탕마다 다르다.
+class _TouchPoint extends StatelessWidget {
+  const _TouchPoint(this.center, {required this.outer, required this.mid});
+
+  final Offset center;
+  final Color outer;
+  final Color mid;
+
+  static const double _outerSize = 72.3;
+  static const double _midSize = 46.5;
+  static const double _innerSize = 23.2;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fromRect(
+      rect: Rect.fromCenter(
+        center: center,
+        width: _outerSize,
+        height: _outerSize,
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final (diameter, color) in [
+            (_outerSize, outer),
+            (_midSize, mid),
+            (_innerSize, AppColors.widgetGuideTouch),
+          ])
+            SizedBox.square(
+              dimension: diameter,
+              child: DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RemoveBadge extends StatelessWidget {
   const _RemoveBadge();
 
@@ -748,7 +788,7 @@ class _RemoveBadge extends StatelessWidget {
   }
 }
 
-/// 홈 화면 위쪽의 알약 버튼. [dark]가 이번에 누를 버튼이다.
+/// iOS 화면의 알약 버튼. 밝은 바탕에서는 [dark]가 이번에 누를 버튼이다.
 class _Pill extends StatelessWidget {
   const _Pill(String this.label, {this.dark = false}) : icon = null;
 
@@ -923,4 +963,258 @@ class _GalleryScene extends StatelessWidget {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// 4장: 잠금 화면
+// ---------------------------------------------------------------------------
+
+/// 잠금 화면을 길게 누른 모습. 잠금 화면에 둘 수 있는 우리 위젯을 모두 놓는다:
+/// 시계 위 한 줄, 시계 아래 사각형·원형·사진으로 기록. iOS가 잠금 화면 위젯을 한
+/// 가지 색으로 그려서 불꽃이와 탄단지 색은 없다.
+class _LockScene extends StatelessWidget {
+  const _LockScene();
+
+  static const double _screenHeight = 237.8;
+  static const double _inlineTop = 14;
+  static const double _clockTop = 30;
+  static const double _clockHeight = 55;
+  static const double _widgetsTop = 92;
+  static const double _widgetsWidth = 224;
+  static const Offset _touch = Offset(236, 185);
+  static const double _buttonWidth = 84;
+  static const double _buttonHeight = 31;
+  static const double _buttonBottom = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        0,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          height: _screenHeight,
+          decoration: BoxDecoration(
+            color: AppColors.flameNight,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+          ),
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Positioned(
+                top: _inlineTop,
+                child: _Line('남은 760 kcal', style: _widgetMutedStrong),
+              ),
+              Positioned(
+                top: _clockTop,
+                height: _clockHeight,
+                child: FittedBox(
+                  child: Text(
+                    '9:41',
+                    style: AppTextStyles.hero.copyWith(
+                      color: AppColors.textOnDark,
+                      height: AppLineHeight.tight,
+                    ),
+                  ),
+                ),
+              ),
+              const Positioned(
+                top: _widgetsTop,
+                width: _widgetsWidth,
+                child: FittedBox(
+                  fit: BoxFit.fitWidth,
+                  child: Row(
+                    children: [
+                      _LockRemainingRectangle(),
+                      SizedBox(width: AppSpacing.lg),
+                      _LockRemainingCircle(),
+                      SizedBox(width: AppSpacing.lg),
+                      _LockPhotoCircle(),
+                    ],
+                  ),
+                ),
+              ),
+              const _TouchPoint(
+                _touch,
+                outer: AppColors.widgetGuideTouchOuterOnDark,
+                mid: AppColors.widgetGuideTouchMidOnDark,
+              ),
+              const Positioned(
+                bottom: _buttonBottom,
+                width: _buttonWidth,
+                height: _buttonHeight,
+                child: _Pill('사용자화'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 잠금 화면 원형 위젯의 지름.
+const double _lockCircle = 72;
+
+/// 남은 칼로리, 잠금 화면 사각형.
+class _LockRemainingRectangle extends StatelessWidget {
+  const _LockRemainingRectangle();
+
+  static const double _width = 150;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _width,
+      height: _lockCircle,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Line(
+            '오늘 남은 칼로리',
+            style: AppTextStyles.small.copyWith(
+              color: AppColors.textMacroLabel,
+              fontWeight: AppFontWeight.bold,
+              height: AppLineHeight.tight,
+            ),
+          ),
+          _Line(
+            '760 kcal',
+            style: AppTextStyles.display.copyWith(
+              color: AppColors.textOnDark,
+              fontWeight: AppFontWeight.bold,
+              height: AppLineHeight.tight,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(
+            height: _GaugePainter.markerSize,
+            child: CustomPaint(painter: _GaugePainter(ring: false)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 남은 칼로리, 잠금 화면 원형.
+class _LockRemainingCircle extends StatelessWidget {
+  const _LockRemainingCircle();
+
+  static const double _valueWidth = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: _lockCircle,
+      child: CustomPaint(
+        painter: const _GaugePainter(ring: true),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: _valueWidth,
+              child: _Line(
+                '760',
+                alignment: Alignment.center,
+                style: AppTextStyles.headline.copyWith(
+                  color: AppColors.textOnDark,
+                  height: AppLineHeight.tight,
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              child: Text('kcal', style: _widgetMutedStrong),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 사진으로 기록, 잠금 화면 원형.
+class _LockPhotoCircle extends StatelessWidget {
+  const _LockPhotoCircle();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.square(
+      dimension: _lockCircle,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.macroTrack,
+        ),
+        child: Icon(
+          LucideIcons.camera,
+          size: AppSizes.sheetOptionIcon,
+          color: AppColors.textOnDark,
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 잠금 화면 게이지(`.accessoryLinear`·`.accessoryCircular`). 먹은 만큼 채우지
+/// 않고, 선 위의 점 하나로 자리를 알린다. [ring]이면 아래가 열린 고리다.
+class _GaugePainter extends CustomPainter {
+  const _GaugePainter({required this.ring});
+
+  final bool ring;
+
+  static const double _value = 0.62;
+  static const double _stroke = 6;
+  static const double markerSize = 10;
+
+  /// 점과 선 사이를 띄우는 바탕색 테두리.
+  static const double _halo = 3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = AppColors.textMacroLabel
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+    final Offset marker;
+    if (ring) {
+      const start = math.pi * 0.75;
+      const sweep = math.pi * 1.5;
+      final rect = (Offset.zero & size).deflate(markerSize / 2);
+      canvas.drawArc(rect, start, sweep, false, line);
+      marker =
+          rect.center +
+          Offset.fromDirection(start + sweep * _value, rect.width / 2);
+    } else {
+      final y = size.height / 2;
+      canvas.drawLine(
+        Offset(_stroke / 2, y),
+        Offset(size.width - _stroke / 2, y),
+        line,
+      );
+      marker = Offset(size.width * _value, y);
+    }
+    canvas
+      ..drawCircle(
+        marker,
+        markerSize / 2 + _halo,
+        Paint()..color = AppColors.flameNight,
+      )
+      ..drawCircle(
+        marker,
+        markerSize / 2,
+        Paint()..color = AppColors.textOnDark,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter oldDelegate) => oldDelegate.ring != ring;
 }

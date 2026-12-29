@@ -70,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 알림을 받아 다시 그린다(마이 식단 탭과 같은 방식).
   StreamSubscription<void>? _changesSub;
 
-  /// iOS 큰 버전. 읽기 전이거나 iOS가 아니면 null이고 "홈 화면 위젯" 줄이 없다.
+  /// iOS 큰 버전. 읽기 전이거나 iOS가 아니면 null이고 "위젯 추가 방법" 줄이 없다.
   int? _iosVersion;
 
   /// 닉네임 바꾸기. 새 닉네임을 바로 보이고 저장은 뒤에서 차례로 한다.
@@ -342,7 +342,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       when widgetGuideSupported(iosVersion))
                     SettingsRow(
                       icon: LucideIcons.layoutGrid,
-                      title: '홈 화면 위젯',
+                      title: '위젯 추가 방법',
                       showChevron: false,
                       onTap: () => showWidgetGuide(
                         context,
