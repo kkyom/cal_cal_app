@@ -1256,8 +1256,10 @@ class _PaywallScreenState extends State<PaywallScreen>
     // 정보를 읽는 동안이나 날짜를 모를 때도 바 높이가 같아, 열자마자 바가 갑자기
     // 높아지지 않는다.
     final reserveLine = subscribed && !other;
+    // 금액이나 날짜가 든 줄은 정보라 굵게, 게스트의 로그인 안내만 기본 굵기다.
     final summaryStyle = AppTextStyles.caption.copyWith(
       color: AppColors.textSecondary,
+      fontWeight: guest && !subscribed ? null : AppFontWeight.bold,
     );
     final label = scheduled
         ? kPaywallScheduledLabel
@@ -1404,7 +1406,7 @@ class _TopBar extends StatelessWidget {
                     kPaywallRestoreLabel,
                     semanticsLabel: kPaywallRestoreSemantics,
                     style: AppTextStyles.small.copyWith(
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                     ),
                   ),
                 ),
@@ -1684,6 +1686,11 @@ class _PlanCard extends StatelessWidget {
   /// "2월부터 14,900원". 없으면 줄이 없다.
   final String? laterPrice;
 
+  /// 이름과 가격 사이의 가장 좁은 간격. 더 벌리면 360폭에서 'N% 아껴요' 꼬리표가
+  /// 나중 가격 줄에 밀려 이름 아래로 떨어진다. 가격을 이름 아래로 내릴지는 이보다
+  /// 넉넉한 `sm`으로 따진다. 딱 맞게 따지면 꼬리표가 좁은 자리에서 두 줄로 꺾인다.
+  static const double _priceGap = AppSpacing.xs;
+
   /// [text]를 한 줄로 그릴 때의 폭. 기기 글자 크기를 따른다.
   static double _textWidth(BuildContext context, String text, TextStyle style) {
     final painter = TextPainter(
@@ -1718,6 +1725,7 @@ class _PlanCard extends StatelessWidget {
     );
     final subStyle = AppTextStyles.small.copyWith(
       color: AppColors.textSecondary,
+      fontWeight: AppFontWeight.bold,
     );
     final priceStyle = six
         ? AppTextStyles.headline.copyWith(
@@ -1771,6 +1779,7 @@ class _PlanCard extends StatelessWidget {
     );
     final laterStyle = AppTextStyles.caption.copyWith(
       color: AppColors.textSecondary,
+      fontWeight: AppFontWeight.bold,
     );
     // 가격을 이름 아래로 내리면 나중 가격도 왼쪽에 맞춘다.
     Widget priceBlock({required bool stacked}) {
@@ -1849,7 +1858,7 @@ class _PlanCard extends StatelessWidget {
                           : nameBlock,
                     ),
                     if (!stacked) ...[
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: _priceGap),
                       priceBlock(stacked: false),
                     ],
                   ],
@@ -2054,7 +2063,7 @@ class _LegalLinks extends StatelessWidget {
       minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouchCompact),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       textStyle: AppTextStyles.caption.copyWith(
-        fontWeight: AppFontWeight.semibold,
+        fontWeight: AppFontWeight.bold,
       ),
     );
     return Wrap(

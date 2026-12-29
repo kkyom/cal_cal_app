@@ -37,6 +37,8 @@ import 'package:cal_cal_app/nutrition_label_ocr.dart';
 import 'package:cal_cal_app/nutrition_label_scan_screen.dart';
 import 'package:cal_cal_app/nutrition_scan_quota.dart';
 import 'package:cal_cal_app/onboarding_screen.dart';
+import 'package:cal_cal_app/paywall_features.dart';
+import 'package:cal_cal_app/paywall_launch_price.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/record_share_image.dart';
@@ -44,6 +46,7 @@ import 'package:cal_cal_app/record_summary_card.dart';
 import 'package:cal_cal_app/scan_source_widgets.dart';
 import 'package:cal_cal_app/search_feedback_sheet.dart';
 import 'package:cal_cal_app/settings_screen.dart';
+import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/support_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
@@ -57,6 +60,35 @@ import 'drawn_text.dart';
 /// 글자 굵기 기준(2026-12-29 사용자 결정): 안내·설명·안 고른 항목 600, 정보·제목·
 /// 고른 항목 700, 약관·공지 본문만 500. 굵기를 지정하지 않은 글자의 기본값과,
 /// 기기의 '굵은 텍스트'가 닿지 않는 글자 조각도 지킨다.
+
+/// 구독 화면에 넣는 가짜 결제. [products]가 비면 가격을 못 불러온 것이다.
+class _Purchases implements SubscriptionPurchases {
+  _Purchases(this.products, this.renewal);
+
+  final Map<SubscriptionPlan, SubscriptionProduct> products;
+  final SubscriptionRenewal? renewal;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  final ValueNotifier<PurchaseFlowState> flow = ValueNotifier(
+    PurchaseFlowState.idle,
+  );
+
+  @override
+  Future<Map<SubscriptionPlan, SubscriptionProduct>> loadProducts() async =>
+      products;
+
+  @override
+  Future<SubscriptionRenewal?> loadRenewal() async => renewal;
+
+  @override
+  Future<PurchaseFlowState> buy(SubscriptionPlan plan) async => flow.value;
+
+  @override
+  Future<PurchaseFlowState> restore() async => flow.value;
+}
 
 void main() {
   test('기본 글자 스타일은 semibold, 목록 제목과 버튼은 bold 다', () {
@@ -1216,6 +1248,119 @@ void main() {
       );
       expect(drawnText(tester).keys, contains('간식'));
       expect(thin(tester), {'바나나 우유를 담을 카테고리를 골라요'});
+    });
+
+    /// 구독 화면을 끝까지 한 번에 그려지는 긴 화면에 띄운다.
+    Future<void> openPaywallScreen(
+      WidgetTester tester, {
+      bool guest = false,
+      bool subscribed = false,
+      bool priced = true,
+      SubscriptionRenewal? renewal,
+    }) async {
+      tester.view.physicalSize = const Size(400, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      debugPaywallNow = () => DateTime(2027, 1, 10);
+      addTearDown(() => debugPaywallNow = null);
+      SubscriptionProduct product(SubscriptionPlan plan, int won) =>
+          SubscriptionProduct(
+            plan: plan,
+            priceLabel: '₩$won',
+            rawPrice: won.toDouble(),
+            currencyCode: 'KRW',
+            currencySymbol: '₩',
+          );
+      await pump(
+        tester,
+        PaywallScreen(
+          from: PaywallFrom.settings,
+          purchases: _Purchases({
+            if (priced)
+              for (final (plan, won) in [
+                (SubscriptionPlan.sixMonths, 11900),
+                (SubscriptionPlan.monthly, 2900),
+              ])
+                plan: product(plan, won),
+          }, renewal),
+          isGuest: () => guest,
+          isSubscribed: () => subscribed,
+          winterDecor: () async => false,
+          launchPrice: () async => PaywallLaunchPrice.tryParse(
+            '{"last_day": "2027-01-31", "six_months": 14900, "monthly": 3900}',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// 구독 화면에서 600 으로 두는 글자: 혜택 설명, 부제, 자동 갱신 고지와 글머리표,
+    /// 예시 공유 이미지의 소개말.
+    Set<String> paywallNotes() => {
+      for (final b in PaywallBenefit.values) paywallBenefitCopy(b).description,
+      kPaywallReportSubtitle,
+      kPaywallShareSubtitle,
+      ...paywallRenewalNoticeItems,
+      '·',
+      appTagline,
+    };
+
+    testWidgets('구독 화면: 값·날짜·버튼은 700, 설명과 고지는 600', (tester) async {
+      await openPaywallScreen(tester);
+      expect(
+        drawnText(tester).keys,
+        containsAll([
+          '이미 구독했어요',
+          '월 1,983원',
+          '매달 결제',
+          '2월부터 14,900원',
+          '6개월마다 11,900원 · 언제든 해지할 수 있어요',
+          '이용약관',
+          '개인정보 처리방침',
+          '단백질이 목표보다 하루 28g 모자라요',
+          '주말 3일 가운데 2일을 넘었어요',
+          'kcal',
+          '6번',
+        ]),
+      );
+      expect(thin(tester), {
+        ...paywallNotes(),
+        // 출시 가격 안내가 보이는 동안 고지에 더하는 문장.
+        '1월 31일까지 구독하면 구독을 유지하는 동안 지금 가격으로 갱신돼요. '
+            '구독이 끝나고 60일이 지나 다시 구독하면 그때의 가격이 적용돼요.',
+      });
+    });
+
+    testWidgets('구독 화면: 게스트의 로그인 안내는 600', (tester) async {
+      await openPaywallScreen(tester, guest: true);
+      expect(
+        drawnText(tester)['구독은 로그인한 계정에 연결돼요'],
+        AppFontWeight.semibold,
+      );
+    });
+
+    for (final guest in [false, true]) {
+      testWidgets('구독 화면: 구독 중이면 다음 결제일은 700(게스트 $guest)', (tester) async {
+        await openPaywallScreen(
+          tester,
+          guest: guest,
+          subscribed: true,
+          renewal: SubscriptionRenewal(
+            willAutoRenew: true,
+            periodEnd: DateTime(2099, 2, 15),
+          ),
+        );
+        expect(drawnText(tester)['2월 15일에 갱신 예정'], AppFontWeight.bold);
+      });
+    }
+
+    testWidgets('구독 화면: 가격을 못 불러오면 연결 안내만 600', (tester) async {
+      await openPaywallScreen(tester, priced: false);
+      expect(drawnText(tester).keys, contains('가격을 불러오지 못했어요'));
+      expect(thin(tester), {
+        ...paywallNotes(),
+        '인터넷 연결을 확인하고 다시 시도해주세요',
+      });
     });
   });
 

@@ -343,7 +343,7 @@ class _CoachMascot extends StatelessWidget {
   }
 }
 
-/// 찾은 것 한 줄: 주황 점 + 굵은 한 줄 + 흐린 설명. 점은 첫 줄 가운데에 맞춘다.
+/// 찾은 것 한 줄: 주황 점 + 한 줄 + 작고 흐린 둘째 줄. 점은 첫 줄 가운데에 맞춘다.
 class _Finding extends StatelessWidget {
   const _Finding({required this.title, required this.detail});
 
@@ -374,7 +374,6 @@ class _Finding extends StatelessWidget {
                 keepAll(title),
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textOnDark,
-                  fontWeight: AppFontWeight.semibold,
                   height: AppLineHeight.relaxed,
                 ),
               ),
@@ -383,6 +382,7 @@ class _Finding extends StatelessWidget {
                 keepAll(detail),
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textOnDarkMuted,
+                  fontWeight: AppFontWeight.bold,
                   height: AppLineHeight.normal,
                 ),
               ),
@@ -471,6 +471,7 @@ class _AverageExample extends StatelessWidget {
                   'kcal',
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.textSecondary,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
               ],
@@ -735,6 +736,7 @@ class _FoodsExample extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTextStyles.body.copyWith(
                 color: AppColors.textPrimary,
+                fontWeight: AppFontWeight.bold,
                 height: AppLineHeight.relaxed,
               ),
             ),
