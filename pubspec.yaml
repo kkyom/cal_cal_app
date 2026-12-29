@@ -59,6 +59,11 @@ dependencies:
   shared_preferences: ^2.5.4  # 기기에만 남길 표시(이 기기에서 알림 안내를 봤는지 등)
   lucide_icons_flutter: ^4.0.5
   share_plus: ^12.0.2
+  pdf: ^3.12.0  # 불꽃이 리포트를 PDF로 저장
+  # 직접 쓰지 않는다. pdf 가 끌고 오는 image 4.11.0 은 함께 골라지는 archive 4.0.x 에
+  # 없는 함수를 불러 컴파일되지 않아(4.11.1 에서 고침) 그 앞 버전으로 묶는다. pdf 를
+  # archive 4.4 이상을 받는 버전으로 올리면 지운다.
+  image: ">=4.1.0 <4.11.0"
   in_app_purchase: ^3.3.2
 
 dev_dependencies:
@@ -88,6 +93,15 @@ flutter:
   assets:
     - docs/terms_of_service.md
     - docs/privacy_policy.md
+    # 주아 글꼴의 라이선스. 앱 정보의 오픈소스 라이선스 화면에 싣는다.
+    - assets/fonts/Jua-OFL.txt
+
+  # 불꽃이 리포트 PDF 제목 전용 글꼴(주아, SIL OFL 1.1). 제목에 나오는 글자
+  # "0123456789년월리포트 "만 남긴 파일이라 다른 글에는 쓰지 못한다.
+  fonts:
+    - family: JuaReportTitle
+      fonts:
+        - asset: assets/fonts/Jua-ReportTitle.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

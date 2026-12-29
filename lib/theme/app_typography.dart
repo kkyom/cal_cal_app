@@ -28,12 +28,17 @@ abstract final class AppFontSize {
   /// 26 — 구독 화면 기능 설명 구역의 두 줄 제목 전용(Figma 32절 바 471:317).
   /// 7단계 스케일 밖의 값이라 다른 화면에 쓰지 않는다.
   static const double paywallFeatureTitle = 26;
+
+  /// 30 — 불꽃이 리포트 PDF 제목 전용(Figma 63절). 7단계 스케일 밖의 값이라 화면에
+  /// 쓰지 않는다.
+  static const double reportPdfTitle = 30;
 }
 
 /// 글자 굵기 4종. 그 밖의 굵기는 쓰지 않는다. 안내는 [semibold], 정보와 제목은
 /// [bold] 다(DESIGN_RULES 0절).
 abstract final class AppFontWeight {
-  /// 약관·공지 본문 전용. 길게 읽는 글이라 가장 얇다.
+  /// 약관·공지 본문 전용. 길게 읽는 글이라 가장 얇다. 예외로 굵기가 하나뿐인 글꼴을
+  /// 쓰는 [AppTextStyles.reportPdfTitle]도 이 값이다.
   static const FontWeight medium = FontWeight.w500;
 
   /// 기본값: 안내, 설명, 힌트, 안 고른 항목.
@@ -119,5 +124,15 @@ abstract final class AppTextStyles {
     fontSize: AppFontSize.paywallFeatureTitle,
     fontWeight: AppFontWeight.heavy,
     height: 34 / AppFontSize.paywallFeatureTitle,
+  );
+
+  /// 불꽃이 리포트 PDF 제목 "2026년 12월 리포트"(주아 30, 줄 높이 36). 글꼴 파일에
+  /// 제목 글자만 있어 다른 글에는 쓰지 못한다. 주아는 굵기가 하나뿐이고, `semibold`
+  /// 부터는 획을 억지로 두껍게 그려 둥근 끝이 뭉개지므로 [AppFontWeight.medium]이다.
+  static const TextStyle reportPdfTitle = TextStyle(
+    fontFamily: 'JuaReportTitle',
+    fontSize: AppFontSize.reportPdfTitle,
+    fontWeight: AppFontWeight.medium,
+    height: 36 / AppFontSize.reportPdfTitle,
   );
 }

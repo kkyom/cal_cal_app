@@ -16,6 +16,7 @@ import 'auth_service.dart';
 import 'connectivity_gate.dart';
 import 'firebase_options.dart';
 import 'firestore_service.dart';
+import 'font_licenses.dart';
 import 'force_update_gate.dart';
 import 'guest_reinstall_reset.dart';
 import 'home_tab.dart';
@@ -58,6 +59,7 @@ void main() async {
   await NotificationService.init();
   await PushNotificationService.init();
   await HomeWidgetService.init();
+  registerFontLicenses();
   runApp(const MyApp());
 }
 

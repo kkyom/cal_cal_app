@@ -36,13 +36,16 @@ class AnalyticsService {
   /// 홈의 음식 사진 AI 분석으로 추가.
   static const String logMethodPhotoAi = 'photo_ai';
 
-  // --- `image_shared` 의 `content` 값(내보낸 이미지) ---
+  // --- `image_shared` 의 `content` 값(내보낸 것) ---
 
   /// 기록 탭 "공유하기"의 달 기록 카드.
   static const String shareContentMonthCard = 'month_card';
 
   /// 불꽃이 리포트 그림.
   static const String shareContentReport = 'report';
+
+  /// 불꽃이 리포트 PDF.
+  static const String shareContentReportPdf = 'report_pdf';
 
   /// 테스트에서 보낸 이벤트를 받아 보는 가짜. 앱 코드에서는 쓰지 않는다.
   @visibleForTesting
@@ -281,7 +284,7 @@ class AnalyticsService {
     ),
   );
 
-  /// 이미지를 공유 창으로 내보냈다(공유 창을 그냥 닫으면 보내지 않는다).
+  /// 이미지나 리포트 PDF 를 공유 창으로 내보냈다(공유 창을 그냥 닫으면 보내지 않는다).
   /// [content] 는 `shareContent*` 상수.
   static Future<void> logImageShared({required String content}) => _run(
     'image_shared',
