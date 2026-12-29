@@ -10,6 +10,7 @@ import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// 음식 검색 화면의 나가기(왼쪽 스와이프·뒤로 가기), 기록 방법 알약, 검색 결과에
 /// 따른 문의 아이콘, 직접 기록 시트의 입력 확인과 '마이 식단에도 저장' 스위치.
@@ -648,6 +649,38 @@ void main() {
       await tester.tap(find.byTooltip('검색어 지우기'));
       await tester.pump();
       expect(find.byTooltip(_feedbackTooltip), findsNothing);
+    });
+
+    testWidgets('왼쪽 뒤로 아이콘과 같은 간격이고, 나타나도 제목이 밀리지 않는다', (tester) async {
+      await _pushSearch(
+        tester,
+        search: (q) async => (items: [_item('바나나')], error: null),
+      );
+      final screen = tester.getRect(find.byType(FoodSearchScreen));
+      final title = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('아침'),
+      );
+      expect(tester.getCenter(title).dx, screen.center.dx);
+
+      await _typeQuery(tester, '바나나');
+      final icon =
+          tester.getRect(find.byIcon(LucideIcons.messageCircleQuestion));
+      final back = tester.getRect(find.byIcon(LucideIcons.chevronLeft));
+      expect(screen.right - icon.right, 16);
+      expect(back.left - screen.left, 16);
+      expect(tester.getCenter(title).dx, screen.center.dx);
+      expect(
+        tester
+            .getSize(
+              find.widgetWithIcon(
+                IconButton,
+                LucideIcons.messageCircleQuestion,
+              ),
+            )
+            .width,
+        AppSizes.minTouch,
+      );
     });
 
     testWidgets('검색어를 지우면 키보드가 내려가 있었어도 검색창에 커서를 준다', (tester) async {
