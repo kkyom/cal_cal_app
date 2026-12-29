@@ -302,21 +302,21 @@ class _UnlockBar extends StatelessWidget {
 
 TextStyle get _bodyStyle => AppTextStyles.body.copyWith(
   color: AppColors.textStrong,
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
   height: AppLineHeight.normal,
 );
 
 /// 정보가 든 보조 글자(이름, 날짜, 한마디의 둘째 줄).
 TextStyle get _subStyle => AppTextStyles.small.copyWith(
   color: AppColors.textSecondary,
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
   height: AppLineHeight.normal,
 );
 
-/// 기준을 알리는 안내 줄. 이 화면에서 가장 얇은 글자다(400 은 쓰지 않는다).
+/// 기준을 알리는 안내 줄. 이 화면에서 가장 얇은 글자다.
 TextStyle get _noteStyle => AppTextStyles.small.copyWith(
   color: AppColors.textSecondary,
-  fontWeight: AppFontWeight.medium,
+  fontWeight: AppFontWeight.semibold,
   height: AppLineHeight.normal,
 );
 
@@ -510,7 +510,7 @@ class _BigValue extends StatelessWidget {
         ),
         // 단위의 굵기는 여기서 물려준다. 조각에 직접 주면 기기의 '굵은 텍스트'가
         // 닿지 않아 단위만 얇게 남는다.
-        style: const TextStyle(fontWeight: AppFontWeight.semibold),
+        style: const TextStyle(fontWeight: AppFontWeight.bold),
         maxLines: 1,
         softWrap: false,
       ),
@@ -546,7 +546,7 @@ class _ValueRow extends StatelessWidget {
               keepAll(label),
               style: AppTextStyles.body.copyWith(
                 color: AppColors.textPrimary,
-                fontWeight: AppFontWeight.semibold,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -659,9 +659,9 @@ TextSpan _accentSpan(
   ],
 );
 
-/// 카드 결론의 글자. 카드 제목(bold)보다 가볍고, 크기와 형광펜으로 도드라진다.
+/// 카드 결론의 글자. 굵기는 카드 제목과 같고, 크기와 형광펜으로 도드라진다.
 TextStyle get _headlineStyle =>
-    AppTextStyles.display.copyWith(fontWeight: AppFontWeight.semibold);
+    AppTextStyles.display.copyWith(fontWeight: AppFontWeight.bold);
 
 /// 흰 카드의 결론 한 줄. 핵심이 되는 말([FlameReportLine.accent]) 뒤에 형광펜을
 /// 긋는다.
@@ -987,7 +987,7 @@ class _HiddenLine extends StatelessWidget {
           semanticsLabel: '${topic.label}${topic.tail}',
           style: AppTextStyles.body.copyWith(
             color: AppColors.textOnDarkMuted,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
             height: AppLineHeight.normal,
           ),
         ),
@@ -1176,7 +1176,7 @@ class _CompareCard extends StatelessWidget {
                         keepAll(flameReportFirstMonthTitle),
                         style: AppTextStyles.body.copyWith(
                           color: AppColors.textPrimary,
-                          fontWeight: AppFontWeight.semibold,
+                          fontWeight: AppFontWeight.bold,
                           height: AppLineHeight.relaxed,
                         ),
                       ),
@@ -1313,12 +1313,12 @@ class _CompareCell extends StatelessWidget {
 
 TextStyle get _compareLabelStyle => AppTextStyles.small.copyWith(
   color: AppColors.textPrimary,
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
 );
 
 TextStyle get _comparePreviousStyle => AppTextStyles.caption.copyWith(
   color: AppColors.textSecondary,
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
 );
 
 TextStyle get _compareCurrentStyle => AppTextStyles.caption.copyWith(
@@ -1752,7 +1752,7 @@ TextStyle get _chartValueStyle => AppTextStyles.caption.copyWith(
 
 TextStyle get _chartAxisStyle => AppTextStyles.caption.copyWith(
   color: AppColors.textSecondary,
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
 );
 
 /// 그래프 오른쪽 목표 값("2,000"): 굵게, 회색.
@@ -1761,7 +1761,7 @@ TextStyle get _chartGoalStyle => AppTextStyles.caption.copyWith(
   fontWeight: AppFontWeight.bold,
 );
 
-/// 누른 날 꼬리표: 날짜보다 값을 굵게.
+/// 누른 날 꼬리표: 날짜보다 값을 굵게. 둘의 색이 같아 굵기로만 갈린다.
 TextStyle get _chartTagStyle => AppTextStyles.caption.copyWith(
   color: AppColors.textOnDark,
   fontWeight: AppFontWeight.semibold,
@@ -2444,7 +2444,7 @@ class _MacroCard extends StatelessWidget {
             keepAll('탄단지가 있는 기록이 없어요'),
             style: AppTextStyles.body.copyWith(
               color: AppColors.textSecondary,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
         ],
@@ -2533,7 +2533,7 @@ class _Donut extends StatelessWidget {
                     '내 평균',
                     style: AppTextStyles.small.copyWith(
                       color: AppColors.textPrimary,
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                     ),
                   ),
                 ),
@@ -2570,7 +2570,7 @@ class _MacroName extends StatelessWidget {
               maxLines: 1,
               style: AppTextStyles.small.copyWith(
                 color: AppColors.textPrimary,
-                fontWeight: AppFontWeight.semibold,
+                fontWeight: AppFontWeight.bold,
                 height: AppLineHeight.normal,
               ),
             ),
@@ -2634,7 +2634,7 @@ class _MacroColumn extends StatelessWidget {
               keepAll('목표 ${goal.round()}g'),
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.textSecondary,
-                fontWeight: AppFontWeight.semibold,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
             const SizedBox(height: AppSizes.reportMacroBarGap),
@@ -2797,7 +2797,7 @@ class _FoodsCard extends StatelessWidget {
             keepAll('이름이 있는 음식 기록이 없어요'),
             style: AppTextStyles.body.copyWith(
               color: AppColors.textSecondary,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
         ],
@@ -2826,7 +2826,7 @@ class _FoodsCard extends StatelessWidget {
                 '${foods[i].count}번',
                 style: AppTextStyles.body.copyWith(
                   color: AppColors.textPrimary,
-                  fontWeight: AppFontWeight.semibold,
+                  fontWeight: AppFontWeight.bold,
                 ),
               ),
             ),
@@ -2888,7 +2888,7 @@ class _FoodsCard extends StatelessWidget {
                           '${food.count}번',
                           style: AppTextStyles.body.copyWith(
                             color: AppColors.textPrimary,
-                            fontWeight: AppFontWeight.semibold,
+                            fontWeight: AppFontWeight.bold,
                           ),
                         ),
                       ),
@@ -3159,7 +3159,7 @@ class _LockedAverage extends StatelessWidget {
               'kcal',
               style: AppTextStyles.body.copyWith(
                 color: AppColors.textSecondary,
-                fontWeight: AppFontWeight.semibold,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
           ],

@@ -374,6 +374,7 @@ class _Finding extends StatelessWidget {
                 keepAll(title),
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textOnDark,
+                  fontWeight: AppFontWeight.semibold,
                   height: AppLineHeight.relaxed,
                 ),
               ),

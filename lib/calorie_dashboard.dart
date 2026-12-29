@@ -1407,7 +1407,7 @@ class _NoGoalCard extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.textOnDarkMuted,
               fontSize: AppFontSize.caption,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
           const SizedBox(height: 4),
@@ -1430,7 +1430,7 @@ class _NoGoalCard extends StatelessWidget {
             ),
             style: const TextStyle(
               color: AppColors.textOnDark,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
               height: AppLineHeight.tight,
             ),
           ),
@@ -1446,7 +1446,7 @@ class _NoGoalCard extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.textMacroLabel,
                     fontSize: AppFontSize.small,
-                    fontWeight: AppFontWeight.semibold,
+                    fontWeight: AppFontWeight.bold,
                   ),
                 ),
             ],

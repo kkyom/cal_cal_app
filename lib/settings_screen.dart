@@ -427,9 +427,7 @@ class _AccountActions extends StatelessWidget {
   static final ButtonStyle _style = TextButton.styleFrom(
     foregroundColor: AppColors.textSecondary,
     minimumSize: const Size(AppSizes.minTouch, AppSizes.minTouch),
-    textStyle: AppTextStyles.small.copyWith(
-      fontWeight: AppFontWeight.medium,
-    ),
+    textStyle: AppTextStyles.small,
   );
 
   @override
@@ -582,7 +580,7 @@ class _AccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.small.copyWith(
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                       color: AppColors.textSecondary,
                     ),
                   ),

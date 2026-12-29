@@ -213,7 +213,7 @@ class _HabitReminderSheetState extends State<_HabitReminderSheet> {
                         AppSizes.minTouch,
                       ),
                       textStyle: AppTextStyles.small.copyWith(
-                        fontWeight: AppFontWeight.semibold,
+                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                     icon: Icon(
@@ -480,7 +480,7 @@ class _TimeField extends StatelessWidget {
           label,
           style: const TextStyle(
             fontSize: AppFontSize.caption,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
             color: AppColors.textTertiary,
           ),
         ),

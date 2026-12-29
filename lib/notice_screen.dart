@@ -195,14 +195,16 @@ class NoticePost extends StatelessWidget {
   static const String moreLabel = '더 보기';
   static const String foldLabel = '접기';
 
+  /// 본문은 길게 읽는 글이라 앱 기본값(600)을 따르지 않는다.
   static TextStyle get _bodyStyle => AppTextStyles.small.copyWith(
     color: AppColors.textPrimary,
+    fontWeight: AppFontWeight.medium,
     height: AppLineHeight.relaxed,
   );
 
   static TextStyle get _hintStyle => AppTextStyles.small.copyWith(
     color: AppColors.textSecondary,
-    fontWeight: AppFontWeight.semibold,
+    fontWeight: AppFontWeight.bold,
     height: AppLineHeight.relaxed,
   );
 
@@ -304,7 +306,7 @@ class NoticePost extends StatelessWidget {
           formatDate(notice.publishedAt),
           style: AppTextStyles.caption.copyWith(
             color: AppColors.textSecondary,
-            fontWeight: AppFontWeight.semibold,
+            fontWeight: AppFontWeight.bold,
           ),
         ),
         if (isNew) ...[
@@ -422,7 +424,7 @@ class _NoticeMessage extends StatelessWidget {
               semanticsLabel: message,
               textAlign: TextAlign.center,
               style: AppTextStyles.body.copyWith(
-                fontWeight: AppFontWeight.semibold,
+                fontWeight: AppFontWeight.bold,
                 color: AppColors.textSecondary,
               ),
             ),

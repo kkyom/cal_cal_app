@@ -728,7 +728,7 @@ void main() {
 
   group('제목 굵기와 시상대', () {
     /// 리포트의 여러 상태를 그려, 실제로 그리는 굵기가 [below]보다 얇은 글자를
-    /// 모은다. 굵기를 지정하지 않으면 400 이라 빠뜨려도 코드에 드러나지 않는다.
+    /// 모은다. 굵기를 지정하지 않으면 빠뜨려도 코드에 드러나지 않는다.
     Future<Set<String>> thinner(WidgetTester tester, FontWeight below) async {
       final found = <String>{};
       void walk(InlineSpan span, TextStyle inherited) {
@@ -797,11 +797,11 @@ void main() {
       return found;
     }
 
-    testWidgets('400 은 쓰지 않고, 500 은 기준을 알리는 안내 줄에만 쓴다', (tester) async {
+    testWidgets('600 부터 쓰고, 600 은 기준을 알리는 안내 줄과 꼬리표 날짜에만 쓴다', (tester) async {
       _useTallNarrowView(tester);
-      expect(await thinner(tester, AppFontWeight.medium), isEmpty);
+      expect(await thinner(tester, AppFontWeight.semibold), isEmpty);
       final month = DateTime(2026, 11);
-      final thin = await thinner(tester, AppFontWeight.semibold);
+      final thin = await thinner(tester, AppFontWeight.bold);
       expect(
         thin.difference({
           '목표에서 300 kcal 안쪽이면 목표 근처,',
@@ -815,10 +815,13 @@ void main() {
           flameReportAverageNote,
           flameReportMacroNote,
           flameReportFoodsNote(month, ongoing: false),
+          // 막대 꼬리표: 날짜와 값의 색이 같아 굵기로 가른다.
+          '1일 (일)',
+          '3일 (화)',
         }),
         isEmpty,
       );
-      expect(thin, contains('기록한 날만 평균에 넣어요'));
+      expect(thin, containsAll(['기록한 날만 평균에 넣어요', '1일 (일)']));
       // 훑은 화면에 아래 상태가 들어 있었는지.
       final all = await thinner(tester, FontWeight.w900);
       expect(
@@ -842,7 +845,7 @@ void main() {
       expect(await thinner(tester, AppFontWeight.bold), isEmpty);
     });
 
-    testWidgets('카드 제목은 bold, 결론은 그보다 가벼운 semibold 다', (tester) async {
+    testWidgets('카드 제목과 결론 모두 bold 고, 결론이 더 크다', (tester) async {
       _useTallNarrowView(tester);
       await tester.pumpWidget(
         _app(FlameReportScreen(report: reports['넉넉한 달']!), 1),
@@ -864,7 +867,7 @@ void main() {
         '단백질이 하루 30g\u00A0모자라요',
       ]) {
         final style = tester.widget<Text>(_text(line)).style!;
-        expect(style.fontWeight, AppFontWeight.semibold, reason: line);
+        expect(style.fontWeight, AppFontWeight.bold, reason: line);
         expect(style.fontSize, AppFontSize.display, reason: line);
       }
     });

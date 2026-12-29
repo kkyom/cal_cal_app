@@ -22,29 +22,38 @@ abstract final class AppTheme {
 
     // 기본 textTheme 을 새로 만들지 않고 크기와 굵기만 바꾼다(letterSpacing·height
     // 유지). 13 미만 슬롯을 13 으로 올려 기본 위젯(도움말·카운터·범례)도 하한을
-    // 지키게 하고, 기본이 400 인 슬롯은 모두 medium 으로 올린다. 굵기를 지정하지
-    // 않은 글자(`TextStyle(fontSize:, color:)`), 길게 누르면 뜨는 이름표,
-    // 오픈소스 라이선스 화면이 이 값을 쓴다.
-    const medium = TextStyle(fontWeight: AppFontWeight.medium);
+    // 지키게 하고, 굵기는 모두 semibold 로 올린다. 굵기를 지정하지 않은
+    // 글자(`TextStyle(fontSize:, color:)`), 길게 누르면 뜨는 이름표, 오픈소스
+    // 라이선스 화면이 이 값을 쓴다.
+    const semibold = TextStyle(fontWeight: AppFontWeight.semibold);
     final textTheme = t.copyWith(
-      displayLarge: t.displayLarge?.merge(medium),
-      displayMedium: t.displayMedium?.merge(medium),
-      displaySmall: t.displaySmall?.merge(medium),
-      headlineLarge: t.headlineLarge?.merge(medium),
-      headlineMedium: t.headlineMedium?.merge(medium),
-      headlineSmall: t.headlineSmall?.merge(medium),
-      bodyLarge: t.bodyLarge?.merge(medium),
-      bodyMedium: t.bodyMedium?.merge(medium),
+      displayLarge: t.displayLarge?.merge(semibold),
+      displayMedium: t.displayMedium?.merge(semibold),
+      displaySmall: t.displaySmall?.merge(semibold),
+      headlineLarge: t.headlineLarge?.merge(semibold),
+      headlineMedium: t.headlineMedium?.merge(semibold),
+      headlineSmall: t.headlineSmall?.merge(semibold),
+      bodyLarge: t.bodyLarge?.merge(semibold),
+      bodyMedium: t.bodyMedium?.merge(semibold),
       bodySmall: t.bodySmall?.copyWith(
         fontSize: AppFontSize.caption,
-        fontWeight: AppFontWeight.medium,
+        fontWeight: AppFontWeight.semibold,
       ),
-      labelMedium: t.labelMedium?.copyWith(fontSize: AppFontSize.caption),
-      labelSmall: t.labelSmall?.copyWith(fontSize: AppFontSize.caption),
+      labelLarge: t.labelLarge?.merge(semibold),
+      labelMedium: t.labelMedium?.copyWith(
+        fontSize: AppFontSize.caption,
+        fontWeight: AppFontWeight.semibold,
+      ),
+      labelSmall: t.labelSmall?.copyWith(
+        fontSize: AppFontSize.caption,
+        fontWeight: AppFontWeight.semibold,
+      ),
       titleLarge: t.titleLarge?.copyWith(
         fontSize: AppFontSize.headline,
-        fontWeight: AppFontWeight.medium,
+        fontWeight: AppFontWeight.semibold,
       ),
+      titleMedium: t.titleMedium?.merge(semibold),
+      titleSmall: t.titleSmall?.merge(semibold),
     );
 
     const buttonText = AppTextStyles.button;

@@ -164,7 +164,7 @@ class _AppInlineTextFieldState extends State<AppInlineTextField> {
                           child: Text(
                             suffix,
                             style: AppTextStyles.body.copyWith(
-                              fontWeight: AppFontWeight.semibold,
+                              fontWeight: AppFontWeight.bold,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -420,7 +420,7 @@ class _InlineError extends StatelessWidget {
             semanticsLabel: message,
             style: AppTextStyles.caption.copyWith(
               color: AppColors.textDanger,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
               height: AppLineHeight.normal,
             ),
           ),

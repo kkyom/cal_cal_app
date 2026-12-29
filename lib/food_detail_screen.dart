@@ -525,7 +525,7 @@ class _NutrientRow extends StatelessWidget {
             style: AppTextStyles.body.copyWith(
               fontWeight: isHighlight
                   ? AppFontWeight.bold
-                  : AppFontWeight.medium,
+                  : AppFontWeight.semibold,
               color: AppColors.textStrong,
             ),
           ),

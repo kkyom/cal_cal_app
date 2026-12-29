@@ -211,7 +211,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(
               color: AppColors.textDanger,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),

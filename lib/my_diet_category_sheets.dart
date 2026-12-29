@@ -155,7 +155,6 @@ class _ItemCategorySheetState extends State<_ItemCategorySheet> {
                             '새 카테고리 만들기',
                             style: AppTextStyles.bodyStrong.copyWith(
                               color: AppColors.brandPrimary,
-                              fontWeight: AppFontWeight.bold,
                             ),
                           ),
                         ),

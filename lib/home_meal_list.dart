@@ -272,7 +272,7 @@ class _MealCardState extends State<MealCard>
                       color: empty
                           ? AppColors.textMuted
                           : AppColors.textSecondary,
-                      fontWeight: AppFontWeight.semibold,
+                      fontWeight: AppFontWeight.bold,
                     ),
                   ),
                 ],
@@ -299,7 +299,7 @@ class _MealCardState extends State<MealCard>
                     ),
                   ],
                 ),
-                style: const TextStyle(fontWeight: AppFontWeight.semibold),
+                style: const TextStyle(fontWeight: AppFontWeight.bold),
               ),
             ],
             const SizedBox(width: AppSpacing.xxs),

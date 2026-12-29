@@ -210,7 +210,7 @@ class _NotificationSettingsScreenState
                 child: Text(
                   '아직 만든 알림이 없어요',
                   style: AppTextStyles.small.copyWith(
-                    fontWeight: AppFontWeight.semibold,
+                    fontWeight: AppFontWeight.bold,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -370,7 +370,7 @@ class _HabitReminderCard extends StatelessWidget {
                       keepAll(schedule),
                       semanticsLabel: schedule,
                       style: AppTextStyles.small.copyWith(
-                        fontWeight: AppFontWeight.semibold,
+                        fontWeight: AppFontWeight.bold,
                         color: AppColors.textSecondary,
                       ),
                     ),

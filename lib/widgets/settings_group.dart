@@ -96,7 +96,7 @@ class SettingsRow extends StatelessWidget {
   final String? subtitle;
 
   /// [subtitle]이 설명이 아니라 지금 상태나 담긴 내용("내 알림 2개")이면 true.
-  /// 정보 글자라 semibold 로 쓴다. 설명이면 medium 이다.
+  /// 정보 글자라 bold 로 쓴다. 설명이면 semibold 다.
   final bool infoSubtitle;
   final String? value;
   final VoidCallback? onTap;
@@ -154,8 +154,8 @@ class SettingsRow extends StatelessWidget {
                           style: AppTextStyles.small.copyWith(
                             color: AppColors.textSecondary,
                             fontWeight: infoSubtitle
-                                ? AppFontWeight.semibold
-                                : AppFontWeight.medium,
+                                ? AppFontWeight.bold
+                                : AppFontWeight.semibold,
                             height: AppLineHeight.normal,
                           ),
                         ),

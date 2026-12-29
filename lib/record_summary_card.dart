@@ -168,7 +168,7 @@ class RecordSummaryCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppTextStyles.small.copyWith(
                   color: AppColors.textSecondary,
-                  fontWeight: AppFontWeight.semibold,
+                  fontWeight: AppFontWeight.bold,
                 ),
               ),
             ),
@@ -216,7 +216,6 @@ class RecordSummaryCard extends StatelessWidget {
                       '${month.month}월 리포트',
                       style: AppTextStyles.bodyStrong.copyWith(
                         color: AppColors.textStrong,
-                        fontWeight: AppFontWeight.bold,
                       ),
                     ),
                   ),
@@ -320,7 +319,7 @@ class _SummaryBody extends StatelessWidget {
 
   static const TextStyle _label = TextStyle(
     fontSize: AppFontSize.caption,
-    fontWeight: AppFontWeight.semibold,
+    fontWeight: AppFontWeight.bold,
     color: AppColors.textTertiary,
   );
 
@@ -494,7 +493,7 @@ class _FitLine extends StatelessWidget {
       alignment: AlignmentDirectional.bottomStart,
       child: Text.rich(
         span,
-        style: const TextStyle(fontWeight: AppFontWeight.semibold),
+        style: const TextStyle(fontWeight: AppFontWeight.bold),
         maxLines: 1,
         softWrap: false,
       ),

@@ -686,7 +686,7 @@ class _TabItem extends StatelessWidget {
                         color: color,
                         fontWeight: emphasis >= 0.5
                             ? AppFontWeight.bold
-                            : AppFontWeight.medium,
+                            : AppFontWeight.semibold,
                       ),
                     ),
                   ),

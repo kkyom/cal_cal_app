@@ -703,6 +703,7 @@ class _ScanAnalyzingFlameState extends State<ScanAnalyzingFlame>
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textPrimary,
+                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
             ),

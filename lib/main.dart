@@ -320,7 +320,7 @@ class _BootstrapErrorScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: AppFontSize.body,
-                  fontWeight: AppFontWeight.semibold,
+                  fontWeight: AppFontWeight.bold,
                   height: 1.5,
                   color: AppColors.textSecondary,
                 ),
