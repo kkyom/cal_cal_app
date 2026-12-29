@@ -130,6 +130,8 @@ void main() {
     final button = tester.getRect(_shareButton);
     // 앱바 오른쪽 끝, 탭 영역 48. 목록 맨 아래에는 버튼이 없다.
     expect(button.right, greaterThan(360 - AppSpacing.screenHorizontal));
+    // 화면 끝에서 아이콘까지 16(왼쪽 뒤로 아이콘과 같다).
+    expect(360 - tester.getRect(find.byIcon(LucideIcons.share)).right, 16);
     expect(button.height, greaterThanOrEqualTo(48));
     expect(button.bottom, lessThanOrEqualTo(kToolbarHeight));
     expect(find.byType(FilledButton), findsNothing);
@@ -221,6 +223,7 @@ void main() {
     );
     await tester.tap(_shareButton);
     await tester.pumpAndSettle();
+    expect(find.text('긴 그림 한 장으로 내보내요'), findsOneWidget);
     expect(find.text('PDF로 저장'), findsOneWidget);
     await tester.tapAt(const Offset(180, 20));
     await tester.pumpAndSettle();

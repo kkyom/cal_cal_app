@@ -277,6 +277,9 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('${report.month.month}월 리포트'),
+        // 화면 끝에서 아이콘까지를 왼쪽 뒤로 아이콘과 같은 16으로 맞춘다. 그대로 두면
+        // 12라 아래 카드보다 바깥으로 나간다.
+        actionsPadding: const EdgeInsets.only(right: AppSpacing.xxs),
         actions: [
           if (!_preview)
             IconButton(

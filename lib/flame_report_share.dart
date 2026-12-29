@@ -57,7 +57,7 @@ Future<FlameReportShareKind?> showFlameReportShareSheet(BuildContext context) {
             SheetOption(
               icon: LucideIcons.image,
               title: '이미지로 공유',
-              subtitle: '긴 그림 한 장으로 보내요',
+              subtitle: '긴 그림 한 장으로 내보내요',
               onTap: () => Navigator.pop(ctx, FlameReportShareKind.image),
             ),
             const SizedBox(height: AppSpacing.xs),
