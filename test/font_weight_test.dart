@@ -136,15 +136,26 @@ void main() {
       for (final file in Directory('ios/CalCalWidget').listSync())
         if (file is File && file.path.endsWith('.swift'))
           for (final line in file.readAsLinesSync())
-            if (line.contains('.font(')) line.trim(),
+            if (line.contains('.font('))
+              (file: file.uri.pathSegments.last, font: line.trim()),
     ];
-    expect(fonts, isNotEmpty);
+    expect(fonts.where((f) => f.font.contains('.bold')), isNotEmpty);
     expect(
-      fonts.where((f) => !f.contains('weight') && f != '.font(.title3)'),
+      fonts.where(
+        (f) =>
+            f.font != '.font(.title3)' &&
+            !RegExp(r'weight[(:] ?\.(bold|semibold)\b').hasMatch(f.font),
+      ),
       isEmpty,
     );
     // 사진 위젯 설명과 로그인 전 안내.
-    expect(fonts.where((f) => f.contains('.semibold')), hasLength(2));
+    expect(
+      [
+        for (final f in fonts)
+          if (f.font.contains('.semibold')) f.file,
+      ],
+      unorderedEquals(['PhotoLogWidget.swift', 'WidgetParts.swift']),
+    );
   });
 
   testWidgets('Flutter 기본 화면(오픈소스 라이선스)이 쓰는 테마 칸도 600 부터다', (tester) async {
@@ -1406,12 +1417,13 @@ void main() {
   });
 
   testWidgets('위젯 안내 그림: 사진 위젯 설명과 안 고른 메뉴만 600', (tester) async {
+    const menu = {'사용자화', '배경화면 편집', '페이지 편집'};
     for (final (scene, notes) in [
       (WidgetGuideScene.widgets, {'찍으면 바로', '칼로리를 계산해요'}),
-      (WidgetGuideScene.editMenu, {'사용자화', '배경화면 편집', '페이지 편집'}),
-      (WidgetGuideScene.brushMenu, null),
-      (WidgetGuideScene.plusButton, null),
-      (WidgetGuideScene.gallery, null),
+      (WidgetGuideScene.brushMenu, menu),
+      (WidgetGuideScene.editMenu, menu),
+      (WidgetGuideScene.plusButton, <String>{}),
+      (WidgetGuideScene.gallery, <String>{}),
     ]) {
       await tester.pumpWidget(
         MaterialApp(
@@ -1419,12 +1431,12 @@ void main() {
           home: Material(child: Center(child: WidgetGuideArt(scene))),
         ),
       );
+      expect(drawnText(tester), isNotEmpty, reason: '$scene');
       expect(
         drawnThinnerThan(tester, AppFontWeight.semibold),
         isEmpty,
         reason: '$scene',
       );
-      if (notes == null) continue;
       expect(
         drawnThinnerThan(tester, AppFontWeight.bold).keys.toSet(),
         notes,
