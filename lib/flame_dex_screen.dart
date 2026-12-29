@@ -17,10 +17,6 @@ String _groupTitle(FlameBadgeGroup group) => switch (group) {
   FlameBadgeGroup.secret => '비밀의 불꽃이',
 };
 
-/// 못 모은 비밀의 불꽃이는 이름도 가린다.
-String _shownName(FlameDexEntry e) =>
-    e.badge.group == FlameBadgeGroup.secret && !e.earned ? '???' : e.badge.name;
-
 /// 기록 탭의 도감 줄: 모은 수와 새로 모은 수를 보여 주고, 누르면 도감을 연다.
 class FlameDexRow extends StatelessWidget {
   const FlameDexRow({super.key, required this.dex, required this.onTap});
@@ -245,13 +241,11 @@ class _BadgeCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = _shownName(entry);
+    final name = entry.badge.name;
     return Semantics(
       button: true,
       label: entry.earned
           ? '$name, 모았어요${entry.isNew ? ', 새로 모음' : ''}'
-          : entry.badge.group == FlameBadgeGroup.secret
-          ? '비밀의 불꽃이, 아직 못 모았어요'
           : '$name, 아직 못 모았어요',
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -304,7 +298,7 @@ Widget _tile(FlameDexEntry e, double size, {bool showNew = true}) =>
     );
 
 /// 뱃지를 눌렀을 때의 시트: 큰 뱃지, 이름, 그리고 상태에 따라
-/// 모은 날과 조건 / 조건과 진행 / (비밀의 불꽃이) 힌트.
+/// 모은 날과 조건 / 조건과 (기록한 날이면) 남은 날.
 Future<void> showFlameBadgeSheet(
   BuildContext context, {
   required FlameDexEntry entry,
@@ -336,20 +330,17 @@ class _BadgeSheet extends StatelessWidget {
     }
     switch (badge.group) {
       case FlameBadgeGroup.today:
+      case FlameBadgeGroup.secret:
         return (badge.condition, null);
       case FlameBadgeGroup.recordDays:
         final left = badge.days! - recordedDays;
         return (badge.condition, '$left일 남았어요');
-      case FlameBadgeGroup.secret:
-        return ('"${badge.hint}"', '만나면 조건을 알 수 있어요');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final (main, sub) = _lines();
-    final hidden =
-        !entry.earned && entry.badge.group == FlameBadgeGroup.secret;
     return _SheetFrame(
       children: [
         _tile(entry, AppSizes.flameBadgeLarge, showNew: false),
@@ -357,7 +348,7 @@ class _BadgeSheet extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            _shownName(entry),
+            entry.badge.name,
             textAlign: TextAlign.center,
             style: AppTextStyles.headline.copyWith(color: AppColors.textStrong),
           ),
@@ -380,8 +371,7 @@ class _BadgeSheet extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(
               color: AppColors.textSecondary,
-              // 못 만난 비밀 불꽃이의 줄은 정보가 아니라 안내다.
-              fontWeight: hidden ? AppFontWeight.semibold : AppFontWeight.bold,
+              fontWeight: AppFontWeight.bold,
               height: AppLineHeight.normal,
             ),
           ),

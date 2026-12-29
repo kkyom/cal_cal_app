@@ -537,20 +537,15 @@ void main() {
       );
       expect(thin(tester), {
         for (final e in dex.entries)
-          if (!e.earned)
-            e.badge.group == FlameBadgeGroup.secret ? '???' : e.badge.name,
+          if (!e.earned) e.badge.name,
       });
     });
 
     // 뱃지를 누르면 뜨는 시트의 조건과 보조 줄.
-    for (final (badge, sample, guide) in [
-      (FlameBadge.ofDays(7), '2026년 12월 11일에 만났어요', <String>{}),
-      (FlameBadge.ofDays(30), '21일 남았어요', <String>{}),
-      (
-        FlameBadge.all.firstWhere((b) => b.group == FlameBadgeGroup.secret),
-        '만나면 조건을 알 수 있어요',
-        {'만나면 조건을 알 수 있어요'},
-      ),
+    for (final (badge, sample) in [
+      (FlameBadge.ofDays(7), '2026년 12월 11일에 만났어요'),
+      (FlameBadge.ofDays(30), '21일 남았어요'),
+      (FlameBadge.ofSecret(FlameSecret.santa), '12월에 앱을 열면 만나요'),
     ]) {
       testWidgets('도감 뱃지 시트: $sample', (tester) async {
         await openSheet(
@@ -562,7 +557,7 @@ void main() {
           ),
         );
         expect(drawnText(tester).keys, contains(sample));
-        expect(thin(tester), guide);
+        expect(thin(tester), isEmpty);
       });
     }
 
