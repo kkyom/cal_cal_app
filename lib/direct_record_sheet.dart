@@ -566,7 +566,7 @@ class _DirectRecordSheetState extends State<DirectRecordSheet> {
                             semanticsLabel: error,
                             style: AppTextStyles.small.copyWith(
                               color: AppColors.textDanger,
-                              fontWeight: AppFontWeight.semibold,
+                              fontWeight: AppFontWeight.bold,
                             ),
                           ),
                         ),
@@ -614,7 +614,6 @@ class _MyDietSaveSwitch extends StatelessWidget {
                 semanticsLabel: _label,
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textStrong,
-                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
             ),

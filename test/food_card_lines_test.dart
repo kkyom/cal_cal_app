@@ -75,14 +75,16 @@ void main() {
     expect(fat.top, carb.top);
   });
 
-  testWidgets('숫자만 진한 색: kcal 은 진하고 조금 굵게, 탄단지 라벨은 회색', (tester) async {
+  testWidgets('숫자만 진한 색: kcal 은 진하고 기준량·탄단지 라벨은 회색. 굵기는 모두 700', (tester) async {
     await _pump(tester, width: 360);
 
     final serving = tester.widget<Text>(find.text('1공기(210g)'));
     expect(serving.style!.color, AppColors.textSecondary);
     final kcal = tester.widget<Text>(find.text('321 kcal'));
     expect(kcal.style!.color, AppColors.textPrimary);
-    expect(kcal.style!.fontWeight, AppFontWeight.semibold);
+    expect(kcal.style!.fontWeight, AppFontWeight.bold);
+    expect(serving.style!.fontWeight, AppFontWeight.bold);
+    expect(_spanStyle(tester, '탄 70.6g', '탄 ').fontWeight, isNull);
     expect(kcal.style!.fontSize, AppTextStyles.small.fontSize);
 
     expect(_spanStyle(tester, '탄 70.6g', '탄 ').color, AppColors.textSecondary);

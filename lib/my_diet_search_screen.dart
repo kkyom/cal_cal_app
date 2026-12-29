@@ -303,7 +303,7 @@ class _MyDietNoResults extends StatelessWidget {
               keepAll(message),
               semanticsLabel: message,
               textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(
+              style: AppTextStyles.bodyStrong.copyWith(
                 color: AppColors.textSecondary,
               ),
             ),

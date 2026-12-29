@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cal_cal_app/app_identity.dart';
 import 'package:cal_cal_app/auth_service.dart';
 import 'package:cal_cal_app/calendar_tab_screen.dart';
+import 'package:cal_cal_app/direct_record_sheet.dart';
 import 'package:cal_cal_app/firestore_service.dart';
 import 'package:cal_cal_app/flame_dashboard.dart';
 import 'package:cal_cal_app/flame_dex.dart';
@@ -10,6 +12,9 @@ import 'package:cal_cal_app/flame_dex_screen.dart';
 import 'package:cal_cal_app/flame_status.dart';
 import 'package:cal_cal_app/food_detail_screen.dart';
 import 'package:cal_cal_app/food_item.dart';
+import 'package:cal_cal_app/food_photo_analysis.dart';
+import 'package:cal_cal_app/food_photo_analysis_screen.dart';
+import 'package:cal_cal_app/food_search_screen.dart';
 import 'package:cal_cal_app/goal_edit_screen.dart';
 import 'package:cal_cal_app/habit_reminder_sheet.dart';
 import 'package:cal_cal_app/home_meal_list.dart';
@@ -20,15 +25,24 @@ import 'package:cal_cal_app/meal_picker_sheet.dart';
 import 'package:cal_cal_app/models.dart';
 import 'package:cal_cal_app/month_intake_average.dart';
 import 'package:cal_cal_app/month_record_summary.dart';
+import 'package:cal_cal_app/my_diet_card.dart';
+import 'package:cal_cal_app/my_diet_category.dart';
+import 'package:cal_cal_app/my_diet_category_form.dart';
+import 'package:cal_cal_app/my_diet_category_sheets.dart';
 import 'package:cal_cal_app/notice.dart';
 import 'package:cal_cal_app/notice_screen.dart';
 import 'package:cal_cal_app/notification_permission.dart';
 import 'package:cal_cal_app/notification_settings_screen.dart';
+import 'package:cal_cal_app/nutrition_label_ocr.dart';
+import 'package:cal_cal_app/nutrition_label_scan_screen.dart';
+import 'package:cal_cal_app/nutrition_scan_quota.dart';
 import 'package:cal_cal_app/onboarding_screen.dart';
 import 'package:cal_cal_app/paywall_screen.dart';
 import 'package:cal_cal_app/pro_access.dart';
 import 'package:cal_cal_app/record_share_image.dart';
 import 'package:cal_cal_app/record_summary_card.dart';
+import 'package:cal_cal_app/scan_source_widgets.dart';
+import 'package:cal_cal_app/search_feedback_sheet.dart';
 import 'package:cal_cal_app/settings_screen.dart';
 import 'package:cal_cal_app/support_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
@@ -36,6 +50,7 @@ import 'package:cal_cal_app/welcome_screen.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'drawn_text.dart';
 
@@ -833,6 +848,372 @@ void main() {
             '남은 칼로리는 탄수화물과 지방에 비율대로 나눴어요',
         '본 앱의 목표 칼로리 정보는 일반적인 참고용이며 의료 조언이 아닙니다.',
       });
+    });
+
+    // 검색·음식 상세·사진 인식·직접 기록·마이 식단.
+
+    /// 입력칸에 친 글자의 굵기([drawnText]는 입력칸을 보지 않는다).
+    FontWeight? typed(WidgetTester tester) =>
+        tester.widget<EditableText>(find.byType(EditableText).first)
+            .style
+            .fontWeight;
+
+    /// 검색창에 쓰고 디바운스와 검색이 끝날 때까지 흘린다.
+    Future<void> typeQuery(WidgetTester tester, String query) async {
+      await tester.enterText(find.byType(EditableText).first, query);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    FoodItem food({
+      String brand = '',
+      String badge = '',
+      bool isPhoto = false,
+      bool isBasis = false,
+    }) {
+      final item = FoodItem.fromApiRow({
+        'FOOD_NM_KR': '바나나 우유',
+        'BRAND_DISPLAY': brand,
+        'RECORD_BADGE': badge,
+        'AMT_NUM1': '77',
+        'AMT_NUM6': '20',
+      }, '바나나 우유');
+      return FoodItem.fromJson({
+        ...item.toJson(),
+        'isFromPhoto': isPhoto,
+        'isBasisAmount': isBasis,
+        'recordBadge': badge,
+      });
+    }
+
+    const photoGuide = '음식을 누르면 양을 바꾸고, 왼쪽으로 밀면 빠져요.';
+
+    testWidgets('음식 검색: 친 검색어와 결과 카드는 700, 자리표시와 안내는 600', (tester) async {
+      final found = FoodItem.fromApiRow({
+        'FOOD_NM_KR': '바나나 우유',
+        'BRAND_DISPLAY': '빙그레',
+        'RECORD_BADGE': '많이 기록한 음식',
+        'AMT_NUM1': '77',
+        'AMT_NUM6': '20',
+      }, '바나나 우유');
+      await pump(
+        tester,
+        FoodSearchScreen(
+          mealName: '아침',
+          initialFoods: const [],
+          search: (q) async => switch (q) {
+            '바나나' => (items: [found], error: null),
+            '없음' => (items: const <FoodItem>[], error: null),
+            _ => (items: const <FoodItem>[], error: '검색하지 못했어요'),
+          },
+        ),
+      );
+      const hint = '음식명을 검색하세요';
+      expect(thin(tester), {hint, '찾고 있는 음식명을 검색해보세요'});
+
+      await typeQuery(tester, '바나나');
+      expect(typed(tester), AppFontWeight.bold);
+      expect(
+        drawnText(tester).keys,
+        containsAll(['빙그레', '많이 기록한 음식', '100g', '77 kcal', '탄', '20g']),
+      );
+      expect(thin(tester).difference({hint}), isEmpty);
+
+      await typeQuery(tester, '없음');
+      expect(drawnText(tester).keys, contains('검색 결과가 없어요'));
+      expect(thin(tester).difference({hint}), {'영양 정보를 알면 직접 기록할 수 있어요'});
+
+      await typeQuery(tester, '실패');
+      expect(drawnText(tester).keys, contains('검색하지 못했어요'));
+      expect(thin(tester).difference({hint}), isEmpty);
+    });
+
+    testWidgets('음식 검색: 담은 음식의 탄단지 비율과 카드', (tester) async {
+      tallView(tester);
+      await pump(
+        tester,
+        const FoodSearchScreen(
+          mealName: '아침',
+          initialFoods: [FoodRecord(name: '밥', carb: 65, protein: 5, fat: 1)],
+        ),
+      );
+      expect(drawnText(tester).keys, containsAll(['탄수화물', '90%', '65g']));
+      expect(thin(tester), {'음식명을 검색하세요'});
+    });
+
+    testWidgets('검색 의견 시트: 글자 수와 적은 글은 700, 안내와 안 고른 유형은 600', (
+      tester,
+    ) async {
+      tallView(tester);
+      await openSheet(
+        tester,
+        (context) => showSearchFeedbackSheet(
+          context,
+          shownResultCount: 2,
+          initialCategory: '이름이 이상해요',
+          onSend: (_, _) async => true,
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), '곤약젤리');
+      await tester.pumpAndSettle();
+      expect(typed(tester), AppFontWeight.bold);
+      expect(drawnText(tester).keys, containsAll(['4/500', '이름이 이상해요']));
+      expect(thin(tester).difference({'찾던 음식이나 틀린 값을 적어주세요'}), {
+        '어떤 점이 이상한지 알려주시면 검색을 고칠 때 참고할게요.',
+        '검색어와 보인 결과 2개를 함께 보내요',
+        '찾는 음식이 없어요',
+        '브랜드, 제조사가 이상해요',
+        '영양성분이 틀린 것 같아요',
+        '그 밖의 문제',
+      });
+    });
+
+    for (final (name, basis, sample) in [
+      ('개수로 세는 음식', false, '개(100g)'),
+      ('기준량만 아는 음식', true, '100g 기준'),
+    ]) {
+      testWidgets('음식 상세: $name', (tester) async {
+        tallView(tester);
+        await pump(tester, FoodDetailScreen(food: food(isBasis: basis)));
+        expect(
+          drawnText(tester).keys,
+          containsAll({sample, '100g 기준', '탄수화물', '식이섬유', 'g', 'kcal'}),
+        );
+        expect(thin(tester), isEmpty);
+      });
+    }
+
+    /// 1x1 투명 PNG. 화면이 닫힐 때 사진을 지우므로 매번 새로 만든다.
+    XFile newPhoto() {
+      final dir = Directory.systemTemp.createTempSync('font_weight');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      final file = File('${dir.path}/photo.png')
+        ..writeAsBytesSync(
+          base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQAB'
+            'DQottAAAAABJRU5ErkJggg==',
+          ),
+        );
+      return XFile(file.path);
+    }
+
+    const quota = NutritionScanQuotaStatus(isSubscribed: false, remaining: 3);
+
+    testWidgets('음식 분석: 안 고른 식사와 안내만 600', (tester) async {
+      tallView(tester);
+      await pump(
+        tester,
+        FoodPhotoAnalysisScreen(
+          initialSource: ImageSource.camera,
+          meals: [
+            for (final (id, name) in [
+              ('breakfast', '아침'),
+              ('lunch', '점심'),
+              ('dinner', '저녁'),
+            ])
+              MealEntry(id: id, name: name, isFixed: true),
+          ],
+          pickImage: (_) async => newPhoto(),
+          analyze: (_) async => FoodPhotoAnalysis(
+            isFood: true,
+            foods: const [
+              FoodPhotoItem(
+                name: '김치찌개',
+                portion: '1인분',
+                grams: 400,
+                kcal: 316,
+                carb: 12,
+                protein: 22,
+                fat: 20,
+              ),
+            ],
+          ),
+          now: () => DateTime(2026, 12, 14, 12),
+          quotaStream: () => Stream.value(quota),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(
+        drawnText(tester).keys,
+        containsAll([
+          '오늘 남은 횟수',
+          'kcal',
+          '316 kcal',
+          '탄수화물',
+          'g',
+          '1인분(400g)',
+          '점심',
+        ]),
+      );
+      expect(thin(tester).difference({'아침', '저녁'}), {photoGuide});
+      // 동작 이름과 kcal 은 굵기가 같아 색으로 가른다.
+      final button = find.widgetWithText(FilledButton, '점심에 기록하기');
+      final kcal = tester.widget<Text>(
+        find.descendant(of: button, matching: find.text('316 kcal')),
+      );
+      expect(kcal.style?.color, AppColors.textOnDarkMuted);
+    });
+
+    testWidgets('분석 중: 지금 하는 일은 700, 걸리는 시간은 600', (tester) async {
+      await pump(
+        tester,
+        const ScanAnalyzingFlame(
+          lines: ScanAnalyzingFlame.labelLines,
+          step: AppMotion.scanCopyStepLabel,
+        ),
+      );
+      expect(
+        drawnText(tester).keys,
+        contains(ScanAnalyzingFlame.labelLines.first),
+      );
+      expect(thin(tester), {ScanAnalyzingFlame.hint});
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    const basis = NutritionBasis(label: '100g', amount: 100, unit: 'g');
+    const total = NutritionBasis(label: '총 내용량', amount: 400, unit: 'g');
+    for (final (name, reading, sample, guide) in [
+      (
+        '총 내용량과 기준',
+        const NutritionLabelReading(
+          kcal: 82,
+          carb: 4,
+          protein: 9,
+          fat: 3,
+          isPerHundred: true,
+          nutrientBasis: basis,
+          totalContent: total,
+        ),
+        '총 내용량 400g',
+        {'아래 수치는', '이에요'},
+      ),
+      (
+        '총 내용량을 못 읽음',
+        const NutritionLabelReading(
+          kcal: 82,
+          carb: 4,
+          protein: 9,
+          fat: 3,
+          isPerHundred: true,
+          nutrientBasis: basis,
+        ),
+        '총 내용량은 인식되지 않았어요',
+        {'아래 수치는', '이에요'},
+      ),
+      (
+        '총 내용량이 곧 기준',
+        const NutritionLabelReading(
+          kcal: 82,
+          carb: 4,
+          protein: 9,
+          fat: 3,
+          totalContent: total,
+        ),
+        '총 내용량',
+        <String>{},
+      ),
+    ]) {
+      testWidgets('영양성분표 $name: 안내 문장만 600', (tester) async {
+        tallView(tester);
+        await pump(
+          tester,
+          NutritionLabelScanScreen(
+            pickImage: (_) async => newPhoto(),
+            recognize: (_) async => reading,
+            quotaStream: () => Stream.value(quota),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+        await tester.pump();
+        expect(drawnText(tester).keys, containsAll([sample, '오늘 남은 횟수']));
+        expect(thin(tester), guide);
+      });
+    }
+
+    testWidgets('직접 기록 시트: 스위치 이름과 오류까지 모두 700', (tester) async {
+      tallView(tester);
+      await pump(tester, const DirectRecordSheet(offerMyDietSave: true));
+      await tester.tap(find.text('기록에 추가하기'));
+      await tester.pumpAndSettle();
+      expect(
+        drawnText(tester).keys,
+        containsAll(['마이 식단에도 저장', '음식명을 입력해주세요']),
+      );
+      expect(thin(tester), isEmpty);
+    });
+
+    testWidgets('마이 식단 카드와 꼬리표', (tester) async {
+      await pump(
+        tester,
+        Column(
+          children: [
+            for (final (id, item, source) in [
+              ('1', food(brand: '빙그레'), MyDietSource.search),
+              ('2', food(isPhoto: true), MyDietSource.search),
+              ('3', food(), MyDietSource.manual),
+            ])
+              MyDietCard(
+                item: MyDietItem(id: id, food: item, source: source),
+                onTap: () {},
+                onMenu: null,
+              ),
+          ],
+        ),
+      );
+      expect(
+        drawnText(tester).keys,
+        containsAll(['빙그레', '직접 입력', '사진 분석', '77 kcal', '20g']),
+      );
+      expect(thin(tester), isEmpty);
+    });
+
+    testWidgets('마이 식단에 추가: 검색 결과가 없다는 글은 700', (tester) async {
+      await pump(
+        tester,
+        MyDietSearchScreen(
+          search: (_) async => (items: const <FoodItem>[], error: null),
+        ),
+      );
+      await typeQuery(tester, '없음');
+      expect(drawnText(tester).keys, contains("'없음' 검색 결과가 없어요"));
+      expect(thin(tester).difference({'음식명을 검색하세요'}), isEmpty);
+    });
+
+    testWidgets('마이 식단 카테고리: 오류는 700, 고르라는 안내는 600', (tester) async {
+      tallView(tester);
+      final item = MyDietItem(id: 'a', food: food());
+      FirestoreService.debugReset(
+        myDietDoc: {
+          'items': [item.toMap()],
+        },
+        myDietCategoriesDoc: {
+          'categories': [
+            const MyDietCategory(id: 'c', name: '간식', itemIds: ['a']).toMap(),
+          ],
+        },
+      );
+      addTearDown(FirestoreService.debugReset);
+      await openSheet(tester, showMyDietCategoryForm);
+      await tester.enterText(find.byType(EditableText), '간식');
+      await tester.pump();
+      await tester.tap(find.text('만들기'));
+      await tester.pumpAndSettle();
+      expect(drawnText(tester).keys, contains('같은 이름의 카테고리가 이미 있어요'));
+      expect(thin(tester), isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      await openSheet(
+        tester,
+        (context) => showMyDietItemCategorySheet(context, item),
+      );
+      expect(drawnText(tester).keys, contains('간식'));
+      expect(thin(tester), {'바나나 우유를 담을 카테고리를 골라요'});
     });
   });
 

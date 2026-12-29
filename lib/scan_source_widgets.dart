@@ -36,6 +36,7 @@ class ScanQuotaRow extends StatelessWidget {
               subscribed ? '사진 인식' : '오늘 남은 횟수',
               style: AppTextStyles.small.copyWith(
                 color: AppColors.textSecondary,
+                fontWeight: AppFontWeight.bold,
               ),
             ),
           ),
@@ -703,7 +704,6 @@ class _ScanAnalyzingFlameState extends State<ScanAnalyzingFlame>
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.textPrimary,
-                  fontWeight: AppFontWeight.semibold,
                 ),
               ),
             ),

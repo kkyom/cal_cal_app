@@ -162,7 +162,7 @@ Finder _notice(String text) => find.byWidgetPredicate(
     );
 
 /// 기록 버튼: 동작 이름과 합계 'n kcal'을 버튼 안에 따로 둔다(가운데점 없이 간격과
-/// 굵기로 가른다).
+/// 색으로 가른다).
 void _expectRecordButton(String label, String kcal) {
   final button = find.widgetWithText(FilledButton, label);
   expect(button, findsOneWidget, reason: label);
