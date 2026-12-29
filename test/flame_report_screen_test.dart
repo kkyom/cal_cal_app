@@ -1438,7 +1438,7 @@ void main() {
         }
       }
       // 미리보기에서는 공유할 수 없다.
-      expect(find.text('공유하기'), findsNothing);
+      expect(find.byTooltip('공유하기'), findsNothing);
       expect(
         find.bySemanticsLabel(
           '$flameReportAverageTitle, 구독 전용. $flameReportAverageNote',
@@ -1520,12 +1520,7 @@ void main() {
           .state<ScrollableState>(find.byType(Scrollable).first)
           .position;
       expect(position.pixels, 0);
-      await tester.scrollUntilVisible(
-        find.text('공유하기'),
-        400,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('공유하기'), findsOneWidget);
+      expect(find.byTooltip('공유하기'), findsOneWidget);
     });
 
     testWidgets('구독 화면이 열려 있는 동안 또 눌러도 한 번만 연다', (tester) async {

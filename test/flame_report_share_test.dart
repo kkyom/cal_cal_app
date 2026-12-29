@@ -11,10 +11,12 @@ import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'fake_analytics.dart';
 
-/// 불꽃이 리포트 공유하기(Figma 34절 라 안 477:6148).
+/// 불꽃이 리포트 공유하기: 앱바 아이콘 → 고르는 시트(Figma 63절 779:7471) → 이미지.
+/// PDF 는 flame_report_pdf_test.dart 가 본다.
 
 ReportDay _day(double kcal) => ReportDay(
   intake: DayIntake(kcal: kcal, carb: 230, protein: 70, fat: 61),
@@ -63,8 +65,18 @@ Widget _app(Widget home, {double textScale = 1}) => MaterialApp(
 
 final Uint8List _fakePng = Uint8List.fromList([1, 2, 3]);
 
-/// 공유 버튼. 꾸민 글자가 아니라 버튼 자체를 찾는다.
-Finder get _shareButton => find.widgetWithText(FilledButton, '공유하기');
+/// 앱바의 공유 아이콘 버튼.
+final _shareButton = find.widgetWithIcon(IconButton, LucideIcons.share);
+
+/// 시트에서 '이미지로 공유'까지 누르고 시트가 닫히기를 기다린다. 토스트가 사라질
+/// 때까지 돌리지 않게 1초만 센다.
+Future<void> _shareImage(WidgetTester tester) async {
+  await tester.tap(_shareButton);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('이미지로 공유'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
 
 void main() {
   for (final (name, sent) in [('내보내면', true), ('공유 창을 닫으면', false)]) {
@@ -82,8 +94,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(_shareButton);
-      await tester.pumpAndSettle();
+      await _shareImage(tester);
 
       expect(analytics.events, [
         if (sent) ['image_shared', {'content': 'report'}],
@@ -91,7 +102,7 @@ void main() {
     });
   }
 
-  testWidgets('마지막 카드 아래 전체 폭 공유하기: 그림을 찍어 공유 창에 넘긴다', (tester) async {
+  testWidgets('앱바 오른쪽 공유 아이콘 > 이미지로 공유: 그림을 찍어 공유 창에 넘긴다', (tester) async {
     _useTallView(tester);
     Widget? captured;
     Uint8List? sent;
@@ -117,19 +128,16 @@ void main() {
 
     expect(_shareButton, findsOneWidget);
     final button = tester.getRect(_shareButton);
-    final lastCard = tester.getRect(find.text('자주 먹는 음식'));
-    // 마지막 카드 아래, 화면 좌우 여백 안 전체 폭, 높이 52.
-    expect(button.top, greaterThan(lastCard.bottom));
-    expect(button.left, AppSpacing.screenHorizontal);
-    expect(button.width, 360 - AppSpacing.screenHorizontal * 2);
-    expect(button.height, AppSizes.primaryButtonHeight);
-    final icon = tester.widget<Icon>(
-      find.descendant(of: _shareButton, matching: find.byType(Icon)),
-    );
-    expect(icon.size, AppSizes.iconSm);
+    // 앱바 오른쪽 끝, 탭 영역 48. 목록 맨 아래에는 버튼이 없다.
+    expect(button.right, greaterThan(360 - AppSpacing.screenHorizontal));
+    // 화면 끝에서 아이콘까지 16(왼쪽 뒤로 아이콘과 같다).
+    expect(360 - tester.getRect(find.byIcon(LucideIcons.share)).right, 16);
+    expect(button.height, greaterThanOrEqualTo(48));
+    expect(button.bottom, lessThanOrEqualTo(kToolbarHeight));
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byTooltip('공유하기'), findsOneWidget);
 
-    await tester.tap(_shareButton);
-    await tester.pump();
+    await _shareImage(tester);
 
     expect(captured, isA<FlameReportShareImage>());
     expect((captured! as FlameReportShareImage).month, DateTime(2026, 11));
@@ -141,7 +149,7 @@ void main() {
     expect(find.byType(AppToastBar), findsNothing);
   });
 
-  testWidgets('만드는 동안 버튼은 글자·색 그대로 누름만 막고, 끝나면 다시 눌린다', (tester) async {
+  testWidgets('만드는 동안 아이콘은 색 그대로 누름만 막고, 끝나면 다시 눌린다', (tester) async {
     _useTallView(tester);
     var calls = 0;
     await tester.pumpWidget(
@@ -150,28 +158,79 @@ void main() {
           report: _report(),
           capture: (context, image) {
             calls++;
-            return Future.delayed(const Duration(seconds: 1), () => _fakePng);
+            return Future.delayed(const Duration(seconds: 5), () => _fakePng);
           },
           send: (png, {required fileName, origin}) async => true,
         ),
       ),
     );
 
-    await tester.tap(_shareButton);
-    await tester.pump();
-    final busy = tester.widget<FilledButton>(_shareButton);
+    await _shareImage(tester);
+    final busy = tester.widget<IconButton>(_shareButton);
     expect(busy.onPressed, isNull);
-    expect(busy.style, AppButtonStyles.primaryCtaBusy);
-    expect(find.text('공유하기'), findsOneWidget);
+    expect(busy.disabledColor, busy.color);
 
     await tester.tap(_shareButton, warnIfMissed: false);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('이미지로 공유'), findsNothing);
     expect(calls, 1);
 
-    await tester.pump(const Duration(seconds: 1));
-    final idle = tester.widget<FilledButton>(_shareButton);
-    expect(idle.onPressed, isNotNull);
-    expect(idle.style, AppButtonStyles.primaryCta);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(tester.widget<IconButton>(_shareButton).onPressed, isNotNull);
+  });
+
+  testWidgets('시트를 띄운 채 화면을 돌려도 공유 창은 지금 아이콘 자리에 붙는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1180, 820);
+    addTearDown(tester.view.reset);
+    Rect? sentOrigin;
+    await tester.pumpWidget(
+      _app(
+        FlameReportScreen(
+          report: _report(),
+          capture: (context, image) async => _fakePng,
+          send: (png, {required fileName, origin}) async {
+            sentOrigin = origin;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.tap(_shareButton);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(820, 1180);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이미지로 공유'));
+    await tester.pumpAndSettle();
+
+    expect(sentOrigin, tester.getRect(_shareButton));
+    expect(sentOrigin!.right, lessThanOrEqualTo(820));
+  });
+
+  testWidgets('시트를 그냥 닫으면 아무것도 만들지 않고 다시 눌린다', (tester) async {
+    _useTallView(tester);
+    final analytics = FakeAnalytics.install();
+    await tester.pumpWidget(
+      _app(
+        FlameReportScreen(
+          report: _report(),
+          capture: (context, image) async => fail('찍으면 안 된다'),
+          makePdf: (context, pages, {required title}) async =>
+              fail('만들면 안 된다'),
+        ),
+      ),
+    );
+    await tester.tap(_shareButton);
+    await tester.pumpAndSettle();
+    expect(find.text('긴 그림 한 장으로 내보내요'), findsOneWidget);
+    expect(find.text('PDF로 저장'), findsOneWidget);
+    await tester.tapAt(const Offset(180, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF로 저장'), findsNothing);
+    expect(tester.widget<IconButton>(_shareButton).onPressed, isNotNull);
+    expect(find.byType(AppToastBar), findsNothing);
+    expect(analytics.events, isEmpty);
   });
 
   testWidgets('찍는 동안 화면을 닫으면 공유 창을 띄우지 않는다', (tester) async {
@@ -190,25 +249,24 @@ void main() {
         builder: (_) => FlameReportScreen(
           report: _report(),
           capture: (context, image) =>
-              Future.delayed(const Duration(seconds: 1), () => _fakePng),
+              Future.delayed(const Duration(seconds: 5), () => _fakePng),
           send: (png, {required fileName, origin}) async => sent = true,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(_shareButton);
-    await tester.pump();
+    await _shareImage(tester);
     navigatorKey.currentState!.pop();
     // 닫히는 움직임이 다 끝난 뒤에 찍기가 끝난다.
     await tester.pumpAndSettle();
     expect(find.byType(FlameReportScreen), findsNothing);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 5));
 
     expect(sent, isFalse);
   });
 
-  testWidgets('그림을 만들지 못하면 오류 토스트(버튼을 가리지 않게), 버튼은 다시 눌린다', (tester) async {
+  testWidgets('그림을 만들지 못하면 오류 토스트, 아이콘은 다시 눌린다', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -222,13 +280,7 @@ void main() {
         ),
       ),
     );
-    // 끝까지 내려 버튼이 화면 아래에 오게 한다.
-    await tester.scrollUntilVisible(_shareButton, 300);
-    await tester.drag(find.byType(ListView), const Offset(0, -2000));
-    await tester.pumpAndSettle();
-
-    await tester.tap(_shareButton);
-    await tester.pump();
+    await _shareImage(tester);
 
     expect(sent, isFalse);
     final toast = find.byType(AppToastBar);
@@ -237,11 +289,7 @@ void main() {
       find.textContaining('이미지를 공유하지 못했어요. 잠시 후 다시 시도해주세요'),
       findsOneWidget,
     );
-    expect(
-      tester.getRect(toast).bottom,
-      lessThanOrEqualTo(tester.getRect(_shareButton).top),
-    );
-    expect(tester.widget<FilledButton>(_shareButton).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(_shareButton).onPressed, isNotNull);
     // 토스트가 사라질 때까지 기다려 남은 타이머를 정리한다.
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
@@ -270,8 +318,7 @@ void main() {
     await tester.pump();
     expect(find.text(tag), findsOneWidget);
 
-    await tester.tap(_shareButton);
-    await tester.pump();
+    await _shareImage(tester);
 
     await tester.pumpWidget(
       _app(Scaffold(body: SingleChildScrollView(child: captured!))),
@@ -339,8 +386,7 @@ void main() {
           textScale: 2,
         ),
       );
-      await tester.tap(_shareButton);
-      await tester.pump();
+      await _shareImage(tester);
 
       await tester.pumpWidget(
         _app(

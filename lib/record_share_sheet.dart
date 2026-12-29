@@ -34,10 +34,23 @@ Future<bool> sendRecordShareImage(
   Uint8List png, {
   required String fileName,
   Rect? origin,
+}) => sendShareFile(
+  png,
+  mimeType: 'image/png',
+  fileName: fileName,
+  origin: origin,
+);
+
+/// 파일 하나를 OS 공유 창으로 넘긴다. 돌려주는 값은 [sendRecordShareImage]와 같다.
+Future<bool> sendShareFile(
+  Uint8List bytes, {
+  required String mimeType,
+  required String fileName,
+  Rect? origin,
 }) async {
   final result = await SharePlus.instance.share(
     ShareParams(
-      files: [XFile.fromData(png, mimeType: 'image/png')],
+      files: [XFile.fromData(bytes, mimeType: mimeType)],
       fileNameOverrides: [fileName],
       sharePositionOrigin: origin,
     ),
