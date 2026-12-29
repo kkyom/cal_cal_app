@@ -93,6 +93,15 @@ flutter:
   assets:
     - docs/terms_of_service.md
     - docs/privacy_policy.md
+    # 주아 글꼴의 라이선스. 앱 정보의 오픈소스 라이선스 화면에 싣는다.
+    - assets/fonts/Jua-OFL.txt
+
+  # 불꽃이 리포트 PDF 제목 전용 글꼴(주아, SIL OFL 1.1). 제목에 나오는 글자
+  # "0123456789년월리포트 "만 남긴 파일이라 다른 글에는 쓰지 못한다.
+  fonts:
+    - family: JuaReportTitle
+      fonts:
+        - asset: assets/fonts/Jua-ReportTitle.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

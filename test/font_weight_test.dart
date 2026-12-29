@@ -115,7 +115,7 @@ void main() {
     }
   });
 
-  test('medium 을 직접 적는 곳은 약관·공지 본문뿐이다', () {
+  test('medium 을 직접 적는 곳은 약관·공지 본문과 리포트 PDF 제목뿐이다', () {
     final users = {
       for (final file in Directory('lib').listSync(recursive: true))
         if (file is File &&
@@ -126,7 +126,12 @@ void main() {
     expect(users, {
       'legal_document_screen.dart',
       'notice_screen.dart',
+      // 굵기가 하나뿐인 주아로 쓰는 AppTextStyles.reportPdfTitle.
+      'app_typography.dart',
     });
+    final typography = File('lib/theme/app_typography.dart').readAsStringSync();
+    expect('fontWeight: AppFontWeight.medium'.allMatches(typography).length, 1);
+    expect(AppTextStyles.reportPdfTitle.fontWeight, AppFontWeight.medium);
   });
 
   test('iOS 위젯: 글자 스타일마다 굵기를 적고, 안내와 설명만 semibold 다', () {

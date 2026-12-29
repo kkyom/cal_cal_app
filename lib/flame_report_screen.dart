@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'analytics_service.dart';
 import 'flame_report.dart';
 import 'flame_report_copy.dart';
+import 'flame_report_pdf.dart';
 import 'flame_report_share.dart';
 import 'flame_status.dart';
 import 'number_text.dart';
@@ -36,6 +37,8 @@ class FlameReportScreen extends StatefulWidget {
     required this.report,
     this.capture = captureFlameReportImage,
     this.send = sendRecordShareImage,
+    this.makePdf = makeFlameReportPdf,
+    this.sendPdf = sendFlameReportPdf,
     this.onUnlock,
   });
 
@@ -51,6 +54,12 @@ class FlameReportScreen extends StatefulWidget {
 
   /// 찍은 PNG 를 OS 공유 창으로 넘긴다(기본 [sendRecordShareImage]).
   final RecordShareSender send;
+
+  /// 리포트를 PDF 로 만든다(기본 [makeFlameReportPdf]). 테스트가 바꿔 끼운다.
+  final FlameReportPdfMaker makePdf;
+
+  /// 만든 PDF 를 OS 공유 창으로 넘긴다(기본 [sendFlameReportPdf]).
+  final RecordShareSender sendPdf;
 
   static Route<void> route(FlameReport report, {FlameReportUnlock? onUnlock}) =>
       MaterialPageRoute<void>(
@@ -88,6 +97,34 @@ List<Widget> _reportCards(FlameReport report) => [
   const SizedBox(height: AppSpacing.md),
   _FoodsCard(foods: report.topFoods),
 ];
+
+/// 리포트 PDF 두 쪽(Figma 63절 779:7942·779:8161). 첫 쪽은 한마디와 음식 이야기,
+/// 둘째 쪽은 칼로리와 기록한 날이다. 그래프가 있는 하루 평균과 글이 긴 한마디가 종이
+/// 폭을 다 쓰고, 나머지는 둘씩 나란히 선다.
+List<FlameReportPdfPage> flameReportPdfPages(FlameReport report) {
+  final through = report.isOngoing ? report.today : null;
+  return [
+    FlameReportPdfPage(
+      month: report.month,
+      through: through,
+      page: 1,
+      pageCount: 2,
+      lead: _CoachCard(report: report, wide: true),
+      leadBordered: false,
+      left: _MacroCard(report: report),
+      right: _FoodsCard(foods: report.topFoods),
+    ),
+    FlameReportPdfPage(
+      month: report.month,
+      through: through,
+      page: 2,
+      pageCount: 2,
+      lead: _AverageCard(month: report.current, wide: true),
+      left: _CompareCard(report: report),
+      right: _DaysCard(month: report.current),
+    ),
+  ];
+}
 
 /// 무료 미리보기의 카드들. 볼 수 있는 둘(찾은 것 첫 줄, 기록한 날)을 먼저 두고
 /// 잠긴 넷을 아래에 둔다. 잠긴 카드에는 리포트 값을 넘기지 않는다.
@@ -160,49 +197,75 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  /// 카드들을 긴 그림 한 장으로 찍어 OS 공유 창에 넘긴다. 공유 창을 그냥 닫으면
-  /// 아무것도 하지 않는다. 만드는 동안 버튼은 글자·색 그대로 누름만 막는다.
+  /// 이미지와 PDF 중에 고르게 하고, 고른 것을 만들어 OS 공유 창에 넘긴다. 시트나
+  /// 공유 창을 그냥 닫으면 아무것도 하지 않는다. 그동안 아이콘은 색 그대로 누름만
+  /// 막는다.
   Future<void> _share() async {
     if (_sharing) return;
-    final report = widget.report;
-    // 끝까지 내린 화면에서 방금 누른 버튼을 가리지 않게 버튼 높이와 목록 아래
-    // 여백만큼 띄운다.
-    final toaster = AppToaster.of(
-      context,
-      extraBottomInset: AppSizes.primaryButtonHeight + AppSpacing.lg,
-    );
+    final toaster = AppToaster.of(context);
     final origin = _shareButtonRect();
     setState(() => _sharing = true);
     try {
-      final png = await widget.capture(
-        context,
-        FlameReportShareImage(
-          month: report.month,
-          cards: _reportCards(report),
-        ),
-      );
-      // 찍는 동안 화면을 닫았으면 공유 창을 띄우지 않는다.
-      if (!mounted) return;
-      final sent = await widget.send(
-        png,
-        fileName: flameReportShareFileName(report.month),
-        origin: origin,
-      );
-      if (sent) {
-        unawaited(
-          AnalyticsService.logImageShared(
-            content: AnalyticsService.shareContentReport,
-          ),
-        );
+      final kind = await showFlameReportShareSheet(context);
+      if (kind == null || !mounted) return;
+      switch (kind) {
+        case FlameReportShareKind.image:
+          await _shareImage(toaster, origin);
+        case FlameReportShareKind.pdf:
+          await _sharePdf(toaster, origin);
       }
-    } catch (e, stack) {
-      debugPrint('flame report share failed: $e\n$stack');
-      toaster.show(
-        '이미지를 공유하지 못했어요. 잠시 후 다시 시도해주세요',
-        kind: AppToastKind.error,
-      );
     } finally {
       if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  /// 카드들을 긴 그림 한 장으로 찍어 넘긴다.
+  Future<void> _shareImage(AppToaster toaster, Rect? origin) => _send(
+    toaster: toaster,
+    origin: origin,
+    make: (report) => widget.capture(
+      context,
+      FlameReportShareImage(month: report.month, cards: _reportCards(report)),
+    ),
+    send: widget.send,
+    fileName: flameReportShareFileName(widget.report.month),
+    content: AnalyticsService.shareContentReport,
+    failure: '이미지를 공유하지 못했어요. 잠시 후 다시 시도해주세요',
+  );
+
+  /// 카드들을 A4 두 쪽에 담아 넘긴다.
+  Future<void> _sharePdf(AppToaster toaster, Rect? origin) => _send(
+    toaster: toaster,
+    origin: origin,
+    make: (report) => widget.makePdf(
+      context,
+      flameReportPdfPages(report),
+      title: flameReportPdfTitle(report.month),
+    ),
+    send: widget.sendPdf,
+    fileName: flameReportPdfFileName(widget.report.month),
+    content: AnalyticsService.shareContentReportPdf,
+    failure: 'PDF를 저장하지 못했어요. 잠시 후 다시 시도해주세요',
+  );
+
+  Future<void> _send({
+    required AppToaster toaster,
+    required Rect? origin,
+    required Future<Uint8List> Function(FlameReport report) make,
+    required RecordShareSender send,
+    required String fileName,
+    required String content,
+    required String failure,
+  }) async {
+    try {
+      final file = await make(widget.report);
+      // 만드는 동안 화면을 닫았으면 공유 창을 띄우지 않는다.
+      if (!mounted) return;
+      final sent = await send(file, fileName: fileName, origin: origin);
+      if (sent) unawaited(AnalyticsService.logImageShared(content: content));
+    } catch (e, stack) {
+      debugPrint('flame report share failed ($content): $e\n$stack');
+      toaster.show(failure, kind: AppToastKind.error);
     }
   }
 
@@ -210,7 +273,21 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
   Widget build(BuildContext context) {
     final report = widget.report;
     return Scaffold(
-      appBar: AppBar(title: Text('${report.month.month}월 리포트')),
+      appBar: AppBar(
+        title: Text('${report.month.month}월 리포트'),
+        actions: [
+          if (!_preview)
+            IconButton(
+              key: _shareKey,
+              onPressed: _sharing ? null : _share,
+              icon: const Icon(LucideIcons.share),
+              iconSize: AppSizes.iconNav,
+              color: AppColors.textStrong,
+              disabledColor: AppColors.textStrong,
+              tooltip: '공유하기',
+            ),
+        ],
+      ),
       bottomNavigationBar: _preview
           ? _UnlockBar(onPressed: () => _unlock(FlameReportUnlockFrom.button))
           : null,
@@ -229,24 +306,7 @@ class _FlameReportScreenState extends State<FlameReportScreen> {
             ),
             children: _preview
                 ? _previewCards(report, _unlock)
-                : [
-                    ..._reportCards(report),
-                    // 마지막 카드 아래 한 칸 더 띄운다(카드 사이 md보다 넓게, Figma
-                    // 477:6147).
-                    const SizedBox(height: AppSpacing.lg),
-                    FilledButton.icon(
-                      key: _shareKey,
-                      onPressed: _sharing ? null : _share,
-                      style: _sharing
-                          ? AppButtonStyles.primaryCtaBusy
-                          : AppButtonStyles.primaryCta,
-                      icon: const Icon(
-                        LucideIcons.share,
-                        size: AppSizes.iconSm,
-                      ),
-                      label: const Text('공유하기'),
-                    ),
-                  ],
+                : _reportCards(report),
           ),
         ),
       ),
@@ -331,10 +391,15 @@ class _ReportCard extends StatelessWidget {
     this.dark = false,
     this.ornament,
     this.trailing,
+    this.spread = false,
   });
 
   final String title;
   final List<Widget> children;
+
+  /// 카드가 내용보다 높으면(PDF 에서 옆 카드와 높이를 맞출 때) 남는 높이를 묶음
+  /// 사이에 나눈다. false 면 아래에 몰아 둔다.
+  final bool spread;
 
   /// 제목 바로 아래 크게 보이는 결론 한 줄. 핵심이 되는 말에 형광펜을 긋는다.
   final FlameReportLine? headline;
@@ -366,6 +431,9 @@ class _ReportCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: spread
+            ? MainAxisAlignment.spaceBetween
+            : MainAxisAlignment.start,
         children: [
           if (trailing == null)
             heading
@@ -789,9 +857,16 @@ class _RenderMarker extends RenderProxyBox {
 // --- 1. 불꽃이 한마디 ---
 
 class _CoachCard extends StatelessWidget {
-  const _CoachCard({required this.report, this.preview = false});
+  const _CoachCard({
+    required this.report,
+    this.preview = false,
+    this.wide = false,
+  });
 
   final FlameReport report;
+
+  /// PDF 처럼 넓은 카드: 불꽃이와 말풍선을 글 오른쪽에 세로 가운데로 둔다.
+  final bool wide;
 
   /// 무료 미리보기: 첫 줄만 온전히 보이고 나머지 찾은 것은 주제와 흐린 글자만 둔다.
   final bool preview;
@@ -806,50 +881,67 @@ class _CoachCard extends StatelessWidget {
     final all = flameReportLines(report);
     final lines = preview ? all.take(1) : all;
     final hidden = preview ? report.hiddenFindings.length : 0;
+    // 말풍선 꼬리(세로 가운데)가 불꽃이 눈높이를 가리키게 둔다.
+    final flame = Semantics(
+      container: true,
+      child: _EyeLevelRow(
+        eyeY: FlamePointer.eyeY(mascotHeight) - topCrop,
+        gap: AppSpacing.xs,
+        children: [
+          const FlamePointerTrimmed(height: mascotHeight, topCrop: topCrop),
+          LightBubble(flameReportBubble(report), large: true),
+        ],
+      ),
+    );
+    final texts = [
+      for (final (i, line) in lines.indexed) ...[
+        if (i > 0) const SizedBox(height: AppSpacing.lg),
+        // 첫 줄은 이 달의 결론이라 크게. 짚을 말이 없는 안내 줄은 그대로 둔다.
+        if (i == 0 && line.accent != null)
+          _CoachHeadline(line: line)
+        else
+          // 줄마다 본문과 보조 줄을 한 번에 읽힌다.
+          _CoachLine(
+            children: [
+              Text(
+                keepAll(line.text),
+                semanticsLabel: line.textLabel,
+                style: _bodyStyle.copyWith(color: AppColors.textOnDark),
+              ),
+              if (line.sub case final sub?) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  keepAll(sub),
+                  semanticsLabel: line.subLabel,
+                  style: _subStyle.copyWith(color: AppColors.textOnDarkMuted),
+                ),
+              ],
+            ],
+          ),
+      ],
+    ];
     return _ReportCard(
       title: '불꽃이 한마디',
       dark: true,
       ornament: const ReportSparks.coach(),
       children: [
-        // 말풍선 꼬리(세로 가운데)가 불꽃이 눈높이를 가리키게 둔다.
-        Semantics(
-          container: true,
-          child: _EyeLevelRow(
-            eyeY: FlamePointer.eyeY(mascotHeight) - topCrop,
-            gap: AppSpacing.xs,
+        if (wide)
+          Row(
             children: [
-              const FlamePointerTrimmed(
-                height: mascotHeight,
-                topCrop: topCrop,
-              ),
-              LightBubble(flameReportBubble(report), large: true),
-            ],
-          ),
-        ),
-        for (final (i, line) in lines.indexed) ...[
-          SizedBox(height: i == 0 ? AppSpacing.md : AppSpacing.lg),
-          // 첫 줄은 이 달의 결론이라 크게. 짚을 말이 없는 안내 줄은 그대로 둔다.
-          if (i == 0 && line.accent != null)
-            _CoachHeadline(line: line)
-          else
-            // 줄마다 본문과 보조 줄을 한 번에 읽힌다.
-            _CoachLine(
-              children: [
-                Text(
-                  keepAll(line.text),
-                  semanticsLabel: line.textLabel,
-                  style: _bodyStyle.copyWith(color: AppColors.textOnDark),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: texts,
                 ),
-                if (line.sub case final sub?) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    keepAll(sub),
-                    semanticsLabel: line.subLabel,
-                    style: _subStyle.copyWith(color: AppColors.textOnDarkMuted),
-                  ),
-                ],
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              SizedBox(width: AppSizes.reportPdfCoachArtWidth, child: flame),
+            ],
+          )
+        else ...[
+          flame,
+          const SizedBox(height: AppSpacing.md),
+          ...texts,
         ],
         if (hidden > 0) ...[
           for (final (i, topic) in flameReportHiddenTopics(report).indexed) ...[
@@ -1615,9 +1707,12 @@ class _GroupCell extends StatelessWidget {
 // --- 4. 하루 평균 ---
 
 class _AverageCard extends StatelessWidget {
-  const _AverageCard({required this.month});
+  const _AverageCard({required this.month, this.wide = false});
 
   final FlameReportMonth month;
+
+  /// PDF 처럼 넓은 카드: 막대를 굵게, 많이·적게 먹은 날을 나란히 둔다.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -1626,6 +1721,10 @@ class _AverageCard extends StatelessWidget {
     final averageKcal = average?.kcal.round() ?? 0;
     final highest = month.highestDay;
     final lowest = month.lowestDay;
+    Widget most(ReportDayKcal day) =>
+        _DayTile(label: '가장 많이 먹은 날', day: day, high: true);
+    Widget least(ReportDayKcal day) =>
+        _DayTile(label: '가장 적게 먹은 날', day: day, high: false);
     return _ReportCard(
       title: flameReportAverageTitle,
       children: [
@@ -1647,14 +1746,30 @@ class _AverageCard extends StatelessWidget {
         ],
         if (month.dayKcals.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
-          _DayBarChart(days: month.dayKcals, goalKcal: goal),
+          _DayBarChart(
+            days: month.dayKcals,
+            goalKcal: goal,
+            barMaxWidth: wide
+                ? AppSizes.reportChartBarMaxWidthWide
+                : AppSizes.reportChartBarMaxWidth,
+          ),
         ],
         // 하루뿐이거나 모두 같은 값이면 견줄 두 날이 없다.
         if (highest != null && lowest != null && highest.date != lowest.date) ...[
           const SizedBox(height: AppSpacing.lg),
-          _DayTile(label: '가장 많이 먹은 날', day: highest, high: true),
-          const SizedBox(height: AppSpacing.xs),
-          _DayTile(label: '가장 적게 먹은 날', day: lowest, high: false),
+          if (wide)
+            Row(
+              children: [
+                Expanded(child: most(highest)),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: least(lowest)),
+              ],
+            )
+          else ...[
+            most(highest),
+            const SizedBox(height: AppSpacing.xs),
+            least(lowest),
+          ],
         ],
         const SizedBox(height: AppSpacing.sm),
         if (goal != null) ...[
@@ -1816,6 +1931,7 @@ class _ChartGeometry {
     required double width,
     required List<ReportDayKcal> days,
     required double? goalKcal,
+    required double barMaxWidth,
     required int? selected,
   }) {
     Size measure(String text, TextStyle style) =>
@@ -1837,7 +1953,7 @@ class _ChartGeometry {
 
     final slot = plotWidth / n;
     final barWidth = math.min(
-      AppSizes.reportChartBarMaxWidth,
+      barMaxWidth,
       slot * AppSizes.reportChartBarShare,
     );
     // 목표 근처 띠(목표 ±300kcal)가 그래프 안에 다 들도록 띠 윗선까지 높이에
@@ -2135,10 +2251,17 @@ class _ChartGeometry {
 /// 최고·최저 값은 막대 위 글자다. 막대를 누르면 그날 값이 꼬리표로 뜨고 다른
 /// 막대는 옅어진다. 같은 막대를 다시 누르거나 그래프 밖을 누르면 닫힌다.
 class _DayBarChart extends StatefulWidget {
-  const _DayBarChart({required this.days, required this.goalKcal});
+  const _DayBarChart({
+    required this.days,
+    required this.goalKcal,
+    required this.barMaxWidth,
+  });
 
   final List<ReportDayKcal> days;
   final double? goalKcal;
+
+  /// 기록한 날이 적어도 막대가 이보다 굵어지지 않는다.
+  final double barMaxWidth;
 
   @override
   State<_DayBarChart> createState() => _DayBarChartState();
@@ -2198,6 +2321,7 @@ class _DayBarChartState extends State<_DayBarChart> {
             width: constraints.maxWidth,
             days: days,
             goalKcal: widget.goalKcal,
+            barMaxWidth: widget.barMaxWidth,
             selected: selected,
           );
           final colors = [for (final d in days) _bandColor(d.band)];
@@ -2810,31 +2934,39 @@ class _FoodsCard extends StatelessWidget {
     const cell = EdgeInsets.symmetric(vertical: AppSpacing.xs);
     return _ReportCard(
       title: flameReportFoodsTitle,
+      // 4등부터가 없으면 시상대가 바닥으로 내려가므로 위에 붙여 둔다.
+      spread: rest.isNotEmpty,
       children: [
-        _PodiumStand(count: foods.length),
-        const SizedBox(height: AppSpacing.xs),
-        _podiumColumns(
-          count: foods.length,
-          build: (i) => _PodiumName(rank: i + 1, food: foods[i]),
-          align: CrossAxisAlignment.start,
-        ),
-        const SizedBox(height: AppSpacing.xxs),
-        // 이름이 몇 줄이든 횟수는 같은 높이에 온다. 이름 쪽에서 함께 읽힌다.
-        ExcludeSemantics(
-          child: _podiumColumns(
-            count: foods.length,
-            build: (i) => FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${foods[i].count}번',
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: AppFontWeight.bold,
+        // 카드 높이가 남아도(PDF) 시상대와 이름·횟수는 붙어 있게 한 묶음으로 둔다.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PodiumStand(count: foods.length),
+            const SizedBox(height: AppSpacing.xs),
+            _podiumColumns(
+              count: foods.length,
+              build: (i) => _PodiumName(rank: i + 1, food: foods[i]),
+              align: CrossAxisAlignment.start,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            // 이름이 몇 줄이든 횟수는 같은 높이에 온다. 이름 쪽에서 함께 읽힌다.
+            ExcludeSemantics(
+              child: _podiumColumns(
+                count: foods.length,
+                build: (i) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${foods[i].count}번',
+                    style: AppTextStyles.body.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: AppFontWeight.bold,
+                    ),
+                  ),
                 ),
+                align: CrossAxisAlignment.start,
               ),
             ),
-            align: CrossAxisAlignment.start,
-          ),
+          ],
         ),
         if (rest.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),

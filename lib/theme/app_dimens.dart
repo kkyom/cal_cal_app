@@ -459,6 +459,10 @@ abstract final class AppSizes {
   static const double reportChartHeight = 112;
   static const double reportChartBarMaxWidth = 16;
   static const double reportChartBarShare = 0.6;
+
+  /// 종이 전체 폭으로 그리는 PDF 의 막대 폭 상한(Figma 63절 779:8161). 화면 값을
+  /// 그대로 쓰면 넓은 칸에서 막대가 가늘어 보인다.
+  static const double reportChartBarMaxWidthWide = 28;
   static const double reportChartBarRadiusShare = 0.3;
   static const double reportChartDash = 3;
   static const double reportChartLabelGap = 3;
@@ -468,6 +472,21 @@ abstract final class AppSizes {
 
   /// 그래프의 가는 선(바닥 선·목표 점선·올린 값 글자를 잇는 선) 두께.
   static const double reportChartLine = 1;
+
+  /// 불꽃이 리포트 PDF 한 쪽(Figma 63절 779:7942): A4 를 포인트로 잰 크기, 위·좌우·
+  /// 아래 여백, 카드를 놓는 논리 폭(작은 카드 353 둘 + 사이 20. 종이 폭에 맞춰
+  /// 통째로 줄인다. 31일을 다 기록한 둘째 쪽이 높이에 막혀 더 줄지 않는 가장 좁은
+  /// 폭이다), 흰 카드 테두리, 한마디 카드의 불꽃이 자리 폭, 아래 줄 불꽃이
+  /// 높이.
+  static const double reportPdfPageWidth = 595;
+  static const double reportPdfPageHeight = 842;
+  static const double reportPdfMarginTop = 40;
+  static const double reportPdfMarginSide = 36;
+  static const double reportPdfMarginBottom = 26;
+  static const double reportPdfCardsWidth = 726;
+  static const double reportPdfCardBorder = 1.25;
+  static const double reportPdfCoachArtWidth = 300;
+  static const double reportPdfFooterMascot = 30;
 
   /// 불꽃이 리포트 탄단지 카드의 원 그래프 지름·선 두께·조각 사이 틈(Figma 34절
   /// 라 463:1837, 선 두께 27.13 을 27 로). Figma 변수 없음.
