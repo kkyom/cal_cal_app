@@ -194,15 +194,14 @@ const double _widgetRadius = 22;
 const double _widgetGap = 6;
 const double _widgetBarHeight = 6;
 
-/// 실제 위젯(ios/CalorieWidget)의 굵기를 따른다. 앱 기본값과 함께 올리면 흐린
-/// 글자와 [_widgetMutedStrong]의 굵기가 같아진다.
+/// 실제 위젯(ios/CalCalWidget)의 굵기를 따른다: 설명은 기본 굵기, 이름·값은
+/// [_widgetMutedStrong].
 final TextStyle _widgetMuted = AppTextStyles.caption.copyWith(
   color: AppColors.textMacroLabel,
-  fontWeight: AppFontWeight.medium,
   height: AppLineHeight.tight,
 );
 final TextStyle _widgetMutedStrong = _widgetMuted.copyWith(
-  fontWeight: AppFontWeight.semibold,
+  fontWeight: AppFontWeight.bold,
 );
 final TextStyle _widgetStrong = _widgetMutedStrong.copyWith(
   color: AppColors.textOnDark,
@@ -321,7 +320,7 @@ class _RemainingSmall extends StatelessWidget {
                 const _Kcal(),
                 const _Bar(value: 0.62, color: AppColors.textOnDark),
                 const SizedBox(height: _widgetGap),
-                _Line('목표 2,000kcal', style: _widgetMuted),
+                _Line('목표 2,000kcal', style: _widgetMutedStrong),
               ],
             ),
           ),
@@ -362,7 +361,7 @@ class _RemainingMedium extends StatelessWidget {
             '나 쑥쑥 크는 중이야',
             style: AppTextStyles.small.copyWith(
               color: AppColors.textOnDark,
-              fontWeight: AppFontWeight.semibold,
+              fontWeight: AppFontWeight.bold,
               height: AppLineHeight.tight,
             ),
           ),
@@ -377,7 +376,7 @@ class _RemainingMedium extends StatelessWidget {
             children: [
               _Line('오늘 남은 칼로리', style: _widgetMutedStrong),
               const _Kcal(),
-              _Line('1,240 / 2,000 kcal', style: _widgetMuted),
+              _Line('1,240 / 2,000 kcal', style: _widgetMutedStrong),
               const Spacer(),
               Container(
                 height: _buttonHeight,
@@ -401,7 +400,7 @@ class _RemainingMedium extends StatelessWidget {
                         '사진으로 기록',
                         style: AppTextStyles.small.copyWith(
                           color: AppColors.flameNight,
-                          fontWeight: AppFontWeight.semibold,
+                          fontWeight: AppFontWeight.bold,
                           height: AppLineHeight.tight,
                         ),
                       ),
@@ -449,7 +448,7 @@ class _MacroMedium extends StatelessWidget {
               _Line('오늘 남은 칼로리', style: _widgetMutedStrong),
               const Spacer(),
               const _Kcal(),
-              _Line('1,240 / 2,000kcal', style: _widgetMuted),
+              _Line('1,240 / 2,000kcal', style: _widgetMutedStrong),
             ],
           ),
         ),
@@ -519,7 +518,7 @@ class _MacroRow extends StatelessWidget {
             Expanded(
               child: _Line(
                 amount,
-                style: _widgetMuted,
+                style: _widgetMutedStrong,
                 alignment: Alignment.centerRight,
               ),
             ),
@@ -837,7 +836,7 @@ class _MenuRow extends StatelessWidget {
                 color: color,
                 fontWeight: selected
                     ? AppFontWeight.bold
-                    : AppFontWeight.medium,
+                    : AppFontWeight.semibold,
                 height: AppLineHeight.tight,
               ),
             ),

@@ -49,6 +49,8 @@ enum CalCalColor {
 
 /// 위젯 글자 크기(Figma 9절 E줄). 가장 작은 글자는 13(앱 `AppFontSize.caption`과 같은 바닥).
 /// 글자 스타일로 써서 큰 글자 설정을 따르되, 좁은 위젯이 넘치지 않게 [maxDynamicType]까지만 키운다.
+/// 굵기는 앱과 같다(DESIGN_RULES 0절 3): 이름·값·상태·버튼은 bold, 안내와 설명은 semibold.
+/// `.footnote`는 굵기를 적지 않으면 regular 라 늘 `.weight(...)`를 함께 적는다.
 enum CalCalType {
   static let maxDynamicType = DynamicTypeSize.xLarge
 }

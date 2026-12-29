@@ -65,10 +65,10 @@ struct PhotoLogEntryView: View {
             .position(x: geo.size.width / 2 + 2.6, y: geo.size.height - 117)
           VStack(alignment: .leading, spacing: 4) {
             Text("사진으로 기록")
-              .font(.headline)
+              .font(.headline.weight(.bold))
               .foregroundStyle(.white)
             Text("찍으면 바로\n칼로리를 계산해요")
-              .font(.footnote)
+              .font(.footnote.weight(.semibold))
               .foregroundStyle(CalCalColor.muted)
           }
           .padding(margins)

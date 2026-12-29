@@ -7,7 +7,7 @@ struct KcalHeader: View {
 
   var body: some View {
     Text(summary.isOver ? "목표보다 더 먹었어요" : "오늘 남은 칼로리")
-      .font(.footnote.weight(.semibold))
+      .font(.footnote.weight(.bold))
       .foregroundStyle(CalCalColor.muted)
       .lineLimit(1)
       .minimumScaleFactor(0.8)
@@ -29,7 +29,7 @@ struct KcalHeadline: View {
         .lineLimit(1)
         .contentTransition(.numericText())
       Text("kcal")
-        .font(.footnote.weight(.semibold))
+        .font(.footnote.weight(.bold))
         .foregroundStyle(CalCalColor.muted)
     }
   }
@@ -43,7 +43,7 @@ struct MutedLine: View {
 
   var body: some View {
     Text(text)
-      .font(.footnote)
+      .font(.footnote.weight(.bold))
       .foregroundStyle(CalCalColor.muted)
       .lineLimit(1)
       .minimumScaleFactor(0.8)
@@ -56,7 +56,7 @@ struct FlameLine: View {
 
   var body: some View {
     Text(text)
-      .font(.subheadline.weight(.semibold))
+      .font(.subheadline.weight(.bold))
       .foregroundStyle(.white)
       .lineLimit(2)
       .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +84,7 @@ struct PhotoLogButton: View {
   var body: some View {
     Link(destination: CalCalShared.photoURL) {
       Label("사진으로 기록", systemImage: "camera.fill")
-        .font(.subheadline.weight(.semibold))
+        .font(.subheadline.weight(.bold))
         .foregroundStyle(CalCalColor.card)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -95,7 +95,7 @@ struct PhotoLogButton: View {
   }
 }
 
-/// 로그인 전.
+/// 로그인 전. 할 일을 알리는 안내라 정보 글자보다 한 단계 얇다.
 struct SignedOutView: View {
   let compact: Bool
 

@@ -190,7 +190,7 @@ private struct RectangularAccessoryView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 1) {
       Text(summary.isOver ? "목표 초과" : "오늘 남은 칼로리")
-        .font(.caption2.weight(.semibold))
+        .font(.caption2.weight(.bold))
         .widgetAccentable()
       Text("\((summary.isOver ? summary.overKcal : summary.remainKcal).formatted()) kcal")
         .font(.title3.weight(.bold))
