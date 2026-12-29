@@ -184,7 +184,8 @@ FlameReportLine flameReportLine(FlameReport report, FlameReportRule rule) {
       return FlameReportLine(
         top == null
             ? '한 음식을 자주 먹었어요'
-            : '${withObjectParticle(top.name)} ${top.count}번 먹었어요',
+            // 이름이 길면 '28번 먹었어요'가 통째로 다음 줄로 내려간다.
+            : '${withObjectParticle(top.name)} ${top.count}번\u00A0먹었어요',
         '다른 음식도 섞어보세요',
         top?.name ?? '한 음식',
       );

@@ -466,7 +466,7 @@ void main() {
       expect(r.matched, contains(FlameReportRule.oneFood));
       expect(
         flameReportLine(r, FlameReportRule.oneFood).text,
-        '닭가슴살 샐러드를 5번 먹었어요',
+        '닭가슴살 샐러드를 5번\u00A0먹었어요',
       );
       // 기록이 적으면 걸리지 않는다.
       expect(

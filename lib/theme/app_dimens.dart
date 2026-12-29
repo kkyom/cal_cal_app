@@ -448,10 +448,9 @@ abstract final class AppSizes {
   static const double reportDayTileBadge = 32;
   static const double reportDayTileGap = 10;
 
-  /// 탄단지 칸 아래 '목표까지' 막대 두께(끝은 두께의 반으로 둥글린다)와 위 틈
-  /// (Figma 464:1731).
+  /// 탄단지 칸 아래 '목표까지' 막대 두께(끝은 두께의 반으로 둥글린다,
+  /// Figma 464:1731).
   static const double reportMacroBarHeight = 6;
-  static const double reportMacroBarGap = 6;
 
   /// 불꽃이 리포트 하루 평균 카드의 날마다 막대 그래프(Figma 34절, Figma 변수
   /// 없음): 막대가 서는 높이, 막대 폭의 상한과 칸에서 차지하는 몫, 막대 윗모서리를
