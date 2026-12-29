@@ -50,6 +50,7 @@ import 'package:cal_cal_app/subscription_service.dart';
 import 'package:cal_cal_app/support_screen.dart';
 import 'package:cal_cal_app/theme/theme.dart';
 import 'package:cal_cal_app/welcome_screen.dart';
+import 'package:cal_cal_app/widget_guide_art.dart';
 import 'package:cal_cal_app/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,7 +115,7 @@ void main() {
     }
   });
 
-  test('medium 을 직접 적는 곳은 약관·공지 본문과 위젯 안내 그림뿐이다', () {
+  test('medium 을 직접 적는 곳은 약관·공지 본문뿐이다', () {
     final users = {
       for (final file in Directory('lib').listSync(recursive: true))
         if (file is File &&
@@ -125,9 +126,36 @@ void main() {
     expect(users, {
       'legal_document_screen.dart',
       'notice_screen.dart',
-      // 실제 iOS 위젯을 본뜬 그림이라 위젯의 굵기를 따른다.
-      'widget_guide_art.dart',
     });
+  });
+
+  test('iOS 위젯: 글자 스타일마다 굵기를 적고, 안내와 설명만 semibold 다', () {
+    // 테스트로 그릴 수 없어 코드를 읽는다. `.footnote` 등은 굵기를 적지 않으면
+    // 400 이다. `.title3` 만 적은 줄은 아이콘이다.
+    final fonts = [
+      for (final file in Directory('ios/CalCalWidget').listSync())
+        if (file is File && file.path.endsWith('.swift'))
+          for (final line in file.readAsLinesSync())
+            if (line.contains('.font('))
+              (file: file.uri.pathSegments.last, font: line.trim()),
+    ];
+    expect(fonts.where((f) => f.font.contains('.bold')), isNotEmpty);
+    expect(
+      fonts.where(
+        (f) =>
+            f.font != '.font(.title3)' &&
+            !RegExp(r'weight[(:] ?\.(bold|semibold)\b').hasMatch(f.font),
+      ),
+      isEmpty,
+    );
+    // 사진 위젯 설명과 로그인 전 안내.
+    expect(
+      [
+        for (final f in fonts)
+          if (f.font.contains('.semibold')) f.file,
+      ],
+      unorderedEquals(['PhotoLogWidget.swift', 'WidgetParts.swift']),
+    );
   });
 
   testWidgets('Flutter 기본 화면(오픈소스 라이선스)이 쓰는 테마 칸도 600 부터다', (tester) async {
@@ -1386,6 +1414,35 @@ void main() {
         '인터넷 연결을 확인하고 다시 시도해주세요',
       });
     });
+  });
+
+  testWidgets('위젯 안내 그림: 사진 위젯 설명과 안 고른 메뉴만 600', (tester) async {
+    const menu = {'사용자화', '배경화면 편집', '페이지 편집'};
+    for (final (scene, notes) in [
+      (WidgetGuideScene.widgets, {'찍으면 바로', '칼로리를 계산해요'}),
+      (WidgetGuideScene.brushMenu, menu),
+      (WidgetGuideScene.editMenu, menu),
+      (WidgetGuideScene.plusButton, <String>{}),
+      (WidgetGuideScene.gallery, <String>{}),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Material(child: Center(child: WidgetGuideArt(scene))),
+        ),
+      );
+      expect(drawnText(tester), isNotEmpty, reason: '$scene');
+      expect(
+        drawnThinnerThan(tester, AppFontWeight.semibold),
+        isEmpty,
+        reason: '$scene',
+      );
+      expect(
+        drawnThinnerThan(tester, AppFontWeight.bold).keys.toSet(),
+        notes,
+        reason: '$scene',
+      );
+    }
   });
 
   testWidgets('설정 줄 부제: 설명은 600, 지금 상태면 700', (tester) async {

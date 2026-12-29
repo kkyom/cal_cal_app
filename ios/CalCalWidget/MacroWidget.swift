@@ -92,17 +92,17 @@ private struct MacroRow: View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Text(label)
-          .font(.footnote.weight(.semibold))
+          .font(.footnote.weight(.bold))
           .foregroundStyle(.white)
           .fixedSize()
         Spacer(minLength: 0)
         Text("\(Int(value.rounded())) / \(Int(goal.rounded()))g")
-          .font(.footnote.monospacedDigit())
+          .font(.footnote.weight(.bold).monospacedDigit())
           .foregroundStyle(CalCalColor.muted)
           .lineLimit(1)
           .minimumScaleFactor(0.8)
         Text("\(Int((ratio * 100).rounded()))%")
-          .font(.footnote.weight(.semibold).monospacedDigit())
+          .font(.footnote.weight(.bold).monospacedDigit())
           .foregroundStyle(.white)
           .fixedSize()
       }
