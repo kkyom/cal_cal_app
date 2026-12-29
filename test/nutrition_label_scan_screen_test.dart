@@ -208,6 +208,37 @@ void main() {
       expect(find.byType(FlamePeek), findsNothing);
     });
 
+    testWidgets("빈 열량 칸은 단위 없이 '자동 계산'이 좁은 폭에서도 다 보인다", (tester) async {
+      await _open(tester, recognize: (_) async => NutritionLabelReading.empty);
+      tester.view.physicalSize = const Size(320 * 3, 2532);
+      await tester.pump();
+      await tester.tap(find.text('직접 입력하기'));
+      await tester.pump();
+
+      final hint = tester.renderObject<RenderParagraph>(find.text('자동 계산'));
+      expect(
+        hint.size.width,
+        greaterThanOrEqualTo(hint.getMaxIntrinsicWidth(double.infinity)),
+      );
+      expect(find.text('kcal'), findsNothing);
+
+      // 값을 넣으면 단위가 붙고 지우면 다시 빠진다. 그동안 포커스는 그대로다.
+      final field = find.ancestor(
+        of: find.text('자동 계산'),
+        matching: find.byType(TextField),
+      );
+      final kcal = tester.widget<TextField>(field);
+      await tester.enterText(field, '82');
+      await tester.pump();
+      expect(find.text('kcal'), findsOneWidget);
+      expect(kcal.focusNode!.hasFocus, isTrue);
+
+      kcal.controller!.clear();
+      await tester.pump();
+      expect(find.text('kcal'), findsNothing);
+      expect(kcal.focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('서버 오류면 오류 신고를 둔다', (tester) async {
       await _open(
         tester,

@@ -55,6 +55,8 @@ class AppTextField extends StatefulWidget {
   final Widget? boxTopOverlay;
 
   /// 칸 안 오른쪽 단위(kg, cm, 세, g). 빈 칸에도 늘 보인다.
+  /// 자리표시가 길어 단위와 함께 들어가지 않는 칸만 호출부가 비어 있는 동안 뺀다
+  /// (영양성분표 분석의 열량 '자동 계산').
   final String? suffix;
 
   /// 빈 칸 자리표시(예: "0", "만 나이").
