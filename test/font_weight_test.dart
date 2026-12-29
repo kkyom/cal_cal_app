@@ -956,11 +956,13 @@ void main() {
           onSend: (_, _) async => true,
         ),
       );
+      const hint = '찾던 음식이나 틀린 값을 적어주세요';
+      expect(thin(tester), contains(hint));
       await tester.enterText(find.byType(EditableText), '곤약젤리');
       await tester.pumpAndSettle();
       expect(typed(tester), AppFontWeight.bold);
       expect(drawnText(tester).keys, containsAll(['4/500', '이름이 이상해요']));
-      expect(thin(tester).difference({'찾던 음식이나 틀린 값을 적어주세요'}), {
+      expect(thin(tester).difference({hint}), {
         '어떤 점이 이상한지 알려주시면 검색을 고칠 때 참고할게요.',
         '검색어와 보인 결과 2개를 함께 보내요',
         '찾는 음식이 없어요',
@@ -1050,7 +1052,7 @@ void main() {
           '점심',
         ]),
       );
-      expect(thin(tester).difference({'아침', '저녁'}), {photoGuide});
+      expect(thin(tester), {'아침', '저녁', photoGuide});
       // 동작 이름과 kcal 은 굵기가 같아 색으로 가른다.
       final button = find.widgetWithText(FilledButton, '점심에 기록하기');
       final kcal = tester.widget<Text>(
