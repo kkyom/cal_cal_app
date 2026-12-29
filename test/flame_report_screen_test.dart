@@ -724,6 +724,116 @@ void main() {
       );
       expect(guide.style!.fontSize, AppFontSize.body);
     });
+
+    /// [name]을 열흘 먹은 달의 한마디 첫 줄에서 [word]가 놓인 줄의 윗선.
+    Future<double Function(String word)> foodHeadline(
+      WidgetTester tester,
+      String name,
+    ) async {
+      final report = FlameReport.of(
+        DateTime(2026, 11),
+        today: _today,
+        dayFor: (d) => d.year == 2026 && d.month == 11 && d.day <= 10
+            ? _day(1840, foods: [_food(name), if (d.day <= 9) _food('현미밥')])
+            : null,
+        goals: null,
+      );
+      expect(report.findings.first, FlameReportRule.oneFood);
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+      final line = _text(flameReportLines(report).first.text);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: line, matching: find.byType(RichText)),
+      );
+      final shown = paragraph.text.toPlainText();
+      return (word) {
+        final at = shown.indexOf(keepAll(word));
+        expect(at, isNonNegative, reason: word);
+        return paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: at, extentOffset: at + 1),
+            )
+            .first
+            .top;
+      };
+    }
+
+    testWidgets("이름이 길어도 '10번 먹었어요'는 한 줄에 붙어 내려간다", (tester) async {
+      for (final width in [320.0, 360.0, 393.0, 430.0]) {
+        _useTallView(tester, width);
+        for (final name in ['닭가슴살', '닭가슴살 샐러드', '돼지고기 김치찌개']) {
+          final top = await foodHeadline(tester, name);
+          expect(top('먹었어요'), top('10번'), reason: '$width $name');
+        }
+      }
+    });
+
+    testWidgets('이름이 짧으면 한 줄이다', (tester) async {
+      _useTallView(tester, 393);
+      final top = await foodHeadline(tester, '밥');
+      expect(top('먹었어요'), top('밥을'));
+    });
+  });
+
+  group('여백', () {
+    for (final preview in [false, true]) {
+      testWidgets('카드 사이 16, 카드 위 안쪽 20·왼쪽 안쪽 16(미리보기 $preview)', (
+        tester,
+      ) async {
+        _useTallNarrowView(tester);
+        await tester.pumpWidget(
+          _app(
+            FlameReportScreen(
+              report: reports['넉넉한 달']!,
+              onUnlock: preview ? (_, _) async => false : null,
+            ),
+            1,
+          ),
+        );
+        final cards = find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_ReportCard',
+        );
+        final rects = [
+          for (var i = 0; i < cards.evaluate().length; i++)
+            tester.getRect(cards.at(i)),
+        ];
+        expect(rects, hasLength(6));
+        for (var i = 1; i < rects.length; i++) {
+          expect(rects[i].top - rects[i - 1].bottom, closeTo(16, 0.01));
+        }
+        for (final (i, rect) in rects.indexed) {
+          final title = tester.getTopLeft(
+            find.descendant(of: cards.at(i), matching: find.byType(Text)).first,
+          );
+          expect(title - rect.topLeft, const Offset(16, 20), reason: '$i');
+        }
+      });
+    }
+
+    testWidgets('묶음 안은 8 이하, 묶음 사이는 20', (tester) async {
+      _useTallNarrowView(tester);
+      final report = _report(previousDays: 10);
+      await tester.pumpWidget(_app(FlameReportScreen(report: report), 1));
+      double gap(Finder above, Finder below) =>
+          tester.getRect(below).top - tester.getRect(above).bottom;
+
+      // 비교 카드: 제목 → 결론 → 칸.
+      final compare = find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_CompareCard',
+        ),
+        matching: find.byType(Text),
+      );
+      expect(gap(compare.at(0), compare.at(1)), closeTo(8, 0.01));
+      expect(gap(compare.at(1), compare.at(2)), closeTo(20, 0.01));
+
+      // 한마디 카드: 본문 → 보조 줄, 찾은 것끼리.
+      final lines = flameReportLines(report);
+      expect(lines.length, greaterThan(2));
+      expect(gap(_text(lines[0].text), _text(lines[0].sub!)), closeTo(8, 0.01));
+      expect(gap(_text(lines[0].sub!), _text(lines[1].text)), closeTo(20, 0.01));
+      expect(gap(_text(lines[1].text), _text(lines[1].sub!)), closeTo(4, 0.01));
+      expect(gap(_text(lines[1].sub!), _text(lines[2].text)), closeTo(20, 0.01));
+    });
   });
 
   group('제목 굵기와 시상대', () {
@@ -1321,7 +1431,7 @@ void main() {
       for (final text in spoken(tester)) {
         expect(text, isNot(contains(blurred.first)));
       }
-      expect(spoken(tester), contains('${first.text}\n${first.sub}'));
+      expect(spoken(tester), contains('${first.textLabel}\n${first.sub}'));
       for (final text in [..._texts(tester), ...spoken(tester)]) {
         for (final secret in secrets) {
           expect(text, isNot(contains(secret)));
