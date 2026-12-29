@@ -236,7 +236,22 @@ class _ExampleCard extends StatelessWidget {
   }
 }
 
-/// 작은 카드의 이름 줄('하루 평균', '탄단지 비율')과 고르기 칸의 줄 이름.
+/// 예시 카드의 제목. 네 장이 모두 같은 크기다. 실제 리포트의 제목(16, 흐린 색)보다
+/// 크고 진하게 두어, 무엇을 보여주는 카드인지 먼저 읽히게 한다(2026-12-29 사용자
+/// 결정).
+class _ExampleCardTitle extends StatelessWidget {
+  const _ExampleCardTitle(this.text, {this.color = AppColors.textStrong});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(text, style: AppTextStyles.title.copyWith(color: color));
+  }
+}
+
+/// 고르기 칸의 줄 이름('모은 불꽃이', '배경색').
 class _ExampleLabel extends StatelessWidget {
   const _ExampleLabel(this.text);
 
@@ -281,11 +296,9 @@ class _CoachExample extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const _ExampleCardTitle(
                   '불꽃이 한마디',
-                  style: AppTextStyles.title.copyWith(
-                    color: AppColors.textOnDark,
-                  ),
+                  color: AppColors.textOnDark,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 const Row(
@@ -449,7 +462,7 @@ class _AverageExample extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _ExampleLabel('하루 평균'),
+          const _ExampleCardTitle('하루 평균'),
           const SizedBox(height: AppSpacing.xs),
           // 칸보다 넓으면 줄을 바꾸지 않고 통째로 줄인다.
           FittedBox(
@@ -557,7 +570,7 @@ class _MacroExample extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const _ExampleLabel('탄단지 비율'),
+          const _ExampleCardTitle('탄단지 비율'),
           const SizedBox(height: AppSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -701,10 +714,7 @@ class _FoodsExample extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '자주 먹는 음식',
-            style: AppTextStyles.title.copyWith(color: AppColors.textStrong),
-          ),
+          const _ExampleCardTitle('자주 먹는 음식'),
           const SizedBox(height: AppSpacing.sm),
           Stack(
             children: [
