@@ -236,7 +236,23 @@ class _ExampleCard extends StatelessWidget {
   }
 }
 
-/// 작은 카드의 이름 줄('하루 평균', '탄단지 비율')과 고르기 칸의 줄 이름.
+/// 작은 카드의 제목('하루 평균', '탄단지 비율'). 실제 리포트의 카드 제목과 크기·색이
+/// 같다.
+class _ExampleCardTitle extends StatelessWidget {
+  const _ExampleCardTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: AppTextStyles.bodyStrong.copyWith(color: AppColors.textSecondary),
+    );
+  }
+}
+
+/// 고르기 칸의 줄 이름('모은 불꽃이', '배경색').
 class _ExampleLabel extends StatelessWidget {
   const _ExampleLabel(this.text);
 
@@ -449,7 +465,7 @@ class _AverageExample extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _ExampleLabel('하루 평균'),
+          const _ExampleCardTitle('하루 평균'),
           const SizedBox(height: AppSpacing.xs),
           // 칸보다 넓으면 줄을 바꾸지 않고 통째로 줄인다.
           FittedBox(
@@ -557,7 +573,7 @@ class _MacroExample extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const _ExampleLabel('탄단지 비율'),
+          const _ExampleCardTitle('탄단지 비율'),
           const SizedBox(height: AppSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,

@@ -2965,6 +2965,14 @@ void main() {
         expect(inExample(text), findsOneWidget, reason: text);
       }
       expect(inExample('5번'), findsNWidgets(2));
+      // 작은 카드의 제목은 실제 리포트 카드의 제목과 크기가 같다.
+      for (final title in ['하루 평균', '탄단지 비율']) {
+        expect(
+          tester.widget<Text>(inExample(title)).style!.fontSize,
+          AppFontSize.body,
+          reason: title,
+        );
+      }
       // 시상대 불꽃이 셋 + 한마디 불꽃이. 새 그림 없이 있는 불꽃이만 쓴다.
       final flames = tester.widgetList<FlameMascot>(
         find.descendant(of: example, matching: find.byType(FlameMascot)),
