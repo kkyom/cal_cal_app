@@ -298,7 +298,8 @@ Widget _tile(FlameDexEntry e, double size, {bool showNew = true}) =>
     );
 
 /// 뱃지를 눌렀을 때의 시트: 큰 뱃지, 이름, 그리고 상태에 따라
-/// 모은 날과 조건 / 조건과 (날 수를 세는 조건이면) 남은 날.
+/// 모은 날과 조건 / 조건과 (기록한 날이면) 남은 날, (눈 맞은 불꽃이면) 가장 길게
+/// 이어진 날 수.
 Future<void> showFlameBadgeSheet(
   BuildContext context, {
   required FlameDexEntry entry,
@@ -318,11 +319,6 @@ class _BadgeSheet extends StatelessWidget {
   final FlameDexEntry entry;
   final int recordedDays;
 
-  /// 남은 날 줄. 조건은 찼는데 장부에 아직 안 적힌 사이(미리 적어 둔 날이 앱을 켜 둔
-  /// 채 온 때)에는 "0일" 대신 비운다.
-  static String? _daysLeft(int? left) =>
-      left == null || left <= 0 ? null : '$left일 남았어요';
-
   /// 이름 아래 한두 줄. 첫 줄이 본문, 둘째 줄이 보조다.
   (String, String?) _lines() {
     final badge = entry.badge;
@@ -337,9 +333,13 @@ class _BadgeSheet extends StatelessWidget {
       case FlameBadgeGroup.today:
         return (badge.condition, null);
       case FlameBadgeGroup.secret:
-        return (badge.condition, _daysLeft(entry.streakDaysLeft));
+        final best = entry.bestRun ?? 0;
+        return (badge.condition, best > 0 ? '최대 $best일까지 기록했어요' : null);
       case FlameBadgeGroup.recordDays:
-        return (badge.condition, _daysLeft(badge.days! - recordedDays));
+        final left = badge.days! - recordedDays;
+        // 조건은 찼는데 장부에 아직 안 적힌 사이(미리 적어 둔 날이 앱을 켜 둔 채 온
+        // 때)에는 "0일" 대신 비운다.
+        return (badge.condition, left > 0 ? '$left일 남았어요' : null);
     }
   }
 
