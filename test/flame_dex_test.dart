@@ -69,10 +69,10 @@ FlameDexSnapshot _dex({
   Set<String> earned = const {},
   Set<String> fresh = const {},
   int recordedDays = 0,
-  int? snowDaysLeft,
+  int? snowBestRun,
   Map<String, double> progress = const {},
 }) => flameDexSnapshotOf(
-  snowDaysLeft: snowDaysLeft,
+  snowBestRun: snowBestRun,
   progress: progress,
   recordedDays: recordedDays,
   ledger: {
@@ -198,20 +198,20 @@ void main() {
       );
     });
 
-    test('눈: 지금 이어지는 연속만 세고, 하루 빠지면 처음부터', () {
-      final days = {..._run(_d(2026, 12, 1), 5), ..._run(_d(2026, 12, 7), 2)};
-      // 12/7·12/8 기록. 9일은 아직 기록 전이라 이어져 있고, 10일이면 끊겼다.
-      for (final (day, left) in [(5, 2), (6, 2), (7, 6), (8, 5), (9, 5), (10, 7)]) {
+    test('눈: 가장 길게 이어진 만큼 남고, 끊겨도 줄지 않는다', () {
+      // 12/1~12/4, 하루 빠지고 12/6~12/10.
+      final days = {..._run(_d(2026, 12, 1), 4), ..._run(_d(2026, 12, 6), 5)};
+      for (final (day, best) in [(2, 2), (4, 4), (5, 4), (8, 4), (10, 5), (20, 5)]) {
         final today = _d(2026, 12, day);
         expect(
-          snowDaysLeft(today: today, recordedDays: days),
-          left,
+          snowBestRun(today: today, recordedDays: days),
+          best,
           reason: '12월 $day일',
         );
         expect(
           _progress(today, days)[_id(FlameSecret.snow)],
-          closeTo((7 - left) / 7, 1e-9),
-          reason: '테도 같은 기준, 12월 $day일',
+          closeTo(best / 7, 1e-9),
+          reason: '테도 같은 값, 12월 $day일',
         );
       }
     });
@@ -219,7 +219,7 @@ void main() {
     test('눈: 7일을 채운 뒤 끊겨도 그 겨울 안에서는 채운 것이다', () {
       final days = _run(_d(2026, 12, 1), 7);
       final today = _d(2027, 1, 20);
-      expect(snowDaysLeft(today: today, recordedDays: days), 0);
+      expect(snowBestRun(today: today, recordedDays: days), 7);
       expect(_progress(today, days)[_id(FlameSecret.snow)], 1);
     });
 
@@ -228,17 +228,17 @@ void main() {
       expect(_progress(_d(2026, 3, 1), lastWinter)[_id(FlameSecret.snow)], 0);
       expect(_progress(_d(2026, 12, 14), lastWinter)[_id(FlameSecret.snow)], 0);
       expect(
-        snowDaysLeft(today: _d(2026, 3, 1), recordedDays: lastWinter),
+        snowBestRun(today: _d(2026, 3, 1), recordedDays: lastWinter),
         isNull,
       );
       expect(
-        snowDaysLeft(today: _d(2026, 12, 14), recordedDays: lastWinter),
-        7,
+        snowBestRun(today: _d(2026, 12, 14), recordedDays: lastWinter),
+        0,
       );
       // 가을에 이어 기록해도 겨울 날만 센다.
       final intoWinter = _run(_d(2026, 11, 27), 7); // 11/27 ~ 12/3
       expect(
-        _progress(_d(2026, 12, 3), intoWinter)[_id(FlameSecret.snow)],
+        _progress(_d(2026, 12, 14), intoWinter)[_id(FlameSecret.snow)],
         closeTo(3 / 7, 1e-9),
       );
     });
@@ -293,7 +293,7 @@ void main() {
       expect(after.entries.firstWhere((e) => e.badge.days == 7).progress, 0);
     });
 
-    test('겨울에는 기록에서 센 남은 날이 눈 맞은 불꽃이에만 실린다', () {
+    test('겨울에는 가장 길게 이어진 날 수가 눈 맞은 불꽃이에만 실린다', () {
       for (final day in _run(_d(2026, 12, 11), 4)) {
         _record(day);
       }
@@ -305,9 +305,9 @@ void main() {
       expect(
         {
           for (final e in dex.entries)
-            if (e.streakDaysLeft != null) e.badge.secret: e.streakDaysLeft,
+            if (e.bestRun != null) e.badge.secret: e.bestRun,
         },
-        {FlameSecret.snow: 3},
+        {FlameSecret.snow: 4},
       );
     });
 
@@ -549,13 +549,13 @@ void main() {
       });
     }
 
-    for (final left in [3, 0, null]) {
-      testWidgets('못 모은 눈 맞은 불꽃이: 남은 날 $left', (tester) async {
+    for (final best in [6, 0, null]) {
+      testWidgets('못 모은 눈 맞은 불꽃이: 최대 $best일', (tester) async {
         tester.view.physicalSize = const Size(1080, 6000);
         tester.view.devicePixelRatio = 3;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
-          _app(FlameDexScreen(dex: _dex(snowDaysLeft: left))),
+          _app(FlameDexScreen(dex: _dex(snowBestRun: best))),
         );
         await tester.tap(find.text(keepAll('눈 맞은 불꽃이')));
         await tester.pumpAndSettle();
@@ -565,9 +565,9 @@ void main() {
         );
         expect(
           find.bySemanticsLabel(
-            left == 3 ? '3일 남았어요' : RegExp('남았어요'),
+            best == 6 ? '최대 6일까지 기록했어요' : RegExp('최대|남았어요'),
           ),
-          left == 3 ? findsOneWidget : findsNothing,
+          best == 6 ? findsOneWidget : findsNothing,
         );
       });
     }
